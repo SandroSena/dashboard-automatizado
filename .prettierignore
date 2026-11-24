@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+dist
+coverage
+storybook-static
+# HTML gerado das opções de direção visual (fonte dos PDFs em docs/design/opcoes)
+docs/design/opcoes/src
+docs/design/opcoes/tools

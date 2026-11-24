@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+coverage/
+storybook-static/
+playwright-report/
+test-results/
+.vercel/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+backups/
+.DS_Store
+.claude/settings.local.json
+# tokens gerados são versionados (ver docs/design/tokens.md)
+!packages/tokens/dist/
