@@ -1,0 +1,104 @@
+import type { BudgetVsActualDto, ConsolidatedDto, MonthlySummaryDto } from '@repo/shared';
+import type { ReactNode } from 'react';
+import { formatMoney, formatPercent } from '@/lib/format';
+
+const strong = (text: string) => <strong className="font-semibold">{text}</strong>;
+
+/** Frase sobre orçamentos a partir das faixas calculadas pela API. */
+export function budgetSentence(budgets: BudgetVsActualDto | undefined): string {
+  if (!budgets) return '';
+  const over = budgets.items.filter((i) => i.status === 'over');
+  const warning = budgets.items.filter((i) => i.status === 'warning');
+  const [firstOver] = over;
+  if (firstOver) {
+    return over.length === 1
+      ? `${firstOver.category.name} passou do orçamento.`
+      : `${String(over.length)} categorias passaram do orçamento.`;
+  }
+  const [firstWarning] = warning;
+  if (firstWarning) {
+    return warning.length === 1
+      ? `${firstWarning.category.name} está perto do limite.`
+      : `${String(warning.length)} categorias estão perto do limite.`;
+  }
+  return '';
+}
+
+/**
+ * Frase-resposta da manchete (design-system §11): "Você guardou R$ 3.566,53 — 28,6% do que
+ * recebeu. Restaurantes passou do orçamento." Só escreve com os números prontos da API.
+ */
+export function headlineLead(
+  summary: MonthlySummaryDto,
+  budgets: BudgetVsActualDto | undefined,
+): ReactNode {
+  const { incomeCents, expenseCents, balanceCents, savingsRate } = summary;
+  const tail = budgetSentence(budgets);
+  const withTail = (main: ReactNode) => (
+    <>
+      {main}
+      {tail ? ` ${tail}` : null}
+    </>
+  );
+
+  if (incomeCents === 0 && expenseCents === 0) return 'Seu mês em números vai aparecer aqui.';
+  if (incomeCents === 0) {
+    return withTail(
+      <>
+        Você gastou {strong(formatMoney(expenseCents))}
+        {summary.isPartialMonth ? ' até agora' : ' no mês'}.
+      </>,
+    );
+  }
+  if (balanceCents < 0) {
+    return withTail(<>Você gastou {strong(formatMoney(-balanceCents))} a mais do que recebeu.</>);
+  }
+  return withTail(
+    <>
+      Você guardou {strong(formatMoney(balanceCents))} — {strong(formatPercent(savingsRate))} do que
+      recebeu.
+    </>,
+  );
+}
+
+/**
+ * Frase-resposta com o consolidado ligado (§16: tudo muda junto): "Com a sua parte do casal,
+ * sobraram R$ 2.791,78 — 22,4% do que você recebeu." O percentual é o saldo consolidado (da API)
+ * sobre o recebido (da API), só para exibir.
+ */
+export function consolidatedLead(
+  c: ConsolidatedDto,
+  budgets: BudgetVsActualDto | undefined,
+): ReactNode {
+  const tail = budgetSentence(budgets);
+  const withTail = (main: ReactNode) => (
+    <>
+      {main}
+      {tail ? ` ${tail}` : null}
+    </>
+  );
+  const { incomeCents, totalExpenseCents, balanceCents } = c;
+  if (incomeCents === 0 && totalExpenseCents === 0) return 'Seu mês em números vai aparecer aqui.';
+  if (incomeCents === 0) {
+    return withTail(
+      <>
+        Com a sua parte do casal, você gastou {strong(formatMoney(totalExpenseCents))}
+        {c.isPartialMonth ? ' até agora' : ' no mês'}.
+      </>,
+    );
+  }
+  if (balanceCents < 0) {
+    return withTail(
+      <>
+        Com a sua parte do casal, você gastou {strong(formatMoney(-balanceCents))} a mais do que
+        recebeu.
+      </>,
+    );
+  }
+  return withTail(
+    <>
+      Com a sua parte do casal, sobraram {strong(formatMoney(balanceCents))} —{' '}
+      {strong(formatPercent(balanceCents / incomeCents))} do que você recebeu.
+    </>,
+  );
+}

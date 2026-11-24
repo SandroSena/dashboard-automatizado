@@ -1,0 +1,1220 @@
+/**
+ * API falsa em memória para testes de componente/integração (MSW) e stories: imita o contrato
+ * de `@repo/shared` — listas com cursor, resumos do dashboard, orçamentos, casal (saldo, gastos
+ * por pessoa, acertos, sair), tokens e exclusão de conta. Os números são calculados aqui só para
+ * o teste ter respostas coerentes; no app, tudo isso vem do servidor.
+ */
+import {
+  OAUTH_SCOPE_LABELS,
+  oauthDecisionBodySchema,
+  createCategoryBodySchema,
+  createSettlementBodySchema,
+  createTokenBodySchema,
+  createTransactionBodySchema,
+  setBudgetBodySchema,
+  updateCategoryBodySchema,
+  updateTransactionBodySchema,
+  type BudgetDto,
+  type BudgetVsActualDto,
+  type CategoryDto,
+  type ConsolidatedDto,
+  type HouseholdBalanceDto,
+  type HouseholdMemberDto,
+  type MeResponse,
+  type MonthlySeriesDto,
+  type OAuthConnectionDto,
+  type OAuthDecisionBody,
+  type OAuthRequestDto,
+  type MonthlySummaryDto,
+  type PersonalTokenDto,
+  type SettlementDto,
+  type SpendingByCategoryDto,
+  type SpendingByMemberDto,
+  type TransactionDto,
+} from '@repo/shared';
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import type { z } from 'zod';
+import { addMonths, civilDateOf, monthOf, monthRange } from '@/lib/format';
+
+// ─── Estado ───────────────────────────────────────────────────────────────────────────────
+
+export interface FakeState {
+  user: MeResponse | null;
+  categories: CategoryDto[];
+  transactions: TransactionDto[];
+  budgets: BudgetDto[];
+  settlements: SettlementDto[];
+  tokens: PersonalTokenDto[];
+  oauthRequests: Map<string, OAuthRequestDto>;
+  connections: OAuthConnectionDto[];
+  /** Decisões recebidas em `POST /api/oauth/requests/:id/decision`. */
+  decisions: { id: string; body: OAuthDecisionBody }[];
+  /** Rotas que devem falhar (prefixo de caminho → status). */
+  failures: Map<string, number>;
+  /** Atraso artificial (ms) por resposta — para ver skeletons em stories. */
+  delayMs: number;
+  seq: number;
+}
+
+const uuid = (n: number, prefix = 'e') =>
+  `0193a000-0000-7000-8000-${prefix.padEnd(4, '0')}${String(n).padStart(8, '0')}`;
+
+export const fake: FakeState = {
+  user: null,
+  categories: [],
+  transactions: [],
+  budgets: [],
+  settlements: [],
+  tokens: [],
+  oauthRequests: new Map(),
+  connections: [],
+  decisions: [],
+  failures: new Map(),
+  delayMs: 0,
+  seq: 1,
+};
+
+const nextId = () => uuid(fake.seq++, 'f');
+
+export const today = () => civilDateOf(new Date());
+export const thisMonth = () => monthOf(today());
+
+/** Dia `d` do mês `ym`, sem passar de hoje (mês corrente é contado até hoje). */
+function dayOf(ym: string, d: number): string {
+  const { to } = monthRange(ym);
+  const last = ym === thisMonth() ? today() : to;
+  const date = `${ym}-${String(d).padStart(2, '0')}`;
+  return date > last ? last : date;
+}
+
+function category(
+  id: string,
+  name: string,
+  kind: 'expense' | 'income',
+  colorIndex: number,
+  systemKey: string | null,
+  householdId: string | null = null,
+): CategoryDto {
+  return {
+    id,
+    name,
+    kind,
+    systemKey,
+    colorIndex,
+    context: householdId ? 'household' : 'personal',
+    householdId,
+    aliases: [],
+    archived: false,
+    archivedAt: null,
+  };
+}
+
+export const CAT = {
+  housing: uuid(1, 'c'),
+  groceries: uuid(2, 'c'),
+  restaurants: uuid(3, 'c'),
+  transport: uuid(4, 'c'),
+  health: uuid(5, 'c'),
+  leisure: uuid(6, 'c'),
+  subscriptions: uuid(7, 'c'),
+  other: uuid(8, 'c'),
+  salary: uuid(9, 'c'),
+  freelance: uuid(10, 'c'),
+  hhGroceries: uuid(11, 'c'),
+  hhHousing: uuid(12, 'c'),
+  hhLeisure: uuid(13, 'c'),
+  hhHome: uuid(14, 'c'),
+  custom: uuid(15, 'c'),
+};
+
+export interface SeedOptions {
+  /** Sem nenhum lançamento/orçamento (estados vazios). */
+  empty?: boolean;
+  householdId?: string;
+  sandroId: string;
+  lauraId: string;
+}
+
+/** Recria o estado com os dados de exemplo (Sandro + Laura, mês corrente e anterior). */
+export function seedFake({ empty = false, householdId, sandroId, lauraId }: SeedOptions): void {
+  fake.seq = 1;
+  fake.failures = new Map();
+  fake.delayMs = 0;
+  const hh = householdId ?? null;
+  fake.categories = [
+    category(CAT.housing, 'Moradia', 'expense', 1, 'housing'),
+    category(CAT.groceries, 'Mercado', 'expense', 2, 'groceries'),
+    category(CAT.restaurants, 'Restaurantes', 'expense', 3, 'restaurants'),
+    category(CAT.transport, 'Transporte', 'expense', 4, 'transport'),
+    category(CAT.health, 'Saúde', 'expense', 5, 'health'),
+    category(CAT.leisure, 'Lazer', 'expense', 6, 'leisure'),
+    category(CAT.subscriptions, 'Assinaturas', 'expense', 7, 'subscriptions'),
+    category(CAT.other, 'Outros', 'expense', 8, 'other'),
+    category(CAT.salary, 'Salário', 'income', 1, 'salary'),
+    category(CAT.freelance, 'Freelance', 'income', 3, 'freelance'),
+    { ...category(CAT.custom, 'Pets', 'expense', 6, null), aliases: ['petshop'] },
+    ...(hh
+      ? [
+          category(CAT.hhGroceries, 'Mercado', 'expense', 2, 'groceries', hh),
+          category(CAT.hhHousing, 'Moradia', 'expense', 1, 'housing', hh),
+          category(CAT.hhLeisure, 'Lazer', 'expense', 6, 'leisure', hh),
+          category(CAT.hhHome, 'Casa', 'expense', 5, 'home', hh),
+        ]
+      : []),
+  ];
+  fake.transactions = [];
+  fake.budgets = [];
+  fake.settlements = [];
+  fake.tokens = [
+    {
+      id: uuid(1, 'a'),
+      name: 'Claude Code',
+      prefix: 'fin_pat_ab12cd34',
+      scopes: ['read', 'write'],
+      createdAt: '2026-11-01T12:00:00.000Z',
+      lastUsedAt: '2026-11-20T12:00:00.000Z',
+      expiresAt: null,
+      revokedAt: null,
+    },
+  ];
+  fake.decisions = [];
+  fake.oauthRequests = new Map([
+    [OAUTH_REQUEST_ID, oauthRequest('claude')],
+    [OAUTH_LOOPBACK_ID, oauthRequest('loopback')],
+  ]);
+  fake.connections = [
+    {
+      id: uuid(1, '0a'),
+      clientName: 'Claude',
+      redirectHost: 'claude.ai',
+      kind: 'claude',
+      scopes: ['read', 'write'],
+      connectedAt: '2026-11-20T12:00:00.000Z',
+      lastUsedAt: '2026-11-23T12:00:00.000Z',
+    },
+  ];
+  if (empty) return;
+
+  const m = thisMonth();
+  const prev = addMonths(m, -1);
+  const add = (
+    t: Partial<TransactionDto> & Pick<TransactionDto, 'occurredOn' | 'description' | 'amountCents'>,
+    catId: string,
+  ) => {
+    const c = fake.categories.find((x) => x.id === catId);
+    if (!c) throw new Error(`categoria ${catId}`);
+    fake.transactions.push({
+      id: nextId(),
+      context: c.context,
+      householdId: c.householdId,
+      type: c.kind,
+      paymentMethod: 'credit',
+      category: {
+        id: c.id,
+        name: c.name,
+        kind: c.kind,
+        systemKey: c.systemKey,
+        colorIndex: c.colorIndex,
+      },
+      paidByUserId: null,
+      createdByUserId: sandroId,
+      installment: null,
+      ...t,
+    });
+  };
+  // Pessoal de Sandro — mês corrente.
+  add(
+    {
+      occurredOn: dayOf(m, 1),
+      description: 'Salário',
+      amountCents: 1_100_000,
+      paymentMethod: 'transfer',
+    },
+    CAT.salary,
+  );
+  add(
+    { occurredOn: dayOf(m, 1), description: 'Aluguel', amountCents: 240_000, paymentMethod: 'pix' },
+    CAT.housing,
+  );
+  add(
+    { occurredOn: dayOf(m, 2), description: 'Pão de Açúcar', amountCents: 48_632 },
+    CAT.groceries,
+  );
+  add({ occurredOn: dayOf(m, 3), description: 'iFood', amountCents: 4_590 }, CAT.restaurants);
+  add({ occurredOn: dayOf(m, 3), description: 'Coco Bambu', amountCents: 75_000 }, CAT.restaurants);
+  add({ occurredOn: dayOf(m, 4), description: 'Uber', amountCents: 4_200 }, CAT.transport);
+  add(
+    {
+      occurredOn: dayOf(m, 4),
+      description: 'Seguro do carro',
+      amountCents: 31_290,
+      installment: { groupId: uuid(1, 'b'), number: 3, total: 10 },
+    },
+    CAT.transport,
+  );
+  // Mês anterior.
+  add(
+    {
+      occurredOn: dayOf(prev, 1),
+      description: 'Salário',
+      amountCents: 1_100_000,
+      paymentMethod: 'transfer',
+    },
+    CAT.salary,
+  );
+  add(
+    {
+      occurredOn: dayOf(prev, 1),
+      description: 'Aluguel',
+      amountCents: 240_000,
+      paymentMethod: 'pix',
+    },
+    CAT.housing,
+  );
+  add({ occurredOn: dayOf(prev, 2), description: 'Mercado', amountCents: 50_000 }, CAT.groceries);
+  add(
+    {
+      occurredOn: dayOf(prev, 4),
+      description: 'Seguro do carro',
+      amountCents: 31_290,
+      installment: { groupId: uuid(1, 'b'), number: 2, total: 10 },
+    },
+    CAT.transport,
+  );
+
+  fake.budgets = [budget(CAT.restaurants, m, 70_000), budget(CAT.groceries, m, 150_000)];
+
+  if (hh) {
+    add(
+      {
+        occurredOn: dayOf(m, 2),
+        description: 'Mercado Extra',
+        amountCents: 31_870,
+        paidByUserId: lauraId,
+        createdByUserId: lauraId,
+      },
+      CAT.hhGroceries,
+    );
+    add(
+      {
+        occurredOn: dayOf(m, 1),
+        description: 'Condomínio',
+        amountCents: 118_000,
+        paidByUserId: sandroId,
+        paymentMethod: 'boleto',
+      },
+      CAT.hhHousing,
+    );
+    add(
+      {
+        occurredOn: dayOf(m, 3),
+        description: 'Cinema',
+        amountCents: 9_600,
+        paidByUserId: sandroId,
+      },
+      CAT.hhLeisure,
+    );
+    fake.settlements = [
+      {
+        id: uuid(1, 'd'),
+        householdId: hh,
+        fromUserId: lauraId,
+        toUserId: sandroId,
+        amountCents: 10_000,
+        settledOn: dayOf(prev, 10),
+        note: 'Pix',
+        createdByUserId: lauraId,
+      },
+    ];
+  }
+}
+
+export const OAUTH_REQUEST_ID = 'pedido-claude-0123456789';
+export const OAUTH_LOOPBACK_ID = 'pedido-local-0123456789';
+
+function oauthRequest(kind: 'claude' | 'loopback'): OAuthRequestDto {
+  return {
+    id: kind === 'claude' ? OAUTH_REQUEST_ID : OAUTH_LOOPBACK_ID,
+    client:
+      kind === 'claude'
+        ? { id: 'cliente-claude', name: 'Claude', uri: 'https://claude.ai' }
+        : { id: 'cliente-local', name: null, uri: 'javascript:alert(1)' },
+    redirect: kind === 'claude' ? { host: 'claude.ai', kind } : { host: '127.0.0.1:33418', kind },
+    scopes: [
+      { scope: 'mcp:read', label: OAUTH_SCOPE_LABELS['mcp:read'], required: true },
+      { scope: 'mcp:write', label: OAUTH_SCOPE_LABELS['mcp:write'], required: false },
+      { scope: 'offline_access', label: OAUTH_SCOPE_LABELS.offline_access, required: true },
+    ],
+    user: {
+      displayName: fake.user?.displayName ?? 'Sandro',
+      email: fake.user?.email ?? 'sandro@exemplo.com',
+    },
+    expiresAt: '2026-11-24T18:40:00.000Z',
+  };
+}
+
+function budget(categoryId: string, month: string, amountCents: number): BudgetDto {
+  const c = fake.categories.find((x) => x.id === categoryId);
+  if (!c) throw new Error('categoria');
+  return {
+    id: nextId(),
+    context: c.context,
+    householdId: c.householdId,
+    month,
+    category: {
+      id: c.id,
+      name: c.name,
+      kind: c.kind,
+      systemKey: c.systemKey,
+      colorIndex: c.colorIndex,
+    },
+    amountCents,
+  };
+}
+
+// ─── Utilidades HTTP ─────────────────────────────────────────────────────────────────────
+
+function problem(
+  status: number,
+  code: string,
+  detail: string,
+  extra: Record<string, unknown> = {},
+) {
+  return HttpResponse.json(
+    { type: `urn:financas:problem:${code}`, title: 'Erro', status, code, detail, ...extra },
+    { status, headers: { 'content-type': 'application/problem+json' } },
+  );
+}
+
+const zodProblem = (error: z.ZodError) =>
+  problem(400, 'validation_error', 'Dados inválidos', {
+    errors: error.issues.map((i) => ({ path: `body.${i.path.join('.')}`, message: i.message })),
+  });
+
+async function guard(request: Request): Promise<Response | null> {
+  if (fake.delayMs > 0) await new Promise((r) => setTimeout(r, fake.delayMs));
+  const path = new URL(request.url).pathname;
+  for (const [prefix, status] of fake.failures) {
+    if (path.startsWith(prefix)) return problem(status, 'internal', 'Falha simulada');
+  }
+  if (!fake.user) return problem(401, 'unauthenticated', 'Faça login para continuar.');
+  return null;
+}
+
+type Ctx = { context: 'personal' } | { context: 'household'; householdId: string };
+
+function readCtx(sp: URLSearchParams): Ctx | Response {
+  const context = sp.get('context') ?? 'personal';
+  if (context === 'household') {
+    const householdId = sp.get('householdId') ?? '';
+    if (!fake.user?.households.some((h) => h.id === householdId)) {
+      return problem(404, 'not_found', 'Casal não encontrado');
+    }
+    return { context: 'household', householdId };
+  }
+  return { context: 'personal' };
+}
+
+const inCtx = (t: { context: string; householdId: string | null }, ctx: Ctx) =>
+  ctx.context === 'household'
+    ? t.context === 'household' && t.householdId === ctx.householdId
+    : t.context === 'personal';
+
+const visible = (t: TransactionDto) =>
+  t.context === 'personal' || fake.user?.households.some((h) => h.id === t.householdId) === true;
+
+const householdOf = (id: string) => fake.user?.households.find((h) => h.id === id);
+
+/** Janela do mês: corrente até hoje; o anterior no mesmo intervalo de dias. */
+function window(month: string) {
+  const range = monthRange(month);
+  const partial = month === thisMonth();
+  const to = partial ? today() : range.to;
+  return { from: range.from, to, partial };
+}
+
+function prevWindow(month: string, partial: boolean) {
+  const prev = addMonths(month, -1);
+  const range = monthRange(prev);
+  if (!partial) return { month: prev, ...range };
+  const day = today().slice(8);
+  const to = `${prev}-${day}` > range.to ? range.to : `${prev}-${day}`;
+  return { month: prev, from: range.from, to };
+}
+
+const inRange = (d: string, r: { from: string; to: string }) => d >= r.from && d <= r.to;
+const sum = (xs: readonly TransactionDto[]) => xs.reduce((a, t) => a + t.amountCents, 0);
+
+function totals(ctx: Ctx, r: { from: string; to: string }) {
+  const items = fake.transactions.filter((t) => inCtx(t, ctx) && inRange(t.occurredOn, r));
+  const incomeCents = sum(items.filter((t) => t.type === 'income'));
+  const expenseCents = sum(items.filter((t) => t.type === 'expense'));
+  const balanceCents = incomeCents - expenseCents;
+  return {
+    incomeCents,
+    expenseCents,
+    balanceCents,
+    savingsRate: incomeCents ? balanceCents / incomeCents : null,
+  };
+}
+
+const ctxFields = (ctx: Ctx, month: string) => {
+  const w = window(month);
+  return {
+    context: ctx.context,
+    householdId: ctx.context === 'household' ? ctx.householdId : null,
+    month,
+    period: { from: w.from, to: w.to },
+    isPartialMonth: w.partial,
+  };
+};
+
+const ratio = (a: number, b: number) => (b === 0 ? null : (a - b) / b);
+
+function series(ctx: Ctx, end: string, count: number): MonthlySeriesDto {
+  const months = Array.from({ length: count }, (_, i) => addMonths(end, i - count + 1)).map(
+    (month) => {
+      const w = window(month);
+      const t = totals(ctx, w);
+      return {
+        month,
+        period: { from: w.from, to: w.to },
+        incomeCents: t.incomeCents,
+        expenseCents: t.expenseCents,
+        balanceCents: t.balanceCents,
+      };
+    },
+  );
+  return {
+    context: ctx.context,
+    householdId: ctx.context === 'household' ? ctx.householdId : null,
+    months,
+  };
+}
+
+function byCategory(items: readonly TransactionDto[]) {
+  const map = new Map<
+    string,
+    { category: TransactionDto['category']; totalCents: number; count: number }
+  >();
+  for (const t of items) {
+    const e = map.get(t.category.id) ?? { category: t.category, totalCents: 0, count: 0 };
+    e.totalCents += t.amountCents;
+    e.count += 1;
+    map.set(t.category.id, e);
+  }
+  const total = sum(items);
+  return {
+    totalCents: total,
+    items: [...map.values()]
+      .sort((a, b) => b.totalCents - a.totalCents)
+      .map((e) => ({ ...e, share: total ? e.totalCents / total : 0 })),
+  };
+}
+
+function balanceOf(householdId: string): HouseholdBalanceDto {
+  const h = householdOf(householdId);
+  const members = h?.members ?? [];
+  const expenses = fake.transactions.filter(
+    (t) => t.context === 'household' && t.householdId === householdId,
+  );
+  const total = sum(expenses);
+  const settlements = fake.settlements.filter((s) => s.householdId === householdId);
+  const rows = members.map((m, i) => {
+    const paidCents = sum(expenses.filter((t) => t.paidByUserId === m.userId));
+    const shareCents = i === 0 ? Math.ceil(total / 2) : Math.floor(total / 2);
+    const settlementsPaidCents = settlements
+      .filter((s) => s.fromUserId === m.userId)
+      .reduce((a, s) => a + s.amountCents, 0);
+    const settlementsReceivedCents = settlements
+      .filter((s) => s.toUserId === m.userId)
+      .reduce((a, s) => a + s.amountCents, 0);
+    return {
+      userId: m.userId,
+      displayName: m.displayName,
+      joinOrder: m.joinOrder,
+      isCurrentUser: m.isCurrentUser,
+      former: m.former,
+      paidCents,
+      shareCents,
+      settlementsPaidCents,
+      settlementsReceivedCents,
+      netCents: paidCents - shareCents + settlementsPaidCents - settlementsReceivedCents,
+    };
+  });
+  const debtor = rows.find((r) => r.netCents < 0);
+  const creditor = rows.find((r) => r.netCents > 0);
+  const amountCents = debtor ? -debtor.netCents : 0;
+  const self = fake.user?.id;
+  return {
+    householdId,
+    status: amountCents === 0 ? 'settled' : 'owed',
+    debtorUserId: amountCents ? (debtor?.userId ?? null) : null,
+    creditorUserId: amountCents ? (creditor?.userId ?? null) : null,
+    amountCents,
+    viewerRole:
+      amountCents === 0
+        ? 'none'
+        : debtor?.userId === self
+          ? 'debtor'
+          : creditor?.userId === self
+            ? 'creditor'
+            : 'none',
+    since: null,
+    members: rows,
+  };
+}
+
+function encodeCursor(offset: number) {
+  return `o${String(offset)}`;
+}
+
+// ─── Handlers ────────────────────────────────────────────────────────────────────────────
+
+const json = (body: unknown, status = 200) => HttpResponse.json(body as never, { status });
+
+export const fakeHandlers: HttpHandler[] = [
+  // Categorias
+  http.get('*/api/categories', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const ctx = readCtx(sp);
+    if (ctx instanceof Response) return ctx;
+    const includeArchived = sp.get('includeArchived') === 'true';
+    const kind = sp.get('kind');
+    return json({
+      items: fake.categories.filter(
+        (c) => inCtx(c, ctx) && (includeArchived || !c.archived) && (!kind || c.kind === kind),
+      ),
+    });
+  }),
+  http.post('*/api/categories', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = createCategoryBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const b = parsed.data;
+    const taken = fake.categories.some(
+      (x) =>
+        x.name.toLowerCase() === b.name.toLowerCase() &&
+        x.kind === b.kind &&
+        x.householdId === (b.householdId ?? null),
+    );
+    if (taken) return problem(409, 'category_name_taken', 'Já existe uma categoria com esse nome.');
+    const c = {
+      ...category(nextId(), b.name, b.kind, b.colorIndex, null, b.householdId ?? null),
+      aliases: b.aliases ?? [],
+    };
+    fake.categories.push(c);
+    return json(c, 201);
+  }),
+  http.patch('*/api/categories/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = updateCategoryBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const c = fake.categories.find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
+    Object.assign(c, parsed.data);
+    return json(c);
+  }),
+  http.post('*/api/categories/:id/:action', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const c = fake.categories.find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
+    c.archived = params.action === 'archive';
+    c.archivedAt = c.archived ? new Date().toISOString() : null;
+    return json(c);
+  }),
+  http.delete('*/api/categories/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const c = fake.categories.find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
+    if (c.systemKey)
+      return problem(
+        409,
+        'category_is_default',
+        'Categorias padrão não podem ser apagadas; arquive-a.',
+      );
+    if (fake.transactions.some((t) => t.category.id === c.id)) {
+      return problem(
+        409,
+        'category_has_transactions',
+        'Esta categoria tem lançamentos; arquive-a em vez de apagar.',
+      );
+    }
+    fake.categories = fake.categories.filter((x) => x !== c);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Lançamentos
+  http.get('*/api/transactions', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const context = sp.get('context') ?? 'all';
+    const householdId = sp.get('householdId');
+    if (context === 'household' && !householdOf(householdId ?? '')) {
+      return problem(404, 'not_found', 'Casal não encontrado');
+    }
+    const q = sp.get('q')?.toLocaleLowerCase('pt-BR');
+    const items = fake.transactions
+      .filter(visible)
+      .filter((t) =>
+        context === 'all'
+          ? true
+          : context === 'personal'
+            ? t.context === 'personal'
+            : t.householdId === householdId,
+      )
+      .filter((t) => !sp.get('from') || t.occurredOn >= (sp.get('from') ?? ''))
+      .filter((t) => !sp.get('to') || t.occurredOn <= (sp.get('to') ?? ''))
+      .filter((t) => !sp.get('categoryId') || t.category.id === sp.get('categoryId'))
+      .filter((t) => !sp.get('type') || t.type === sp.get('type'))
+      .filter((t) => !sp.get('paymentMethod') || t.paymentMethod === sp.get('paymentMethod'))
+      .filter((t) => !sp.get('paidByUserId') || t.paidByUserId === sp.get('paidByUserId'))
+      .filter((t) => !q || t.description.toLocaleLowerCase('pt-BR').includes(q))
+      .sort((a, b) =>
+        a.occurredOn === b.occurredOn
+          ? a.id < b.id
+            ? 1
+            : -1
+          : a.occurredOn < b.occurredOn
+            ? 1
+            : -1,
+      );
+    const limit = Number(sp.get('limit') ?? '50');
+    const offset = Number((sp.get('cursor') ?? 'o0').slice(1));
+    const page = items.slice(offset, offset + limit);
+    return json({
+      items: page,
+      nextCursor: offset + limit < items.length ? encodeCursor(offset + limit) : null,
+    });
+  }),
+  http.get('*/api/transactions/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const t = fake.transactions.find((x) => x.id === params.id && visible(x));
+    return t ? json(t) : problem(404, 'not_found', 'Lançamento não encontrado');
+  }),
+  http.post('*/api/transactions', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = createTransactionBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const b = parsed.data;
+    const c = fake.categories.find((x) => x.id === b.categoryId);
+    if (!c)
+      return problem(400, 'validation_error', 'Categoria inválida', {
+        errors: [{ path: 'body.categoryId', message: 'Categoria não encontrada' }],
+      });
+    const n = b.installments ?? 1;
+    const groupId = n > 1 ? nextId() : null;
+    const base = Math.floor(b.amountCents / n);
+    const created: TransactionDto[] = Array.from({ length: n }, (_, i) => ({
+      id: nextId(),
+      context: b.context,
+      householdId: b.context === 'household' ? (b.householdId ?? null) : null,
+      type: b.type,
+      amountCents: i === 0 ? b.amountCents - base * (n - 1) : base,
+      occurredOn:
+        i === 0 ? b.occurredOn : `${addMonths(monthOf(b.occurredOn), i)}-${b.occurredOn.slice(8)}`,
+      description: b.description,
+      paymentMethod: b.paymentMethod ?? null,
+      category: {
+        id: c.id,
+        name: c.name,
+        kind: c.kind,
+        systemKey: c.systemKey,
+        colorIndex: c.colorIndex,
+      },
+      paidByUserId: b.paidByUserId ?? null,
+      createdByUserId: fake.user?.id ?? '',
+      installment: groupId ? { groupId, number: i + 1, total: n } : null,
+    }));
+    fake.transactions.push(...created);
+    return json({ items: created }, 201);
+  }),
+  http.patch('*/api/transactions/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = updateTransactionBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const t = fake.transactions.find((x) => x.id === params.id && visible(x));
+    if (!t) return problem(404, 'not_found', 'Lançamento não encontrado');
+    const { categoryId, ...rest } = parsed.data;
+    Object.assign(t, rest);
+    if (categoryId) {
+      const c = fake.categories.find((x) => x.id === categoryId);
+      if (c)
+        t.category = {
+          id: c.id,
+          name: c.name,
+          kind: c.kind,
+          systemKey: c.systemKey,
+          colorIndex: c.colorIndex,
+        };
+    }
+    return json(t);
+  }),
+  http.delete('*/api/transactions/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const t = fake.transactions.find((x) => x.id === params.id && visible(x));
+    if (!t) return problem(404, 'not_found', 'Lançamento não encontrado');
+    const scope = new URL(request.url).searchParams.get('scope') ?? 'this';
+    const removed =
+      scope === 'following' && t.installment
+        ? fake.transactions.filter(
+            (x) =>
+              x.installment !== null &&
+              x.installment.groupId === t.installment?.groupId &&
+              x.installment.number >= t.installment.number,
+          )
+        : [t];
+    fake.transactions = fake.transactions.filter((x) => !removed.includes(x));
+    return json({ deletedIds: removed.map((x) => x.id) });
+  }),
+
+  // Dashboard
+  http.get('*/api/dashboard/:kind', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const month = sp.get('month') ?? thisMonth();
+    const kind = String(params.kind);
+    if (kind === 'consolidated') {
+      const w = window(month);
+      const personal = fake.transactions.filter(
+        (t) => t.context === 'personal' && inRange(t.occurredOn, w),
+      );
+      const hhExpenses = fake.transactions.filter(
+        (t) => t.context === 'household' && visible(t) && inRange(t.occurredOn, w),
+      );
+      const income = sum(personal.filter((t) => t.type === 'income'));
+      const personalExpenseCents = sum(personal.filter((t) => t.type === 'expense'));
+      const householdShareCents = Math.floor(sum(hhExpenses) / 2);
+      const map = new Map<string, ConsolidatedDto['items'][number]>();
+      for (const t of [...personal.filter((x) => x.type === 'expense'), ...hhExpenses]) {
+        const key = t.category.systemKey ?? `category:${t.category.id}`;
+        const e = map.get(key) ?? {
+          key,
+          systemKey: t.category.systemKey,
+          name: t.category.name,
+          colorIndex: t.category.colorIndex,
+          origin: t.category.systemKey
+            ? 'shared_key'
+            : t.context === 'household'
+              ? 'household'
+              : 'personal',
+          personalCents: 0,
+          householdShareCents: 0,
+          totalCents: 0,
+          share: 0,
+        };
+        if (t.context === 'household') e.householdShareCents += Math.floor(t.amountCents / 2);
+        else e.personalCents += t.amountCents;
+        e.totalCents = e.personalCents + e.householdShareCents;
+        map.set(key, e);
+      }
+      const total = personalExpenseCents + householdShareCents;
+      const body: ConsolidatedDto = {
+        month,
+        period: { from: w.from, to: w.to },
+        isPartialMonth: w.partial,
+        incomeCents: income,
+        personalExpenseCents,
+        householdShareCents,
+        totalExpenseCents: total,
+        balanceCents: income - total,
+        households: (fake.user?.households ?? []).map((h) => ({
+          householdId: h.id,
+          householdName: h.name,
+          shareCents: householdShareCents,
+        })),
+        items: [...map.values()]
+          .sort((a, b) => b.totalCents - a.totalCents)
+          .map((e) => ({ ...e, share: total ? e.totalCents / total : 0 })),
+      };
+      return json(body);
+    }
+    const ctx = readCtx(sp);
+    if (ctx instanceof Response) return ctx;
+    const w = window(month);
+    switch (kind) {
+      case 'summary': {
+        const cur = totals(ctx, w);
+        const pw = prevWindow(month, w.partial);
+        const prev = totals(ctx, pw);
+        const body: MonthlySummaryDto = {
+          ...ctxFields(ctx, month),
+          ...cur,
+          previous: { ...prev, month: pw.month, period: { from: pw.from, to: pw.to } },
+          change: {
+            incomeCents: cur.incomeCents - prev.incomeCents,
+            expenseCents: cur.expenseCents - prev.expenseCents,
+            balanceCents: cur.balanceCents - prev.balanceCents,
+            incomeRatio: ratio(cur.incomeCents, prev.incomeCents),
+            expenseRatio: ratio(cur.expenseCents, prev.expenseCents),
+          },
+        };
+        return json(body);
+      }
+      case 'spending-by-category': {
+        const items = fake.transactions.filter(
+          (t) => inCtx(t, ctx) && t.type === 'expense' && inRange(t.occurredOn, w),
+        );
+        const body: SpendingByCategoryDto = { ...ctxFields(ctx, month), ...byCategory(items) };
+        return json(body);
+      }
+      case 'evolution':
+        return json(series(ctx, month, 12));
+      case 'cash-flow':
+        return json(series(ctx, month, 6));
+      case 'top-expenses': {
+        const limit = Number(sp.get('limit') ?? '5');
+        const items = fake.transactions
+          .filter((t) => inCtx(t, ctx) && t.type === 'expense' && inRange(t.occurredOn, w))
+          .sort((a, b) => b.amountCents - a.amountCents)
+          .slice(0, limit);
+        return json({ ...ctxFields(ctx, month), items });
+      }
+      case 'budget-vs-actual': {
+        const items = fake.budgets
+          .filter((b) => inCtx(b, ctx) && b.month === month)
+          .map((b) => {
+            const spentCents = sum(
+              fake.transactions.filter(
+                (t) =>
+                  inCtx(t, ctx) &&
+                  t.type === 'expense' &&
+                  t.category.id === b.category.id &&
+                  inRange(t.occurredOn, w),
+              ),
+            );
+            const r = spentCents / b.amountCents;
+            return {
+              budgetId: b.id,
+              category: b.category,
+              budgetCents: b.amountCents,
+              spentCents,
+              remainingCents: b.amountCents - spentCents,
+              ratio: r,
+              status: r > 1 ? ('over' as const) : r >= 0.8 ? ('warning' as const) : ('ok' as const),
+            };
+          })
+          .sort((a, b) => b.ratio - a.ratio);
+        const body: BudgetVsActualDto = {
+          ...ctxFields(ctx, month),
+          totals: {
+            budgetCents: items.reduce((a, i) => a + i.budgetCents, 0),
+            spentCents: items.reduce((a, i) => a + i.spentCents, 0),
+          },
+          items,
+        };
+        return json(body);
+      }
+      default:
+        return problem(404, 'not_found', 'Rota desconhecida');
+    }
+  }),
+
+  // Orçamentos
+  http.get('*/api/budgets', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const ctx = readCtx(sp);
+    if (ctx instanceof Response) return ctx;
+    const month = sp.get('month') ?? thisMonth();
+    return json({ month, items: fake.budgets.filter((b) => inCtx(b, ctx) && b.month === month) });
+  }),
+  http.put('*/api/budgets', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = setBudgetBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const b = parsed.data;
+    const existing = fake.budgets.find(
+      (x) => x.category.id === b.categoryId && x.month === b.month,
+    );
+    if (existing) {
+      existing.amountCents = b.amountCents;
+      return json(existing);
+    }
+    const created = budget(b.categoryId, b.month, b.amountCents);
+    fake.budgets.push(created);
+    return json(created);
+  }),
+  http.delete('*/api/budgets/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    fake.budgets = fake.budgets.filter((b) => b.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Casal
+  http.post('*/api/households', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const body = (await request.json()) as { name: string };
+    const user = fake.user;
+    if (!user) return problem(401, 'unauthenticated', 'Faça login');
+    if (user.households.length > 0)
+      return problem(409, 'already_in_household', 'Você já está em um casal.');
+    const id = nextId();
+    const member: HouseholdMemberDto = {
+      userId: user.id,
+      displayName: user.displayName,
+      role: 'owner',
+      joinedAt: new Date().toISOString(),
+      joinOrder: 1,
+      isCurrentUser: true,
+      former: false,
+      leftAt: null,
+    };
+    const household = { id, name: body.name, role: 'owner' as const, members: [member] };
+    fake.user = { ...user, households: [household] };
+    fake.categories.push(category(nextId(), 'Mercado', 'expense', 2, 'groceries', id));
+    return json(household, 201);
+  }),
+  http.post('*/api/households/:id/invites', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    if (!householdOf(String(params.id))) return problem(404, 'not_found', 'Casal não encontrado');
+    const token = `convite-${String(fake.seq++)}-abcdefghijklmnop`;
+    return json(
+      {
+        id: nextId(),
+        token,
+        url: `http://localhost:5173/convite#${token}`,
+        expiresAt: '2026-12-01T15:00:00.000Z',
+      },
+      201,
+    );
+  }),
+  http.get('*/api/households/:id/balance', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const id = String(params.id);
+    if (!householdOf(id)) return problem(404, 'not_found', 'Casal não encontrado');
+    return json(balanceOf(id));
+  }),
+  http.get('*/api/households/:id/spending-by-member', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const id = String(params.id);
+    const h = householdOf(id);
+    if (!h) return problem(404, 'not_found', 'Casal não encontrado');
+    const sp = new URL(request.url).searchParams;
+    const from = sp.get('from') ?? thisMonth();
+    const to = sp.get('to') ?? thisMonth();
+    const categoryId = sp.get('categoryId');
+    const range = { from: monthRange(from).from, to: window(to).to };
+    const items = fake.transactions.filter(
+      (t) =>
+        t.householdId === id &&
+        inRange(t.occurredOn, range) &&
+        (!categoryId || t.category.id === categoryId),
+    );
+    const total = sum(items);
+    const paid = (xs: readonly TransactionDto[]) =>
+      h.members.map((m) => ({
+        userId: m.userId,
+        paidCents: sum(xs.filter((t) => t.paidByUserId === m.userId)),
+      }));
+    const months: string[] = [];
+    for (let m = from; m <= to; m = addMonths(m, 1)) months.push(m);
+    const cats = byCategory(items).items;
+    const body: SpendingByMemberDto = {
+      householdId: id,
+      from,
+      to,
+      period: range,
+      totalCents: total,
+      count: items.length,
+      members: h.members.map((m) => {
+        const mine = items.filter((t) => t.paidByUserId === m.userId);
+        return {
+          userId: m.userId,
+          displayName: m.displayName,
+          joinOrder: m.joinOrder,
+          isCurrentUser: m.isCurrentUser,
+          former: m.former,
+          paidCents: sum(mine),
+          share: total ? sum(mine) / total : 0,
+          count: mine.length,
+        };
+      }),
+      byCategory: cats.map((c) => ({
+        category: c.category,
+        totalCents: c.totalCents,
+        members: paid(items.filter((t) => t.category.id === c.category.id)),
+      })),
+      byMonth: months.map((m) => {
+        const xs = items.filter((t) => monthOf(t.occurredOn) === m);
+        return { month: m, totalCents: sum(xs), members: paid(xs) };
+      }),
+    };
+    return json(body);
+  }),
+  http.get('*/api/households/:id/settlements', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const id = String(params.id);
+    if (!householdOf(id)) return problem(404, 'not_found', 'Casal não encontrado');
+    return json({
+      items: fake.settlements
+        .filter((s) => s.householdId === id)
+        .sort((a, b) => (a.settledOn < b.settledOn ? 1 : -1)),
+    });
+  }),
+  http.post('*/api/households/:id/settlements', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = createSettlementBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const s: SettlementDto = {
+      id: nextId(),
+      householdId: String(params.id),
+      ...parsed.data,
+      note: parsed.data.note ?? null,
+      createdByUserId: fake.user?.id ?? '',
+    };
+    fake.settlements.push(s);
+    return json(s, 201);
+  }),
+  http.delete('*/api/households/:id/settlements/:sid', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    fake.settlements = fake.settlements.filter((s) => s.id !== params.sid);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post('*/api/households/:id/leave', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const id = String(params.id);
+    const b = balanceOf(id);
+    const self = fake.user?.id;
+    if (b.status === 'owed' && (b.debtorUserId === self || b.creditorUserId === self)) {
+      const youOwe = b.debtorUserId === self;
+      return problem(
+        409,
+        'conflict',
+        'Registre o acerto antes de sair: o saldo do casal precisa estar zerado.',
+        {
+          meta: {
+            reason: 'balance_pending',
+            amountCents: b.amountCents,
+            direction: youOwe ? 'you_owe' : 'owed_to_you',
+            counterpartUserId: youOwe ? b.creditorUserId : b.debtorUserId,
+          },
+        },
+      );
+    }
+    if (fake.user) fake.user = { ...fake.user, households: [] };
+    return json({ householdId: id, archived: false });
+  }),
+
+  // Tokens
+  http.get('*/api/tokens', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    return json({ items: fake.tokens });
+  }),
+  http.post('*/api/tokens', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = createTokenBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const t: PersonalTokenDto = {
+      id: nextId(),
+      name: parsed.data.name,
+      prefix: 'fin_pat_zz99yy88',
+      scopes: parsed.data.scopes,
+      createdAt: new Date().toISOString(),
+      lastUsedAt: null,
+      expiresAt: parsed.data.expiresInDays
+        ? new Date(Date.now() + parsed.data.expiresInDays * 86_400_000).toISOString()
+        : null,
+      revokedAt: null,
+    };
+    fake.tokens.push(t);
+    return json({ ...t, token: 'fin_pat_zz99yy88_segredo-de-teste-0123456789' }, 201);
+  }),
+  http.delete('*/api/tokens/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const t = fake.tokens.find((x) => x.id === params.id);
+    if (t) t.revokedAt = new Date().toISOString();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // OAuth do conector do Claude
+  http.get('*/api/oauth/requests/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const r = fake.oauthRequests.get(String(params.id));
+    return r
+      ? json(r)
+      : problem(
+          404,
+          'oauth_request_not_found',
+          'Pedido de autorização não encontrado ou expirado.',
+        );
+  }),
+  http.post('*/api/oauth/requests/:id/decision', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const id = String(params.id);
+    if (!fake.oauthRequests.has(id)) {
+      return problem(
+        404,
+        'oauth_request_not_found',
+        'Pedido de autorização não encontrado ou expirado.',
+      );
+    }
+    const parsed = oauthDecisionBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    fake.oauthRequests.delete(id);
+    fake.decisions.push({ id, body: parsed.data });
+    return json({
+      redirectUrl: parsed.data.accept
+        ? 'https://claude.ai/api/mcp/auth_callback?code=x&state=y'
+        : 'https://claude.ai/api/mcp/auth_callback?error=access_denied&state=y',
+    });
+  }),
+  http.get('*/api/oauth/connections', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    return json({ items: fake.connections });
+  }),
+  http.delete('*/api/oauth/connections/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    if (!fake.connections.some((c) => c.id === params.id))
+      return problem(404, 'not_found', 'Conexão não encontrada');
+    fake.connections = fake.connections.filter((c) => c.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // Conta
+  http.delete('*/api/me', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const body = (await request.json()) as { confirmEmail: string };
+    if (body.confirmEmail.trim().toLowerCase() !== fake.user?.email) {
+      return problem(400, 'validation_error', 'O e-mail digitado não confere', {
+        errors: [{ path: 'body.confirmEmail', message: 'O e-mail digitado não confere' }],
+      });
+    }
+    if (fake.user.households.length > 0) {
+      return problem(409, 'conflict', 'Saia dos seus casais antes de excluir a conta.');
+    }
+    fake.user = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
+];

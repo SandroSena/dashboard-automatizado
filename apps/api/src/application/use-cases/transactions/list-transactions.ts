@@ -1,4 +1,5 @@
 import { CivilDate } from '../../../domain/civil-date.js';
+import { NotFoundError, ValidationError } from '../../../domain/errors.js';
 import type { FinancialContext } from '../../../domain/context.js';
 import type { PaymentMethod, TransactionType } from '../../../domain/transaction.js';
 import type { AccessScope } from '../../access-scope.js';
@@ -20,6 +21,8 @@ export interface ListTransactionsInput {
   readonly categoryId?: string | undefined;
   readonly type?: TransactionType | undefined;
   readonly paymentMethod?: PaymentMethod | undefined;
+  /** Só com `context = household`: quem pagou (membro, atual ou ex-membro, do casal). */
+  readonly paidByUserId?: string | undefined;
   readonly search?: string | undefined;
   readonly cursor?: TransactionCursor | undefined;
   readonly limit: number;
@@ -46,6 +49,7 @@ export class ListTransactions {
       ...(input.categoryId ? { categoryId: input.categoryId } : {}),
       ...(input.type ? { type: input.type } : {}),
       ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+      ...(input.paidByUserId ? { paidByUserId: input.paidByUserId } : {}),
       ...(input.search ? { search: input.search } : {}),
       ...(input.cursor
         ? {
@@ -58,7 +62,21 @@ export class ListTransactions {
       limit: input.limit + 1,
     };
 
+    if (input.paidByUserId && context?.kind !== 'household') {
+      throw ValidationError.field(
+        'paidByUserId',
+        'Filtro "quem pagou" só vale no contexto do casal',
+      );
+    }
+
     return await this.uow.run(scope, async (repos) => {
+      if (input.paidByUserId && context?.kind === 'household') {
+        const household = await repos.households.findById(scope, context.householdId);
+        if (!household) throw new NotFoundError('Casal');
+        if (!household.wasMember(input.paidByUserId)) {
+          throw ValidationError.field('paidByUserId', 'Quem pagou precisa ser membro do casal');
+        }
+      }
       const rows = await repos.transactions.list(scope, filter);
       const page = rows.slice(0, input.limit);
       const last = page.at(-1);

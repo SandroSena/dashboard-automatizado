@@ -33,3 +33,8 @@ export interface SecretGenerator {
   /** Comparação em tempo constante de dois hex de mesmo tamanho. */
   safeEqualHex(a: string, b: string): boolean;
 }
+
+/** Leitura sem consumir (bloqueio por excesso de falhas — ex.: tokens inválidos). */
+export interface RateLimitPeek {
+  isBlocked(key: string, rule: RateLimitRule): Promise<RateLimitDecision>;
+}

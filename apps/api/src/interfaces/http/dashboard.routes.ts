@@ -24,7 +24,7 @@ import { z } from 'zod';
 import type { GetDashboardLayout } from '../../application/use-cases/account/get-dashboard-layout.js';
 import type { SaveDashboardLayout } from '../../application/use-cases/account/save-dashboard-layout.js';
 import type { DeleteBudget } from '../../application/use-cases/budgets/delete-budget.js';
-import type { BudgetView, ListBudgets } from '../../application/use-cases/budgets/list-budgets.js';
+import type { ListBudgets } from '../../application/use-cases/budgets/list-budgets.js';
 import type { SetBudget } from '../../application/use-cases/budgets/set-budget.js';
 import type { GetBudgetVsActual } from '../../application/use-cases/dashboard/get-budget-vs-actual.js';
 import type { GetCashFlow } from '../../application/use-cases/dashboard/get-cash-flow.js';
@@ -36,8 +36,17 @@ import type {
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { GetTopExpenses } from '../../application/use-cases/dashboard/get-top-expenses.js';
-import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
-import { categoryRefDto, contextDto, isoOrNull, periodDto, transactionDto } from './dto.js';
+import {
+  budgetDto,
+  categoryRefDto,
+  contextDto,
+  isoOrNull,
+  monthlySummaryDto,
+  monthWindowDto,
+  periodDto,
+  spendingByCategoryDto,
+  transactionDto,
+} from './dto.js';
 import { anyAuth, errorResponses } from './route-helpers.js';
 import { requireScope } from './security.js';
 
@@ -56,11 +65,7 @@ export interface DashboardRoutesDeps {
   readonly saveDashboardLayout: SaveDashboardLayout;
 }
 
-const windowDto = (w: MonthWindow) => ({
-  month: w.month.toString(),
-  period: periodDto(w.period),
-  isPartialMonth: w.isPartialMonth,
-});
+const windowDto = monthWindowDto;
 
 const seriesDto = (s: MonthlySeries) => ({
   ...contextDto(s.context),
@@ -71,14 +76,6 @@ const seriesDto = (s: MonthlySeries) => ({
     expenseCents: m.expenseCents,
     balanceCents: m.balanceCents,
   })),
-});
-
-const budgetDto = ({ budget, category }: BudgetView) => ({
-  id: budget.props.id,
-  ...contextDto(budget.props.context),
-  month: budget.props.month.toString(),
-  category: categoryRefDto(category),
-  amountCents: budget.props.amount.cents,
 });
 
 const tags = ['Dashboard'];
@@ -101,24 +98,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         },
       },
       async (request) => {
-        const s = await deps.getMonthlySummary.execute(requireScope(request), request.query);
-        return {
-          ...contextDto(s.context),
-          ...windowDto(s),
-          incomeCents: s.incomeCents,
-          expenseCents: s.expenseCents,
-          balanceCents: s.balanceCents,
-          savingsRate: s.savingsRate,
-          previous: {
-            month: s.previous.month.toString(),
-            period: periodDto(s.previous.period),
-            incomeCents: s.previous.incomeCents,
-            expenseCents: s.previous.expenseCents,
-            balanceCents: s.previous.balanceCents,
-            savingsRate: s.previous.savingsRate,
-          },
-          change: s.change,
-        };
+        return monthlySummaryDto(
+          await deps.getMonthlySummary.execute(requireScope(request), request.query),
+        );
       },
     );
 
@@ -134,18 +116,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         },
       },
       async (request) => {
-        const r = await deps.getSpendingByCategory.execute(requireScope(request), request.query);
-        return {
-          ...contextDto(r.context),
-          ...windowDto(r),
-          totalCents: r.totalCents,
-          items: r.items.map((i) => ({
-            category: categoryRefDto(i.category),
-            totalCents: i.totalCents,
-            count: i.count,
-            share: i.share,
-          })),
-        };
+        return spendingByCategoryDto(
+          await deps.getSpendingByCategory.execute(requireScope(request), request.query),
+        );
       },
     );
 

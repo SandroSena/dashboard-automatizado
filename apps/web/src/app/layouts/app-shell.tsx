@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useQuery,
   useQueryClient,
   useQueryErrorResetBoundary,
   useSuspenseQuery,
@@ -13,7 +14,7 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
-import { useEffect, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, type MouseEvent } from 'react';
 import { AppHeader, type HeaderLinkComponent, type NavItem } from '@/components/layout/app-header';
 import { ScopeTabs, type Scope } from '@/components/layout/scope-tabs';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,16 @@ import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { errorMessage } from '@/lib/api-client';
 import { hasHousehold, meQueryOptions, memberOrderOf, partnerNameOf, signOut } from '@/lib/session';
 import { useTransactionSearch } from '@/features/search/api/search';
+import { oauthConnectionsQueryOptions } from '@/lib/api/oauth';
+import { tokensQueryOptions } from '@/lib/api/tokens';
+import { openLaunch, useLaunchStore } from '@/stores/launch-store';
+
+/** O formulário de lançar (React Hook Form + schemas) só baixa quando alguém abre o Lançar. */
+const LaunchDialog = lazy(() =>
+  import('@/features/transactions/components/launch-dialog').then((m) => ({
+    default: m.LaunchDialog,
+  })),
+);
 import { useTheme } from '../providers/theme-provider';
 import { paramFromScope, scopeFromParam } from '../scope-search';
 
@@ -33,7 +44,12 @@ export const MAIN_ID = 'conteudo';
 
 export const COUPLE_DISABLED_REASON = 'Disponível quando você fizer parte de um casal.';
 
-const NAV: readonly Omit<NavItem, 'current'>[] = [{ label: 'Visão geral', href: '/' }];
+const NAV: readonly Omit<NavItem, 'current'>[] = [
+  { label: 'Visão geral', href: '/' },
+  { label: 'Lançamentos', href: '/lancamentos' },
+  { label: 'Orçamentos', href: '/orcamentos' },
+  { label: 'Categorias', href: '/categorias' },
+];
 
 /** Link do cabeçalho ligado ao roteador (SPA), preservando Ctrl/⌘+clique e botão do meio. */
 const RouterLink: HeaderLinkComponent = ({ href, onClick, children, ...props }) => {
@@ -119,13 +135,16 @@ export function AppShell() {
   const signOutMutation = useSignOut();
   const { scope, onScopeChange, coupleDisabledReason } = useScope();
   const search = useTransactionSearch(me);
-  const listSoon = () => {
-    toast({
-      title: 'A lista de lançamentos chega em breve',
-      description: 'Por enquanto, a busca mostra aqui os lançamentos encontrados.',
-    });
-  };
+  const tokens = useQuery({ ...tokensQueryOptions, retry: false });
+  const connections = useQuery({ ...oauthConnectionsQueryOptions, retry: false });
+  // "N ativos" no menu: tokens não revogados + conexões OAuth.
+  const activeTokens =
+    tokens.data && connections.data
+      ? tokens.data.filter((t) => !t.revokedAt).length + connections.data.length
+      : undefined;
   const nav = NAV.map((item) => ({ ...item, current: item.href === pathname }));
+  // Montado a partir da primeira abertura (e mantido, para a animação de saída).
+  const launchRequested = useLaunchStore((s) => s.open || s.everOpened);
 
   return (
     <div className="min-h-dvh bg-bg pb-(--layout-masthead-height) text-text desktop:pb-0">
@@ -144,13 +163,24 @@ export function AppShell() {
         coupleDisabledReason={coupleDisabledReason}
         nav={nav}
         linkComponent={RouterLink}
-        search={{ ...search, onSelect: listSoon, onSeeAll: listSoon }}
+        search={{
+          ...search,
+          // Abre o lançamento na lista (no escopo dele) para ver/editar.
+          onSelect: (result) => {
+            void navigate({
+              to: '/lancamentos',
+              search: {
+                lancamento: result.id,
+                escopo: result.scope === 'couple' ? 'casal' : 'pessoal',
+              },
+            });
+          },
+          onSeeAll: (q) => {
+            void navigate({ to: '/lancamentos', search: { q, contexto: 'todos' } });
+          },
+        }}
         onLaunch={() => {
-          toast({
-            title: 'Lançar por aqui chega em breve',
-            description:
-              'Por enquanto, lance pelo Claude — por exemplo: “gastei 45 no iFood ontem”.',
-          });
+          openLaunch();
         }}
         account={{
           member: memberOrderOf(me),
@@ -161,6 +191,15 @@ export function AppShell() {
           onAccentChange: setAccent,
           onOpenPreferences: () => {
             void navigate({ to: '/preferencias' });
+          },
+          onOpenConnectors: () => {
+            void navigate({ to: '/preferencias/claude' });
+          },
+          ...(activeTokens !== undefined ? { activeConnectors: activeTokens } : {}),
+          onOpenCouple: () => {
+            void navigate(
+              hasHousehold(me) ? { to: '/', search: { escopo: 'casal' } } : { to: '/casal' },
+            );
           },
           onSignOut: () => {
             if (!signOutMutation.isPending) signOutMutation.mutate();
@@ -174,6 +213,11 @@ export function AppShell() {
       >
         <Outlet />
       </main>
+      {launchRequested ? (
+        <Suspense fallback={null}>
+          <LaunchDialog me={me} scope={scope} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

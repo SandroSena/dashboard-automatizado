@@ -77,3 +77,8 @@ export function partnerNameOf(me: MeResponse): string | undefined {
 }
 
 export const hasHousehold = (me: MeResponse): boolean => me.households.length > 0;
+
+/** `DELETE /api/me` (só sessão do navegador): confirma digitando o e-mail da conta. */
+export async function deleteAccount(confirmEmail: string): Promise<void> {
+  await apiRequest('/api/me', { method: 'DELETE', body: { confirmEmail } });
+}

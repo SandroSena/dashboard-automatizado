@@ -30,6 +30,7 @@ const pairs: [fg: SemanticColorName, bg: SemanticColorName, min: number][] = [
   ['member-a', 'surface', GRAPHIC],
   ['member-b', 'surface', GRAPHIC],
   ['rule', 'bg', GRAPHIC],
+  ['chart-other', 'surface', GRAPHIC],
   ['border-input', 'bg', GRAPHIC],
   ['border-input', 'surface', GRAPHIC],
   ['border-input', 'surface-raised', GRAPHIC],

@@ -1,0 +1,189 @@
+import {
+  descriptionSchema,
+  isoDateSchema,
+  paymentMethodSchema,
+  positiveCentsSchema,
+  transactionTypeSchema,
+  yearMonthSchema,
+} from '@repo/shared';
+import { z } from 'zod';
+
+/**
+ * Schemas de entrada das tools (snake_case, o que o modelo preenche). Primitivos de
+ * `@repo/shared` (centavos inteiros, data ISO, AAAA-MM, forma de pagamento); regras que
+ * dependem de dados (membro ativo, categoria do contexto) ficam nos casos de uso.
+ * Sem `transform`/`refine` aqui: viram JSON Schema puro para o modelo.
+ */
+
+/** Teto de sanidade: R$ 10 milhões por lançamento (evita "3 mil" virar 3000000000). */
+const MAX_CENTS = 1_000_000_000;
+
+const amountCents = positiveCentsSchema
+  .max(MAX_CENTS)
+  .describe(
+    'Valor em CENTAVOS inteiros (sempre positivo; o tipo define o sinal). "R$ 45" → 4500; "R$ 1.200,50" → 120050; "1,5k" → 150000; "3 mil" → 300000; "50 conto" → 5000.',
+  );
+
+const contextSchema = z
+  .enum(['personal', 'household'])
+  .describe(
+    '"personal" (padrão) ou "household" (conta do casal). Só use "household" se o usuário mencionar casal/nosso/da casa/conta conjunta/dividido.',
+  );
+
+const householdRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .describe('Nome ou id do casal. Omita se o usuário participa de um único casal.');
+
+const categoryRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .describe(
+    'Categoria por nome, apelido ou system_key (ex.: "Restaurantes e delivery", "ifood", "restaurants"). Na dúvida, chame list_categories.',
+  );
+
+const memberRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .describe('Nome do membro do casal (ex.: "Laura") ou "eu" para quem está falando.');
+
+export const addTransactionInput = z.object({
+  type: transactionTypeSchema.describe('"expense" (gasto) ou "income" (receita).'),
+  amount_cents: amountCents,
+  category: categoryRef,
+  occurred_on: isoDateSchema
+    .optional()
+    .describe('Data AAAA-MM-DD no fuso America/Sao_Paulo. Omitido = hoje.'),
+  description: descriptionSchema.describe(
+    'Descrição curta do lançamento, como o usuário disse (ex.: "iFood", "Uber", "Aluguel").',
+  ),
+  payment_method: paymentMethodSchema
+    .optional()
+    .describe(
+      'pix, debit, credit, cash, boleto, transfer ou other. "no cartão"/"em 10x" → credit.',
+    ),
+  context: contextSchema.default('personal'),
+  household: householdRef.optional(),
+  paid_by: memberRef
+    .optional()
+    .describe(
+      'Só no casal: quem pagou (nome do membro ou "eu"). Omitido = quem está falando. Proibido no pessoal.',
+    ),
+  installments: z
+    .number()
+    .int()
+    .min(2)
+    .max(120)
+    .optional()
+    .describe(
+      'Parcelas ("em 10x" → 10). amount_cents é o valor TOTAL; o sistema divide e lança uma parcela por mês.',
+    ),
+});
+export type AddTransactionInput = z.infer<typeof addTransactionInput>;
+
+export const listTransactionsInput = z.object({
+  context: z
+    .enum(['all', 'personal', 'household'])
+    .default('all')
+    .describe('"all" (padrão) = pessoais + casal.'),
+  household: householdRef.optional(),
+  month: yearMonthSchema.optional().describe('Mês AAAA-MM (atalho para from/to).'),
+  from: isoDateSchema.optional().describe('Data inicial AAAA-MM-DD (inclusiva).'),
+  to: isoDateSchema.optional().describe('Data final AAAA-MM-DD (inclusiva).'),
+  category: categoryRef.optional(),
+  type: transactionTypeSchema.optional(),
+  search: z.string().trim().min(1).max(100).optional().describe('Texto na descrição.'),
+  limit: z.number().int().min(1).max(50).default(20),
+  cursor: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional()
+    .describe('next_cursor da resposta anterior, para a próxima página.'),
+});
+export type ListTransactionsInput = z.infer<typeof listTransactionsInput>;
+
+export const updateTransactionInput = z.object({
+  id: z.uuid().describe('Id do lançamento (de list_transactions/search_transactions).'),
+  type: transactionTypeSchema.optional(),
+  amount_cents: amountCents.optional(),
+  category: categoryRef.optional(),
+  occurred_on: isoDateSchema.optional(),
+  description: descriptionSchema.optional(),
+  payment_method: paymentMethodSchema.nullable().optional().describe('null remove a forma.'),
+  paid_by: memberRef.optional().describe('Só no casal: quem pagou.'),
+});
+export type UpdateTransactionInput = z.infer<typeof updateTransactionInput>;
+
+export const deleteTransactionInput = z.object({
+  id: z.uuid().describe('Id do lançamento.'),
+  scope: z
+    .enum(['this', 'following'])
+    .default('this')
+    .describe('Parcelado: "this" = só esta parcela; "following" = esta e as próximas.'),
+});
+export type DeleteTransactionInput = z.infer<typeof deleteTransactionInput>;
+
+export const getSummaryInput = z.object({
+  month: yearMonthSchema.optional().describe('Mês AAAA-MM. Omitido = mês atual (até hoje).'),
+  context: contextSchema.default('personal'),
+  household: householdRef.optional(),
+});
+export type GetSummaryInput = z.infer<typeof getSummaryInput>;
+
+export const listCategoriesInput = z.object({
+  context: contextSchema.default('personal'),
+  household: householdRef.optional(),
+  kind: transactionTypeSchema.optional().describe('Filtra por "expense" ou "income".'),
+});
+export type ListCategoriesInput = z.infer<typeof listCategoriesInput>;
+
+export const setBudgetInput = z.object({
+  category: categoryRef.describe('Categoria de DESPESA (nome, apelido ou system_key).'),
+  amount_cents: amountCents.describe('Orçamento do mês em centavos inteiros.'),
+  month: yearMonthSchema.optional().describe('Mês AAAA-MM. Omitido = mês atual.'),
+  context: contextSchema.default('personal'),
+  household: householdRef.optional(),
+});
+export type SetBudgetInput = z.infer<typeof setBudgetInput>;
+
+export const householdOnlyInput = z.object({ household: householdRef.optional() });
+export type HouseholdOnlyInput = z.infer<typeof householdOnlyInput>;
+
+export const registerSettlementInput = z.object({
+  household: householdRef.optional(),
+  from: memberRef.describe('Quem pagou o acerto (transferiu o dinheiro): nome ou "eu".'),
+  to: memberRef.describe('Quem recebeu o acerto: nome ou "eu".'),
+  amount_cents: amountCents,
+  settled_on: isoDateSchema.optional().describe('Data AAAA-MM-DD. Omitido = hoje.'),
+  note: z.string().trim().max(200).optional(),
+});
+export type RegisterSettlementInput = z.infer<typeof registerSettlementInput>;
+
+export const searchTransactionsInput = z.object({
+  query: z.string().trim().min(2).max(100).describe('Texto a procurar na descrição (≥ 2 letras).'),
+  limit: z.number().int().min(1).max(20).default(5).describe('Máximo por grupo (pessoal/casal).'),
+});
+export type SearchTransactionsInput = z.infer<typeof searchTransactionsInput>;
+
+/** Schemas por nome de tool (corpus de frases e testes). */
+export const TOOL_INPUT_SCHEMAS = {
+  add_transaction: addTransactionInput,
+  list_transactions: listTransactionsInput,
+  update_transaction: updateTransactionInput,
+  delete_transaction: deleteTransactionInput,
+  get_summary: getSummaryInput,
+  list_categories: listCategoriesInput,
+  set_budget: setBudgetInput,
+  list_households: z.object({}),
+  get_household_balance: householdOnlyInput,
+  register_settlement: registerSettlementInput,
+  search_transactions: searchTransactionsInput,
+} as const;
+export type ToolName = keyof typeof TOOL_INPUT_SCHEMAS;

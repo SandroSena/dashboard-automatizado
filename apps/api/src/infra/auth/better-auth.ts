@@ -3,8 +3,13 @@
  * sameSite=lax, checagem de Origin, rate limit no banco, cadastro fechado e `display_name`
  * obrigatório. Montado no Fastify em `/api/auth/*` (ver interfaces/http/auth.routes.ts).
  *
- * Fase 4: plugin OAuth/MCP entra em `plugins` + nova migração com as tabelas dele.
+ * Fase 4 (ADR 0021): provedor OAuth 2.1 (`@better-auth/oauth-provider`) para o conector do
+ * Claude — registro dinâmico restrito aos callbacks do Claude/loopback, PKCE S256 obrigatório,
+ * access token opaco curto (15 min) + refresh rotativo (30 dias), tudo guardado só como hash.
  */
+import { cimd } from '@better-auth/cimd';
+import { fetchClientMetadataResource } from '@better-auth/cimd/node';
+import { oauthProvider, type ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { displayNameSchema } from '@repo/shared';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -13,13 +18,45 @@ import type { RateLimiter, Clock, IdGenerator } from '../../application/ports/sy
 import type { AcceptInvite } from '../../application/use-cases/households/accept-invite.js';
 import type { SeedDefaultCategories } from '../../application/use-cases/seed-default-categories.js';
 import type { AppConfig } from '../../config/env.js';
+import {
+  classifyRedirectUri,
+  isAllowedClientMetadataUrl,
+  OAUTH_ACCESS_TOKEN_PREFIX,
+  OAUTH_REFRESH_TOKEN_PREFIX,
+  OAUTH_SCOPES,
+} from '../../domain/oauth.js';
 import type { Database } from '../db/client.js';
-import { accounts, rateLimits, sessions, users, verifications } from '../db/schema/index.js';
+import {
+  accounts,
+  oauthAccessTokens,
+  oauthClientAssertions,
+  oauthClientResources,
+  oauthClients,
+  oauthConsents,
+  oauthRefreshTokens,
+  oauthResources,
+  rateLimits,
+  sessions,
+  users,
+  verifications,
+} from '../db/schema/index.js';
 import { hashPassword, isCommonPassword, verifyPassword } from './password.js';
 import { SignupGate, sha256Hex } from './signup-gate.js';
 
 /** Header interno com o IP do cliente, definido pela ponte Fastify (nunca pelo cliente). */
 export const CLIENT_IP_HEADER = 'x-financas-client-ip';
+
+/** Página (da API) para onde o provedor manda o navegador: guarda o pedido e vai ao front. */
+export const OAUTH_PENDING_PATH = '/api/oauth/pending';
+
+/** Tempo de vida dos tokens OAuth (segundos). */
+export const OAUTH_ACCESS_TOKEN_TTL = 15 * 60;
+export const OAUTH_REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60;
+
+/** Recurso protegido (RFC 8707) = URL do MCP exatamente como o usuário digita no Claude. */
+export function mcpResourceUrl(baseUrl: string): string {
+  return `${baseUrl}/mcp`;
+}
 
 /** Login: 5 tentativas / 15 min por IP + e-mail (skill auth-security). */
 export const SIGN_IN_RULE = { windowSeconds: 15 * 60, max: 5 } as const;
@@ -34,6 +71,12 @@ export interface AuthDeps {
   /** Cadastro por convite já entra no casal (AcceptInvite). */
   readonly acceptInvite?: Pick<AcceptInvite, 'execute'>;
   readonly onError?: (message: string, err: unknown) => void;
+  /**
+   * Transporte do CIMD (busca o documento de metadados do cliente). Padrão: o de Node do
+   * `@better-auth/cimd` (só HTTPS, DNS resolvido uma vez e IPs privados recusados, conexão
+   * fixada no IP aprovado, sem redirects). Testes injetam um falso.
+   */
+  readonly fetchClientMetadata?: ClientMetadataResourceFetch;
 }
 
 const bodyString = (body: unknown, key: string): string | undefined => {
@@ -42,8 +85,33 @@ const bodyString = (body: unknown, key: string): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
+/**
+ * Registro dinâmico aberto (o Claude registra um cliente público por conexão), mas restrito:
+ * redirect URIs só do Claude (claude.ai) ou loopback http (Claude Code, porta variável).
+ * Sem isso qualquer site poderia se registrar com o nome "Claude" e receber códigos.
+ */
+function assertAllowedRegistration(body: unknown): void {
+  const uris =
+    typeof body === 'object' && body !== null
+      ? (body as { redirect_uris?: unknown }).redirect_uris
+      : undefined;
+  const ok =
+    Array.isArray(uris) &&
+    uris.length > 0 &&
+    uris.length <= 5 &&
+    uris.every((u) => typeof u === 'string' && u.length <= 300 && classifyRedirectUri(u) !== null);
+  if (!ok) {
+    throw new APIError('BAD_REQUEST', {
+      error: 'invalid_redirect_uri',
+      error_description:
+        'Only the Claude callback (https://claude.ai/api/mcp/auth_callback) or loopback http redirect URIs are allowed.',
+    });
+  }
+}
+
 export function createAuth(deps: AuthDeps) {
   const { config, db, ids, clock, rateLimiter } = deps;
+  const mcpResource = mcpResourceUrl(config.auth.baseUrl);
   const gate = new SignupGate(db, config.auth.signupAllowlist, clock);
   const secure = config.isProduction;
 
@@ -63,8 +131,73 @@ export function createAuth(deps: AuthDeps) {
         account: accounts,
         verification: verifications,
         rateLimit: rateLimits,
+        oauthClient: oauthClients,
+        oauthResource: oauthResources,
+        oauthClientResource: oauthClientResources,
+        oauthRefreshToken: oauthRefreshTokens,
+        oauthAccessToken: oauthAccessTokens,
+        oauthConsent: oauthConsents,
+        oauthClientAssertion: oauthClientAssertions,
       },
     }),
+    plugins: [
+      oauthProvider({
+        // Sem sessão OU sem consentimento → nossa rota guarda o pedido assinado e manda para
+        // /autorizar no front (docs/mcp-oauth-contract.md).
+        loginPage: OAUTH_PENDING_PATH,
+        consentPage: OAUTH_PENDING_PATH,
+        scopes: [...OAUTH_SCOPES],
+        // Sem OIDC/JWT: tokens opacos (revogáveis na hora), validados pela API no /mcp.
+        disableJwtPlugin: true,
+        resources: [
+          {
+            identifier: mcpResource,
+            name: 'Finanças (MCP)',
+            allowedScopes: [...OAUTH_SCOPES],
+            accessTokenTtl: OAUTH_ACCESS_TOKEN_TTL,
+            refreshTokenTtl: OAUTH_REFRESH_TOKEN_TTL,
+          },
+        ],
+        resourceSeedMode: 'merge',
+        resourceSeedScope: 'process',
+        enforcePerClientResources: true,
+        clientRegistrationDefaultResources: [mcpResource],
+        // Registro dinâmico (RFC 7591) aberto, como o Claude exige — mas só com redirect URIs
+        // do Claude ou loopback (hook abaixo) e escopos do MCP.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultScopes: [...OAUTH_SCOPES],
+        clientRegistrationDefaultApplicationType: 'infer',
+        clientRegistrationRequirePKCE: true,
+        accessTokenExpiresIn: OAUTH_ACCESS_TOKEN_TTL,
+        refreshTokenExpiresIn: OAUTH_REFRESH_TOKEN_TTL,
+        // Rotação estrita com janela curta para retentativa (resposta perdida no celular).
+        refreshTokenReuseInterval: 10,
+        storeTokens: { hash: (token) => sha256Hex(token) },
+        prefix: {
+          opaqueAccessToken: OAUTH_ACCESS_TOKEN_PREFIX,
+          refreshToken: OAUTH_REFRESH_TOKEN_PREFIX,
+        },
+        // Ninguém administra clientes/recursos pela API HTTP (só o registro dinâmico).
+        clientPrivileges: () => false,
+        resourcePrivileges: () => false,
+        grantTypes: ['authorization_code', 'refresh_token'],
+      }),
+      // CIMD (opção padrão do claude.ai, "identidade publicada do Claude"): o client_id é a URL
+      // de um documento de metadados. Só documentos do Claude são aceitos.
+      cimd({
+        fetchClientMetadataResource: deps.fetchClientMetadata ?? fetchClientMetadataResource,
+        metadataProfile: 'mcp-2026-07-28',
+        isMetadataDocumentUrlAllowed: (url) => isAllowedClientMetadataUrl(url),
+        maxCacheEntries: 200,
+        metadataFetchPolicy: {
+          maximumConcurrentFetches: 4,
+          maximumConcurrentFetchesPerOrigin: 2,
+          maximumFetchesPerMinute: 30,
+          maximumFetchesPerOriginPerMinute: 20,
+        },
+      }),
+    ],
     user: {
       // `name` do Better Auth = `display_name` (coluna) — usado na saudação.
       fields: { name: 'displayName' },
@@ -91,6 +224,9 @@ export function createAuth(deps: AuthDeps) {
         '/sign-in/email': { window: 15 * 60, max: 30 },
         '/sign-up/email': { window: 60 * 60, max: 10 },
         '/get-session': false,
+        '/oauth2/register': { window: 60 * 60, max: 20 },
+        '/oauth2/token': { window: 60, max: 60 },
+        '/oauth2/authorize': { window: 60, max: 60 },
       },
     },
     advanced: {
@@ -104,6 +240,12 @@ export function createAuth(deps: AuthDeps) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/oauth2/register') assertAllowedRegistration(ctx.body);
+        // Só existe um recurso protegido: pedido sem `resource` (RFC 8707 §2 permite um padrão)
+        // recebe o /mcp — senão o token sairia sem audiência e o /mcp o recusaria.
+        if (ctx.path === '/oauth2/authorize' && ctx.query && !ctx.query.resource) {
+          return { context: { query: { ...ctx.query, resource: mcpResource } } };
+        }
         if (ctx.path === '/sign-in/email') {
           const email = bodyString(ctx.body, 'email')?.trim().toLowerCase() ?? '';
           const ip = ctx.headers?.get(CLIENT_IP_HEADER) ?? 'unknown';

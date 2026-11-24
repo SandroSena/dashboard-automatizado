@@ -6,34 +6,21 @@ import {
   listTokensResponseSchema,
   meResponseSchema,
   updateMeBodySchema,
-  type MeResponse,
 } from '@repo/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RateLimiter } from '../../application/ports/system.js';
 import type { DeleteAccount } from '../../application/use-cases/account/delete-account.js';
 import type { UpdateProfile } from '../../application/use-cases/account/update-profile.js';
-import type { GetMe, MeView } from '../../application/use-cases/get-me.js';
+import type { GetMe } from '../../application/use-cases/get-me.js';
 import type { CreatePersonalToken } from '../../application/use-cases/tokens/create-personal-token.js';
 import type { ListPersonalTokens } from '../../application/use-cases/tokens/list-personal-tokens.js';
 import type { RevokePersonalToken } from '../../application/use-cases/tokens/revoke-personal-token.js';
-import { memberDto, tokenDto } from './dto.js';
+import { meDto, tokenDto } from './dto.js';
 import { anyAuth, errorResponses, sessionAuth } from './route-helpers.js';
 import { enforceRateLimit, requireScope } from './security.js';
 
-function toDto(view: MeView): MeResponse {
-  return {
-    id: view.id,
-    email: view.email,
-    displayName: view.displayName,
-    households: view.households.map((h) => ({
-      id: h.id,
-      name: h.name,
-      role: h.role,
-      members: h.members.map(memberDto),
-    })),
-  };
-}
+const toDto = meDto;
 
 export interface MeRoutesDeps {
   readonly getMe: GetMe;

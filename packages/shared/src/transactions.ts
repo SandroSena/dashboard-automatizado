@@ -100,6 +100,8 @@ export const listTransactionsQuerySchema = z
     categoryId: z.uuid().optional(),
     type: transactionTypeSchema.optional(),
     paymentMethod: paymentMethodSchema.optional(),
+    /** Só com `context=household`: quem pagou (membro ou ex-membro do casal). */
+    paidByUserId: z.uuid().optional(),
     /** Busca por descrição (sem diferenciar maiúsculas). */
     q: z.string().trim().min(1).max(100).optional(),
     cursor: z

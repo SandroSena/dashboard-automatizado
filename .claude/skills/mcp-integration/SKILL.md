@@ -5,49 +5,88 @@ description: Como o servidor MCP (packages/mcp) expõe tools para o Claude, como
 
 # MCP integration
 
-## Arquitetura (ADR 0013)
+## Arquitetura (ADR 0013, 0021)
 
-- `packages/mcp` exporta `createMcpServer(deps)` com as tools; as tools chamam **casos de uso**
-  da API com o `AccessScope` do usuário autenticado.
-- A API monta em `POST /mcp` com Streamable HTTP **stateless** (serverless na Vercel).
-- Auth: OAuth (conector claude.ai → também no celular) ou `Authorization: Bearer fin_pat_…`
-  (Claude Code/Desktop). Ver skill `auth-security`.
+- `packages/mcp` (`@repo/mcp`, SDK **v2** `@modelcontextprotocol/server@2.4.0`) exporta
+  `createMcpServer(ctx)` / `createMcpHttpHandler()` e as tools. Não conhece banco nem HTTP: recebe
+  um `McpContext { backend: FinanceBackend, canWrite, today, onError }`.
+- A API implementa o `FinanceBackend` em `apps/api/src/interfaces/mcp/finance-backend.ts`
+  chamando os **mesmos casos de uso** das rotas com o `AccessScope` do token, validando com os
+  schemas de `@repo/shared` e convertendo erros de domínio em `McpUserError` (mensagem pt-BR).
+- Montagem: `apps/api/src/interfaces/http/mcp.routes.ts` — `POST/GET/DELETE /mcp`, Streamable
+  HTTP **stateless** (instância por requisição, `responseMode: 'json'`, clientes 2025 e
+  2026-07-28; GET/DELETE → 405). A rota autentica sozinha (`config.ownAuth`).
+
+## Rotas
+
+| Rota                                                                          | O quê                                                                              |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `POST /mcp`                                                                   | MCP. `Bearer fin_pat_…` (token pessoal) ou `Bearer fin_oat_…` (OAuth)              |
+| `GET /.well-known/oauth-protected-resource[/mcp]`                             | RFC 9728: `resource = <origem>/mcp`, `authorization_servers = [<origem>/api/auth]` |
+| `GET /.well-known/oauth-authorization-server[/api/auth]`                      | RFC 8414 (Better Auth `oauth-provider`)                                            |
+| `GET /api/auth/oauth2/authorize` · `POST …/token` · `…/register` · `…/revoke` | OAuth 2.1 (PKCE S256; DCR só com callback do Claude/loopback)                      |
+| `GET /api/oauth/pending`                                                      | destino do provedor → guarda o pedido → `/autorizar?pedido=`                       |
+| `GET /api/oauth/requests/:id` · `POST …/decision`                             | tela de consentimento do front (contrato: `docs/mcp-oauth-contract.md`)            |
+| `GET /api/oauth/connections` · `DELETE …/:id`                                 | Configurações → "Conexões do Claude" (revoga na hora)                              |
+
+401 do `/mcp` sem token: `WWW-Authenticate: Bearer resource_metadata="<origem>/.well-known/oauth-protected-resource/mcp", scope="mcp:read mcp:write"`.
+Escopos OAuth: `mcp:read` → `read`, `mcp:write` → `write` (mesmos do token pessoal),
+`offline_access` (refresh). Tokens: acesso opaco 15 min, refresh rotativo 30 dias, só hash no banco.
 
 ## Tools
 
-| Tool                                        | Caso de uso         | Notas                                                                                                                                                             |
-| ------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add_transaction`                           | CreateTransaction   | `amount_cents`, `type`, `category`, `occurred_on`, `description`, `payment_method?`, `context: personal\|household`, `household_id?`, `paid_by?`, `installments?` |
-| `list_transactions`                         | ListTransactions    | filtros: período, categoria, contexto, busca, limite                                                                                                              |
-| `update_transaction` / `delete_transaction` | Update/Delete       | por id retornado nas listagens                                                                                                                                    |
-| `get_summary`                               | GetMonthlySummary   | mês + contexto; inclui por categoria                                                                                                                              |
-| `list_categories`                           | ListCategories      | do contexto; nomes + apelidos                                                                                                                                     |
-| `set_budget`                                | SetBudget           | categoria + mês + valor                                                                                                                                           |
-| `list_households`                           | ListHouseholds      | membros com nomes (para `paid_by`)                                                                                                                                |
-| `get_household_balance`                     | GetHouseholdBalance | saldo acumulado e quem deve a quem                                                                                                                                |
-| `register_settlement`                       | RegisterSettlement  | acerto entre membros                                                                                                                                              |
+| Tool                    | Caso de uso                               | Notas                                                                                                                                                                                                                   |
+| ----------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add_transaction`       | CreateTransaction                         | `type`, `amount_cents`, `category` (nome/apelido/system_key), `occurred_on?` (hoje), `description`, `payment_method?`, `context`, `household?`, `paid_by?` (nome/"eu"; padrão quem fala), `installments?` (valor total) |
+| `list_transactions`     | ListTransactions                          | `context` all/personal/household, `month` ou `from`/`to`, `category` (exige contexto), `type`, `search`, `limit`, `cursor`                                                                                              |
+| `search_transactions`   | SearchTransactions                        | só procura (nunca cria)                                                                                                                                                                                                 |
+| `update_transaction`    | GetTransaction + UpdateTransaction        | por id; categoria resolvida no contexto do lançamento                                                                                                                                                                   |
+| `delete_transaction`    | DeleteTransaction                         | `scope` this/following; confirmar com o usuário antes                                                                                                                                                                   |
+| `get_summary`           | GetMonthlySummary + GetSpendingByCategory | mês + contexto                                                                                                                                                                                                          |
+| `list_categories`       | ListCategories                            | nomes, system_key, apelidos                                                                                                                                                                                             |
+| `set_budget`            | SetBudget                                 | categoria de despesa + mês (padrão atual) + valor                                                                                                                                                                       |
+| `list_households`       | GetMe                                     | membros por nome; ex-membros separados                                                                                                                                                                                  |
+| `get_household_balance` | GetHouseholdBalance                       | frase do ponto de vista de quem pergunta                                                                                                                                                                                |
+| `register_settlement`   | RegisterSettlement                        | `from`/`to` por nome ou "eu"; acerto não é gasto                                                                                                                                                                        |
 
-## Regras para descrições das tools
+Regras para descrições/respostas:
 
-- Escritas para o modelo: dizer **quando** usar e como preencher, em pt-BR com exemplos.
-- `add_transaction`: "Valores em centavos inteiros. Datas ISO no fuso America/Sao_Paulo. Sem
-  menção a casal → `personal`. Se o contexto, valor ou categoria for ambíguo, PERGUNTE ao
-  usuário antes de chamar." Chamar `list_categories` se não souber a categoria.
-- Saídas curtas e legíveis + dados estruturados: "Lançado: R$ 45,00 · Restaurantes e delivery ·
-  23/11 · Pessoal".
-- Erros de validação retornam mensagem acionável (o modelo corrige e tenta de novo).
-- Tools nunca expõem dados pessoais de outro membro (mesmo scope/RLS das rotas).
+- Escritas para o modelo, em pt-BR, dizendo **quando** usar e como preencher, com exemplos.
+  Valores em centavos inteiros; datas ISO em America/Sao_Paulo — "Hoje é AAAA-MM-DD (dia da
+  semana)…" vai no texto das tools (o factory roda por requisição).
+- Sem menção a casal → `personal`. Ambíguo → **perguntar** antes de chamar. Nunca "chutar"
+  categoria, membro ou casal: a resolução falha com a lista de opções.
+- Resposta curta + `structuredContent`: "Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 ·
+  Pessoal". Erros acionáveis (`isError: true`); erro inesperado → mensagem genérica e log só com
+  nome da tool + tipo do erro.
+- Escopo `read` → tools de escrita respondem pedindo para reconectar com "Permitir lançar e alterar".
+- Corpus de frases: `packages/mcp/test/fixtures/frases.json` (args precisam passar nos schemas
+  `TOOL_INPUT_SCHEMAS`; o teste executa cada um contra um backend falso).
 
 ## Configuração
 
-- **claude.ai / celular**: Configurações → Conectores → adicionar conector personalizado com URL
-  `https://<app>/mcp` → login OAuth.
-- **Claude Code**: `claude mcp add --transport http financas https://<app>/mcp --header
-"Authorization: Bearer fin_pat_…"`.
-- **Claude Desktop**: conector remoto pela mesma URL, ou entrada stdio local em dev.
+- **claude.ai / celular**: claude.ai → Personalizar (Customize) → Conectores → "+ Adicionar" →
+  "Adicionar conector personalizado" → nome "Finanças", URL
+  `https://financas-familia-sena.vercel.app/mcp` (exatamente, sem barra no fim) → Continuar →
+  Autenticação "Entrar agora"; Cliente OAuth: o padrão **"Use Claude's published identity"** (CIMD)
+  ou "Registrar automaticamente" (DCR) — os dois funcionam → Adicionar →
+  login do Finanças → tela "Conectar o Claude ao Finanças" → Permitir. No app do celular o
+  conector já aparece (mesma conta); ative-o na conversa pelo "+" → Conectores.
+- **Claude Code**: `claude mcp add --transport http financas https://financas-familia-sena.vercel.app/mcp --header "Authorization: Bearer fin_pat_…"`
+  (token em Configurações → Tokens; `read` = só consulta). Sem `--header`, o Claude Code faz o
+  OAuth pelo navegador (loopback) e a conexão aparece em "Conexões do Claude".
+- **Claude Desktop**: conectores remotos vêm da conta do claude.ai (mesmo passo acima).
+- **Dev local**: com token pessoal, `http://localhost:3000/mcp` (API direta; o Vite só repassa
+  `/api`). O OAuth local usa o recurso `<BETTER_AUTH_URL>/mcp` (`http://localhost:5173/mcp`), que
+  só funciona se o Vite também repassar `/mcp` e `/.well-known` para a API (ajuste do front).
 
 ## Testes
 
-- Unitários das tools com casos de uso falsos.
-- Integração: chamar `/mcp` com token de A e verificar que nada de B aparece.
-- E2E com corpus de frases reais (`dominio-financeiro`).
+- Unitários (`packages/mcp/test`): cliente MCP real do SDK contra `createMcpHttpHandler`
+  in-process com `FakeBackend` (tools, erros, escopo read, eras 2025/2026, corpus de frases).
+- API unit (`apps/api/test/unit/oauth-mcp.test.ts`): `AuthenticateOAuthToken`, redirect URIs,
+  conexões, adaptador MCP → casos de uso.
+- Integração (`apps/api/test/integration/mcp-oauth.test.ts`, `mcp-isolation.test.ts`): fluxo
+  OAuth completo (DCR → authorize PKCE → consentimento → token → `/mcp` → refresh → revogação),
+  recusas, rate limit, token pessoal read/write e **isolamento via MCP** (pessoais de outro
+  membro nunca aparecem; ex-membro sem casal; outro casal → não encontrado).

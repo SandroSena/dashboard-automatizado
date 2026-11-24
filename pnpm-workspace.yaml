@@ -21,6 +21,8 @@ minimumReleaseAgeExclude:
   - '@better-auth/prisma-adapter@1.7.28'
   - '@better-auth/telemetry@1.7.28'
   - better-auth@1.7.28
+  - '@better-auth/oauth-provider@1.7.28'
+  - '@better-auth/cimd@1.7.28'
 
 allowBuilds:
   esbuild: true

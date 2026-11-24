@@ -416,6 +416,7 @@ describe('categorias', () => {
       body: { context: 'personal', kind: 'expense', name: 'bicicleta', colorIndex: 4 },
     });
     expect(dup.statusCode).toBe(409);
+    expect(dup.json()).toMatchObject({ code: 'category_name_taken' });
 
     const groceries = await categoryId(h, { ownerId: w.sandro.id }, 'groceries');
     const renamed = await call(h.server, 'PATCH', `/api/categories/${groceries}`, {
@@ -431,6 +432,27 @@ describe('categorias', () => {
       cookie: w.sandro.cookie,
     });
     expect(delSystem.statusCode).toBe(409);
+    expect(delSystem.json()).toMatchObject({
+      code: 'category_is_default',
+      detail: 'Categorias padrão não podem ser apagadas; arquive-a.',
+    });
+    const skates = categorySchema.parse(
+      (
+        await call(h.server, 'POST', '/api/categories', {
+          cookie: w.sandro.cookie,
+          body: { context: 'personal', kind: 'expense', name: 'Patins', colorIndex: 2 },
+        })
+      ).json(),
+    );
+    await call(h.server, 'POST', '/api/transactions', {
+      cookie: w.sandro.cookie,
+      body: await personalExpense({ categoryId: skates.id }),
+    });
+    const delUsed = await call(h.server, 'DELETE', `/api/categories/${skates.id}`, {
+      cookie: w.sandro.cookie,
+    });
+    expect(delUsed.statusCode).toBe(409);
+    expect(delUsed.json()).toMatchObject({ code: 'category_has_transactions' });
     const archived = await call(h.server, 'POST', `/api/categories/${groceries}/archive`, {
       cookie: w.sandro.cookie,
     });
@@ -608,5 +630,33 @@ describe('CSRF (Origin) com rotas reais', () => {
       payload: '{}',
     });
     expect(res.statusCode).toBe(415);
+  });
+});
+
+describe('filtro "quem pagou" (paidByUserId)', () => {
+  it('só no casal, por membro; pessoal ou não membro → 422', async () => {
+    const res = await call(h.server, 'GET', '/api/transactions', {
+      cookie: w.sandro.cookie,
+      query: { context: 'household', householdId: w.casa, paidByUserId: w.laura.id, limit: 100 },
+    });
+    expect(res.statusCode).toBe(200);
+    const items = listTransactionsResponseSchema.parse(res.json()).items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((t) => t.paidByUserId === w.laura.id)).toBe(true);
+    const personal = await call(h.server, 'GET', '/api/transactions', {
+      cookie: w.sandro.cookie,
+      query: { context: 'personal', paidByUserId: w.laura.id },
+    });
+    expect(personal.statusCode).toBe(422);
+    const stranger = await call(h.server, 'GET', '/api/transactions', {
+      cookie: w.sandro.cookie,
+      query: { context: 'household', householdId: w.casa, paidByUserId: w.bruno.id },
+    });
+    expect(stranger.statusCode).toBe(422);
+    const otherHousehold = await call(h.server, 'GET', '/api/transactions', {
+      cookie: w.bruno.cookie,
+      query: { context: 'household', householdId: w.casa, paidByUserId: w.laura.id },
+    });
+    expect(otherHousehold.statusCode).toBe(404);
   });
 });

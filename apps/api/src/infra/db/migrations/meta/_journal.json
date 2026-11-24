@@ -43,6 +43,13 @@
       "when": 1795544968448,
       "tag": "0005_rejoin_one_household",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795550119093,
+      "tag": "0006_oauth_provider",
+      "breakpoints": true
     }
   ]
 }

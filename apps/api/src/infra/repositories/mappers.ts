@@ -126,7 +126,11 @@ export async function mapConstraintErrors<T>(
 }
 
 export const duplicateCategoryName = (): Error =>
-  new ConflictError('Já existe uma categoria ativa com esse nome');
+  new ConflictError(
+    'Já existe uma categoria ativa com esse nome',
+    undefined,
+    'category_name_taken',
+  );
 
 /** `%`/`_`/`\` literais em LIKE (escape padrão do Postgres é `\`). */
 export const likeEscape = (term: string): string => term.replace(/[\\%_]/g, (c) => `\\${c}`);

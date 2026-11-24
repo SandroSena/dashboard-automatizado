@@ -1,0 +1,838 @@
+import type {
+  HouseholdBalanceDto,
+  HouseholdSummaryDto,
+  MeResponse,
+  SettlementDto,
+} from '@repo/shared';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { ArrowLeftRight, Plus, RotateCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { ChartFrame } from '@/components/charts/chart-frame';
+import {
+  MemberCategoryBars,
+  MemberMonthlyBars,
+  type MemberSeries,
+} from '@/components/charts/member-charts';
+import { MonthSelect } from '@/components/layout/month-select';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DataTable } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { IconButton } from '@/components/ui/icon-button';
+import { KpiStrip } from '@/components/ui/kpi-stat';
+import { MoneyText } from '@/components/ui/money-text';
+import { SectionBlock } from '@/components/ui/section-header';
+import { Select } from '@/components/ui/select';
+import { Skeleton, SkeletonKpi } from '@/components/ui/skeleton';
+import { blockActionClass, textLinkClass } from '@/components/ui/text-link';
+import { toast } from '@/components/ui/toast';
+import { categoriesOfKind, categoriesQueryOptions } from '@/lib/api/categories';
+import { queryRoots } from '@/lib/api/keys';
+import { transactionsInfiniteOptions } from '@/lib/api/transactions';
+import { errorMessage } from '@/lib/api-client';
+import {
+  addMonths,
+  civilDateOf,
+  formatDateShort,
+  formatMoney,
+  formatMonthAxis,
+  formatMonthTitle,
+  formatPercent,
+  monthOf,
+  monthRange,
+} from '@/lib/format';
+import { MIN_MONTHS_FOR_SERIES, trimLeadingMonths } from '@/lib/series';
+import { formatGreeting } from '@/lib/greeting';
+import {
+  byJoinOrder,
+  findMember,
+  memberDotClass,
+  memberName,
+  memberOrder,
+  paidByText,
+  type MemberLike,
+} from '@/lib/members';
+import { cn } from '@/lib/utils';
+import { openLaunch } from '@/stores/launch-store';
+import {
+  balanceQueryOptions,
+  deleteSettlement,
+  householdKeys,
+  settlementsQueryOptions,
+  spendingByMemberQueryOptions,
+  type PendingBalance,
+} from '../api/household';
+import { balanceSentence } from '../lib/balance';
+import { InvitePanel, MembersPanel } from './members-panel';
+import { PersonTransactions } from './person-transactions';
+import { SettleDialog } from './settle-dialog';
+
+export type CouplePeriod = 1 | 3 | 6 | 12;
+
+export const COUPLE_PERIODS: readonly { value: CouplePeriod; label: string }[] = [
+  { value: 1, label: 'Só o mês escolhido' },
+  { value: 3, label: 'Últimos 3 meses' },
+  { value: 6, label: 'Últimos 6 meses' },
+  { value: 12, label: 'Últimos 12 meses' },
+];
+
+const ALL = 'todas';
+
+export interface CoupleSpaceProps {
+  me: MeResponse;
+  household: HouseholdSummaryDto;
+  now: Date;
+  month: string;
+  currentMonth: string;
+  onMonthChange: (month: string) => void;
+  period: CouplePeriod;
+  onPeriodChange: (period: CouplePeriod) => void;
+  categoryId: string | undefined;
+  onCategoryChange: (id: string | undefined) => void;
+  scopeTabs?: ReactNode;
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1);
+}
+
+function BlockError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 py-4">
+      <p className="text-body text-text">{message}</p>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<RotateCw aria-hidden="true" />}
+        onClick={onRetry}
+      >
+        Tentar de novo
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Espaço do casal (v2, p. 5): saldo do acerto, gastos do casal por pessoa (cores fixas de
+ * membro + nome), mês a mês, por categoria, acertos e últimas despesas. Só dados do casal.
+ */
+export function CoupleSpace(props: CoupleSpaceProps) {
+  const {
+    me,
+    household,
+    now,
+    month,
+    currentMonth,
+    onMonthChange,
+    period,
+    onPeriodChange,
+    categoryId,
+    onCategoryChange,
+    scopeTabs,
+  } = props;
+  const hid = household.id;
+  const today = civilDateOf(now);
+  const members = byJoinOrder(household.members);
+  const createdMonth = members[0] ? monthOf(civilDateOf(new Date(members[0].joinedAt))) : undefined;
+  const activeMembers = members.filter((m) => !m.former);
+  const n = period;
+  const fromMonth = addMonths(month, -(n - 1));
+  const periodLabel =
+    n === 1 ? formatMonthTitle(month) : `${formatMonthAxis(fromMonth)} a ${formatMonthAxis(month)}`;
+  const range = { from: monthRange(fromMonth).from, to: monthRange(month).to };
+
+  const [settle, setSettle] = useState<{
+    open: boolean;
+    suggestion?: { fromUserId: string; amountCents: number };
+  }>({
+    open: false,
+  });
+  const [person, setPerson] = useState<MemberLike | undefined>(undefined);
+
+  const balance = useQuery(balanceQueryOptions(hid));
+  const categories = useQuery(categoriesQueryOptions({ kind: 'household', householdId: hid }));
+
+  // Saldo pendente de quem vê (dados da API): bloqueia "Sair do casal" antes de tentar.
+  const b0 = balance.data;
+  const viewerPending: PendingBalance | undefined =
+    b0 && b0.status === 'owed' && b0.viewerRole !== 'none'
+      ? {
+          amountCents: b0.amountCents,
+          direction: b0.viewerRole === 'debtor' ? 'you_owe' : 'owed_to_you',
+          counterpartUserId: b0.viewerRole === 'debtor' ? b0.creditorUserId : b0.debtorUserId,
+        }
+      : undefined;
+
+  const openSettle = (pending?: PendingBalance) => {
+    const b = balance.data;
+    if (pending) {
+      const self = me.id;
+      setSettle({
+        open: true,
+        suggestion: {
+          fromUserId: pending.direction === 'you_owe' ? self : (pending.counterpartUserId ?? self),
+          amountCents: pending.amountCents,
+        },
+      });
+      return;
+    }
+    setSettle({
+      open: true,
+      ...(b && b.status === 'owed' && b.debtorUserId
+        ? { suggestion: { fromUserId: b.debtorUserId, amountCents: b.amountCents } }
+        : {}),
+    });
+  };
+
+  return (
+    <>
+      {/* Mobile (v2): saudação → abas Pessoal/Casal → filtros; desktop: filtros à direita do título. */}
+      <div className="flex flex-col gap-4 desktop:grid desktop:grid-cols-[minmax(0,1fr)_auto] desktop:items-end desktop:gap-6">
+        <div className="min-w-0">
+          <p className="text-overline text-text-subtle uppercase">
+            {formatGreeting(me.displayName, now)} · {capitalize(formatMonthTitle(month))}
+          </p>
+          <h1 className="mt-1 font-display text-display text-text opsz-display">Espaço do casal</h1>
+          <p className="mt-2 flex items-start gap-2 text-body-sm text-text-subtle">
+            <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            Aqui aparecem só as despesas do casal. Seus gastos pessoais continuam só seus.
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Filtros do casal"
+          className="order-3 grid grid-cols-1 gap-3 tablet:flex tablet:flex-wrap tablet:items-end desktop:order-none desktop:justify-end"
+        >
+          <MonthSelect
+            value={month}
+            currentMonth={currentMonth}
+            onValueChange={onMonthChange}
+            className="tablet:w-52"
+          />
+          <Select
+            label="Período"
+            labelHidden
+            options={COUPLE_PERIODS.map((p) => ({ value: String(p.value), label: p.label }))}
+            value={String(period)}
+            onValueChange={(v) => {
+              const found = COUPLE_PERIODS.find((p) => String(p.value) === v);
+              if (found) onPeriodChange(found.value);
+            }}
+            className="tablet:w-44"
+          />
+          <Select
+            label="Categoria"
+            labelHidden
+            options={[
+              { value: ALL, label: 'Todas as categorias' },
+              ...categoriesOfKind(categories.data ?? [], 'expense').map((c) => ({
+                value: c.id,
+                label: c.name,
+              })),
+            ]}
+            value={categoryId ?? ALL}
+            onValueChange={(v) => {
+              onCategoryChange(v === ALL ? undefined : v);
+            }}
+            className="tablet:w-48"
+          />
+        </div>
+        {scopeTabs ? <div className="order-2 desktop:hidden">{scopeTabs}</div> : null}
+      </div>
+
+      {activeMembers.length < 2 ? (
+        <SectionBlock
+          title="Convide quem vai dividir com você"
+          subtitle="O casal ainda tem só você"
+        >
+          <InvitePanel householdId={hid} prominent />
+        </SectionBlock>
+      ) : null}
+
+      <BalanceBlock
+        balance={balance}
+        canSettle={activeMembers.length >= 2}
+        onSettle={() => {
+          openSettle();
+        }}
+      />
+
+      <SpendingBlocks
+        createdMonth={createdMonth}
+        householdId={hid}
+        month={month}
+        fromMonth={fromMonth}
+        periodLabel={periodLabel}
+        categoryId={categoryId}
+        onPerson={setPerson}
+      />
+
+      <div className="grid grid-cols-1 gap-8 desktop:grid-cols-2 desktop:gap-12">
+        <SettlementsBlock householdId={hid} members={members} />
+        <LatestExpenses householdId={hid} members={household.members} />
+      </div>
+
+      <MembersPanel
+        household={household}
+        onSettle={openSettle}
+        {...(viewerPending ? { pendingBalance: viewerPending } : {})}
+      />
+
+      <SettleDialog
+        open={settle.open}
+        onOpenChange={(open) => {
+          setSettle((s) => ({ ...s, open }));
+        }}
+        householdId={hid}
+        members={activeMembers}
+        suggestion={settle.suggestion}
+        today={today}
+      />
+      <PersonTransactions
+        householdId={hid}
+        person={person}
+        onClose={() => {
+          setPerson(undefined);
+        }}
+        period={{ ...range, label: periodLabel }}
+        categoryId={categoryId}
+        members={household.members}
+      />
+    </>
+  );
+}
+
+// ─── Saldo ──────────────────────────────────────────────────────────────────────────────
+
+function BalanceBlock({
+  balance,
+  canSettle,
+  onSettle,
+}: {
+  balance: UseQueryResult<HouseholdBalanceDto>;
+  canSettle: boolean;
+  onSettle: () => void;
+}) {
+  const titleId = useId();
+  const b = balance.data;
+  const sentence = b ? balanceSentence(b, formatMoney) : undefined;
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3 rule-t pt-3 pb-4 hairline-b dark:bg-surface dark:px-6"
+    >
+      <h2 id={titleId} className="text-overline text-text-subtle uppercase">
+        Saldo do acerto
+      </h2>
+      {balance.isPending ? (
+        <div role="status">
+          <span className="sr-only">Carregando o saldo…</span>
+          <Skeleton className="h-8 w-72 max-w-full" />
+        </div>
+      ) : balance.isError || !sentence ? (
+        <BlockError
+          message="Não foi possível carregar o saldo."
+          onRetry={() => void balance.refetch()}
+        />
+      ) : (
+        <div className="flex flex-col gap-3 desktop:flex-row desktop:items-end desktop:justify-between">
+          <div>
+            <p
+              className="font-display text-title text-text opsz-display"
+              data-testid="balance-sentence"
+            >
+              {sentence.kind === 'settled' ? (
+                sentence.text
+              ) : (
+                <>
+                  {sentence.before}{' '}
+                  <span className="font-sans font-semibold text-accent tabular-nums">
+                    {formatMoney(sentence.amountCents ?? 0)}
+                  </span>{' '}
+                  {sentence.after}
+                </>
+              )}
+            </p>
+            <p className="mt-1 text-body-sm text-text-subtle">
+              {b?.since
+                ? `Desde ${formatDateShort(civilDateOf(new Date(b.since)))}, já descontados os acertos registrados.`
+                : 'Acumulado desde o início, já descontados os acertos registrados.'}
+            </p>
+          </div>
+          {canSettle ? (
+            <Button
+              size="lg"
+              variant={sentence.kind === 'owed' ? 'primary' : 'secondary'}
+              icon={<ArrowLeftRight aria-hidden="true" />}
+              onClick={onSettle}
+              className="w-full tablet:w-auto"
+            >
+              Registrar acerto
+            </Button>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ─── Gastos por pessoa ─────────────────────────────────────────────────────────────────
+
+function SpendingBlocks({
+  householdId,
+  month,
+  fromMonth,
+  periodLabel,
+  categoryId,
+  onPerson,
+  createdMonth,
+}: {
+  /** Mês de criação do casal (`YYYY-MM`): antes disso não há "Quem pagou" (§16). */
+  createdMonth: string | undefined;
+  householdId: string;
+  month: string;
+  fromMonth: string;
+  periodLabel: string;
+  categoryId: string | undefined;
+  onPerson: (m: MemberLike) => void;
+}) {
+  const params = { from: fromMonth, to: month, ...(categoryId ? { categoryId } : {}) };
+  const spending = useQuery(spendingByMemberQueryOptions(householdId, params));
+  const chartFrom = addMonths(month, -5) < fromMonth ? addMonths(month, -5) : fromMonth;
+  const monthly = useQuery(
+    spendingByMemberQueryOptions(householdId, {
+      from: chartFrom,
+      to: month,
+      ...(categoryId ? { categoryId } : {}),
+    }),
+  );
+  const data = spending.data;
+  const series: MemberSeries[] = byJoinOrder(data?.members ?? monthly.data?.members ?? [])
+    .filter((m) => !m.former || m.paidCents > 0)
+    .map((m) => ({ userId: m.userId, label: memberName(m), order: memberOrder(m) }));
+  const monthlySeries: MemberSeries[] = byJoinOrder(monthly.data?.members ?? [])
+    .filter((m) => !m.former || m.paidCents > 0)
+    .map((m) => ({ userId: m.userId, label: memberName(m), order: memberOrder(m) }));
+  const legend = (s: readonly MemberSeries[]) =>
+    s.map((m) => ({
+      label: m.label,
+      color: m.order === 1 ? 'var(--color-member-a)' : 'var(--color-member-b)',
+      shape: 'square' as const,
+    }));
+
+  const empty = data?.count === 0;
+  const catItems = (data?.byCategory ?? []).map((c) => ({
+    id: c.category.id,
+    name: c.category.name,
+    totalCents: c.totalCents,
+    paid: Object.fromEntries(c.members.map((m) => [m.userId, m.paidCents])),
+  }));
+  // Começa no 1º mês com despesa (e nunca antes da criação do casal): meses sem conta não são zero.
+  const months = trimLeadingMonths(
+    monthly.data?.byMonth ?? [],
+    (m) => m.totalCents > 0,
+    createdMonth,
+  ).map((m) => ({
+    month: m.month,
+    paid: Object.fromEntries(m.members.map((x) => [x.userId, x.paidCents])),
+  }));
+
+  return (
+    <>
+      {spending.isError ? (
+        <KpiStrip aria-label="Gastos do casal">
+          <BlockError
+            message="Não foi possível carregar os gastos do casal."
+            onRetry={() => void spending.refetch()}
+          />
+        </KpiStrip>
+      ) : (
+        <KpiStrip aria-label="Gastos do casal" className="desktop:grid-cols-3">
+          {data ? (
+            <dl className="flex min-w-0 flex-col gap-1">
+              <dt className="text-overline text-text-subtle uppercase">
+                Gastos do casal · {periodLabel}
+              </dt>
+              <dd className="font-sans text-kpi text-text tabular-nums opsz-kpi">
+                <MoneyText cents={data.totalCents} />
+              </dd>
+              <dd className="text-body-sm text-text-subtle">
+                {data.count === 1 ? '1 despesa' : `${String(data.count)} despesas`}
+              </dd>
+            </dl>
+          ) : (
+            <SkeletonKpi label="Carregando gastos do casal" />
+          )}
+          {data
+            ? byJoinOrder(data.members)
+                .filter((m) => !m.former || m.paidCents > 0)
+                .map((m) => (
+                  <dl key={m.userId} className="flex min-w-0 flex-col gap-1">
+                    <dt className="inline-flex items-center gap-1.5 text-overline text-text-subtle uppercase">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'size-2 shrink-0 rounded-full',
+                          memberDotClass[memberOrder(m)],
+                        )}
+                      />
+                      {m.isCurrentUser ? 'Você pagou' : `${memberName(m)} pagou`}
+                    </dt>
+                    <dd className="font-sans text-kpi text-text tabular-nums opsz-kpi">
+                      <MoneyText cents={m.paidCents} />
+                    </dd>
+                    <dd className="flex flex-wrap items-baseline gap-x-3 text-body-sm text-text-subtle">
+                      <span>{formatPercent(m.share)} do total</span>
+                      <button
+                        type="button"
+                        className={textLinkClass}
+                        aria-label={`ver despesas pagas por ${m.isCurrentUser ? 'você' : memberName(m)}`}
+                        onClick={() => {
+                          onPerson(m);
+                        }}
+                      >
+                        ver despesas
+                      </button>
+                    </dd>
+                  </dl>
+                ))
+            : [1, 2].map((i) => <SkeletonKpi key={i} label="Carregando" />)}
+        </KpiStrip>
+      )}
+
+      {empty ? (
+        <EmptyState
+          title="Nenhuma despesa do casal no período"
+          description="Lance uma despesa no casal (diga quem pagou) e ela aparece aqui para os dois."
+          action={
+            <Button
+              icon={<Plus aria-hidden="true" />}
+              onClick={() => {
+                openLaunch({ type: 'expense', scope: 'couple' });
+              }}
+            >
+              Lançar o primeiro gasto
+            </Button>
+          }
+        />
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-8 desktop:grid-cols-2 desktop:gap-12">
+        <ChartFrame
+          title="Quem pagou, mês a mês"
+          subtitle={
+            months[0] && months.length >= MIN_MONTHS_FOR_SERIES
+              ? `${formatMonthAxis(months[0].month)} a ${formatMonthAxis(month)}`
+              : 'Mês a mês'
+          }
+          summary={
+            months.length
+              ? `Despesas do casal pagas por cada pessoa em ${String(months.length)} meses.`
+              : 'Quem pagou as despesas do casal a cada mês.'
+          }
+          skeleton="bars"
+          legendPlacement="bottom"
+          legend={legend(monthlySeries)}
+          state={
+            monthly.isPending
+              ? 'loading'
+              : monthly.isError
+                ? 'error'
+                : months.length < MIN_MONTHS_FOR_SERIES
+                  ? 'empty'
+                  : 'ready'
+          }
+          onRetry={() => void monthly.refetch()}
+          empty={
+            months.length === 0
+              ? {
+                  title: 'Sem despesas do casal ainda',
+                  description:
+                    'Assim que houver lançamentos, você vai ver quem pagou o quê a cada mês neste espaço.',
+                }
+              : {
+                  title: 'A evolução aparece a partir do segundo mês',
+                  description: `Por enquanto há despesas do casal só em ${formatMonthTitle(months[0]?.month ?? month)}.`,
+                }
+          }
+          table={
+            <DataTable
+              caption="Quem pagou, mês a mês"
+              captionHidden
+              rows={[...months].reverse()}
+              getRowId={(m) => m.month}
+              columns={[
+                {
+                  id: 'month',
+                  header: 'Mês',
+                  cell: (m) => formatMonthAxis(m.month),
+                  mobile: 'primary',
+                },
+                ...monthlySeries.map((s, i) => ({
+                  id: s.userId,
+                  header: s.label,
+                  align: 'right' as const,
+                  cell: (m: (typeof months)[number]) => <MoneyText cents={m.paid[s.userId] ?? 0} />,
+                  mobile: i === 0 ? ('secondary' as const) : ('value' as const),
+                })),
+              ]}
+            />
+          }
+        >
+          <MemberMonthlyBars data={months} members={monthlySeries} />
+        </ChartFrame>
+
+        <ChartFrame
+          title="Por categoria"
+          subtitle="Total do casal e quanto cada um pagou"
+          summary={
+            catItems[0]
+              ? `${catItems[0].name} é a maior categoria do casal no período (${formatMoney(catItems[0].totalCents)}).`
+              : 'Despesas do casal por categoria e por pessoa.'
+          }
+          skeleton="hbars"
+          legendPlacement="bottom"
+          legend={legend(series)}
+          state={
+            spending.isPending
+              ? 'loading'
+              : spending.isError
+                ? 'error'
+                : catItems.length === 0
+                  ? 'empty'
+                  : 'ready'
+          }
+          onRetry={() => void spending.refetch()}
+          empty={{
+            title: 'Nenhuma categoria no período',
+            description:
+              'Assim que houver lançamentos, você vai ver os gastos do casal por categoria e por pessoa neste espaço.',
+          }}
+          table={
+            <DataTable
+              caption="Despesas do casal por categoria e pessoa"
+              captionHidden
+              rows={catItems}
+              getRowId={(c) => c.id}
+              columns={[
+                { id: 'name', header: 'Categoria', cell: (c) => c.name, mobile: 'primary' },
+                ...series.map((s) => ({
+                  id: s.userId,
+                  header: s.label,
+                  align: 'right' as const,
+                  cell: (c: (typeof catItems)[number]) => (
+                    <MoneyText cents={c.paid[s.userId] ?? 0} />
+                  ),
+                  mobile: 'secondary' as const,
+                })),
+                {
+                  id: 'total',
+                  header: 'Total',
+                  align: 'right',
+                  cell: (c) => <MoneyText cents={c.totalCents} />,
+                  mobile: 'value',
+                },
+              ]}
+            />
+          }
+        >
+          <MemberCategoryBars items={catItems} members={series} />
+        </ChartFrame>
+      </div>
+    </>
+  );
+}
+
+// ─── Acertos e últimas despesas ────────────────────────────────────────────────────────
+
+function SettlementsBlock({
+  householdId,
+  members,
+}: {
+  householdId: string;
+  members: readonly MemberLike[];
+}) {
+  const queryClient = useQueryClient();
+  const q = useQuery(settlementsQueryOptions(householdId));
+  const [deleting, setDeleting] = useState<SettlementDto | null>(null);
+  const remove = useMutation({
+    mutationFn: (s: SettlementDto) => deleteSettlement(householdId, s.id),
+    onMutate: async (s) => {
+      await queryClient.cancelQueries({ queryKey: householdKeys.settlements(householdId) });
+      const previous = queryClient.getQueryData<SettlementDto[]>(
+        householdKeys.settlements(householdId),
+      );
+      queryClient.setQueryData<SettlementDto[]>(householdKeys.settlements(householdId), (list) =>
+        list?.filter((x) => x.id !== s.id),
+      );
+      return { previous };
+    },
+    onError: (error, _s, context) => {
+      queryClient.setQueryData(householdKeys.settlements(householdId), context?.previous);
+      toast({
+        tone: 'error',
+        title: 'Não foi possível excluir o acerto',
+        description: errorMessage(error),
+      });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryRoots.household }),
+  });
+  const name = (id: string) => {
+    const n = memberName(findMember(members, id));
+    return n === 'Você' ? 'você' : n;
+  };
+  const items = q.data ?? [];
+  return (
+    <SectionBlock title="Acertos" subtitle="Não contam como gasto">
+      {q.isPending ? (
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Carregando acertos…</span>
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-6 w-full" />
+        </div>
+      ) : q.isError ? (
+        <BlockError
+          message="Não foi possível carregar os acertos."
+          onRetry={() => void q.refetch()}
+        />
+      ) : items.length === 0 ? (
+        <p className="py-2 text-body text-text-subtle">Nenhum acerto registrado ainda.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {items.map((s) => (
+            <li
+              key={s.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5 hairline-b tablet:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]"
+            >
+              {/* < 640px: linha 1 "Laura → você" + valor; linha 2 data · observação (sem cortar). */}
+              <span className="hidden text-body-sm text-text-subtle tabular-nums tablet:inline">
+                {formatDateShort(s.settledOn)}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="inline-flex items-center gap-1.5 text-body text-text">
+                  <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0 text-text-subtle" />
+                  <span>
+                    {capitalize(name(s.fromUserId))} → {name(s.toUserId)}
+                  </span>
+                </span>
+                <span className="text-body-sm text-text-subtle">
+                  <span className="tabular-nums tablet:hidden">
+                    {formatDateShort(s.settledOn)}
+                    {s.note ? ' · ' : ''}
+                  </span>
+                  {s.note}
+                </span>
+              </span>
+              <MoneyText cents={s.amountCents} className="text-body text-text" />
+              <IconButton
+                label={`Excluir acerto de ${formatDateShort(s.settledOn)}, ${formatMoney(s.amountCents)}`}
+                icon={<Trash2 />}
+                onClick={() => {
+                  setDeleting(s);
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(o) => {
+          if (!o) setDeleting(null);
+        }}
+        title="Excluir acerto?"
+        description="O saldo do casal volta a contar este valor como pendente."
+        confirmLabel="Excluir acerto"
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting);
+          setDeleting(null);
+        }}
+      />
+    </SectionBlock>
+  );
+}
+
+function LatestExpenses({
+  householdId,
+  members,
+}: {
+  householdId: string;
+  members: HouseholdSummaryDto['members'];
+}) {
+  const q = useInfiniteQuery(transactionsInfiniteOptions({ context: 'household', householdId }, 5));
+  const items = q.data?.pages[0]?.items ?? [];
+  return (
+    <SectionBlock
+      title="Últimas despesas do casal"
+      actions={
+        items.length > 0 ? (
+          <Link to="/lancamentos" search={{ escopo: 'casal' }} className={blockActionClass}>
+            ver todas
+          </Link>
+        ) : null
+      }
+    >
+      {q.isPending ? (
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Carregando despesas…</span>
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-6 w-full" />
+        </div>
+      ) : q.isError ? (
+        <BlockError
+          message="Não foi possível carregar as despesas."
+          onRetry={() => void q.refetch()}
+        />
+      ) : items.length === 0 ? (
+        <p className="py-2 text-body text-text-subtle">Nenhuma despesa do casal ainda.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {items.map((t) => {
+            const payer = findMember(members, t.paidByUserId);
+            return (
+              <li
+                key={t.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 hairline-b tablet:grid-cols-[3.5rem_minmax(0,1fr)_auto]"
+              >
+                {/* < 640px: linha 1 descrição + valor; linha 2 data · quem pagou · categoria. */}
+                <span className="hidden text-body-sm text-text-subtle tabular-nums tablet:inline">
+                  {formatDateShort(t.occurredOn)}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-body text-text" title={t.description}>
+                    {t.description}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-1.5 text-body-sm text-text-subtle">
+                    <span className="tabular-nums tablet:hidden">
+                      {formatDateShort(t.occurredOn)} ·
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'size-2 shrink-0 rounded-full',
+                          memberDotClass[memberOrder(payer)],
+                        )}
+                      />
+                      {paidByText(payer)}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{t.category.name}</span>
+                  </span>
+                </span>
+                <MoneyText cents={-t.amountCents} className="text-body text-text" />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </SectionBlock>
+  );
+}

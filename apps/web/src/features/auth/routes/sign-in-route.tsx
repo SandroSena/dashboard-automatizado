@@ -1,10 +1,15 @@
+import { lazy } from 'react';
 import type { SignInBody } from '@repo/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRoute, redirect, useRouter } from '@tanstack/react-router';
 import { z } from 'zod';
 import { rootRoute } from '@/app/routes/root-route';
 import { hasActiveSession, safeRedirect, signIn } from '@/lib/session';
-import { SignInScreen } from '../components/auth-screens';
+
+/** A tela (formulários) baixa sob demanda; a rota fica leve no bundle inicial. */
+const SignInScreen = lazy(() =>
+  import('../components/auth-screens').then((m) => ({ default: m.SignInScreen })),
+);
 
 export const signInSearchSchema = z.object({
   /** Destino depois de entrar (só caminhos internos — ver `safeRedirect`). */

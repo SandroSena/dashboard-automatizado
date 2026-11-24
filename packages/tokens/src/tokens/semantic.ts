@@ -30,6 +30,8 @@ export const semanticColors = {
   'member-a': { light: 'teal-500', dark: 'teal-740' },
   'member-b': { light: 'orange-580', dark: 'orange-760' },
   /** Texto sobre a cor do membro (iniciais do avatar, rótulo dentro de barra). */
+  /** Categoria sem cor própria (9ª em diante ou repetida no mesmo gráfico): desenhada VAZADA. */
+  'chart-other': { light: 'ink-470', dark: 'paper-740' },
   'on-member': { light: 'paper-1000', dark: 'ink-180' },
   /** Texto/ícone sobre `negative` (botão danger, selo de erro). */
   'on-negative': { light: 'paper-1000', dark: 'ink-180' },

@@ -96,6 +96,9 @@ Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atla
   usuários, não mudam com o destaque; sempre com rótulo ("Você", nome). Texto sobre a cor do
   membro (iniciais do avatar) usa `on-member`.
 - **Sobre `negative`** (botão danger, selo de erro): texto/ícone em `on-negative` (≥ 4.5:1 testado).
+- **Categoria sem cor própria**: `--color-chart-other` (= tom do texto sutil, ≥ 3:1), sempre
+  **vazada** (contorno 1,5px, sem preenchimento; bolinha vazada nas listas). Usada a partir da 9ª
+  categoria ou quando duas categorias do mesmo gráfico teriam a mesma cor.
 - **Gráficos**: `--color-chart-1..8` (alias `--chart-1..8`); cor fixa por categoria
   (`system_key`/id estável), nunca por posição. ≥ 3:1 contra a superfície nos dois temas.
 

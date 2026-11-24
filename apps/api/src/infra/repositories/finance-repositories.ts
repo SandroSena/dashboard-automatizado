@@ -32,6 +32,10 @@ import {
   budgets,
   categories,
   dashboardLayouts,
+  oauthAccessTokens,
+  oauthClients,
+  oauthConsents,
+  oauthRefreshTokens,
   personalAccessTokens,
   sessions,
   settlements,
@@ -84,6 +88,7 @@ export function transactionConditions(
   if (filter.categoryId) where.push(eq(transactions.categoryId, filter.categoryId));
   if (filter.type) where.push(eq(transactions.type, filter.type));
   if (filter.paymentMethod) where.push(eq(transactions.paymentMethod, filter.paymentMethod));
+  if (filter.paidByUserId) where.push(eq(transactions.paidByUserId, filter.paidByUserId));
   if (filter.search) {
     where.push(ilike(transactions.description, `%${likeEscape(filter.search)}%`));
   }
@@ -348,6 +353,11 @@ export class DrizzleAccountRepository implements AccountRepository {
       .where(and(isNotNull(categories.ownerId), eq(categories.ownerId, me)));
     await this.tx.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, me));
     await this.tx.delete(personalAccessTokens).where(eq(personalAccessTokens.userId, me));
+    // Conexões OAuth (Claude): tokens, consentimentos e clientes que a pessoa tenha criado.
+    await this.tx.delete(oauthAccessTokens).where(eq(oauthAccessTokens.userId, me));
+    await this.tx.delete(oauthRefreshTokens).where(eq(oauthRefreshTokens.userId, me));
+    await this.tx.delete(oauthConsents).where(eq(oauthConsents.userId, me));
+    await this.tx.delete(oauthClients).where(eq(oauthClients.userId, me));
     // Convites com o e-mail da pessoa (inclusive de casais que ela já não vê).
     await this.tx.execute(sql`select app.scrub_invites_of_current_user()`);
     await this.tx.delete(sessions).where(eq(sessions.userId, me));

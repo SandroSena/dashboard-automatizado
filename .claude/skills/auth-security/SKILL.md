@@ -22,7 +22,8 @@ description: Autenticação e segurança — Better Auth, sessões em cookie, ar
 ## Rate limit
 
 Armazenado no banco (serverless). Login: 5 tentativas/15 min por IP + e-mail. Também em
-cadastro, aceite de convite, criação de token e `/mcp`.
+cadastro, aceite de convite, criação de token, `/mcp` (120/min por usuário), tokens inválidos
+(30 / 15 min por IP, também em `/api/*`) e decisões de consentimento OAuth.
 
 ## Cadastro fechado
 
@@ -36,8 +37,12 @@ ele. Convite: token aleatório (256 bits) guardado como hash, expira em 7 dias, 
 
 ## OAuth (conector claude.ai / celular)
 
-Plugin OAuth/MCP do Better Auth; tokens de acesso curtos, refresh rotativo; consentimento
-mostra o que o Claude poderá fazer; revogável em Configurações.
+`@better-auth/oauth-provider` (ADR 0021): PKCE S256 obrigatório; registro dinâmico só com o
+callback do Claude ou loopback; access token opaco `fin_oat_` de 15 min e refresh rotativo
+`fin_ort_` (30 dias), só hash no banco; audiência = `<origem>/mcp`. Consentimento no front
+(`/autorizar`, nome do cliente como "declarado", host do redirect, escopos pt-BR, opção só
+leitura); revogável na hora em Configurações (`/api/oauth/connections`). Endpoints internos do
+plugin não são expostos (allowlist na ponte `/api/auth/*`). Token inválido: 30 / 15 min por IP.
 
 ## Autorização
 

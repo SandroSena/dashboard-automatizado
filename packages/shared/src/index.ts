@@ -9,3 +9,4 @@ export * from './transactions.js';
 export * from './dashboard.js';
 export * from './households.js';
 export * from './tokens.js';
+export * from './oauth.js';

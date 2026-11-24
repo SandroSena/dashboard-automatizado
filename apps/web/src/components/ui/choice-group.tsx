@@ -1,0 +1,115 @@
+import { useId, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+export interface ChoiceOption<T extends string> {
+  value: T;
+  label: ReactNode;
+  /** Texto de apoio (só na variante `cards`). */
+  hint?: ReactNode;
+  disabled?: boolean;
+}
+
+export interface ChoiceGroupProps<T extends string> {
+  /** Rótulo do grupo (vira `<legend>`). */
+  legend: string;
+  legendHidden?: boolean;
+  name?: string;
+  options: readonly ChoiceOption<T>[];
+  value: T;
+  onValueChange: (value: T) => void;
+  /** `segmented`: botões lado a lado (Despesa | Receita) · `cards`: opções com texto de apoio. */
+  variant?: 'segmented' | 'cards';
+  /** Dica abaixo do grupo (associada por `aria-describedby`). */
+  hint?: ReactNode;
+  error?: string;
+  className?: string;
+}
+
+/**
+ * Grupo de rádios nativos (setas trocam, Tab entra/sai do grupo). O contorno usa `border-input`
+ * (≥ 3:1) e o selecionado `accent` — nunca só cor: o segmento ativo muda preenchimento e texto.
+ */
+export function ChoiceGroup<T extends string>({
+  legend,
+  legendHidden = false,
+  name,
+  options,
+  value,
+  onValueChange,
+  variant = 'segmented',
+  hint,
+  error,
+  className,
+}: ChoiceGroupProps<T>) {
+  const id = useId();
+  const groupName = name ?? id;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
+
+  return (
+    <fieldset
+      className={cn('flex min-w-0 flex-col gap-1.5', className)}
+      aria-describedby={describedBy || undefined}
+    >
+      <legend className={cn('mb-1.5 text-label text-text', legendHidden && 'sr-only')}>
+        {legend}
+      </legend>
+      <div
+        className={cn(
+          variant === 'segmented'
+            ? 'inline-flex w-full gap-0.5 rounded-control border border-border-input p-0.5'
+            : 'grid gap-2 tablet:grid-cols-2',
+        )}
+      >
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={cn(
+              'transition-fast relative flex cursor-pointer items-center gap-2',
+              'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
+              'has-disabled:cursor-not-allowed has-disabled:opacity-50',
+              variant === 'segmented'
+                ? 'h-(--size-control-md) min-w-0 flex-1 justify-center rounded-sm px-3 text-body-sm font-medium text-text hover:bg-interaction-hover has-checked:bg-accent has-checked:text-accent-contrast'
+                : 'min-h-10 rounded-control border border-border px-3 py-2 hover:bg-interaction-hover has-checked:border-accent has-checked:bg-accent-subtle',
+            )}
+          >
+            <input
+              type="radio"
+              name={groupName}
+              value={o.value}
+              checked={value === o.value}
+              disabled={o.disabled}
+              onChange={() => {
+                onValueChange(o.value);
+              }}
+              className={
+                variant === 'segmented'
+                  ? 'sr-only'
+                  : 'size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-border-input bg-surface outline-none checked:border-5 checked:border-accent dark:bg-surface-raised'
+              }
+            />
+            {variant === 'segmented' ? (
+              <span className="truncate">{o.label}</span>
+            ) : (
+              <span className="flex min-w-0 flex-col">
+                <span className="text-body font-medium text-text">{o.label}</span>
+                {o.hint ? <span className="text-body-sm text-text-subtle">{o.hint}</span> : null}
+              </span>
+            )}
+          </label>
+        ))}
+      </div>
+      {hint ? (
+        <p id={hintId} className="text-body-sm text-text-subtle">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={errorId} className="text-body-sm text-negative">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}

@@ -1,0 +1,665 @@
+import type {
+  CreateTransactionBody,
+  HouseholdBalanceDto,
+  HouseholdSummaryDto,
+  ListTransactionsQuery,
+  TransactionDto,
+  UpdateTransactionBody,
+} from '@repo/shared';
+import type { McpServer } from '@modelcontextprotocol/server';
+import {
+  addDays,
+  formatCents,
+  formatDay,
+  formatMonth,
+  formatPercent,
+  PAYMENT_LABELS,
+  weekdayOf,
+} from './format.js';
+import { McpUserError, type FinanceBackend, type McpContext } from './ports.js';
+import { resolveCategory, resolveHousehold, resolveMember } from './resolve.js';
+import {
+  addTransactionInput,
+  deleteTransactionInput,
+  getSummaryInput,
+  householdOnlyInput,
+  listCategoriesInput,
+  listTransactionsInput,
+  registerSettlementInput,
+  searchTransactionsInput,
+  setBudgetInput,
+  updateTransactionInput,
+  type AddTransactionInput,
+  type GetSummaryInput,
+  type ListTransactionsInput,
+  type RegisterSettlementInput,
+  type SetBudgetInput,
+  type UpdateTransactionInput,
+} from './schemas.js';
+
+interface ToolResult {
+  [key: string]: unknown;
+  content: { type: 'text'; text: string }[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+}
+
+const ok = (text: string, data: Record<string, unknown>): ToolResult => ({
+  content: [{ type: 'text', text }],
+  structuredContent: data,
+});
+
+const fail = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
+
+export const READ_ONLY_MESSAGE =
+  'Esta conexão tem só permissão de leitura, então não posso lançar nem alterar nada. Para liberar, o usuário precisa desconectar o Finanças e conectar de novo marcando "Permitir lançar e alterar" (ou usar um token pessoal com escopo write).';
+
+const GENERIC_ERROR =
+  'Não consegui concluir agora por um erro no Finanças. Tente de novo em instantes; se persistir, avise o usuário.';
+
+/** Envolve o handler: erros do usuário viram mensagem acionável; o resto, genérico + log. */
+async function run(
+  ctx: McpContext,
+  tool: string,
+  fn: () => Promise<ToolResult>,
+): Promise<ToolResult> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof McpUserError) {
+      const details = error.issues
+        .filter((i) => i.message !== error.message)
+        .map((i) => `- ${i.field}: ${i.message}`);
+      return fail([error.message, ...details].join('\n'));
+    }
+    ctx.onError?.(tool, error);
+    return fail(GENERIC_ERROR);
+  }
+}
+
+function requireWrite(ctx: McpContext): ToolResult | null {
+  return ctx.canWrite ? null : fail(READ_ONLY_MESSAGE);
+}
+
+type Me = Awaited<ReturnType<FinanceBackend['me']>>;
+
+/** Nome do membro do ponto de vista de quem fala ("você" para si mesmo). */
+function memberLabel(me: Me, householdId: string | null, userId: string | null): string {
+  if (!userId) return '';
+  if (userId === me.userId) return 'você';
+  const member = me.households
+    .find((h) => h.id === householdId)
+    ?.members.find((m) => m.userId === userId);
+  if (!member) return 'ex-membro';
+  return member.former ? `${member.displayName} (ex-membro)` : member.displayName;
+}
+
+function contextLabel(me: Me, t: Pick<TransactionDto, 'context' | 'householdId'>): string {
+  if (t.context === 'personal') return 'Pessoal';
+  const name = me.households.find((h) => h.id === t.householdId)?.name;
+  return name ? `Casal (${name})` : 'Casal';
+}
+
+function signed(t: Pick<TransactionDto, 'type' | 'amountCents'>): string {
+  return `${t.type === 'income' ? '+' : '−'}${formatCents(t.amountCents)}`;
+}
+
+function transactionLine(me: Me, t: TransactionDto, today: string): string {
+  const parts = [
+    formatDay(t.occurredOn, today),
+    signed(t),
+    t.description,
+    t.category.name,
+    contextLabel(me, t),
+  ];
+  if (t.context === 'household' && t.paidByUserId) {
+    parts.push(`pago por ${memberLabel(me, t.householdId, t.paidByUserId)}`);
+  }
+  if (t.installment) parts.push(`parcela ${t.installment.number}/${t.installment.total}`);
+  if (t.paymentMethod) parts.push(PAYMENT_LABELS[t.paymentMethod] ?? t.paymentMethod);
+  return `• ${parts.join(' · ')} · id: ${t.id}`;
+}
+
+function createdText(me: Me, items: readonly TransactionDto[], today: string): string {
+  const first = items[0];
+  if (!first) return 'Nada foi lançado.';
+  const kind = first.type === 'income' ? 'Lançado (receita)' : 'Lançado';
+  const tail: string[] = [first.category.name];
+  const ctxLabel = first.context === 'personal' ? 'Pessoal' : contextLabel(me, first);
+  if (items.length === 1) {
+    tail.push(formatDay(first.occurredOn, today), ctxLabel);
+    if (first.context === 'household' && first.paidByUserId) {
+      tail.push(`pago por ${memberLabel(me, first.householdId, first.paidByUserId)}`);
+    }
+    return `${kind}: ${formatCents(first.amountCents)} · ${tail.join(' · ')}`;
+  }
+  const total = items.reduce((sum, t) => sum + t.amountCents, 0);
+  const last = items[items.length - 1] ?? first;
+  const rest = items[1] ?? first;
+  const split =
+    first.amountCents === rest.amountCents
+      ? `${items.length} × ${formatCents(first.amountCents)}`
+      : `1ª de ${formatCents(first.amountCents)} + ${items.length - 1} × ${formatCents(rest.amountCents)}`;
+  tail.push(
+    `1ª em ${formatDay(first.occurredOn, today)}, última em ${formatDay(last.occurredOn, today)}`,
+    ctxLabel,
+  );
+  if (first.context === 'household' && first.paidByUserId) {
+    tail.push(`pago por ${memberLabel(me, first.householdId, first.paidByUserId)}`);
+  }
+  return `${kind} em ${items.length}x: ${split} (total ${formatCents(total)}) · ${tail.join(' · ')}`;
+}
+
+/** Frase do saldo do ponto de vista de quem vê (CLAUDE.md, "Domínio do casal"). */
+export function balanceSentence(b: HouseholdBalanceDto): string {
+  if (b.status === 'settled' || b.amountCents === 0) return 'Vocês estão quites.';
+  const name = (id: string | null) => {
+    const m = b.members.find((x) => x.userId === id);
+    if (!m) return 'ex-membro';
+    if (m.isCurrentUser) return 'você';
+    return m.former ? `${m.displayName} (ex-membro)` : m.displayName;
+  };
+  const amount = formatCents(b.amountCents);
+  if (b.viewerRole === 'debtor') return `Você deve ${amount} para ${name(b.creditorUserId)}.`;
+  if (b.viewerRole === 'creditor') return `${name(b.debtorUserId)} deve ${amount} para você.`;
+  return `${name(b.debtorUserId)} deve ${amount} para ${name(b.creditorUserId)}.`;
+}
+
+function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y ?? 1970, m ?? 1, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
+}
+
+function householdContext(
+  me: Me,
+  context: 'personal' | 'household',
+  ref: string | undefined,
+): HouseholdSummaryDto | null {
+  if (context === 'personal') {
+    if (ref) {
+      throw new McpUserError(
+        '"household" só vale com context "household". Para o casal, use context "household".',
+      );
+    }
+    return null;
+  }
+  return resolveHousehold(me.households, ref);
+}
+
+// ─── handlers (exportados para testes unitários) ─────────────────────────────────────────
+
+export async function addTransaction(ctx: McpContext, input: AddTransactionInput) {
+  const me = await ctx.backend.me();
+  const context = input.context;
+  const household = householdContext(me, context, input.household);
+  let paidByUserId: string | undefined;
+  if (household) {
+    if (input.type !== 'expense') {
+      throw new McpUserError(
+        'O casal só registra despesas. Receitas são sempre pessoais: lance com context "personal".',
+      );
+    }
+    paidByUserId = resolveMember(household, input.paid_by ?? 'eu', me.userId).userId;
+  } else if (input.paid_by) {
+    throw new McpUserError(
+      'Lançamento pessoal não tem "quem pagou". Se foi uma despesa do casal, use context "household"; senão, omita paid_by.',
+    );
+  }
+  const category = await resolveCategory(ctx.backend, {
+    ref: input.category,
+    context,
+    ...(household ? { householdId: household.id } : {}),
+    kind: input.type,
+  });
+  const body: CreateTransactionBody = {
+    context,
+    ...(household ? { householdId: household.id } : {}),
+    type: input.type,
+    amountCents: input.amount_cents,
+    categoryId: category.id,
+    occurredOn: input.occurred_on ?? ctx.today,
+    description: input.description,
+    ...(input.payment_method ? { paymentMethod: input.payment_method } : {}),
+    ...(paidByUserId ? { paidByUserId } : {}),
+    ...(input.installments ? { installments: input.installments } : {}),
+  };
+  const items = await ctx.backend.createTransaction(body);
+  return ok(createdText(me, items, ctx.today), {
+    items,
+    transaction_ids: items.map((t) => t.id),
+  });
+}
+
+export async function listTransactions(ctx: McpContext, input: ListTransactionsInput) {
+  const me = await ctx.backend.me();
+  if (input.month && (input.from || input.to)) {
+    throw new McpUserError('Use "month" ou "from"/"to", não os dois.');
+  }
+  const range = input.month ? monthRange(input.month) : { from: input.from, to: input.to };
+  let householdId: string | undefined;
+  if (input.context === 'household')
+    householdId = resolveHousehold(me.households, input.household).id;
+  else if (input.household) {
+    throw new McpUserError('"household" só vale com context "household".');
+  }
+  let categoryId: string | undefined;
+  if (input.category) {
+    if (input.context === 'all') {
+      throw new McpUserError(
+        'Para filtrar por categoria, informe context "personal" ou "household" (as categorias são separadas).',
+      );
+    }
+    categoryId = (
+      await resolveCategory(ctx.backend, {
+        ref: input.category,
+        context: input.context,
+        ...(householdId ? { householdId } : {}),
+        ...(input.type ? { kind: input.type } : {}),
+      })
+    ).id;
+  }
+  const query: ListTransactionsQuery = {
+    context: input.context,
+    ...(householdId ? { householdId } : {}),
+    ...(range.from ? { from: range.from } : {}),
+    ...(range.to ? { to: range.to } : {}),
+    ...(categoryId ? { categoryId } : {}),
+    ...(input.type ? { type: input.type } : {}),
+    ...(input.search ? { q: input.search } : {}),
+    ...(input.cursor ? { cursor: input.cursor } : {}),
+    limit: input.limit,
+  };
+  const page = await ctx.backend.listTransactions(query);
+  const lines = page.items.map((t) => transactionLine(me, t, ctx.today));
+  const text =
+    lines.length === 0
+      ? 'Nenhum lançamento encontrado com esses filtros.'
+      : [
+          `${lines.length} lançamento(s)${page.nextCursor ? ' (há mais: repita com cursor = next_cursor)' : ''}:`,
+          ...lines,
+        ].join('\n');
+  return ok(text, { items: page.items, next_cursor: page.nextCursor });
+}
+
+export async function updateTransaction(ctx: McpContext, input: UpdateTransactionInput) {
+  const me = await ctx.backend.me();
+  const current = await ctx.backend.getTransaction(input.id);
+  const context = current.context;
+  const household =
+    context === 'household'
+      ? (me.households.find((h) => h.id === current.householdId) ?? null)
+      : null;
+  const body: UpdateTransactionBody = {};
+  if (input.type) body.type = input.type;
+  if (input.amount_cents !== undefined) body.amountCents = input.amount_cents;
+  if (input.occurred_on) body.occurredOn = input.occurred_on;
+  if (input.description) body.description = input.description;
+  if (input.payment_method !== undefined) body.paymentMethod = input.payment_method;
+  if (input.category) {
+    body.categoryId = (
+      await resolveCategory(ctx.backend, {
+        ref: input.category,
+        context,
+        ...(household ? { householdId: household.id } : {}),
+        kind: input.type ?? current.type,
+      })
+    ).id;
+  }
+  if (input.paid_by) {
+    if (!household) {
+      throw new McpUserError('Lançamento pessoal não tem "quem pagou"; omita paid_by.');
+    }
+    body.paidByUserId = resolveMember(household, input.paid_by, me.userId).userId;
+  }
+  if (Object.keys(body).length === 0) {
+    throw new McpUserError('Informe ao menos um campo para alterar.');
+  }
+  const updated = await ctx.backend.updateTransaction(input.id, body);
+  return ok(`Alterado: ${transactionLine(me, updated, ctx.today).slice(2)}`, {
+    transaction: updated,
+  });
+}
+
+export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
+  const me = await ctx.backend.me();
+  const household = householdContext(me, input.context, input.household);
+  const query = {
+    context: input.context,
+    ...(household ? { householdId: household.id } : {}),
+    ...(input.month ? { month: input.month } : {}),
+  };
+  const [summary, byCategory] = await Promise.all([
+    ctx.backend.getMonthlySummary(query),
+    ctx.backend.getSpendingByCategory(query),
+  ]);
+  const label = household ? `Casal (${household.name})` : 'Pessoal';
+  const period = `${formatMonth(summary.month)}${summary.isPartialMonth ? ` (até ${formatDay(summary.period.to)})` : ''}`;
+  const head = household
+    ? `${label} · ${period}: gasto ${formatCents(summary.expenseCents)}.`
+    : `${label} · ${period}: recebido ${formatCents(summary.incomeCents)} · gasto ${formatCents(summary.expenseCents)} · saldo ${formatCents(summary.balanceCents)} · poupança ${formatPercent(summary.savingsRate)}.`;
+  const ratio = summary.change.expenseRatio;
+  const compare =
+    ratio === null
+      ? null
+      : `Gastos vs. ${formatMonth(summary.previous.month)}${summary.isPartialMonth ? ' (mesmo período)' : ''}: ${ratio >= 0 ? '+' : ''}${(ratio * 100).toFixed(0)}%.`;
+  const cats = byCategory.items
+    .slice(0, 8)
+    .map((i) => `${i.category.name} ${formatCents(i.totalCents)} (${formatPercent(i.share)})`);
+  const text = [
+    head,
+    compare,
+    cats.length > 0 ? `Por categoria: ${cats.join(' · ')}.` : 'Sem gastos no período.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return ok(text, { summary, spending_by_category: byCategory });
+}
+
+export async function listCategories(
+  ctx: McpContext,
+  input: {
+    context: 'personal' | 'household';
+    household?: string | undefined;
+    kind?: 'expense' | 'income' | undefined;
+  },
+) {
+  const me = await ctx.backend.me();
+  const household = householdContext(me, input.context, input.household);
+  const items = (
+    await ctx.backend.listCategories({
+      context: input.context,
+      ...(household ? { householdId: household.id } : {}),
+      ...(input.kind ? { kind: input.kind } : {}),
+    })
+  ).filter((c) => !c.archived);
+  const lines = items.map((c) => {
+    const extra = [
+      c.kind === 'income' ? 'receita' : 'despesa',
+      c.systemKey ? `chave ${c.systemKey}` : null,
+      c.aliases.length > 0 ? `apelidos: ${c.aliases.join(', ')}` : null,
+    ].filter(Boolean);
+    return `• ${c.name} (${extra.join(' · ')})`;
+  });
+  const label = household ? `do casal (${household.name})` : 'pessoais';
+  return ok(
+    lines.length > 0
+      ? [`Categorias ${label}:`, ...lines].join('\n')
+      : `Nenhuma categoria ${label}.`,
+    { items },
+  );
+}
+
+export async function setBudget(ctx: McpContext, input: SetBudgetInput) {
+  const me = await ctx.backend.me();
+  const household = householdContext(me, input.context, input.household);
+  const category = await resolveCategory(ctx.backend, {
+    ref: input.category,
+    context: input.context,
+    ...(household ? { householdId: household.id } : {}),
+    kind: 'expense',
+  });
+  const month = input.month ?? ctx.today.slice(0, 7);
+  const budget = await ctx.backend.setBudget({
+    context: input.context,
+    ...(household ? { householdId: household.id } : {}),
+    categoryId: category.id,
+    month,
+    amountCents: input.amount_cents,
+  });
+  return ok(
+    `Orçamento definido: ${formatCents(budget.amountCents)} · ${budget.category.name} · ${formatMonth(budget.month)} · ${household ? `Casal (${household.name})` : 'Pessoal'}`,
+    { budget },
+  );
+}
+
+export async function listHouseholds(ctx: McpContext) {
+  const me = await ctx.backend.me();
+  if (me.households.length === 0) {
+    return ok('Você não participa de nenhum casal no Finanças. Tudo é lançado como pessoal.', {
+      households: [],
+    });
+  }
+  const lines = me.households.map((h) => {
+    const current = h.members
+      .filter((m) => !m.former)
+      .map((m) => (m.userId === me.userId ? `${m.displayName} (você)` : m.displayName));
+    const former = h.members.filter((m) => m.former).map((m) => m.displayName);
+    return `• Casal "${h.name}" · membros: ${current.join(', ')}${former.length ? ` · ex-membros: ${former.join(', ')}` : ''} · id: ${h.id}`;
+  });
+  return ok(lines.join('\n'), {
+    households: me.households.map((h) => ({
+      id: h.id,
+      name: h.name,
+      members: h.members.map((m) => ({
+        user_id: m.userId,
+        display_name: m.displayName,
+        is_current_user: m.userId === me.userId,
+        former: m.former,
+        join_order: m.joinOrder,
+      })),
+    })),
+  });
+}
+
+export async function getHouseholdBalance(
+  ctx: McpContext,
+  input: { household?: string | undefined },
+) {
+  const me = await ctx.backend.me();
+  const household = resolveHousehold(me.households, input.household);
+  const balance = await ctx.backend.getHouseholdBalance(household.id);
+  return ok(`Casal (${household.name}): ${balanceSentence(balance)}`, { balance });
+}
+
+export async function registerSettlement(ctx: McpContext, input: RegisterSettlementInput) {
+  const me = await ctx.backend.me();
+  const household = resolveHousehold(me.households, input.household);
+  const from = resolveMember(household, input.from, me.userId);
+  const to = resolveMember(household, input.to, me.userId);
+  if (from.userId === to.userId) {
+    throw new McpUserError('Quem paga e quem recebe o acerto precisam ser pessoas diferentes.');
+  }
+  const settlement = await ctx.backend.registerSettlement(household.id, {
+    fromUserId: from.userId,
+    toUserId: to.userId,
+    amountCents: input.amount_cents,
+    settledOn: input.settled_on ?? ctx.today,
+    ...(input.note ? { note: input.note } : {}),
+  });
+  const balance = await ctx.backend.getHouseholdBalance(household.id);
+  const who = (m: { isCurrentUser: boolean; displayName: string }, capital: boolean) =>
+    m.isCurrentUser ? (capital ? 'Você' : 'você') : m.displayName;
+  return ok(
+    `Acerto registrado: ${who(from, true)} pagou ${formatCents(settlement.amountCents)} para ${who(to, false)} · ${formatDay(settlement.settledOn, ctx.today)} · Casal (${household.name}). Acerto não conta como gasto. Saldo agora: ${balanceSentence(balance)}`,
+    { settlement, balance },
+  );
+}
+
+export async function searchTransactions(ctx: McpContext, input: { query: string; limit: number }) {
+  const me = await ctx.backend.me();
+  const r = await ctx.backend.searchTransactions({ q: input.query, limit: input.limit });
+  if (r.total === 0) {
+    return ok(`Nada encontrado para "${input.query}".`, { result: r });
+  }
+  const blocks: string[] = [`${r.total} resultado(s) para "${input.query}":`];
+  if (r.personal.total > 0) {
+    blocks.push(
+      `Pessoal (${r.personal.total}):`,
+      ...r.personal.items.map((t) => transactionLine(me, t, ctx.today)),
+    );
+  }
+  for (const g of r.households) {
+    if (g.total === 0) continue;
+    blocks.push(
+      `Casal ${g.householdName} (${g.total}):`,
+      ...g.items.map((t) => transactionLine(me, t, ctx.today)),
+    );
+  }
+  return ok(blocks.join('\n'), { result: r });
+}
+
+export async function deleteTransaction(
+  ctx: McpContext,
+  input: { id: string; scope: 'this' | 'following' },
+) {
+  const me = await ctx.backend.me();
+  const current = await ctx.backend.getTransaction(input.id);
+  const deleted = await ctx.backend.deleteTransaction(input.id, input.scope);
+  const what = transactionLine(me, current, ctx.today).slice(2);
+  return ok(
+    deleted.length > 1
+      ? `Excluídos ${deleted.length} lançamentos (esta parcela e as próximas): ${what}`
+      : `Excluído: ${what}`,
+    { deleted_ids: deleted },
+  );
+}
+
+// ─── registro ────────────────────────────────────────────────────────────────────────────
+
+function todayNote(today: string): string {
+  return `Hoje é ${today} (${weekdayOf(today)}) no fuso America/Sao_Paulo; ontem = ${addDays(today, -1)}, anteontem = ${addDays(today, -2)}.`;
+}
+
+export function registerTools(server: McpServer, ctx: McpContext): void {
+  const today = todayNote(ctx.today);
+  const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+  const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+
+  server.registerTool(
+    'add_transaction',
+    {
+      title: 'Lançar gasto ou receita',
+      description: [
+        'Registra um gasto (expense) ou receita (income) no Finanças. Use quando o usuário disser que gastou, pagou, comprou ou recebeu algo ("gastei 45 no iFood ontem", "recebi 3.200 de salário").',
+        'Valores em CENTAVOS inteiros: "45" → 4500; "R$ 1.200,50" → 120050 (ponto = milhar, vírgula = decimal); "1,5k" → 150000; "2 mil" → 200000; "mil e duzentos" → 120000; "50 conto" → 5000.',
+        `Datas AAAA-MM-DD no fuso America/Sao_Paulo. ${today} "dia 5" que ainda não chegou neste mês = dia 5 do mês anterior.`,
+        'Contexto: sem menção ao casal → "personal". "casal", "nosso", "da casa", "conta conjunta", "dividido" → "household" (só despesas, divididas 50/50; paid_by = quem pagou, padrão quem está falando; "a Laura pagou" → paid_by "Laura").',
+        'Parcelado ("em 10x"): amount_cents = valor TOTAL e installments = 10; "no cartão" → payment_method "credit".',
+        'Categoria: nome, apelido ou system_key (iFood/delivery → restaurants; Uber/99/ônibus → transport; mercado/supermercado → groceries; aluguel/condomínio → housing; luz/água/internet → utilities; salário → salary). Se não souber, chame list_categories.',
+        'Se o contexto ("pagamos"), o valor, a categoria ou a data forem ambíguos ou faltarem, PERGUNTE ao usuário antes de chamar. Depois, confirme ao usuário com o texto devolvido.',
+      ].join('\n'),
+      inputSchema: addTransactionInput,
+      annotations: write,
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'add_transaction', () => addTransaction(ctx, args)),
+  );
+
+  server.registerTool(
+    'list_transactions',
+    {
+      title: 'Listar lançamentos',
+      description: `Lista lançamentos visíveis ao usuário (pessoais dele e do casal), mais recentes primeiro, com ids para update_transaction/delete_transaction. Filtros: mês ou período, contexto, categoria (exige context personal ou household), tipo e texto. ${today}`,
+      inputSchema: listTransactionsInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'list_transactions', () => listTransactions(ctx, args)),
+  );
+
+  server.registerTool(
+    'search_transactions',
+    {
+      title: 'Procurar lançamentos',
+      description:
+        'Procura lançamentos existentes pelo texto da descrição (ex.: "uber", "aluguel"), agrupados em Pessoal e Casal. Só procura; nunca cria. Use para achar o id antes de alterar/excluir.',
+      inputSchema: searchTransactionsInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'search_transactions', () => searchTransactions(ctx, args)),
+  );
+
+  server.registerTool(
+    'update_transaction',
+    {
+      title: 'Alterar lançamento',
+      description: `Altera campos de um lançamento existente (só esta parcela, se for parcelado). Obtenha o id com list_transactions ou search_transactions; se houver mais de um candidato, pergunte qual. Valores em centavos; datas AAAA-MM-DD. ${today}`,
+      inputSchema: updateTransactionInput,
+      annotations: { ...write, idempotentHint: true },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'update_transaction', () => updateTransaction(ctx, args)),
+  );
+
+  server.registerTool(
+    'delete_transaction',
+    {
+      title: 'Excluir lançamento',
+      description:
+        'Exclui um lançamento pelo id. ANTES de chamar, confirme com o usuário citando valor, descrição e data. Parcelado: scope "this" (só esta parcela) ou "following" (esta e as próximas) — pergunte se não estiver claro.',
+      inputSchema: deleteTransactionInput,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'delete_transaction', () => deleteTransaction(ctx, args)),
+  );
+
+  server.registerTool(
+    'get_summary',
+    {
+      title: 'Resumo do mês',
+      description: `Resumo de um mês: recebido, gasto, saldo, taxa de poupança, comparação com o mês anterior e gastos por categoria. Pessoal (padrão) ou do casal (só despesas). Mês em andamento é contado até hoje. ${today}`,
+      inputSchema: getSummaryInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'get_summary', () => getSummary(ctx, args)),
+  );
+
+  server.registerTool(
+    'list_categories',
+    {
+      title: 'Listar categorias',
+      description:
+        'Categorias do contexto (pessoal ou do casal) com system_key e apelidos. Use quando não souber em qual categoria lançar.',
+      inputSchema: listCategoriesInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'list_categories', () => listCategories(ctx, args)),
+  );
+
+  server.registerTool(
+    'set_budget',
+    {
+      title: 'Definir orçamento',
+      description: `Define (ou substitui) o orçamento mensal de uma categoria de despesa, em centavos. Ex.: "quero gastar no máximo 800 com mercado este mês" → category "Mercado", amount_cents 80000. ${today}`,
+      inputSchema: setBudgetInput,
+      annotations: { ...write, idempotentHint: true },
+    },
+    async (args) => requireWrite(ctx) ?? run(ctx, 'set_budget', () => setBudget(ctx, args)),
+  );
+
+  server.registerTool(
+    'list_households',
+    {
+      title: 'Casais e membros',
+      description:
+        'Casais de que o usuário participa, com os nomes dos membros (para preencher paid_by/acertos). Ex-membros aparecem separados e não podem ser escolhidos.',
+      annotations: readOnly,
+    },
+    async () => run(ctx, 'list_households', () => listHouseholds(ctx)),
+  );
+
+  server.registerTool(
+    'get_household_balance',
+    {
+      title: 'Saldo do casal',
+      description:
+        'Saldo acumulado do casal: quem deve quanto para quem (despesas divididas 50/50 menos acertos). Ex.: "quanto a Laura me deve?".',
+      inputSchema: householdOnlyInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'get_household_balance', () => getHouseholdBalance(ctx, args)),
+  );
+
+  server.registerTool(
+    'register_settlement',
+    {
+      title: 'Registrar acerto do casal',
+      description: `Registra um acerto (transferência entre os membros para zerar o saldo; NÃO é gasto). Ex.: "paguei 120 pra Laura do acerto" → from "eu", to "Laura", amount_cents 12000. Confirme valor e direção com o usuário se houver dúvida. ${today}`,
+      inputSchema: registerSettlementInput,
+      annotations: write,
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'register_settlement', () => registerSettlement(ctx, args)),
+  );
+}

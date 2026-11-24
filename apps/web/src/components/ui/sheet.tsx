@@ -19,6 +19,7 @@ export function SheetContent({
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
       <SheetPrimitive.Content
+        data-slot="overlay"
         className={cn(
           'fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto',
           'rounded-t-sheet border-t border-border bg-surface-overlay pb-[env(safe-area-inset-bottom)] text-text shadow-overlay',

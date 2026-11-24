@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AccessScope } from '../../application/access-scope.js';
 import { TooManyRequestsError, UnauthenticatedError } from '../../application/errors.js';
-import type { RateLimiter, RateLimitRule } from '../../application/ports/system.js';
+import type { RateLimiter, RateLimitPeek, RateLimitRule } from '../../application/ports/system.js';
 import type {
   AuthenticatePersonalToken,
   TokenIdentity,
@@ -17,6 +17,8 @@ declare module 'fastify' {
     public?: boolean;
     /** Só com sessão do navegador (token pessoal recebe 403): gestão de tokens, conta. */
     sessionOnly?: boolean;
+    /** A rota autentica sozinha (`/mcp`: OAuth ou token pessoal, 401 com WWW-Authenticate). */
+    ownAuth?: boolean;
   }
   interface FastifyRequest {
     /** Preenchido pelo hook de autenticação nas rotas protegidas. */
@@ -75,6 +77,12 @@ export interface SecurityOptions {
   readonly baseUrl: string;
   readonly resolveScope: (userId: string) => Promise<AccessScope>;
   readonly authenticateToken: Pick<AuthenticatePersonalToken, 'execute'>;
+  /** Tentativas de token inválido por IP (bloqueia antes de consultar o banco de tokens). */
+  readonly invalidTokenLimit: {
+    readonly limiter: RateLimiter & RateLimitPeek;
+    readonly rule: RateLimitRule;
+    readonly key: (ip: string) => string;
+  };
 }
 
 function unauthenticated(request: FastifyRequest, reply: FastifyReply): FastifyReply {
@@ -95,12 +103,13 @@ function unauthenticated(request: FastifyRequest, reply: FastifyReply): FastifyR
  * Rotas são protegidas por padrão (`config.public` libera).
  */
 export function registerSecurity(app: FastifyInstance, options: SecurityOptions): void {
-  const { auth, baseUrl, resolveScope, authenticateToken } = options;
+  const { auth, baseUrl, resolveScope, authenticateToken, invalidTokenLimit } = options;
   app.decorateRequest('accessScope', null);
   app.decorateRequest('authMethod', null);
 
   app.addHook('onRequest', async (request, reply) => {
     if (request.is404) return;
+    if (request.routeOptions.config.ownAuth) return;
     const isAuthRoute = request.url.startsWith('/api/auth/');
     const config = request.routeOptions.config;
     const authorization = request.headers.authorization;
@@ -108,9 +117,17 @@ export function registerSecurity(app: FastifyInstance, options: SecurityOptions)
     if (!isAuthRoute && typeof authorization === 'string' && authorization.length > 0) {
       if (config.public) return;
       const raw = BEARER.exec(authorization)?.[1];
+      const badKey = invalidTokenLimit.key(request.ip);
+      const blocked = await invalidTokenLimit.limiter.isBlocked(badKey, invalidTokenLimit.rule);
+      if (!blocked.allowed) {
+        throw new TooManyRequestsError(
+          blocked.retryAfterSeconds ?? invalidTokenLimit.rule.windowSeconds,
+        );
+      }
       let identity: TokenIdentity | null = null;
       if (raw) identity = await authenticateToken.execute(raw);
       if (!identity) {
+        await invalidTokenLimit.limiter.consume(badKey, invalidTokenLimit.rule);
         void reply.header('www-authenticate', 'Bearer error="invalid_token"');
         return sendProblem(reply, request, {
           status: 401,

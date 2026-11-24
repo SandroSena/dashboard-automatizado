@@ -54,6 +54,7 @@
   --color-focus: oklch(44% 0.13 258);
   --color-member-a: oklch(50% 0.094 225);
   --color-member-b: oklch(58% 0.15 48);
+  --color-chart-other: oklch(47% 0.02 262);
   --color-on-member: oklch(100% 0 85);
   --color-on-negative: oklch(100% 0 85);
   --color-accent-hover: color-mix(in oklch, var(--color-accent) 88%, black);
@@ -187,6 +188,7 @@
   --color-focus: oklch(82% 0.091 255);
   --color-member-a: oklch(74% 0.1 225);
   --color-member-b: oklch(76% 0.13 55);
+  --color-chart-other: oklch(74% 0.015 85);
   --color-on-member: oklch(18% 0.02 262);
   --color-on-negative: oklch(18% 0.02 262);
   --color-accent-hover: color-mix(in oklch, var(--color-accent) 88%, white);
@@ -228,6 +230,7 @@
     --color-focus: oklch(82% 0.091 255);
     --color-member-a: oklch(74% 0.1 225);
     --color-member-b: oklch(76% 0.13 55);
+    --color-chart-other: oklch(74% 0.015 85);
     --color-on-member: oklch(18% 0.02 262);
     --color-on-negative: oklch(18% 0.02 262);
     --color-accent-hover: color-mix(in oklch, var(--color-accent) 88%, white);

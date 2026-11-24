@@ -19,3 +19,6 @@ backups/
 
 .vercel
 .env*
+
+# Sessões salvas pelo setup do Playwright (E2E)
+apps/web/e2e/.auth/

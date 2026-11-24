@@ -32,6 +32,19 @@ describe('/convite', () => {
     expect(findRequest('POST', '/api/invites/accept')?.body).toEqual({ token: INVITE_TOKEN });
   });
 
+  it('logado com a conta errada: "Não é você?" sai e volta ao login guardando o convite', async () => {
+    session.user = meSolo;
+    const { user, screen, history } = renderApp(`/convite#${INVITE_TOKEN}`);
+    await user.click(
+      await screen.findByRole('button', { name: 'Não é você? Entrar com outra conta' }),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeVisible();
+    expect(findRequest('POST', '/api/auth/sign-out')).toBeDefined();
+    expect(currentHref(history)).toBe('/entrar?redirect=%2Fconvite');
+    expect(sessionStorage.getItem('financas:convite')).toBe(INVITE_TOKEN);
+    expect(history.location.href).not.toContain(INVITE_TOKEN);
+  });
+
   it('logado: erro ao aceitar aparece no alerta, com foco', async () => {
     session.user = meSolo;
     server.use(

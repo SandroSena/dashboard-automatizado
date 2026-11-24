@@ -25,3 +25,4 @@ Para mudar uma decisão, crie um novo ADR que substitua o anterior — não rees
 | 0018 | [Runner de migrações e schema de auth no Drizzle](0018-migracoes-runner-e-schema-auth.md)          | Proposto |
 | 0019 | [Ciclo de vida do membro, exclusão de conta e tokens](0019-membros-conta-tokens.md)                | Proposto |
 | 0020 | [Deploy: função única na Vercel, Neon em São Paulo, migrações manuais](0020-deploy-vercel-neon.md) | Proposto |
+| 0021 | [MCP remoto + OAuth 2.1 para o conector do Claude](0021-mcp-oauth-claude.md)                       | Proposto |

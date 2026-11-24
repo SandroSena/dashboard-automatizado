@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type {
   RateLimitDecision,
   RateLimiter,
+  RateLimitPeek,
   RateLimitRule,
 } from '../../application/ports/system.js';
 import type { Clock, IdGenerator } from '../../application/ports/system.js';
@@ -12,7 +13,7 @@ import type { Database } from '../db/client.js';
  * partir da última requisição aceita). Uma única instrução atômica (upsert) — seguro com
  * várias instâncias serverless.
  */
-export class DbRateLimiter implements RateLimiter {
+export class DbRateLimiter implements RateLimiter, RateLimitPeek {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
@@ -46,6 +47,25 @@ export class DbRateLimiter implements RateLimiter {
       return {
         allowed: false,
         retryAfterSeconds: Math.max(1, Math.ceil((lastRequest + windowMs - now) / 1000)),
+      };
+    }
+    return { allowed: true, retryAfterSeconds: null };
+  }
+
+  /** Já estourou a janela? (sem contar esta chamada) — para bloquear antes de validar. */
+  async isBlocked(key: string, rule: RateLimitRule): Promise<RateLimitDecision> {
+    const now = this.clock.now().getTime();
+    const windowMs = rule.windowSeconds * 1000;
+    const result = await this.db.execute<{ count: number; last_request: string }>(
+      sql`select count, last_request from rate_limits where key = ${key}`,
+    );
+    const row = result.rows[0];
+    if (!row) return { allowed: true, retryAfterSeconds: null };
+    const last = Number(row.last_request);
+    if (row.count >= rule.max && now - last < windowMs) {
+      return {
+        allowed: false,
+        retryAfterSeconds: Math.max(1, Math.ceil((last + windowMs - now) / 1000)),
       };
     }
     return { allowed: true, retryAfterSeconds: null };

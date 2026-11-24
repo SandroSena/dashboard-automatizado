@@ -1,0 +1,94 @@
+import type {
+  BudgetDto,
+  CategoryDto,
+  CreateTransactionBody,
+  HouseholdBalanceDto,
+  HouseholdSummaryDto,
+  IsoDate,
+  ListTransactionsQuery,
+  ListTransactionsResponse,
+  MonthlySummaryDto,
+  SearchResponse,
+  SettlementDto,
+  SpendingByCategoryDto,
+  TransactionDto,
+  TransactionType,
+  UpdateTransactionBody,
+} from '@repo/shared';
+
+/**
+ * Porta do servidor MCP para a API (ADR 0013/0021). A API implementa cada método chamando o
+ * **caso de uso** correspondente com o `AccessScope` do usuário autenticado (já embutido na
+ * instância — o MCP nunca escolhe usuário/casal por conta própria). Entradas e saídas são os
+ * DTOs de `@repo/shared`, os mesmos das rotas HTTP.
+ */
+export interface FinanceBackend {
+  /** Usuário autenticado e casais dele (membros com nomes, na ordem de entrada). */
+  me(): Promise<{
+    userId: string;
+    displayName: string;
+    households: readonly HouseholdSummaryDto[];
+  }>;
+  listCategories(input: {
+    context: 'personal' | 'household';
+    householdId?: string;
+    kind?: TransactionType;
+  }): Promise<readonly CategoryDto[]>;
+  createTransaction(body: CreateTransactionBody): Promise<readonly TransactionDto[]>;
+  getTransaction(id: string): Promise<TransactionDto>;
+  updateTransaction(id: string, body: UpdateTransactionBody): Promise<TransactionDto>;
+  deleteTransaction(id: string, scope: 'this' | 'following'): Promise<readonly string[]>;
+  listTransactions(query: ListTransactionsQuery): Promise<ListTransactionsResponse>;
+  searchTransactions(input: { q: string; limit: number }): Promise<SearchResponse>;
+  getMonthlySummary(input: ContextMonthInput): Promise<MonthlySummaryDto>;
+  getSpendingByCategory(input: ContextMonthInput): Promise<SpendingByCategoryDto>;
+  setBudget(input: {
+    context: 'personal' | 'household';
+    householdId?: string;
+    categoryId: string;
+    month: string;
+    amountCents: number;
+  }): Promise<BudgetDto>;
+  getHouseholdBalance(householdId: string): Promise<HouseholdBalanceDto>;
+  registerSettlement(
+    householdId: string,
+    body: {
+      fromUserId: string;
+      toUserId: string;
+      amountCents: number;
+      settledOn: IsoDate;
+      note?: string;
+    },
+  ): Promise<SettlementDto>;
+}
+
+export interface ContextMonthInput {
+  readonly context: 'personal' | 'household';
+  readonly householdId?: string;
+  readonly month?: string;
+}
+
+/** Contexto de uma requisição MCP autenticada. */
+export interface McpContext {
+  readonly backend: FinanceBackend;
+  /** `false` = conexão/token só de leitura (escopo `mcp:read` / `read`). */
+  readonly canWrite: boolean;
+  /** "Hoje" no fuso America/Sao_Paulo (`YYYY-MM-DD`), do `Clock` da API. */
+  readonly today: IsoDate;
+  /** Erros inesperados (sem argumentos/valores — a API loga só o tipo). */
+  readonly onError?: (tool: string, error: unknown) => void;
+}
+
+/**
+ * Erro "do usuário" (regra de negócio, validação, não encontrado): a mensagem é segura para o
+ * modelo e acionável. A API converte os erros de domínio nisto.
+ */
+export class McpUserError extends Error {
+  constructor(
+    message: string,
+    readonly issues: readonly { field: string; message: string }[] = [],
+  ) {
+    super(message);
+    this.name = 'McpUserError';
+  }
+}
