@@ -44,3 +44,12 @@ export const Escuro: Story = {
     </div>
   ),
 };
+
+export const CasalIndisponivel: Story = {
+  name: 'Casal indisponível (sem casal; foco mostra a dica)',
+  args: { coupleDisabledReason: 'Disponível quando você fizer parte de um casal.' },
+  play: async () => {
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowRight}');
+  },
+};

@@ -1,0 +1,286 @@
+/**
+ * Portas de persistência. Regras:
+ * - Implementações vivem em `infra/` (Drizzle) e rodam dentro de uma transação com RLS
+ *   (`withScope`) aberta pelo `UnitOfWork`.
+ * - **Todo método recebe o `AccessScope`** e filtra por ele, além do RLS (duas camadas).
+ * - Recurso fora do scope é tratado como inexistente (`null` → 404).
+ */
+import type { Budget } from '../../domain/budget.js';
+import type { Category } from '../../domain/category.js';
+import type { CivilDate, Period, YearMonth } from '../../domain/civil-date.js';
+import type { FinancialContext } from '../../domain/context.js';
+import type { DefaultCategory } from '../../domain/default-categories.js';
+import type { Household } from '../../domain/household.js';
+import type { SettlementEntry } from '../../domain/household-balance.js';
+import type { Invite } from '../../domain/invite.js';
+import type { Money } from '../../domain/money.js';
+import type { PersonalToken } from '../../domain/personal-token.js';
+import type { Settlement } from '../../domain/settlement.js';
+import type { PaymentMethod, Transaction, TransactionType } from '../../domain/transaction.js';
+import type { AccessScope } from '../access-scope.js';
+
+export interface UserProfile {
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string;
+}
+
+export interface UserRepository {
+  /** Perfil do próprio usuário do scope. */
+  findProfile(scope: AccessScope): Promise<UserProfile | null>;
+  updateDisplayName(scope: AccessScope, displayName: string): Promise<void>;
+}
+
+export interface HouseholdWithNames {
+  readonly household: Household;
+  /** `userId` → `display_name` dos membros, inclusive ex-membros (só de casais do scope). */
+  readonly displayNames: ReadonlyMap<string, string>;
+}
+
+export interface HouseholdRepository {
+  /** Casais ativos do usuário do scope, com membros (ativos e ex-membros) e nomes. */
+  listForScope(scope: AccessScope): Promise<HouseholdWithNames[]>;
+  findById(scope: AccessScope, householdId: string): Promise<Household | null>;
+  findWithNames(scope: AccessScope, householdId: string): Promise<HouseholdWithNames | null>;
+  /** Cria o casal e o criador como owner (política RLS: criador de casal vazio). */
+  create(scope: AccessScope, household: Household): Promise<void>;
+  /**
+   * Persiste a saída de `userId` (left_at) e, se for o caso, o arquivamento do casal. Também
+   * revoga convites pendentes criados por quem sai e apaga o layout dele desse casal.
+   */
+  saveLeave(scope: AccessScope, household: Household, userId: string): Promise<void>;
+}
+
+export interface CategoryRepository {
+  /**
+   * Insere as categorias padrão que faltarem no contexto (idempotente por `system_key`).
+   * Retorna quantas foram criadas.
+   */
+  insertDefaults(
+    scope: AccessScope,
+    context: FinancialContext,
+    defaults: readonly DefaultCategory[],
+  ): Promise<number>;
+  /** Todas as categorias do contexto (inclusive arquivadas), por nome. */
+  listByContext(scope: AccessScope, context: FinancialContext): Promise<Category[]>;
+  /** Categorias de todos os contextos do scope (pessoal + casais). */
+  listForScope(scope: AccessScope): Promise<Category[]>;
+  findById(scope: AccessScope, id: string): Promise<Category | null>;
+  /** Lança `ConflictError` se já houver categoria ativa com o mesmo nome e tipo. */
+  insert(scope: AccessScope, category: Category): Promise<void>;
+  save(scope: AccessScope, category: Category): Promise<void>;
+  delete(scope: AccessScope, id: string): Promise<boolean>;
+  hasTransactions(scope: AccessScope, id: string): Promise<boolean>;
+}
+
+export interface TransactionFilter {
+  /** Sem contexto = tudo que o scope vê (pessoal + casais). */
+  readonly context?: FinancialContext;
+  readonly from?: CivilDate;
+  readonly to?: CivilDate;
+  readonly categoryId?: string;
+  readonly type?: TransactionType;
+  readonly paymentMethod?: PaymentMethod;
+  /** Busca por descrição (ILIKE + índice pg_trgm). */
+  readonly search?: string;
+  readonly limit: number;
+  /** Paginação keyset por (occurred_on desc, id desc). */
+  readonly cursor?: { readonly occurredOn: CivilDate; readonly id: string };
+}
+
+export interface TransactionRepository {
+  insertMany(scope: AccessScope, transactions: readonly Transaction[]): Promise<void>;
+  findById(scope: AccessScope, id: string): Promise<Transaction | null>;
+  update(scope: AccessScope, transaction: Transaction): Promise<void>;
+  /** Apaga os ids visíveis ao scope; retorna os apagados. */
+  deleteMany(scope: AccessScope, ids: readonly string[]): Promise<string[]>;
+  /** Parcelas de um grupo a partir de `fromNumber` (inclusive). */
+  listInstallments(scope: AccessScope, groupId: string, fromNumber: number): Promise<Transaction[]>;
+  list(scope: AccessScope, filter: TransactionFilter): Promise<Transaction[]>;
+  count(scope: AccessScope, filter: Omit<TransactionFilter, 'limit' | 'cursor'>): Promise<number>;
+}
+
+export interface BudgetRepository {
+  /** Cria ou substitui (categoria + mês); devolve o orçamento persistido (id estável). */
+  upsert(scope: AccessScope, budget: Budget): Promise<Budget>;
+  listByMonth(scope: AccessScope, context: FinancialContext, month: YearMonth): Promise<Budget[]>;
+  findById(scope: AccessScope, id: string): Promise<Budget | null>;
+  delete(scope: AccessScope, id: string): Promise<boolean>;
+}
+
+export interface SettlementRepository {
+  insert(scope: AccessScope, settlement: Settlement): Promise<void>;
+  listByHousehold(scope: AccessScope, householdId: string): Promise<Settlement[]>;
+  findById(scope: AccessScope, householdId: string, id: string): Promise<Settlement | null>;
+  delete(scope: AccessScope, householdId: string, id: string): Promise<boolean>;
+}
+
+export interface InviteRepository {
+  insert(scope: AccessScope, invite: Invite): Promise<void>;
+}
+
+export interface StoredLayout {
+  readonly layout: Record<string, unknown>;
+  readonly updatedAt: Date;
+}
+
+export interface DashboardLayoutRepository {
+  find(scope: AccessScope, context: FinancialContext): Promise<StoredLayout | null>;
+  save(
+    scope: AccessScope,
+    context: FinancialContext,
+    layout: Record<string, unknown>,
+    now: Date,
+  ): Promise<StoredLayout>;
+}
+
+export interface PersonalTokenRepository {
+  insert(scope: AccessScope, token: PersonalToken): Promise<void>;
+  listForUser(scope: AccessScope): Promise<PersonalToken[]>;
+  /** Revoga um token do próprio usuário; `false` se não existe/não é dele. */
+  revoke(scope: AccessScope, id: string, now: Date): Promise<boolean>;
+}
+
+export interface AccountRepository {
+  /**
+   * Exclusão de conta: apaga todos os dados pessoais (transações, orçamentos, categorias,
+   * layouts, tokens, sessões, credenciais) e anonimiza a linha de `users` (sem e-mail, nome
+   * "Ex-membro", `deleted_at`). A linha fica só para integridade do histórico do casal.
+   */
+  deletePersonalDataAndAnonymize(scope: AccessScope, now: Date): Promise<void>;
+}
+
+// ─── Consultas agregadas (dashboard) — calculadas no banco, sempre com scope ──────────────
+
+export interface ContextTotals {
+  readonly incomeCents: number;
+  readonly expenseCents: number;
+}
+
+export interface CategoryTotal {
+  readonly categoryId: string;
+  readonly totalCents: number;
+  readonly count: number;
+}
+
+export interface MonthTotals {
+  readonly month: string;
+  readonly incomeCents: number;
+  readonly expenseCents: number;
+}
+
+/** Parte do usuário do scope nas despesas do casal (50/50; centavo ímpar com quem pagou). */
+export interface HouseholdShareTotal {
+  readonly householdId: string;
+  readonly categoryId: string;
+  readonly shareCents: number;
+}
+
+export interface BalanceTotals {
+  /** Σ do valor pago por pagador. */
+  readonly paidByPayer: ReadonlyMap<string, Money>;
+  /** Σ `floor(valor/2)` por pagador (parte adiantada do outro). */
+  readonly advancedByPayer: ReadonlyMap<string, Money>;
+  readonly settlements: readonly SettlementEntry[];
+}
+
+export interface MemberSpendingRow {
+  readonly month: string;
+  readonly categoryId: string;
+  readonly paidByUserId: string;
+  readonly totalCents: number;
+  readonly count: number;
+}
+
+export interface DashboardQueries {
+  totals(scope: AccessScope, context: FinancialContext, period: Period): Promise<ContextTotals>;
+  spendingByCategory(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<CategoryTotal[]>;
+  /** Totais por mês (`YYYY-MM`) dentro do período (só meses com lançamentos). */
+  monthlyTotals(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+    categoryId?: string,
+  ): Promise<MonthTotals[]>;
+  topExpenses(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+    limit: number,
+  ): Promise<Transaction[]>;
+  householdShares(
+    scope: AccessScope,
+    householdIds: readonly string[],
+    period: Period,
+  ): Promise<HouseholdShareTotal[]>;
+  /** Totais para o saldo acumulado; `since` filtra por `created_at` (acerto vigente). */
+  balanceTotals(
+    scope: AccessScope,
+    householdId: string,
+    since: Date | null,
+  ): Promise<BalanceTotals>;
+  spendingByMember(
+    scope: AccessScope,
+    householdId: string,
+    period: Period,
+    categoryId?: string,
+  ): Promise<MemberSpendingRow[]>;
+}
+
+/** Abre uma transação com RLS para o scope e entrega os repositórios ligados a ela. */
+export interface UnitOfWork {
+  run<T>(scope: AccessScope, work: (repos: ScopedRepositories) => Promise<T>): Promise<T>;
+  /**
+   * Fluxo de convite (`withInviteScope`): só o convite do hash fica visível, junto com o casal
+   * e os membros dele. `userId` presente = aceite (pode entrar no casal).
+   */
+  runInvite<T>(
+    input: { tokenHash: string; userId?: string },
+    work: (repos: InviteFlowRepositories) => Promise<T>,
+  ): Promise<T>;
+}
+
+export interface ScopedRepositories {
+  readonly users: UserRepository;
+  readonly households: HouseholdRepository;
+  readonly categories: CategoryRepository;
+  readonly transactions: TransactionRepository;
+  readonly budgets: BudgetRepository;
+  readonly settlements: SettlementRepository;
+  readonly invites: InviteRepository;
+  readonly layouts: DashboardLayoutRepository;
+  readonly tokens: PersonalTokenRepository;
+  readonly account: AccountRepository;
+  readonly queries: DashboardQueries;
+}
+
+export interface InvitePreviewNames {
+  readonly householdName: string;
+  readonly invitedByName: string;
+}
+
+export interface InviteFlowRepositories {
+  findInvite(): Promise<Invite | null>;
+  /** E-mail (minúsculo) de quem aceita; `null` se a conta não existe/foi excluída. */
+  findUserEmail(userId: string): Promise<string | null>;
+  previewNames(invite: Invite): Promise<InvitePreviewNames | null>;
+  /** Casal do convite (membros visíveis a quem tem o link). */
+  findHousehold(householdId: string): Promise<Household | null>;
+  /** Marca como aceito só se ainda pendente (uso único); `false` se alguém usou antes. */
+  markAccepted(invite: Invite): Promise<boolean>;
+  /** Entra no casal; `joined_at` vem do relógio do banco (ordem de entrada = cor fixa). */
+  join(householdId: string, userId: string): Promise<void>;
+  /** Ex-membro volta (convite novo): reativa a mesma participação (cor/ordem originais). */
+  rejoin(householdId: string, userId: string): Promise<void>;
+}
+
+/** Autenticação por token pessoal (antes de existir scope). */
+export interface PersonalTokenLookup {
+  findByPrefix(prefix: string): Promise<PersonalToken | null>;
+  /** Atualiza `last_used_at` (no máximo 1×/min). */
+  touch(token: PersonalToken, now: Date): Promise<void>;
+}

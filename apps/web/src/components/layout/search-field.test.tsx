@@ -39,7 +39,7 @@ const results: SearchResults = {
       categoryColor: 3,
       amountCents: -8_840,
       scope: 'couple',
-      paidBy: { label: 'Marina pagou', member: 2 },
+      paidBy: { label: 'Laura pagou', member: 2 },
     },
   ],
   total: 7,
@@ -145,7 +145,7 @@ describe('SearchField — busca', () => {
     expect(screen.getByRole('group', { name: 'Pessoal · 2' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Casal · 1' })).toBeInTheDocument();
     expect(screen.getAllByRole('option')).toHaveLength(3);
-    expect(screen.getByText('Marina pagou')).toBeInTheDocument();
+    expect(screen.getByText('Laura pagou')).toBeInTheDocument();
     expect(searchBox()).toHaveAttribute('aria-expanded', 'true');
 
     await user.keyboard('{ArrowDown}{ArrowDown}');

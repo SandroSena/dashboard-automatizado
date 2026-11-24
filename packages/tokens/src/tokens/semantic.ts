@@ -18,6 +18,8 @@ export const semanticColors = {
   text: { light: 'ink-240', dark: 'paper-940' },
   'text-subtle': { light: 'ink-470', dark: 'paper-740' },
   border: { light: 'paper-860', dark: 'ink-360' },
+  /** Contorno de campos de formulário e controles (WCAG 1.4.11: ≥ 3:1 contra o entorno). */
+  'border-input': { light: 'paper-580', dark: 'ink-580' },
   rule: { light: 'ink-240', dark: 'paper-740' },
   accent: { light: 'blue-440', dark: 'blue-760' },
   'accent-contrast': { light: 'paper-990', dark: 'ink-180' },
@@ -50,7 +52,8 @@ export const mixedColors = {
   },
   'accent-subtle': {
     light: 'color-mix(in oklch, var(--color-accent) 14%, var(--color-surface))',
-    dark: 'color-mix(in oklch, var(--color-accent) 22%, var(--color-surface))',
+    // mistura com o overlay (nível 3): fica visível também dentro de menus e da busca
+    dark: 'color-mix(in oklch, var(--color-accent) 30%, var(--color-surface-overlay))',
   },
   'interaction-hover': {
     light: 'color-mix(in oklch, var(--color-text) 6%, transparent)',

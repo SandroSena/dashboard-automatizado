@@ -3,22 +3,24 @@
 Formato: MADR resumido (Contexto · Decisão · Consequências). Status: Aceito | Substituído por NNNN.
 Para mudar uma decisão, crie um novo ADR que substitua o anterior — não reescreva o antigo.
 
-| #    | Título                                                                 | Status |
-| ---- | ---------------------------------------------------------------------- | ------ |
-| 0001 | [Monorepo com pnpm workspaces](0001-monorepo-pnpm.md)                  | Aceito |
-| 0002 | [Node 24 LTS](0002-node-24-lts.md)                                     | Aceito |
-| 0003 | [Drizzle ORM](0003-drizzle-orm.md)                                     | Aceito |
-| 0004 | [Better Auth com argon2id](0004-better-auth.md)                        | Aceito |
-| 0005 | [Tokens pessoais e OAuth para o MCP](0005-mcp-auth.md)                 | Aceito |
-| 0006 | [Isolamento em duas camadas (escopo + RLS)](0006-isolamento-rls.md)    | Aceito |
-| 0007 | [TanStack Router](0007-tanstack-router.md)                             | Aceito |
-| 0008 | [Recharts](0008-recharts.md)                                           | Aceito |
-| 0009 | [Fastify + Zod + OpenAPI](0009-fastify-zod-openapi.md)                 | Aceito |
-| 0010 | [Dinheiro em centavos e datas civis](0010-money-datas.md)              | Aceito |
-| 0011 | [Modelo do casal: 50/50 e acerto acumulado](0011-casal-5050.md)        | Aceito |
-| 0012 | [Categorias com system_key](0012-categorias-system-key.md)             | Aceito |
-| 0013 | [MCP remoto (Streamable HTTP) montado na API](0013-mcp-remoto.md)      | Aceito |
-| 0014 | [Testes de integração com Postgres real](0014-testes-postgres-real.md) | Aceito |
-| 0015 | [Hospedagem: Vercel + Neon](0015-vercel-neon.md)                       | Aceito |
-| 0016 | [Mesma origem para web e API](0016-mesma-origem.md)                    | Aceito |
-| 0017 | [Versões: TypeScript 6.0 e ESLint 10](0017-versoes-ts-eslint.md)       | Aceito |
+| #    | Título                                                                                    | Status   |
+| ---- | ----------------------------------------------------------------------------------------- | -------- |
+| 0001 | [Monorepo com pnpm workspaces](0001-monorepo-pnpm.md)                                     | Aceito   |
+| 0002 | [Node 24 LTS](0002-node-24-lts.md)                                                        | Aceito   |
+| 0003 | [Drizzle ORM](0003-drizzle-orm.md)                                                        | Aceito   |
+| 0004 | [Better Auth com argon2id](0004-better-auth.md)                                           | Aceito   |
+| 0005 | [Tokens pessoais e OAuth para o MCP](0005-mcp-auth.md)                                    | Aceito   |
+| 0006 | [Isolamento em duas camadas (escopo + RLS)](0006-isolamento-rls.md)                       | Aceito   |
+| 0007 | [TanStack Router](0007-tanstack-router.md)                                                | Aceito   |
+| 0008 | [Recharts](0008-recharts.md)                                                              | Aceito   |
+| 0009 | [Fastify + Zod + OpenAPI](0009-fastify-zod-openapi.md)                                    | Aceito   |
+| 0010 | [Dinheiro em centavos e datas civis](0010-money-datas.md)                                 | Aceito   |
+| 0011 | [Modelo do casal: 50/50 e acerto acumulado](0011-casal-5050.md)                           | Aceito   |
+| 0012 | [Categorias com system_key](0012-categorias-system-key.md)                                | Aceito   |
+| 0013 | [MCP remoto (Streamable HTTP) montado na API](0013-mcp-remoto.md)                         | Aceito   |
+| 0014 | [Testes de integração com Postgres real](0014-testes-postgres-real.md)                    | Aceito   |
+| 0015 | [Hospedagem: Vercel + Neon](0015-vercel-neon.md)                                          | Aceito   |
+| 0016 | [Mesma origem para web e API](0016-mesma-origem.md)                                       | Aceito   |
+| 0017 | [Versões: TypeScript 6.0 e ESLint 10](0017-versoes-ts-eslint.md)                          | Aceito   |
+| 0018 | [Runner de migrações e schema de auth no Drizzle](0018-migracoes-runner-e-schema-auth.md) | Proposto |
+| 0019 | [Ciclo de vida do membro, exclusão de conta e tokens](0019-membros-conta-tokens.md)       | Proposto |

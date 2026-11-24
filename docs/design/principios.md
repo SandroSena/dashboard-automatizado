@@ -44,7 +44,7 @@ moderação)._
 
 Português do Brasil, frases curtas, sem jargão ("Para onde foi o dinheiro", não "Distribuição de
 despesas por centro de custo"). Fale com quem está logado pelo nome — "Boa tarde, Sandro", sempre
-o `display_name` da sessão — e, no casal, do ponto de vista de quem vê ("Marina deve R$ 612,35
+o `display_name` da sessão — e, no casal, do ponto de vista de quem vê ("Laura deve R$ 612,35
 para você"). Datas como `24 nov`, `novembro de 2026` e `nov/26`. Estados vazios
 convidam à ação ("Lance seu primeiro gasto"); erros dizem o que aconteceu e como resolver.
 

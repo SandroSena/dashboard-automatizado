@@ -100,7 +100,7 @@ Segue a skill `dataviz-financeiro` (forma por pergunta, formatação pt-BR) com 
 - Barras horizontais de categoria com trilha `surface-sunken` (claro) / `surface-raised` (escuro).
 - Orçamento: barra de progresso — até 80% em `accent`, 80–100% em `warning`, > 100% em
   `negative` com "▲ 130,3%" e "R$ 212,35 acima".
-- Casal: barras agrupadas por pessoa com `member-a/b` + legenda com nome ("Você", "Marina").
+- Casal: barras agrupadas por pessoa com `member-a/b` + legenda com nome ("Você", "Laura").
 - Estados: skeleton com a forma do gráfico; vazio com frase + ação; erro com "Tentar de novo".
 - Todo gráfico: título, resumo textual (`aria-describedby`) e "ver tabela".
 
@@ -121,8 +121,8 @@ Segue a skill `dataviz-financeiro` (forma por pergunta, formatação pt-BR) com 
 - Segunda pessoa, frases curtas, sem jargão: "Para onde foi o dinheiro", "Você guardou…".
 - **Nome de quem está logado** (`display_name`), nunca fixo. Saudação por horário em
   `America/Sao_Paulo`: **Bom dia** 5h–11h59 · **Boa tarde** 12h–17h59 · **Boa noite** 18h–4h59.
-- **Casal do ponto de vista de quem vê**: "Marina deve R$ 612,35 para você" / "Você deve
-  R$ 612,35 para Sandro"; "Você" no lugar do próprio nome; "você pagou" / "Marina pagou".
+- **Casal do ponto de vista de quem vê**: "Laura deve R$ 612,35 para você" / "Você deve
+  R$ 612,35 para Sandro"; "Você" no lugar do próprio nome; "você pagou" / "Laura pagou".
 - Valores `R$ 1.234,56`; despesas com `−` (sinal de menos real, U+2212); compacto em eixos
   (`R$ 1,2 mil`); percentual com 1 casa (`28,6%`), variação com sinal (`+4,2%`), pontos
   percentuais como `−5,5 p.p.`.
@@ -240,3 +240,20 @@ Fora da Fase 1: grade de widgets arrastáveis (dnd-kit), Sankey de fluxo, compar
   descrição não quebra (trunca com `title`) e "Pagamento" só aparece em `wide`.
 - **Sem flash de tema/destaque**: script inline no `<head>` aplica `data-theme` e o destaque
   salvos antes do primeiro paint (ver `review/fase-1/parecer.md`).
+
+## 15. Decisões da revisão da Fase 2 (24/11/2026)
+
+- **Borda de campo**: novo token `--color-border-input` (≥ 3:1, WCAG 1.4.11) para inputs, select,
+  radios e segmentados; `--color-border` fica só para fios decorativos.
+- **Copy neutra em gênero**: nada de "(a)". "Bem-vindo(a) de volta" → **"Que bom ver você de
+  novo"**; "Como quer ser chamado(a)" → **"Como podemos te chamar?"**.
+- **Frase da marca** (tela de entrada): **"Seu dinheiro e o do casal, contados com calma."**
+  (sem o artigo, mais natural no pt-BR falado). Rodapé "Lance pelo Claude, acompanhe por aqui."
+  mantido.
+- **Nada de jargão interno na UI** ("Fase 3", "próxima fase"). Provisórios falam do produto:
+  - EmptyState de gráfico ainda não construído: título **"Em breve por aqui"**, texto
+    **"Assim que houver lançamentos, você vai ver <o que o bloco mostra> neste espaço."**
+  - Manchete da Visão geral sem dados: **"Seu mês em números vai aparecer aqui."**
+  - Toast de "Lançar" provisório: título **"Lançar por aqui chega em breve"**, texto **"Por
+    enquanto, lance pelo Claude — por exemplo: “gastei 45 no iFood ontem”."**
+- **Rate limit** é bloqueio temporário, não erro do usuário: FormAlert em tom `warning`.

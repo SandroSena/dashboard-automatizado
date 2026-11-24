@@ -1,1 +1,10 @@
-{ "extends": "@repo/config/tsconfig.node.json", "include": ["src", "test", "vitest.config.ts"] }
+{
+  "extends": "@repo/config/tsconfig.node.json",
+  "include": [
+    "src",
+    "test",
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "drizzle.config.ts"
+  ]
+}

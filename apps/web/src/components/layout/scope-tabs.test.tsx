@@ -54,3 +54,25 @@ describe('ScopeTabs', () => {
     expect(screen.getByRole('tab', { name: 'Casal' })).toHaveAttribute('aria-controls', 'conteudo');
   });
 });
+
+describe('ScopeTabs com Casal indisponível', () => {
+  it('Casal fica focável, com aria-disabled e a dica, e não troca o escopo', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ScopeTabs
+        value="personal"
+        onValueChange={onChange}
+        coupleDisabledReason="Disponível quando você fizer parte de um casal."
+      />,
+    );
+    const couple = screen.getByRole('tab', { name: 'Casal' });
+    expect(couple).toHaveAttribute('aria-disabled', 'true');
+    expect(couple).toHaveAccessibleDescription('Disponível quando você fizer parte de um casal.');
+    await user.click(couple);
+    await user.click(screen.getByRole('tab', { name: 'Pessoal' }));
+    await user.keyboard('{ArrowRight}');
+    expect(couple).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalledWith('couple');
+  });
+});

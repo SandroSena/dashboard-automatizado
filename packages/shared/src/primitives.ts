@@ -13,3 +13,18 @@ export type IsoDate = z.infer<typeof isoDateSchema>;
 
 export const transactionTypeSchema = z.enum(['expense', 'income']);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
+
+export const paymentMethodSchema = z.enum([
+  'pix',
+  'debit',
+  'credit',
+  'cash',
+  'boleto',
+  'transfer',
+  'other',
+]);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
+/** Mês civil `YYYY-MM`. */
+export const yearMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use o formato AAAA-MM');
+export type YearMonth = z.infer<typeof yearMonthSchema>;

@@ -15,6 +15,7 @@
   --color-text: oklch(24% 0.025 262);
   --color-text-subtle: oklch(47% 0.02 262);
   --color-border: oklch(86% 0.012 85);
+  --color-border-input: oklch(58% 0.015 85);
   --color-rule: oklch(24% 0.025 262);
   --color-accent: oklch(44% 0.13 258);
   --color-accent-contrast: oklch(99% 0.005 85);
@@ -115,6 +116,7 @@
   --ref-color-paper-940: oklch(94% 0.012 85);
   --ref-color-paper-860: oklch(86% 0.012 85);
   --ref-color-paper-740: oklch(74% 0.015 85);
+  --ref-color-paper-580: oklch(58% 0.015 85);
   --ref-color-ink-145: oklch(14.5% 0.018 262);
   --ref-color-ink-170: oklch(17% 0.02 262);
   --ref-color-ink-180: oklch(18% 0.02 262);
@@ -124,6 +126,7 @@
   --ref-color-ink-290: oklch(29% 0.026 262);
   --ref-color-ink-360: oklch(36% 0.02 262);
   --ref-color-ink-470: oklch(47% 0.02 262);
+  --ref-color-ink-580: oklch(58% 0.02 262);
   --ref-color-blue-440: oklch(44% 0.13 258);
   --ref-color-blue-760: oklch(76% 0.1 255);
   --ref-color-blue-820: oklch(82% 0.091 255);
@@ -196,6 +199,7 @@
   --color-text: oklch(94% 0.012 85);
   --color-text-subtle: oklch(74% 0.015 85);
   --color-border: oklch(36% 0.02 262);
+  --color-border-input: oklch(58% 0.02 262);
   --color-rule: oklch(74% 0.015 85);
   --color-accent: oklch(76% 0.1 255);
   --color-accent-contrast: oklch(18% 0.02 262);
@@ -209,7 +213,7 @@
   --color-on-negative: oklch(18% 0.02 262);
   --color-accent-hover: color-mix(in oklch, var(--color-accent) 88%, white);
   --color-negative-hover: color-mix(in oklch, var(--color-negative) 88%, white);
-  --color-accent-subtle: color-mix(in oklch, var(--color-accent) 22%, var(--color-surface));
+  --color-accent-subtle: color-mix(in oklch, var(--color-accent) 30%, var(--color-surface-overlay));
   --color-interaction-hover: color-mix(in oklch, var(--color-text) 8%, transparent);
   --color-interaction-pressed: color-mix(in oklch, var(--color-text) 14%, transparent);
   --color-scrim: color-mix(in oklch, var(--color-bg) 70%, transparent);
@@ -236,6 +240,7 @@
     --color-text: oklch(94% 0.012 85);
     --color-text-subtle: oklch(74% 0.015 85);
     --color-border: oklch(36% 0.02 262);
+    --color-border-input: oklch(58% 0.02 262);
     --color-rule: oklch(74% 0.015 85);
     --color-accent: oklch(76% 0.1 255);
     --color-accent-contrast: oklch(18% 0.02 262);
@@ -249,7 +254,7 @@
     --color-on-negative: oklch(18% 0.02 262);
     --color-accent-hover: color-mix(in oklch, var(--color-accent) 88%, white);
     --color-negative-hover: color-mix(in oklch, var(--color-negative) 88%, white);
-    --color-accent-subtle: color-mix(in oklch, var(--color-accent) 22%, var(--color-surface));
+    --color-accent-subtle: color-mix(in oklch, var(--color-accent) 30%, var(--color-surface-overlay));
     --color-interaction-hover: color-mix(in oklch, var(--color-text) 8%, transparent);
     --color-interaction-pressed: color-mix(in oklch, var(--color-text) 14%, transparent);
     --color-scrim: color-mix(in oklch, var(--color-bg) 70%, transparent);

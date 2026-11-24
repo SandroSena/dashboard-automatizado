@@ -1,0 +1,482 @@
+import type { AccessScope } from '../../src/application/access-scope.js';
+import type {
+  BalanceTotals,
+  DashboardQueries,
+  HouseholdWithNames,
+  InviteFlowRepositories,
+  ScopedRepositories,
+  StoredLayout,
+  TransactionFilter,
+  UnitOfWork,
+  UserProfile,
+} from '../../src/application/ports/repositories.js';
+import { Budget } from '../../src/domain/budget.js';
+import { Category } from '../../src/domain/category.js';
+import type { Period } from '../../src/domain/civil-date.js';
+import { sameContext, type FinancialContext } from '../../src/domain/context.js';
+import { ConflictError } from '../../src/domain/errors.js';
+import type { Household } from '../../src/domain/household.js';
+import type { Invite } from '../../src/domain/invite.js';
+import { Money } from '../../src/domain/money.js';
+import { PersonalToken } from '../../src/domain/personal-token.js';
+import type { Settlement } from '../../src/domain/settlement.js';
+import type { Transaction } from '../../src/domain/transaction.js';
+
+const inPeriod = (t: Transaction, p: Period): boolean => p.contains(t.props.occurredOn);
+
+/**
+ * Repositórios em memória que respeitam o scope (como a implementação real + RLS): o que
+ * está fora do scope simplesmente não existe.
+ */
+export class InMemoryStore implements UnitOfWork {
+  readonly users = new Map<string, UserProfile & { deleted?: boolean }>();
+  readonly households = new Map<string, Household>();
+  readonly categories: Category[] = [];
+  transactions: Transaction[] = [];
+  budgets: Budget[] = [];
+  settlements: Settlement[] = [];
+  readonly invites = new Map<string, Invite>();
+  readonly layouts = new Map<string, StoredLayout>();
+  readonly tokens: PersonalToken[] = [];
+  /** Momento de criação (para o acerto vigente — `created_at` no banco). */
+  readonly createdAt = new Map<string, Date>();
+  now = new Date('2026-11-24T15:00:00Z');
+  private seq = 0;
+
+  nextId = (): string => `id-${String(++this.seq).padStart(4, '0')}`;
+
+  run<T>(scope: AccessScope, work: (repos: ScopedRepositories) => Promise<T>): Promise<T> {
+    return work(this.repos(scope));
+  }
+
+  runInvite<T>(
+    input: { tokenHash: string; userId?: string },
+    work: (repos: InviteFlowRepositories) => Promise<T>,
+  ): Promise<T> {
+    const invite = [...this.invites.values()].find((i) => i.props.tokenHash === input.tokenHash);
+    const flow: InviteFlowRepositories = {
+      findInvite: () => Promise.resolve(invite ?? null),
+      findUserEmail: (userId) => {
+        const u = this.users.get(userId);
+        return Promise.resolve(u && !u.deleted ? u.email : null);
+      },
+      previewNames: (i) => {
+        const h = this.households.get(i.householdId);
+        return Promise.resolve(
+          h && !h.archivedAt
+            ? {
+                householdName: h.name,
+                invitedByName: this.users.get(i.props.invitedByUserId)?.displayName ?? '',
+              }
+            : null,
+        );
+      },
+      findHousehold: (id) =>
+        Promise.resolve(invite?.householdId === id ? (this.households.get(id) ?? null) : null),
+      markAccepted: (i) => {
+        const current = this.invites.get(i.id);
+        if (!current || current.props.acceptedAt) return Promise.resolve(false);
+        this.invites.set(i.id, i);
+        return Promise.resolve(true);
+      },
+      join: (householdId, userId) => {
+        const at = this.now;
+        const h = this.households.get(householdId);
+        if (!h) return Promise.reject(new Error('casal'));
+        if (!input.userId || input.userId !== userId) return Promise.reject(new Error('rls'));
+        this.households.set(householdId, h.addMember(userId, at));
+        return Promise.resolve();
+      },
+      rejoin: (householdId, userId) => {
+        const at = this.now;
+        const h = this.households.get(householdId);
+        if (!h) return Promise.reject(new Error('casal'));
+        if (!input.userId || input.userId !== userId) return Promise.reject(new Error('rls'));
+        this.households.set(householdId, h.addMember(userId, at));
+        return Promise.resolve();
+      },
+    };
+    return work(flow);
+  }
+
+  private visibleHouseholds(scope: AccessScope): Household[] {
+    return [...this.households.values()].filter(
+      (h) => scope.householdIds.includes(h.id) && h.isMember(scope.userId) && !h.archivedAt,
+    );
+  }
+
+  private repos(scope: AccessScope): ScopedRepositories {
+    const visible = (): Household[] => this.visibleHouseholds(scope);
+    const inContext = (c: FinancialContext): boolean =>
+      c.kind === 'personal'
+        ? c.ownerId === scope.userId
+        : visible().some((h) => h.id === c.householdId);
+    const assertCtx = (c: FinancialContext): void => {
+      if (!inContext(c)) throw new Error('fora do scope');
+    };
+    const visibleTx = (): Transaction[] => this.transactions.filter((t) => inContext(t.context));
+    const filterTx = (f: Omit<TransactionFilter, 'limit'>): Transaction[] =>
+      visibleTx()
+        .filter((t) => !f.context || sameContext(t.context, f.context))
+        .filter((t) => !f.from || !t.props.occurredOn.isBefore(f.from))
+        .filter((t) => !f.to || !t.props.occurredOn.isAfter(f.to))
+        .filter((t) => !f.categoryId || t.categoryId === f.categoryId)
+        .filter((t) => !f.type || t.props.type === f.type)
+        .filter((t) => !f.paymentMethod || t.props.paymentMethod === f.paymentMethod)
+        .filter(
+          (t) => !f.search || t.props.description.toLowerCase().includes(f.search.toLowerCase()),
+        )
+        .sort((a, b) => b.props.occurredOn.compare(a.props.occurredOn) || (a.id < b.id ? 1 : -1))
+        .filter((t) => {
+          if (!f.cursor) return true;
+          const c = t.props.occurredOn.compare(f.cursor.occurredOn);
+          return c < 0 || (c === 0 && t.id < f.cursor.id);
+        });
+    const entry = (h: Household): HouseholdWithNames => ({
+      household: h,
+      displayNames: new Map(
+        h.members.map((m) => [m.userId, this.users.get(m.userId)?.displayName ?? '']),
+      ),
+    });
+    const expensesIn = (context: FinancialContext, period: Period) =>
+      visibleTx().filter(
+        (t) => sameContext(t.context, context) && t.props.type === 'expense' && inPeriod(t, period),
+      );
+
+    const queries: DashboardQueries = {
+      totals: (_s, context, period) => {
+        assertCtx(context);
+        const rows = visibleTx().filter(
+          (t) => sameContext(t.context, context) && inPeriod(t, period),
+        );
+        const sum = (type: string) =>
+          rows.filter((t) => t.props.type === type).reduce((s, t) => s + t.amount.cents, 0);
+        return Promise.resolve({ incomeCents: sum('income'), expenseCents: sum('expense') });
+      },
+      spendingByCategory: (_s, context, period) => {
+        assertCtx(context);
+        const map = new Map<string, { totalCents: number; count: number }>();
+        for (const t of expensesIn(context, period)) {
+          const g = map.get(t.categoryId) ?? { totalCents: 0, count: 0 };
+          map.set(t.categoryId, { totalCents: g.totalCents + t.amount.cents, count: g.count + 1 });
+        }
+        return Promise.resolve([...map].map(([categoryId, g]) => ({ categoryId, ...g })));
+      },
+      monthlyTotals: (_s, context, period, categoryId) => {
+        assertCtx(context);
+        const map = new Map<string, { incomeCents: number; expenseCents: number }>();
+        for (const t of visibleTx()) {
+          if (!sameContext(t.context, context) || !inPeriod(t, period)) continue;
+          if (categoryId && t.categoryId !== categoryId) continue;
+          const m = t.props.occurredOn.yearMonth.toString();
+          const g = map.get(m) ?? { incomeCents: 0, expenseCents: 0 };
+          if (t.props.type === 'income') g.incomeCents += t.amount.cents;
+          else g.expenseCents += t.amount.cents;
+          map.set(m, g);
+        }
+        return Promise.resolve([...map].map(([month, g]) => ({ month, ...g })));
+      },
+      topExpenses: (_s, context, period, limit) => {
+        assertCtx(context);
+        return Promise.resolve(
+          expensesIn(context, period)
+            .sort((a, b) => b.amount.cents - a.amount.cents)
+            .slice(0, limit),
+        );
+      },
+      householdShares: (_s, ids, period) => {
+        const map = new Map<string, number>();
+        for (const id of ids.filter((x) => scope.householdIds.includes(x))) {
+          for (const t of expensesIn({ kind: 'household', householdId: id }, period)) {
+            const key = `${id}|${t.categoryId}`;
+            map.set(key, (map.get(key) ?? 0) + t.shareOf(scope.userId).cents);
+          }
+        }
+        return Promise.resolve(
+          [...map].map(([key, shareCents]) => {
+            const [householdId = '', categoryId = ''] = key.split('|');
+            return { householdId, categoryId, shareCents };
+          }),
+        );
+      },
+      balanceTotals: (_s, householdId, since): Promise<BalanceTotals> => {
+        const after = (id: string): boolean =>
+          !since || (this.createdAt.get(id)?.getTime() ?? 0) > since.getTime();
+        const paidByPayer = new Map<string, Money>();
+        const advancedByPayer = new Map<string, Money>();
+        for (const t of visibleTx()) {
+          if (t.context.kind !== 'household' || t.context.householdId !== householdId) continue;
+          if (!after(t.id) || !t.props.paidByUserId) continue;
+          const p = t.props.paidByUserId;
+          paidByPayer.set(p, (paidByPayer.get(p) ?? Money.ZERO).add(t.amount));
+          advancedByPayer.set(
+            p,
+            (advancedByPayer.get(p) ?? Money.ZERO).add(t.amount.splitHalf().otherShare),
+          );
+        }
+        const settlements = this.settlements
+          .filter((s) => s.props.householdId === householdId && after(s.props.id))
+          .map((s) => ({
+            fromUserId: s.props.fromUserId,
+            toUserId: s.props.toUserId,
+            amount: s.amount,
+          }));
+        return Promise.resolve({ paidByPayer, advancedByPayer, settlements });
+      },
+      spendingByMember: (_s, householdId, period, categoryId) => {
+        const map = new Map<string, { totalCents: number; count: number }>();
+        for (const t of expensesIn({ kind: 'household', householdId }, period)) {
+          if (categoryId && t.categoryId !== categoryId) continue;
+          const key = `${t.props.occurredOn.yearMonth.toString()}|${t.categoryId}|${t.props.paidByUserId ?? ''}`;
+          const g = map.get(key) ?? { totalCents: 0, count: 0 };
+          map.set(key, { totalCents: g.totalCents + t.amount.cents, count: g.count + 1 });
+        }
+        return Promise.resolve(
+          [...map].map(([key, g]) => {
+            const [month = '', cat = '', paidByUserId = ''] = key.split('|');
+            return { month, categoryId: cat, paidByUserId, ...g };
+          }),
+        );
+      },
+    };
+
+    const layoutKey = (c: FinancialContext): string =>
+      `${scope.userId}|${c.kind === 'personal' ? 'personal' : c.householdId}`;
+
+    return {
+      users: {
+        findProfile: () => {
+          const u = this.users.get(scope.userId);
+          return Promise.resolve(u && !u.deleted ? u : null);
+        },
+        updateDisplayName: (_s, displayName) => {
+          const u = this.users.get(scope.userId);
+          if (u) this.users.set(scope.userId, { ...u, displayName });
+          return Promise.resolve();
+        },
+      },
+      households: {
+        listForScope: () => Promise.resolve(visible().map(entry)),
+        findById: (_s, id) => Promise.resolve(visible().find((h) => h.id === id) ?? null),
+        findWithNames: (s, id) => {
+          const h = this.visibleHouseholds(s).find((x) => x.id === id);
+          return Promise.resolve(h ? entry(h) : null);
+        },
+        create: (_s, h) => {
+          this.households.set(h.id, h);
+          return Promise.resolve();
+        },
+        saveLeave: (_s, h, userId) => {
+          if (userId !== scope.userId) return Promise.reject(new Error('rls'));
+          this.households.set(h.id, h);
+          return Promise.resolve();
+        },
+      },
+      categories: {
+        insertDefaults: (s, context, defaults) => {
+          if (
+            context.kind === 'household'
+              ? !s.householdIds.includes(context.householdId)
+              : context.ownerId !== s.userId
+          ) {
+            return Promise.reject(new Error('fora do scope'));
+          }
+          let created = 0;
+          for (const d of defaults) {
+            const exists = this.categories.some(
+              (c) => c.props.systemKey === d.systemKey && c.belongsTo(context),
+            );
+            if (exists) continue;
+            this.categories.push(
+              Category.create({ id: this.nextId(), context, ...d, aliases: [...d.aliases] }),
+            );
+            created++;
+          }
+          return Promise.resolve(created);
+        },
+        listByContext: (_s, context) =>
+          Promise.resolve(
+            inContext(context) ? this.categories.filter((c) => c.belongsTo(context)) : [],
+          ),
+        listForScope: () => Promise.resolve(this.categories.filter((c) => inContext(c.context))),
+        findById: (_s, id) =>
+          Promise.resolve(this.categories.find((c) => c.id === id && inContext(c.context)) ?? null),
+        insert: (_s, category) => {
+          assertCtx(category.context);
+          const dup = this.categories.some(
+            (c) =>
+              c.belongsTo(category.context) &&
+              !c.isArchived &&
+              c.kind === category.kind &&
+              c.name.toLowerCase() === category.name.toLowerCase(),
+          );
+          if (dup) return Promise.reject(new ConflictError('Já existe'));
+          this.categories.push(category);
+          return Promise.resolve();
+        },
+        save: (_s, category) => {
+          const i = this.categories.findIndex((c) => c.id === category.id);
+          if (i >= 0) this.categories[i] = category;
+          return Promise.resolve();
+        },
+        delete: (_s, id) => {
+          const i = this.categories.findIndex((c) => c.id === id && inContext(c.context));
+          if (i < 0) return Promise.resolve(false);
+          this.categories.splice(i, 1);
+          return Promise.resolve(true);
+        },
+        hasTransactions: (_s, id) => Promise.resolve(visibleTx().some((t) => t.categoryId === id)),
+      },
+      transactions: {
+        insertMany: (_s, list) => {
+          for (const t of list) {
+            assertCtx(t.context);
+            this.createdAt.set(t.id, this.now);
+          }
+          this.transactions.push(...list);
+          return Promise.resolve();
+        },
+        findById: (_s, id) => Promise.resolve(visibleTx().find((t) => t.id === id) ?? null),
+        update: (_s, t) => {
+          assertCtx(t.context);
+          this.transactions = this.transactions.map((x) => (x.id === t.id ? t : x));
+          return Promise.resolve();
+        },
+        deleteMany: (_s, ids) => {
+          const del = visibleTx()
+            .filter((t) => ids.includes(t.id))
+            .map((t) => t.id);
+          this.transactions = this.transactions.filter((t) => !del.includes(t.id));
+          return Promise.resolve(del);
+        },
+        listInstallments: (_s, groupId, from) =>
+          Promise.resolve(
+            visibleTx().filter(
+              (t) => t.props.installment?.groupId === groupId && t.props.installment.number >= from,
+            ),
+          ),
+        list: (_s, f) => Promise.resolve(filterTx(f).slice(0, f.limit)),
+        count: (_s, f) => Promise.resolve(filterTx(f).length),
+      },
+      budgets: {
+        upsert: (_s, b) => {
+          assertCtx(b.props.context);
+          const existing = this.budgets.find(
+            (x) =>
+              sameContext(x.props.context, b.props.context) &&
+              x.props.categoryId === b.props.categoryId &&
+              x.props.month.equals(b.props.month),
+          );
+          const stored = existing ? Budget.restore({ ...b.props, id: existing.props.id }) : b;
+          this.budgets = [...this.budgets.filter((x) => x !== existing), stored];
+          return Promise.resolve(stored);
+        },
+        listByMonth: (_s, context, month) =>
+          Promise.resolve(
+            this.budgets.filter(
+              (b) =>
+                inContext(b.props.context) &&
+                sameContext(b.props.context, context) &&
+                b.props.month.equals(month),
+            ),
+          ),
+        findById: (_s, id) =>
+          Promise.resolve(
+            this.budgets.find((b) => b.props.id === id && inContext(b.props.context)) ?? null,
+          ),
+        delete: (_s, id) => {
+          const before = this.budgets.length;
+          this.budgets = this.budgets.filter(
+            (b) => !(b.props.id === id && inContext(b.props.context)),
+          );
+          return Promise.resolve(this.budgets.length < before);
+        },
+      },
+      settlements: {
+        insert: (_s, s) => {
+          if (!scope.householdIds.includes(s.props.householdId)) {
+            return Promise.reject(new Error('rls'));
+          }
+          this.createdAt.set(s.props.id, this.now);
+          this.settlements.push(s);
+          return Promise.resolve();
+        },
+        listByHousehold: (_s, householdId) =>
+          Promise.resolve(
+            scope.householdIds.includes(householdId)
+              ? this.settlements.filter((s) => s.props.householdId === householdId)
+              : [],
+          ),
+        findById: (_s, householdId, id) =>
+          Promise.resolve(
+            this.settlements.find(
+              (s) =>
+                s.props.id === id &&
+                s.props.householdId === householdId &&
+                scope.householdIds.includes(householdId),
+            ) ?? null,
+          ),
+        delete: (_s, householdId, id) => {
+          const before = this.settlements.length;
+          this.settlements = this.settlements.filter(
+            (s) =>
+              !(
+                s.props.id === id &&
+                s.props.householdId === householdId &&
+                scope.householdIds.includes(householdId)
+              ),
+          );
+          return Promise.resolve(this.settlements.length < before);
+        },
+      },
+      invites: {
+        insert: (_s, invite) => {
+          this.invites.set(invite.id, invite);
+          return Promise.resolve();
+        },
+      },
+      layouts: {
+        find: (_s, c) => Promise.resolve(this.layouts.get(layoutKey(c)) ?? null),
+        save: (_s, c, layout, now) => {
+          assertCtx(c);
+          const stored = { layout, updatedAt: now };
+          this.layouts.set(layoutKey(c), stored);
+          return Promise.resolve(stored);
+        },
+      },
+      tokens: {
+        insert: (_s, t) => {
+          this.tokens.push(t);
+          return Promise.resolve();
+        },
+        listForUser: () =>
+          Promise.resolve(this.tokens.filter((t) => t.props.userId === scope.userId)),
+        revoke: (_s, id, now) => {
+          const i = this.tokens.findIndex(
+            (x) => x.props.id === id && x.props.userId === scope.userId,
+          );
+          const t = this.tokens[i];
+          if (!t) return Promise.resolve(false);
+          this.tokens[i] = PersonalToken.restore({ ...t.props, revokedAt: now });
+          return Promise.resolve(true);
+        },
+      },
+      account: {
+        deletePersonalDataAndAnonymize: () => {
+          const me = scope.userId;
+          const mine = (c: FinancialContext) => c.kind === 'personal' && c.ownerId === me;
+          this.transactions = this.transactions.filter((t) => !mine(t.context));
+          this.budgets = this.budgets.filter((b) => !mine(b.props.context));
+          for (let i = this.categories.length - 1; i >= 0; i--) {
+            const c = this.categories[i];
+            if (c && mine(c.context)) this.categories.splice(i, 1);
+          }
+          const u = this.users.get(me);
+          if (u) this.users.set(me, { ...u, email: '', displayName: 'Ex-membro', deleted: true });
+          return Promise.resolve();
+        },
+      },
+      queries,
+    };
+  }
+}

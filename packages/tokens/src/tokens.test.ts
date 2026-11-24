@@ -30,6 +30,10 @@ const pairs: [fg: SemanticColorName, bg: SemanticColorName, min: number][] = [
   ['member-a', 'surface', GRAPHIC],
   ['member-b', 'surface', GRAPHIC],
   ['rule', 'bg', GRAPHIC],
+  ['border-input', 'bg', GRAPHIC],
+  ['border-input', 'surface', GRAPHIC],
+  ['border-input', 'surface-raised', GRAPHIC],
+  ['border-input', 'surface-overlay', GRAPHIC],
   ['on-member', 'member-a', TEXT],
   ['on-member', 'member-b', TEXT],
   ['on-negative', 'negative', TEXT],
@@ -78,6 +82,29 @@ describe.each(themes)('paleta categórica distinguível — tema %s', (theme) =>
       expect(
         deltaE(semanticColor('member-a', theme), semanticColor('member-b', theme), vision),
       ).toBeGreaterThanOrEqual(0.12);
+    },
+  );
+});
+
+/** Aproxima `color-mix(in oklch, a p%, b)` (interpolação linear de L, C e H). */
+function mixOklch(a: Oklch, b: Oklch, p: number): Oklch {
+  let dh = a[2] - b[2];
+  if (dh > 180) dh -= 360;
+  if (dh < -180) dh += 360;
+  return [a[0] * p + b[0] * (1 - p), a[1] * p + b[1] * (1 - p), b[2] + dh * p];
+}
+
+describe('accent-subtle (seleção, <mark> da busca)', () => {
+  const cases = [
+    { theme: 'light' as const, base: 'surface' as const, p: 0.14 },
+    { theme: 'dark' as const, base: 'surface-overlay' as const, p: 0.3 },
+  ];
+  it.each(cases)(
+    'tema $theme: texto legível e destaque visível sobre o overlay',
+    ({ theme, base, p }) => {
+      const subtle = mixOklch(semanticColor('accent', theme), semanticColor(base, theme), p);
+      expect(contrastRatio(semanticColor('text', theme), subtle)).toBeGreaterThanOrEqual(TEXT);
+      expect(deltaE(subtle, semanticColor('surface-overlay', theme))).toBeGreaterThanOrEqual(0.04);
     },
   );
 });

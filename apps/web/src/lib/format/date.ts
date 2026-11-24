@@ -80,3 +80,15 @@ export function formatMonthAxis(iso: string): string {
 export function formatTime(instant: Date): string {
   return timeOfDay.format(instant);
 }
+
+const isoDay = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: APP_TIME_ZONE,
+});
+
+/** Instante → dia civil ISO ("2026-11-24") no fuso do produto. */
+export function civilDateOf(instant: Date): string {
+  return isoDay.format(instant);
+}

@@ -29,7 +29,7 @@ describe('greetingFor (America/Sao_Paulo)', () => {
 
 describe('formatGreeting', () => {
   it('usa o nome recebido (nunca fixo)', () => {
-    expect(formatGreeting('Marina', sp('15:00'))).toBe('Boa tarde, Marina');
+    expect(formatGreeting('Laura', sp('15:00'))).toBe('Boa tarde, Laura');
     expect(formatGreeting('  Sandro ', sp('08:00'))).toBe('Bom dia, Sandro');
   });
 

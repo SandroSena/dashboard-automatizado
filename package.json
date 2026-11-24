@@ -15,9 +15,14 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:integration": "pnpm --filter @repo/api test:integration",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
-    "db:up": "docker compose up -d postgres postgres-test",
+    "db:up": "docker compose up -d --wait postgres postgres-test",
     "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @repo/api db:migrate",
+    "db:rollback": "pnpm --filter @repo/api db:rollback",
+    "db:seed": "pnpm --filter @repo/api db:seed",
+    "db:backup": "bash scripts/backup.sh",
     "prepare": "husky"
   },
   "devDependencies": {

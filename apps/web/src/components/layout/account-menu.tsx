@@ -24,11 +24,13 @@ export interface AccountMenuProps {
   accent: AccentPresetId;
   onAccentChange: (accent: AccentPresetId) => void;
   onOpenPreferences: () => void;
-  onOpenConnectors: () => void;
+  /** Ausente enquanto a tela não existe: o item some do menu. */
+  onOpenConnectors?: () => void;
   /** Quantidade de tokens/conectores ativos ("2 ativos"). */
   activeConnectors?: number;
-  onOpenCouple: () => void;
-  /** Nome do outro membro ("com Marina"); ausente quando ainda não há casal. */
+  /** Ausente enquanto a tela não existe: o item some do menu. */
+  onOpenCouple?: () => void;
+  /** Nome do outro membro ("com Laura"); ausente quando ainda não há casal. */
   partnerName?: string;
   onSignOut: () => void;
   /** `dropdown` (desktop), `sheet` (folha inferior no mobile). */
@@ -48,7 +50,7 @@ const themeOptions: { value: ThemePreference; label: string }[] = [
 ];
 
 /** Bolinhas de destaque: cor = o próprio token derivado de cada preset. */
-const swatchClass: Record<AccentPresetId, string> = {
+export const accentSwatchClass: Record<AccentPresetId, string> = {
   'azul-tinta': 'bg-(--swatch-azul-tinta)',
   petroleo: 'bg-(--swatch-petroleo)',
   musgo: 'bg-(--swatch-musgo)',
@@ -132,7 +134,7 @@ function Swatch({ id, checked }: { id: AccentPresetId; checked: boolean }) {
       aria-hidden="true"
       className={cn(
         'block size-5 rounded-full',
-        swatchClass[id],
+        accentSwatchClass[id],
         checked && 'ring-2 ring-text ring-offset-2 ring-offset-surface-overlay',
       )}
     />
@@ -204,7 +206,7 @@ export function AccountMenu(props: AccountMenuProps) {
               <div
                 role="radiogroup"
                 aria-labelledby={themeLabelId}
-                className="inline-flex gap-0.5 rounded-control border border-border p-0.5"
+                className="inline-flex gap-0.5 rounded-control border border-border-input p-0.5"
               >
                 {themeOptions.map((o) => (
                   <button
@@ -253,22 +255,32 @@ export function AccountMenu(props: AccountMenuProps) {
               Todas as preferências
             </button>
           </div>
-          <div className="hairline-t py-2">
-            <button
-              type="button"
-              className={cn(itemClass, 'focus-ring')}
-              onClick={onOpenConnectors}
-            >
-              <Plug aria-hidden="true" />
-              Tokens do Claude e conectores
-              {connectorsMeta ? <Meta>{connectorsMeta}</Meta> : null}
-            </button>
-            <button type="button" className={cn(itemClass, 'focus-ring')} onClick={onOpenCouple}>
-              <Users aria-hidden="true" />
-              Espaço do casal
-              {partnerName ? <Meta>com {partnerName}</Meta> : null}
-            </button>
-          </div>
+          {onOpenConnectors || onOpenCouple ? (
+            <div className="hairline-t py-2">
+              {onOpenConnectors ? (
+                <button
+                  type="button"
+                  className={cn(itemClass, 'focus-ring')}
+                  onClick={onOpenConnectors}
+                >
+                  <Plug aria-hidden="true" />
+                  Tokens do Claude e conectores
+                  {connectorsMeta ? <Meta>{connectorsMeta}</Meta> : null}
+                </button>
+              ) : null}
+              {onOpenCouple ? (
+                <button
+                  type="button"
+                  className={cn(itemClass, 'focus-ring')}
+                  onClick={onOpenCouple}
+                >
+                  <Users aria-hidden="true" />
+                  Espaço do casal
+                  {partnerName ? <Meta>com {partnerName}</Meta> : null}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="hairline-t py-2">
             <button type="button" className={cn(itemClass, 'focus-ring')} onClick={onSignOut}>
               <LogOut aria-hidden="true" />
@@ -315,7 +327,7 @@ export function AccountMenu(props: AccountMenuProps) {
                   if (isTheme(v)) onThemeChange(v);
                 }}
                 aria-labelledby={themeLabelId}
-                className="inline-flex gap-0.5 rounded-control border border-border p-0.5"
+                className="inline-flex gap-0.5 rounded-control border border-border-input p-0.5"
               >
                 {themeOptions.map((o) => (
                   <Menu.RadioItem
@@ -363,17 +375,23 @@ export function AccountMenu(props: AccountMenuProps) {
               Todas as preferências
             </Menu.Item>
           </Menu.Group>
-          <Menu.Separator className="my-1 h-px bg-border" />
-          <Menu.Item className={itemClass} onSelect={onOpenConnectors}>
-            <Plug aria-hidden="true" />
-            Tokens do Claude e conectores
-            {connectorsMeta ? <Meta>{connectorsMeta}</Meta> : null}
-          </Menu.Item>
-          <Menu.Item className={itemClass} onSelect={onOpenCouple}>
-            <Users aria-hidden="true" />
-            Espaço do casal
-            {partnerName ? <Meta>com {partnerName}</Meta> : null}
-          </Menu.Item>
+          {onOpenConnectors || onOpenCouple ? (
+            <Menu.Separator className="my-1 h-px bg-border" />
+          ) : null}
+          {onOpenConnectors ? (
+            <Menu.Item className={itemClass} onSelect={onOpenConnectors}>
+              <Plug aria-hidden="true" />
+              Tokens do Claude e conectores
+              {connectorsMeta ? <Meta>{connectorsMeta}</Meta> : null}
+            </Menu.Item>
+          ) : null}
+          {onOpenCouple ? (
+            <Menu.Item className={itemClass} onSelect={onOpenCouple}>
+              <Users aria-hidden="true" />
+              Espaço do casal
+              {partnerName ? <Meta>com {partnerName}</Meta> : null}
+            </Menu.Item>
+          ) : null}
           <Menu.Separator className="my-1 h-px bg-border" />
           <Menu.Item className={cn(itemClass, 'mb-1')} onSelect={onSignOut}>
             <LogOut aria-hidden="true" />

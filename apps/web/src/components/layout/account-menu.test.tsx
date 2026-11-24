@@ -5,8 +5,8 @@ import { AccountMenu, type AccountMenuProps } from './account-menu';
 
 function setup(overrides: Partial<AccountMenuProps> = {}) {
   const props: AccountMenuProps = {
-    displayName: 'Marina',
-    email: 'marina@exemplo.com',
+    displayName: 'Laura',
+    email: 'laura@exemplo.com',
     member: 2,
     theme: 'system',
     onThemeChange: vi.fn(),
@@ -22,22 +22,22 @@ function setup(overrides: Partial<AccountMenuProps> = {}) {
   };
   const user = userEvent.setup();
   render(<AccountMenu {...props} />);
-  const trigger = screen.getByRole('button', { name: 'Conta de Marina' });
+  const trigger = screen.getByRole('button', { name: 'Conta de Laura' });
   return { props, user, trigger };
 }
 
 describe('AccountMenu', () => {
   it('usa o display_name recebido por props (nunca nome fixo)', () => {
     const { trigger } = setup();
-    expect(trigger).toHaveTextContent('Marina');
-    expect(trigger).toHaveTextContent('M');
+    expect(trigger).toHaveTextContent('Laura');
+    expect(trigger).toHaveTextContent('L');
   });
 
   it('abre com clique e mostra identidade, preferências e Sair por último', async () => {
     const { user, trigger } = setup();
     await user.click(trigger);
-    const menu = await screen.findByRole('menu', { name: 'Conta de Marina' });
-    expect(menu).toHaveTextContent('marina@exemplo.com');
+    const menu = await screen.findByRole('menu', { name: 'Conta de Laura' });
+    expect(menu).toHaveTextContent('laura@exemplo.com');
     expect(screen.getByRole('menuitemradio', { name: 'Automático' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -108,7 +108,7 @@ describe('AccountMenu', () => {
     const { user, trigger, props } = setup({ presentation: 'sheet', compact: true });
     await user.click(trigger);
     const sheet = await screen.findByRole('dialog', { name: 'Conta' });
-    expect(sheet).toHaveTextContent('marina@exemplo.com');
+    expect(sheet).toHaveTextContent('laura@exemplo.com');
     await user.click(screen.getByRole('radio', { name: 'Escuro' }));
     expect(props.onThemeChange).toHaveBeenCalledWith('dark');
     await user.click(screen.getByRole('button', { name: 'Sair' }));

@@ -60,8 +60,8 @@ export const SemCasal: Story = {
   name: 'Sem casal (outro usuário)',
   args: {
     defaultOpen: true,
-    displayName: 'Marina',
-    email: 'marina@exemplo.com',
+    displayName: 'Laura',
+    email: 'laura@exemplo.com',
     member: 2,
     partnerName: undefined,
     activeConnectors: 0,

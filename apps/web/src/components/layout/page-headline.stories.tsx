@@ -48,7 +48,7 @@ export const BomDia: Story = {
 
 export const BoaNoite: Story = {
   name: 'Boa noite (outro usuário, 21h)',
-  args: { displayName: 'Marina', now: new Date('2026-11-24T21:00:00-03:00') },
+  args: { displayName: 'Laura', now: new Date('2026-11-24T21:00:00-03:00') },
 };
 
 export const Escuro: Story = { globals: { theme: 'dark' } };

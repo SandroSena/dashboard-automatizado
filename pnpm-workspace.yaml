@@ -13,6 +13,14 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/utils@8.74.0'
   - '@typescript-eslint/visitor-keys@8.74.0'
   - typescript-eslint@8.74.0
+  - '@better-auth/core@1.7.28'
+  - '@better-auth/drizzle-adapter@1.7.28'
+  - '@better-auth/kysely-adapter@1.7.28'
+  - '@better-auth/memory-adapter@1.7.28'
+  - '@better-auth/mongo-adapter@1.7.28'
+  - '@better-auth/prisma-adapter@1.7.28'
+  - '@better-auth/telemetry@1.7.28'
+  - better-auth@1.7.28
 
 allowBuilds:
   esbuild: true
@@ -21,3 +29,6 @@ allowBuilds:
 peerDependencyRules:
   allowedVersions:
     eslint-plugin-jsx-a11y>eslint: '10'
+permissions:
+  '@tanstack/react-router':
+    skills: false

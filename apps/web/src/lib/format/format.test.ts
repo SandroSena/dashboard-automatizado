@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  civilDateOf,
   formatDateShort,
   formatMoney,
   formatMoneyCompact,
@@ -91,6 +92,12 @@ describe('datas pt-BR', () => {
   it('formata hora no fuso America/Sao_Paulo', () => {
     // 12:12 UTC = 09:12 em São Paulo (UTC−3, sem horário de verão)
     expect(formatTime(new Date('2026-11-24T12:12:00Z'))).toBe('09:12');
+  });
+
+  it('dia civil do instante no fuso America/Sao_Paulo', () => {
+    // 01:30 UTC de 1º/dez = 22:30 de 30/nov em São Paulo
+    expect(civilDateOf(new Date('2026-12-01T01:30:00Z'))).toBe('2026-11-30');
+    expect(civilDateOf(new Date('2026-11-24T15:00:00-03:00'))).toBe('2026-11-24');
   });
 
   it('rejeita datas inválidas', () => {

@@ -14,7 +14,7 @@ export const Membros: Story = {
   render: () => (
     <div className="flex items-center gap-3">
       <Avatar displayName="Sandro" member={1} />
-      <Avatar displayName="Marina" member={2} />
+      <Avatar displayName="Laura" member={2} />
       <Avatar displayName="Ana Souza" member={1} size="sm" />
     </div>
   ),

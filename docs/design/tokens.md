@@ -60,6 +60,7 @@ snapshot: se alguém mudar um token e esquecer o build, `pnpm check` falha.
 | `--color-text`            | #191f2b · oklch(24% 0.025 262)  | #efebe2 · oklch(94% 0.012 85)    |
 | `--color-text-subtle`     | #555b66 · oklch(47% 0.02 262)   | #afaaa0 · oklch(74% 0.015 85)    |
 | `--color-border`          | #d4d0c8 · oklch(86% 0.012 85)   | #373d48 · oklch(36% 0.02 262)    |
+| `--color-border-input`    | #7e7a70 · oklch(58% 0.015 85)   | #747b87 · oklch(58% 0.02 262)    |
 | `--color-rule`            | #191f2b · oklch(24% 0.025 262)  | #afaaa0 · oklch(74% 0.015 85)    |
 | `--color-accent`          | #1e5099 · oklch(44% 0.13 258)   | #85b4f0 · oklch(76% 0.1 255)     |
 | `--color-accent-contrast` | #fdfcf8 · oklch(99% 0.005 85)   | #0d121b · oklch(18% 0.02 262)    |
@@ -82,6 +83,9 @@ Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atla
   (trilhas de barra, seleção). Escuro: **por tom** — `bg` (0) → `surface` (1: masthead, KPIs,
   blocos) → `surface-raised` (2: trilhas, botões, campo de busca) → `surface-overlay` (3: menu,
   busca, tooltip, folha). No escuro, nada mais escuro que o `bg` (evitar `surface-sunken`).
+- **Bordas**: `border` (≈ 1,4:1) é só para fios e divisórias decorativas. **Contorno de campo e
+  controle** (input, select, radio, checkbox, segmentado) usa `border-input` (≥ 3:1 contra
+  `bg`/`surface`/`raised`/`overlay`, WCAG 1.4.11).
 - **Texto**: `text` para conteúdo, `text-subtle` para rótulos/apoio. Nunca cinza próprio.
 - **Destaque** (`accent`): botão primário, seleção, aba ativa, link. Não colorir números
   com ele (exceto o valor do acerto no casal). Não usar em áreas grandes.

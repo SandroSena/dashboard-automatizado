@@ -27,7 +27,7 @@ export interface SearchResult {
   /** Centavos com sinal (despesa negativa). */
   amountCents: Cents;
   scope: 'personal' | 'couple';
-  /** Só no casal: quem pagou, do ponto de vista de quem vê ("você pagou" / "Marina pagou"). */
+  /** Só no casal: quem pagou, do ponto de vista de quem vê ("você pagou" / "Laura pagou"). */
   paidBy?: { label: string; member: 1 | 2 };
 }
 
@@ -375,8 +375,8 @@ export function SearchField({
         className={cn(
           'flex items-center gap-2 transition-fast',
           expanded
-            ? 'h-(--size-control-lg) rounded-control border border-border bg-surface px-1 focus-within:border-accent dark:bg-surface-raised'
-            : 'h-(--size-control-md) border-b border-border px-1 focus-within:border-b-(length:--size-rule-width) focus-within:border-accent dark:rounded-t-control dark:bg-surface-raised',
+            ? 'h-(--size-control-lg) rounded-control border border-border-input bg-surface px-1 focus-within:border-accent dark:bg-surface-raised'
+            : 'h-(--size-control-md) border-b border-border-input px-1 focus-within:border-b-(length:--size-rule-width) focus-within:border-accent dark:rounded-t-control dark:bg-surface-raised',
         )}
       >
         {expanded && onBack ? (

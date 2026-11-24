@@ -10,7 +10,7 @@ import type { ChartColorIndex } from '@/components/ui/data-table';
 export const sessionUser = {
   displayName: 'Sandro',
   email: 'sandro@exemplo.com',
-  partnerName: 'Marina',
+  partnerName: 'Laura',
   member: 1 as const,
 };
 
@@ -203,7 +203,7 @@ export const searchResults: SearchResults = {
       categoryColor: 3,
       amountCents: -8_840,
       scope: 'couple',
-      paidBy: { label: 'Marina pagou', member: 2 },
+      paidBy: { label: 'Laura pagou', member: 2 },
     },
   ],
   total: 7,

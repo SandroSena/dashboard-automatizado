@@ -7,5 +7,11 @@
     },
     "allowImportingTsExtensions": true
   },
-  "include": ["src", ".storybook/*.ts", ".storybook/*.tsx", "vite.config.ts"]
+  "include": [
+    "src",
+    ".storybook/*.ts",
+    ".storybook/*.tsx",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

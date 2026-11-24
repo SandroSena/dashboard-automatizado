@@ -1,0 +1,231 @@
+import {
+  useMutation,
+  useQueryClient,
+  useQueryErrorResetBoundary,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import {
+  getRouteApi,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useRouter,
+  type ErrorComponentProps,
+} from '@tanstack/react-router';
+import { RotateCw } from 'lucide-react';
+import { useEffect, type MouseEvent } from 'react';
+import { AppHeader, type HeaderLinkComponent, type NavItem } from '@/components/layout/app-header';
+import { ScopeTabs, type Scope } from '@/components/layout/scope-tabs';
+import { Button } from '@/components/ui/button';
+import { FormAlert } from '@/components/ui/form-alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from '@/components/ui/toast';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/use-media-query';
+import { errorMessage } from '@/lib/api-client';
+import { hasHousehold, meQueryOptions, memberOrderOf, partnerNameOf, signOut } from '@/lib/session';
+import { useTransactionSearch } from '@/features/search/api/search';
+import { useTheme } from '../providers/theme-provider';
+import { paramFromScope, scopeFromParam } from '../scope-search';
+
+const route = getRouteApi('/_autenticado');
+
+export const MAIN_ID = 'conteudo';
+
+export const COUPLE_DISABLED_REASON = 'Disponível quando você fizer parte de um casal.';
+
+const NAV: readonly Omit<NavItem, 'current'>[] = [{ label: 'Visão geral', href: '/' }];
+
+/** Link do cabeçalho ligado ao roteador (SPA), preservando Ctrl/⌘+clique e botão do meio. */
+const RouterLink: HeaderLinkComponent = ({ href, onClick, children, ...props }) => {
+  const router = useRouter();
+  const handle = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event);
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    void router.navigate({ href });
+  };
+  return (
+    <a href={href} onClick={handle} {...props}>
+      {children}
+    </a>
+  );
+};
+
+/** Sair: encerra a sessão no servidor, vai para /entrar e só então limpa o cache. */
+export function useSignOut() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: signOut,
+    onSuccess: async () => {
+      await router.navigate({ to: '/entrar', replace: true });
+      queryClient.clear();
+    },
+    onError: (error) => {
+      toast({ tone: 'error', title: 'Não foi possível sair', description: errorMessage(error) });
+    },
+  });
+}
+
+/** Escopo Pessoal/Casal da URL + troca (fica na página atual) + motivo de Casal indisponível. */
+export function useScope() {
+  const { data: me } = useSuspenseQuery(meQueryOptions);
+  const { escopo } = route.useSearch();
+  const navigate = useNavigate();
+  return {
+    scope: scopeFromParam(escopo),
+    coupleDisabledReason: hasHousehold(me) ? undefined : COUPLE_DISABLED_REASON,
+    onScopeChange: (next: Scope) => {
+      // `to: '.'` sem `from`: fica na página atual e só troca o escopo na URL.
+      void navigate({ to: '.', search: (prev) => ({ ...prev, escopo: paramFromScope(next) }) });
+    },
+  };
+}
+
+/**
+ * Abas Pessoal/Casal segmentadas do mobile (< 1024px). A página as coloca logo abaixo da
+ * manchete (ordem da v2: saudação → abas); no desktop as abas ficam no cabeçalho.
+ */
+export function MobileScopeTabs() {
+  const desktop = useMediaQuery(DESKTOP_QUERY, true);
+  const { scope, onScopeChange, coupleDisabledReason } = useScope();
+  if (desktop) return null;
+  return (
+    <ScopeTabs
+      variant="segmented"
+      value={scope}
+      onValueChange={onScopeChange}
+      controls={MAIN_ID}
+      coupleDisabledReason={coupleDisabledReason}
+    />
+  );
+}
+
+/** Layout autenticado: cabeçalho com os dados de quem está logado + conteúdo da rota. */
+export function AppShell() {
+  const { data: me } = useSuspenseQuery(meQueryOptions);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { theme, setTheme, accent, setAccent } = useTheme();
+  const signOutMutation = useSignOut();
+  const { scope, onScopeChange, coupleDisabledReason } = useScope();
+  const search = useTransactionSearch(me);
+  const listSoon = () => {
+    toast({
+      title: 'A lista de lançamentos chega em breve',
+      description: 'Por enquanto, a busca mostra aqui os lançamentos encontrados.',
+    });
+  };
+  const nav = NAV.map((item) => ({ ...item, current: item.href === pathname }));
+
+  return (
+    <div className="min-h-dvh bg-bg pb-(--layout-masthead-height) text-text desktop:pb-0">
+      <a
+        href={`#${MAIN_ID}`}
+        className="focus-ring sr-only z-50 rounded-control bg-surface-overlay px-3 py-2 text-body font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Pular para o conteúdo
+      </a>
+      <AppHeader
+        displayName={me.displayName}
+        email={me.email}
+        scope={scope}
+        onScopeChange={onScopeChange}
+        scopeControls={MAIN_ID}
+        coupleDisabledReason={coupleDisabledReason}
+        nav={nav}
+        linkComponent={RouterLink}
+        search={{ ...search, onSelect: listSoon, onSeeAll: listSoon }}
+        onLaunch={() => {
+          toast({
+            title: 'Lançar por aqui chega em breve',
+            description:
+              'Por enquanto, lance pelo Claude — por exemplo: “gastei 45 no iFood ontem”.',
+          });
+        }}
+        account={{
+          member: memberOrderOf(me),
+          partnerName: partnerNameOf(me),
+          theme,
+          onThemeChange: setTheme,
+          accent,
+          onAccentChange: setAccent,
+          onOpenPreferences: () => {
+            void navigate({ to: '/preferencias' });
+          },
+          onSignOut: () => {
+            if (!signOutMutation.isPending) signOutMutation.mutate();
+          },
+        }}
+      />
+      <main
+        id={MAIN_ID}
+        tabIndex={-1}
+        className="mx-auto flex max-w-(--layout-max-width) flex-col gap-8 px-(--layout-gutter) py-6 outline-none desktop:gap-10 desktop:py-10"
+      >
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+/** Enquanto a sessão é conferida: silhueta do cabeçalho e da manchete. */
+export function ShellPending() {
+  return (
+    <div className="min-h-dvh bg-bg" aria-busy="true">
+      <span className="sr-only" role="status">
+        Carregando…
+      </span>
+      <div className="hairline-b dark:bg-surface">
+        <div className="mx-auto flex h-(--layout-masthead-height) max-w-(--layout-max-width) items-center gap-6 px-(--layout-gutter)">
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="ml-auto size-10 rounded-full" />
+        </div>
+      </div>
+      <div className="mx-auto flex max-w-(--layout-max-width) flex-col gap-3 px-(--layout-gutter) py-10">
+        <Skeleton className="h-3 w-40" />
+        <Skeleton className="h-9 w-72 max-w-full" />
+      </div>
+    </div>
+  );
+}
+
+/** Falha ao carregar a sessão (rede/5xx): explica e oferece tentar de novo. */
+export function ShellError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter();
+  // Skill tanstack-router-query: zera o boundary de erro do Query junto com o do router.
+  const queryErrorResetBoundary = useQueryErrorResetBoundary();
+  useEffect(() => {
+    queryErrorResetBoundary.reset();
+  }, [queryErrorResetBoundary]);
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-(--layout-max-width) flex-col items-start justify-center gap-4 px-(--layout-gutter)">
+      <title>Erro · Finanças</title>
+      <h1 className="font-display text-title text-text opsz-display">
+        Não conseguimos abrir o painel
+      </h1>
+      <FormAlert tone="error" title="Algo deu errado" className="w-full max-w-md">
+        {errorMessage(error)}
+      </FormAlert>
+      <Button
+        variant="secondary"
+        icon={<RotateCw aria-hidden="true" />}
+        onClick={() => {
+          reset();
+          void router.invalidate();
+        }}
+      >
+        Tentar de novo
+      </Button>
+    </main>
+  );
+}

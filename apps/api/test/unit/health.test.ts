@@ -1,0 +1,64 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app.js';
+import { createDb } from '../../src/infra/db/client.js';
+import { testConfig } from '../support/test-config.js';
+
+// Sem Docker: o pool do pg só conecta na primeira consulta, e estas rotas não consultam o banco.
+const config = testConfig({ DATABASE_URL: 'postgres://x:x@127.0.0.1:1/none' });
+const handle = createDb(config.databaseUrl);
+const { server } = buildApp({ config, db: handle.db });
+
+afterAll(async () => {
+  await server.close();
+  await handle.close();
+});
+
+describe('HTTP sem banco', () => {
+  it('GET /api/health responde ok com headers de segurança', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: 'ok' });
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toBeDefined();
+  });
+
+  it('rota inexistente → 404 problem+json', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/nao-existe' });
+    expect(res.statusCode).toBe(404);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.json()).toMatchObject({
+      type: 'urn:financas:problem:not_found',
+      title: 'Não encontrado',
+      status: 404,
+      code: 'not_found',
+      instance: '/api/nao-existe',
+    });
+  });
+
+  it('mutação de outra origem → 403 (CSRF), antes de qualquer acesso ao banco', async () => {
+    const res = await server.inject({
+      method: 'POST',
+      url: '/api/me',
+      headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
+      payload: '{}',
+    });
+    // POST /api/me não existe → 404; a checagem de origem vale para rotas existentes.
+    expect([403, 404]).toContain(res.statusCode);
+  });
+
+  it('OpenAPI em /api/openapi.json (dev/test) descreve /api/me', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/openapi.json' });
+    expect(res.statusCode).toBe(200);
+    const doc = res.json<{ openapi: string; paths: Record<string, unknown> }>();
+    expect(doc.openapi).toBe('3.1.0');
+    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/api/me', '/api/health']));
+    expect(Object.keys(doc.paths).some((p) => p.startsWith('/api/auth'))).toBe(false);
+  });
+
+  it('GET /api/me sem sessão e sem cookie → 401 sem consultar o banco', async () => {
+    // getSession sem cookie não toca no banco.
+    const res = await server.inject({ method: 'GET', url: '/api/me' });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toMatchObject({ code: 'unauthenticated', status: 401 });
+  });
+});

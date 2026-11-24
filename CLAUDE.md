@@ -5,18 +5,63 @@ Dashboard financeiro com lançamento por linguagem natural via Claude (MCP). Usu
 
 ## Comandos (raiz)
 
-| Comando          | O que faz                                                              |
-| ---------------- | ---------------------------------------------------------------------- |
-| `pnpm install`   | Instala tudo (pnpm via corepack, versão fixada em `packageManager`)    |
-| `pnpm dev`       | Sobe web (Vite, :5173) e API (Fastify, :3000) em paralelo              |
-| `pnpm db:up`     | Sobe Postgres dev (:5432) e teste (:5433) via Docker Compose           |
-| `pnpm lint`      | ESLint em todo o monorepo (zero warnings)                              |
-| `pnpm format`    | Prettier                                                               |
-| `pnpm typecheck` | `tsc` em cada pacote                                                   |
-| `pnpm test`      | Vitest em cada pacote                                                  |
-| `pnpm check`     | lint + format:check + typecheck + test — **rodar ao fim de cada fase** |
+| Comando                 | O que faz                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `pnpm install`          | Instala tudo (pnpm via corepack, versão fixada em `packageManager`)            |
+| `pnpm dev`              | Sobe web (Vite, :5173) e API (Fastify, :3000) em paralelo                      |
+| `pnpm db:up`            | Sobe Postgres dev (:5432) e teste (:5433) via Docker Compose (aguarda healthy) |
+| `pnpm db:migrate`       | Aplica migrações pendentes (DATABASE_URL_MIGRATOR) e garante o papel da API    |
+| `pnpm db:rollback [n]`  | Reverte as n últimas migrações (padrão 1) usando `migrations/down/`            |
+| `pnpm db:seed`          | Dados de dev: Sandro e Laura (senha `senha-dev-financas`), casal e nov/2026    |
+| `pnpm db:backup`        | `pg_dump -Fc` em `backups/` (`scripts/restore.sh <arquivo>` restaura)          |
+| `pnpm lint`             | ESLint em todo o monorepo (zero warnings)                                      |
+| `pnpm format`           | Prettier                                                                       |
+| `pnpm typecheck`        | `tsc` em cada pacote                                                           |
+| `pnpm test`             | Vitest em cada pacote — **unitários, sem Docker**                              |
+| `pnpm test:integration` | Integração da API contra o Postgres de teste — **requer `pnpm db:up`**         |
+| `pnpm check`            | lint + format:check + typecheck + test — **rodar ao fim de cada fase**         |
 
-Filtrar um pacote: `pnpm --filter @repo/api test`.
+Filtrar um pacote: `pnpm --filter @repo/api test`. `db:status` e `db:generate` (drizzle-kit) só
+no filtro da API.
+
+`pnpm check` não depende de Docker (roda só os unitários). Ao fim de cada fase que mexa na API,
+rode também `pnpm db:up && pnpm test:integration` (migrações, auth, RLS e isolamento — ADR 0014).
+
+Variáveis (ver `.env.example`): `DATABASE_URL` é o papel da API **sem BYPASSRLS** (membro de
+`financas_app`); `DATABASE_URL_MIGRATOR` é o dono do schema (migrações/seed). Primeiro uso:
+`cp .env.example .env` → preencher `BETTER_AUTH_SECRET`/`SIGNUP_ALLOWLIST` → `pnpm db:up` →
+`pnpm db:migrate` → `pnpm db:seed`.
+
+## Rodar front + API juntos (dev)
+
+1. `cp .env.example .env` e preencher **`BETTER_AUTH_SECRET`** (≥ 32 caracteres:
+   `openssl rand -base64 32`) e **`SIGNUP_ALLOWLIST`** (e-mails que podem se cadastrar, ex.:
+   `sandro@exemplo.com,laura@exemplo.com`). O resto do `.env.example` já serve para o Docker;
+   `BETTER_AUTH_URL` fica `http://localhost:5173` (a origem do Vite — ADR 0016).
+2. `pnpm db:up` → `pnpm db:migrate` → `pnpm db:seed`.
+3. `pnpm dev` e abrir `http://localhost:5173` (o Vite repassa `/api` para a API em :3000;
+   o cookie de sessão é da mesma origem).
+4. Logins do seed: `sandro@exemplo.com` ou `laura@exemplo.com`, senha `senha-dev-financas`.
+   Login tem rate limit (5 tentativas / 15 min por IP + e-mail): em dev, se travar, limpe a
+   tabela `rate_limits`.
+
+Web: rotas em `apps/web/src/app/router.tsx` (TanStack Router, código; `/entrar`,
+`/criar-conta?convite=`, `/` e `/preferencias` atrás da guarda de sessão; `?escopo=casal` na URL).
+Testes de componente usam MSW (`src/test/api-mocks.ts`); `pnpm --filter @repo/web test:e2e`
+(Playwright com o Edge instalado) tem só a configuração por enquanto.
+
+## API (rotas em `/api`, contrato em `packages/shared`, OpenAPI em `GET /api/openapi.json` fora de produção)
+
+- Auth: cookie de sessão (mutações exigem `Origin` da própria origem) **ou**
+  `Authorization: Bearer fin_pat_…` (escopo `read` = só GET; cookie ignorado quando há bearer).
+  Rotas de conta/tokens/sair do casal/aceitar convite são só com sessão (`config.sessionOnly`).
+- Grupos: `me` (GET/PATCH/DELETE), `tokens`, `transactions` (+ `search`), `categories`,
+  `budgets`, `dashboard/*` (summary, spending-by-category, evolution, cash-flow, top-expenses,
+  budget-vs-actual, consolidated, layout), `households/*` (members, invites, balance,
+  spending-by-member, settlements, leave), `invites/preview|accept`.
+- Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
+- "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje.
+- Convite: link `<origem>/convite#<token>` (token só no fragmento/corpo, nunca em URL da API).
 
 ## Arquitetura
 
@@ -60,7 +105,7 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 - **Textos personalizados pelo usuário logado**: saudação ("Bom dia/Boa tarde/Boa noite,
   <nome>", fuso America/Sao_Paulo), menu da conta e telas do casal usam o `display_name` de quem
   está na sessão (definido no cadastro, editável em Preferências) — nunca nome fixo. No casal, o
-  texto é escrito do ponto de vista de quem vê ("Marina deve R$ X para você" / "Você deve R$ X
+  texto é escrito do ponto de vista de quem vê ("Laura deve R$ X para você" / "Você deve R$ X
   para Sandro"; "Você" no lugar do próprio nome). Cor de cada membro é fixa (ordem de entrada no
   casal), igual para os dois.
 
@@ -70,9 +115,46 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 - Só fluxos (receitas/despesas); sem saldo de contas. Forma de pagamento é atributo.
 - Cadastro fechado por allowlist (`SIGNUP_ALLOWLIST`) + convite do casal.
 - Convite por link copiável; sem provedor de e-mail no v1.
+- **Sair do casal** (decidido em 2026-11-24): sair **arquiva** a participação, nunca apaga.
+  - Só é permitido com saldo do acerto **zerado**; antes, a UI mostra o pendente ("Você deve
+    R$ X para Laura") e oferece registrar o acerto.
+  - Quem sai perde todo acesso ao casal (RLS considera só membros ativos). O histórico
+    (despesas e acertos) continua para quem ficou, com a pessoa exibida como **"ex-membro"**
+    (nome original entre parênteses é aceitável) e a cor dela preservada nos gráficos antigos.
+  - Ex-membro não pode ser `paid_by` de despesa nova nem parte de acerto novo. Quem ficou pode
+    convidar outra pessoa.
+  - **Voltar ao mesmo casal** (decidido em 2026-11-24): permitido só com **convite novo**; a
+    pessoa reentra como membro ativo, o saldo recomeça do zero (só despesas/acertos após a
+    reentrada) e o histórico antigo é preservado; a cor original da pessoa é mantida.
+- **Um casal ativo por pessoa** (decidido em 2026-11-24): cada usuário pode ser membro ativo
+  de no máximo **um** casal. Aceitar convite/criar casal estando em outro ativo → 409.
+- **Excluir conta** (mesma decisão): apaga **todos os dados pessoais** (transações, categorias,
+  orçamentos, layouts, tokens, sessões). Exige antes sair de todos os casais (mesma regra de
+  saldo zerado). O usuário vira um registro anonimizado (sem e-mail/senha, nome "Ex-membro")
+  apenas para manter a integridade do histórico do casal. Confirmação forte na UI (digitar o
+  e-mail).
 - **Busca de lançamentos** (cabeçalho, atalho `/` ou Ctrl+K) só **procura** lançamentos já
   existentes visíveis ao usuário (pessoais dele + do casal). Nunca cria, interpreta frases nem
   sugere lançar — criar é só pelo botão "Lançar" ou pelo Claude (MCP).
+
+## Entrega final (pedida pelo usuário em 2026-11-24)
+
+Quando a implementação estiver concluída, testada e funcionando, gerar **dois PDFs** em
+`docs/manual/` (fonte HTML/CSS no estilo Tinta & Papel, gerados com o Edge headless como em
+`docs/design/opcoes/tools/`):
+
+1. **Manual do usuário** — passo a passo com capturas de tela reais: criar conta, login, tema e
+   cor de destaque, lançar pelo formulário, lançar pelo Claude (configurar conector no claude.ai/
+   celular e no Claude Code, frases de exemplo), dashboard e filtros, busca, categorias e
+   orçamentos, espaço do casal (convite, gastos por pessoa, acerto, sair do casal), personalizar
+   widgets, tokens, excluir conta.
+2. **Documentação técnica** — estrutura do monorepo, arquitetura (camadas, fluxo de uma
+   requisição, MCP), tecnologias e o porquê de cada escolha (resumo dos ADRs), modelo de dados e
+   isolamento (RLS), segurança, design system, testes, deploy (Vercel + Neon), como rodar e
+   evoluir, e como o projeto foi desenvolvido (fases, agentes, skills, decisões com o usuário).
+
+Manter ao longo das fases o que for necessário para isso (capturas em `docs/design/review/`,
+ADRs atualizados).
 
 ## Agentes e skills
 
@@ -96,3 +178,11 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
 - TypeScript fixado em 6.0 (typescript-eslint ainda não suporta 7) — ADR 0017.
 - ESLint 10 com `eslint-plugin-jsx-a11y` (peer ainda declara ≤9; verificado funcionando) — ADR 0017.
 - TS 6: `types` não é mais automático; cada tsconfig declara os seus.
+- `better-auth@1.7.28` está em `minimumReleaseAgeExclude` (pnpm 12 bloqueia releases recentes).
+- Migrações: `drizzle-kit generate` só gera o _up_; aplicar/reverter é com o runner próprio
+  (`apps/api/src/infra/db/migrator.ts`), que exige `migrations/down/<tag>.sql` e recusa
+  migração aplicada editada (checksum) — ADR 0018.
+- Sair do casal / excluir conta / tokens: ADR 0019 (RLS só para membros ativos, `left_at`,
+  usuário anonimizado, `app.leave_household()`, RLS em `personal_access_tokens`).
+- Dados de exemplo do seed ficam em `infra/db/seed/dev-data.ts` (usados também nos testes de
+  integração para conferir os números dos mocks).

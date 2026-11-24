@@ -1,5 +1,5 @@
 import { Menu as MenuIcon, Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -15,6 +15,11 @@ export interface NavItem {
   current?: boolean;
 }
 
+/** Link do app (ex.: o do roteador); padrão `<a>`. */
+export type HeaderLinkComponent = (props: ComponentProps<'a'> & { href: string }) => ReactNode;
+
+const PlainLink: HeaderLinkComponent = ({ children, ...props }) => <a {...props}>{children}</a>;
+
 export interface AppHeaderProps {
   /** `display_name` de quem está logado (vem da sessão). */
   displayName: string;
@@ -23,32 +28,45 @@ export interface AppHeaderProps {
   onScopeChange: (scope: Scope) => void;
   /** id da região principal afetada pelo escopo. */
   scopeControls?: string;
+  /** Motivo de "Casal" estar indisponível (sem casal) — ver `ScopeTabs`. */
+  coupleDisabledReason?: string;
   nav: readonly NavItem[];
   onLaunch: () => void;
-  search: Omit<SearchFieldProps, 'layout' | 'onBack' | 'focusOnMount'>;
+  /** Busca de lançamentos; ausente enquanto a busca não existe (some o campo e a lupa). */
+  search?: Omit<SearchFieldProps, 'layout' | 'onBack' | 'focusOnMount'>;
+  /** Componente de link para marca e navegação (roteador do app). */
+  linkComponent?: HeaderLinkComponent;
   account: Omit<AccountMenuProps, 'displayName' | 'email' | 'presentation' | 'compact'>;
   /** `auto` segue o breakpoint desktop (1024px); fixe para stories/testes. */
   layout?: 'auto' | 'desktop' | 'mobile';
   className?: string;
 }
 
-function Brand() {
+function Brand({ Link }: { Link: HeaderLinkComponent }) {
   return (
-    <a
+    <Link
       href="/"
       className="focus-ring shrink-0 rounded-sm font-display text-section font-semibold text-text italic opsz-section"
     >
       Finanças
-    </a>
+    </Link>
   );
 }
 
-function NavLinks({ nav, vertical = false }: { nav: readonly NavItem[]; vertical?: boolean }) {
+function NavLinks({
+  nav,
+  Link,
+  vertical = false,
+}: {
+  nav: readonly NavItem[];
+  Link: HeaderLinkComponent;
+  vertical?: boolean;
+}) {
   return (
     <ul className={cn('flex', vertical ? 'flex-col' : 'items-center gap-6')}>
       {nav.map((item) => (
         <li key={item.href}>
-          <a
+          <Link
             href={item.href}
             aria-current={item.current ? 'page' : undefined}
             className={cn(
@@ -60,7 +78,7 @@ function NavLinks({ nav, vertical = false }: { nav: readonly NavItem[]; vertical
             )}
           >
             {item.label}
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -78,9 +96,11 @@ export function AppHeader({
   scope,
   onScopeChange,
   scopeControls,
+  coupleDisabledReason,
   nav,
   onLaunch,
   search,
+  linkComponent: Link = PlainLink,
   account,
   layout = 'auto',
   className,
@@ -97,14 +117,19 @@ export function AppHeader({
     return (
       <header className={shell}>
         <div className={cn(inner, 'gap-8')}>
-          <Brand />
+          <Brand Link={Link} />
           <nav aria-label="Principal">
-            <NavLinks nav={nav} />
+            <NavLinks nav={nav} Link={Link} />
           </nav>
           <div className="ml-auto flex min-w-0 flex-1 justify-end">
-            <SearchField {...search} layout="inline" />
+            {search ? <SearchField {...search} layout="inline" /> : null}
           </div>
-          <ScopeTabs value={scope} onValueChange={onScopeChange} controls={scopeControls} />
+          <ScopeTabs
+            value={scope}
+            onValueChange={onScopeChange}
+            controls={scopeControls}
+            coupleDisabledReason={coupleDisabledReason}
+          />
           <Button icon={<Plus aria-hidden="true" />} onClick={onLaunch}>
             Lançar
           </Button>
@@ -122,7 +147,7 @@ export function AppHeader({
   return (
     <>
       <header className={shell}>
-        {searchOpen ? (
+        {searchOpen && search ? (
           <div className={cn(inner, 'gap-2')}>
             <SearchField
               {...search}
@@ -136,16 +161,18 @@ export function AppHeader({
           </div>
         ) : (
           <div className={cn(inner, 'gap-2')}>
-            <Brand />
+            <Brand Link={Link} />
             <div className="ml-auto flex items-center gap-2">
-              <IconButton
-                label="Buscar lançamentos"
-                icon={<Search />}
-                size="lg"
-                onClick={() => {
-                  setSearchOpen(true);
-                }}
-              />
+              {search ? (
+                <IconButton
+                  label="Buscar lançamentos"
+                  icon={<Search />}
+                  size="lg"
+                  onClick={() => {
+                    setSearchOpen(true);
+                  }}
+                />
+              ) : null}
               <AccountMenu
                 {...account}
                 displayName={displayName}
@@ -178,7 +205,7 @@ export function AppHeader({
             <SheetContent aria-describedby={undefined}>
               <SheetTitle className="px-4 pt-2 pb-3">Menu</SheetTitle>
               <nav aria-label="Principal" className="hairline-t pb-4">
-                <NavLinks nav={nav} vertical />
+                <NavLinks nav={nav} Link={Link} vertical />
               </nav>
             </SheetContent>
           </Sheet>

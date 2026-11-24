@@ -1,0 +1,291 @@
+/**
+ * Tabelas financeiras. Regras no banco (defesa em profundidade, ADR 0006/0011):
+ * - exatamente um de `owner_id` / `household_id` (CHECK `*_owner_xor_household_chk`);
+ * - casal só despesa, `paid_by_user_id` obrigatório e só no casal;
+ * - FKs compostas garantem que categoria, pagador e membros pertencem ao **mesmo** contexto;
+ * - RLS (enable + force) e políticas na migração manual `0001_rls`.
+ */
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  check,
+  date,
+  foreignKey,
+  index,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { users } from './auth.js';
+import { householdMembers, households } from './households.js';
+
+const timestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+};
+
+export const TRANSACTION_TYPES = ['expense', 'income'] as const;
+export const PAYMENT_METHODS = [
+  'pix',
+  'debit',
+  'credit',
+  'cash',
+  'boleto',
+  'transfer',
+  'other',
+] as const;
+
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id'),
+    householdId: uuid('household_id'),
+    kind: text('kind', { enum: TRANSACTION_TYPES }).notNull(),
+    systemKey: text('system_key'),
+    name: text('name').notNull(),
+    aliases: text('aliases')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    colorIndex: smallint('color_index').notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true, mode: 'date' }),
+    ...timestamps,
+  },
+  (t) => [
+    check('categories_owner_xor_household_chk', sql`(owner_id is null) <> (household_id is null)`),
+    check('categories_kind_chk', sql`kind in ('expense', 'income')`),
+    check('categories_household_expense_only_chk', sql`household_id is null or kind = 'expense'`),
+    check('categories_name_len_chk', sql`char_length(btrim(name)) between 1 and 40`),
+    check('categories_color_index_chk', sql`color_index between 1 and 8`),
+    check('categories_system_key_chk', sql`system_key is null or system_key ~ '^[a-z_]{2,40}$'`),
+    foreignKey({
+      name: 'categories_owner_id_fk',
+      columns: [t.ownerId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'categories_household_id_fk',
+      columns: [t.householdId],
+      foreignColumns: [households.id],
+    }).onDelete('cascade'),
+    // Alvos das FKs compostas (categoria do mesmo contexto e do mesmo tipo da transação).
+    unique('categories_id_owner_uq').on(t.id, t.ownerId),
+    unique('categories_id_household_uq').on(t.id, t.householdId),
+    unique('categories_id_owner_kind_uq').on(t.id, t.ownerId, t.kind),
+    unique('categories_id_household_kind_uq').on(t.id, t.householdId, t.kind),
+    // Seed idempotente: uma categoria por system_key em cada contexto.
+    uniqueIndex('categories_owner_system_key_uq')
+      .on(t.ownerId, t.systemKey)
+      .where(sql`owner_id is not null and system_key is not null`),
+    uniqueIndex('categories_household_system_key_uq')
+      .on(t.householdId, t.systemKey)
+      .where(sql`household_id is not null and system_key is not null`),
+    // Nome único (sem diferenciar maiúsculas) entre as ativas; também serve à listagem.
+    uniqueIndex('categories_owner_name_uq')
+      .on(t.ownerId, t.kind, sql`lower(name)`)
+      .where(sql`owner_id is not null and archived_at is null`),
+    uniqueIndex('categories_household_name_uq')
+      .on(t.householdId, t.kind, sql`lower(name)`)
+      .where(sql`household_id is not null and archived_at is null`),
+    index('categories_owner_id_idx')
+      .on(t.ownerId)
+      .where(sql`owner_id is not null`),
+    index('categories_household_id_idx')
+      .on(t.householdId)
+      .where(sql`household_id is not null`),
+  ],
+);
+
+export const transactions = pgTable(
+  'transactions',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id'),
+    householdId: uuid('household_id'),
+    type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+    description: text('description').notNull(),
+    paymentMethod: text('payment_method', { enum: PAYMENT_METHODS }),
+    categoryId: uuid('category_id').notNull(),
+    paidByUserId: uuid('paid_by_user_id'),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    installmentGroupId: uuid('installment_group_id'),
+    installmentNumber: smallint('installment_number'),
+    installmentTotal: smallint('installment_total'),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'transactions_owner_xor_household_chk',
+      sql`(owner_id is null) <> (household_id is null)`,
+    ),
+    check('transactions_type_chk', sql`type in ('expense', 'income')`),
+    check('transactions_amount_positive_chk', sql`amount_cents > 0`),
+    check('transactions_household_expense_only_chk', sql`household_id is null or type = 'expense'`),
+    check(
+      'transactions_paid_by_household_only_chk',
+      sql`(household_id is null) = (paid_by_user_id is null)`,
+    ),
+    check(
+      'transactions_payment_method_chk',
+      sql`payment_method is null or payment_method in ('pix', 'debit', 'credit', 'cash', 'boleto', 'transfer', 'other')`,
+    ),
+    check(
+      'transactions_description_len_chk',
+      sql`char_length(btrim(description)) between 1 and 200`,
+    ),
+    check(
+      'transactions_installment_chk',
+      sql`(installment_group_id is null and installment_number is null and installment_total is null)
+        or (installment_group_id is not null and installment_total between 2 and 120
+            and installment_number between 1 and installment_total)`,
+    ),
+    foreignKey({
+      name: 'transactions_owner_id_fk',
+      columns: [t.ownerId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'transactions_household_id_fk',
+      columns: [t.householdId],
+      foreignColumns: [households.id],
+    }).onDelete('cascade'),
+    // Categoria do mesmo dono / casal e do mesmo tipo (MATCH SIMPLE: só a do contexto vale).
+    foreignKey({
+      name: 'transactions_owner_category_fk',
+      columns: [t.categoryId, t.ownerId, t.type],
+      foreignColumns: [categories.id, categories.ownerId, categories.kind],
+    }),
+    foreignKey({
+      name: 'transactions_household_category_fk',
+      columns: [t.categoryId, t.householdId, t.type],
+      foreignColumns: [categories.id, categories.householdId, categories.kind],
+    }),
+    // Quem pagou é membro do casal.
+    foreignKey({
+      name: 'transactions_paid_by_member_fk',
+      columns: [t.householdId, t.paidByUserId],
+      foreignColumns: [householdMembers.householdId, householdMembers.userId],
+    }),
+    foreignKey({
+      name: 'transactions_created_by_user_id_fk',
+      columns: [t.createdByUserId],
+      foreignColumns: [users.id],
+    }),
+    unique('transactions_installment_uq').on(t.installmentGroupId, t.installmentNumber),
+    // Listagem/resumo por período (dashboard) — parciais por contexto.
+    index('transactions_owner_occurred_idx')
+      .on(t.ownerId, t.occurredOn.desc(), t.id.desc())
+      .where(sql`owner_id is not null`),
+    index('transactions_household_occurred_idx')
+      .on(t.householdId, t.occurredOn.desc(), t.id.desc())
+      .where(sql`household_id is not null`),
+    // Soma por categoria no período.
+    index('transactions_owner_category_occurred_idx')
+      .on(t.ownerId, t.categoryId, t.occurredOn)
+      .where(sql`owner_id is not null`),
+    index('transactions_household_category_occurred_idx')
+      .on(t.householdId, t.categoryId, t.occurredOn)
+      .where(sql`household_id is not null`),
+    // Gastos por pessoa e saldo do casal.
+    index('transactions_household_paid_by_occurred_idx')
+      .on(t.householdId, t.paidByUserId, t.occurredOn)
+      .where(sql`household_id is not null`),
+    // Busca por descrição (ILIKE '%termo%') — pg_trgm (migração 0003).
+    index('transactions_description_trgm_idx').using('gin', sql`description gin_trgm_ops`),
+  ],
+);
+
+export const budgets = pgTable(
+  'budgets',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id'),
+    householdId: uuid('household_id'),
+    categoryId: uuid('category_id').notNull(),
+    /** Primeiro dia do mês (`YYYY-MM-01`). */
+    month: date('month', { mode: 'string' }).notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    check('budgets_owner_xor_household_chk', sql`(owner_id is null) <> (household_id is null)`),
+    check('budgets_amount_positive_chk', sql`amount_cents > 0`),
+    check('budgets_month_first_day_chk', sql`extract(day from month) = 1`),
+    foreignKey({
+      name: 'budgets_owner_id_fk',
+      columns: [t.ownerId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'budgets_household_id_fk',
+      columns: [t.householdId],
+      foreignColumns: [households.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'budgets_owner_category_fk',
+      columns: [t.categoryId, t.ownerId],
+      foreignColumns: [categories.id, categories.ownerId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'budgets_household_category_fk',
+      columns: [t.categoryId, t.householdId],
+      foreignColumns: [categories.id, categories.householdId],
+    }).onDelete('cascade'),
+    // Um orçamento por categoria/mês; a ordem (contexto, mês, categoria) atende "orçamentos do mês".
+    uniqueIndex('budgets_owner_month_category_uq')
+      .on(t.ownerId, t.month, t.categoryId)
+      .where(sql`owner_id is not null`),
+    uniqueIndex('budgets_household_month_category_uq')
+      .on(t.householdId, t.month, t.categoryId)
+      .where(sql`household_id is not null`),
+  ],
+);
+
+/** Acerto entre membros: abate o saldo; **não é gasto** (ADR 0011). Só existe no casal. */
+export const settlements = pgTable(
+  'settlements',
+  {
+    id: uuid('id').primaryKey(),
+    householdId: uuid('household_id').notNull(),
+    fromUserId: uuid('from_user_id').notNull(),
+    toUserId: uuid('to_user_id').notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    settledOn: date('settled_on', { mode: 'string' }).notNull(),
+    note: text('note'),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    check('settlements_amount_positive_chk', sql`amount_cents > 0`),
+    check('settlements_distinct_members_chk', sql`from_user_id <> to_user_id`),
+    check('settlements_note_len_chk', sql`note is null or char_length(note) <= 200`),
+    foreignKey({
+      name: 'settlements_household_id_fk',
+      columns: [t.householdId],
+      foreignColumns: [households.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'settlements_from_member_fk',
+      columns: [t.householdId, t.fromUserId],
+      foreignColumns: [householdMembers.householdId, householdMembers.userId],
+    }),
+    foreignKey({
+      name: 'settlements_to_member_fk',
+      columns: [t.householdId, t.toUserId],
+      foreignColumns: [householdMembers.householdId, householdMembers.userId],
+    }),
+    foreignKey({
+      name: 'settlements_created_by_user_id_fk',
+      columns: [t.createdByUserId],
+      foreignColumns: [users.id],
+    }),
+    index('settlements_household_settled_idx').on(t.householdId, t.settledOn.desc()),
+  ],
+);

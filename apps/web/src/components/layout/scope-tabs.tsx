@@ -1,5 +1,7 @@
 import { Users } from 'lucide-react';
 import { Tabs as TabsPrimitive } from 'radix-ui';
+import { useId } from 'react';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export type Scope = 'personal' | 'couple';
@@ -17,6 +19,12 @@ export interface ScopeTabsProps {
   className?: string;
   /** Rótulos visíveis (pt-BR). */
   labels?: { personal: string; couple: string };
+  /**
+   * Motivo de "Casal" estar indisponível (ex.: o usuário ainda não tem casal). A aba continua
+   * focável (para a dica ser alcançável pelo teclado), com `aria-disabled` e a dica em tooltip
+   * + `aria-describedby`; selecioná-la não troca o escopo.
+   */
+  coupleDisabledReason?: string;
 }
 
 const isScope = (v: string): v is Scope => v === 'personal' || v === 'couple';
@@ -29,8 +37,11 @@ export function ScopeTabs({
   controls,
   className,
   labels = { personal: 'Pessoal', couple: 'Casal' },
+  coupleDisabledReason,
 }: ScopeTabsProps) {
   const segmented = variant === 'segmented';
+  const hintId = useId();
+  const coupleDisabled = coupleDisabledReason !== undefined;
   const trigger = cn(
     'focus-ring transition-fast inline-flex cursor-pointer items-center justify-center gap-1.5 font-sans whitespace-nowrap',
     segmented
@@ -47,7 +58,8 @@ export function ScopeTabs({
     <TabsPrimitive.Root
       value={value}
       onValueChange={(v) => {
-        if (isScope(v)) onValueChange(v);
+        if (!isScope(v) || (v === 'couple' && coupleDisabled)) return;
+        onValueChange(v);
       }}
       activationMode="automatic"
       className={className}
@@ -57,18 +69,41 @@ export function ScopeTabs({
         className={cn(
           'flex items-center',
           segmented
-            ? 'w-full gap-1 rounded-control border border-border bg-surface p-1 dark:bg-surface-raised'
+            ? 'w-full gap-1 rounded-control border border-border-input bg-surface p-1 dark:bg-surface-raised'
             : 'gap-4',
         )}
       >
         <TabsPrimitive.Trigger value="personal" aria-controls={controls} className={trigger}>
           {labels.personal}
         </TabsPrimitive.Trigger>
-        <TabsPrimitive.Trigger value="couple" aria-controls={controls} className={trigger}>
-          {segmented ? <Users aria-hidden="true" className="size-4" /> : null}
-          {labels.couple}
-        </TabsPrimitive.Trigger>
+        {coupleDisabled ? (
+          <Tooltip content={coupleDisabledReason}>
+            <TabsPrimitive.Trigger
+              value="couple"
+              aria-disabled="true"
+              aria-describedby={hintId}
+              className={cn(
+                trigger,
+                'cursor-not-allowed opacity-50 hover:bg-transparent hover:text-text-subtle',
+                segmented && 'hover:text-text',
+              )}
+            >
+              {segmented ? <Users aria-hidden="true" className="size-4" /> : null}
+              {labels.couple}
+            </TabsPrimitive.Trigger>
+          </Tooltip>
+        ) : (
+          <TabsPrimitive.Trigger value="couple" aria-controls={controls} className={trigger}>
+            {segmented ? <Users aria-hidden="true" className="size-4" /> : null}
+            {labels.couple}
+          </TabsPrimitive.Trigger>
+        )}
       </TabsPrimitive.List>
+      {coupleDisabled ? (
+        <span id={hintId} className="sr-only">
+          {coupleDisabledReason}
+        </span>
+      ) : null}
     </TabsPrimitive.Root>
   );
 }
