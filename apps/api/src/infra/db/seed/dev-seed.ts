@@ -27,6 +27,11 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') throw new Error('db:seed é só para desenvolvimento');
   const url = process.env.DATABASE_URL_MIGRATOR;
   if (!url) throw new Error('Defina DATABASE_URL_MIGRATOR (veja .env.example)');
+  // Trava contra banco remoto (Neon): o seed cria usuários com senha conhecida — ADR 0020.
+  const host = new URL(url).hostname;
+  if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) {
+    throw new Error(`db:seed só roda em banco local (host atual: ${host})`);
+  }
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {

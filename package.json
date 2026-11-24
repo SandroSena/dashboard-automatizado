@@ -4,11 +4,12 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
     "build": "pnpm -r --if-present build",
+    "vercel-build": "pnpm --filter @repo/api build:vercel",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -22,6 +23,11 @@
     "db:migrate": "pnpm --filter @repo/api db:migrate",
     "db:rollback": "pnpm --filter @repo/api db:rollback",
     "db:seed": "pnpm --filter @repo/api db:seed",
+    "db:migrate:prod": "pnpm --filter @repo/api db:migrate:prod",
+    "db:status:prod": "pnpm --filter @repo/api db:status:prod",
+    "db:verify:prod": "pnpm --filter @repo/api db:verify:prod",
+    "db:migrate:preview": "pnpm --filter @repo/api db:migrate:preview",
+    "db:verify:preview": "pnpm --filter @repo/api db:verify:preview",
     "db:backup": "bash scripts/backup.sh",
     "prepare": "husky"
   },

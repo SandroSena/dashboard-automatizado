@@ -5,21 +5,31 @@ Dashboard financeiro com lançamento por linguagem natural via Claude (MCP). Usu
 
 ## Comandos (raiz)
 
-| Comando                 | O que faz                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `pnpm install`          | Instala tudo (pnpm via corepack, versão fixada em `packageManager`)            |
-| `pnpm dev`              | Sobe web (Vite, :5173) e API (Fastify, :3000) em paralelo                      |
-| `pnpm db:up`            | Sobe Postgres dev (:5432) e teste (:5433) via Docker Compose (aguarda healthy) |
-| `pnpm db:migrate`       | Aplica migrações pendentes (DATABASE_URL_MIGRATOR) e garante o papel da API    |
-| `pnpm db:rollback [n]`  | Reverte as n últimas migrações (padrão 1) usando `migrations/down/`            |
-| `pnpm db:seed`          | Dados de dev: Sandro e Laura (senha `senha-dev-financas`), casal e nov/2026    |
-| `pnpm db:backup`        | `pg_dump -Fc` em `backups/` (`scripts/restore.sh <arquivo>` restaura)          |
-| `pnpm lint`             | ESLint em todo o monorepo (zero warnings)                                      |
-| `pnpm format`           | Prettier                                                                       |
-| `pnpm typecheck`        | `tsc` em cada pacote                                                           |
-| `pnpm test`             | Vitest em cada pacote — **unitários, sem Docker**                              |
-| `pnpm test:integration` | Integração da API contra o Postgres de teste — **requer `pnpm db:up`**         |
-| `pnpm check`            | lint + format:check + typecheck + test — **rodar ao fim de cada fase**         |
+| Comando                 | O que faz                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm install`          | Instala tudo (pnpm via corepack, versão fixada em `packageManager`)                        |
+| `pnpm dev`              | Sobe web (Vite, :5173) e API (Fastify, :3000) em paralelo                                  |
+| `pnpm db:up`            | Sobe Postgres dev (:5432) e teste (:5433) via Docker Compose (aguarda healthy)             |
+| `pnpm db:migrate`       | Aplica migrações pendentes (DATABASE_URL_MIGRATOR) e garante o papel da API                |
+| `pnpm db:rollback [n]`  | Reverte as n últimas migrações (padrão 1) usando `migrations/down/`                        |
+| `pnpm db:seed`          | Dados de dev: Sandro e Laura (senha `senha-dev-financas`), casal e nov/2026                |
+| `pnpm db:backup`        | `pg_dump -Fc` em `backups/` (`scripts/restore.sh <arquivo>` restaura)                      |
+| `pnpm lint`             | ESLint em todo o monorepo (zero warnings)                                                  |
+| `pnpm format`           | Prettier                                                                                   |
+| `pnpm typecheck`        | `tsc` em cada pacote                                                                       |
+| `pnpm test`             | Vitest em cada pacote — **unitários, sem Docker**                                          |
+| `pnpm test:integration` | Integração da API contra o Postgres de teste — **requer `pnpm db:up`**                     |
+| `pnpm check`            | lint + format:check + typecheck + test — **rodar ao fim de cada fase**                     |
+| `pnpm db:migrate:prod`  | Migra o Neon de produção (lê **só** `.env.production.local`) e cria o papel da API por SQL |
+| `pnpm db:verify:prod`   | Conecta como a API e prova: sem SUPERUSER/BYPASSRLS, RLS forçado, nada visível sem escopo  |
+| `pnpm vercel-build`     | Bundle da função (`apps/api/dist/vercel/handler.mjs`); a Vercel roda sozinha no build      |
+
+Deploy (ADR 0020, passo a passo e variáveis em `docs/deploy.md`): projeto Vercel único —
+`vercel.json` (SPA em `apps/web/dist`, função `api/index.mjs` em `gru1`, rewrites de `/api/*`,
+`/mcp`, `/.well-known/*`), Neon em `aws-sa-east-1`. Migrações **manuais antes do deploy**
+(`db:migrate:prod`/`db:migrate:preview`), nunca no build; `db:seed` só em banco local. Nunca
+definir `NODE_ENV` nem `DATABASE_URL_MIGRATOR` na Vercel. Mudou o script anti-flash →
+atualizar o hash do CSP no `vercel.json` (`node scripts/check-csp.mjs --print`).
 
 Filtrar um pacote: `pnpm --filter @repo/api test`. `db:status` e `db:generate` (drizzle-kit) só
 no filtro da API.

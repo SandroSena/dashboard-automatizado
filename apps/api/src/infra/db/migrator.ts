@@ -204,6 +204,21 @@ export async function ensureAppRole(
     log(`papel ${user} criado`);
   } else if (role.rolsuper || role.rolbypassrls) {
     throw new Error(`Papel ${user} tem SUPERUSER/BYPASSRLS — a API não pode usá-lo (ADR 0006)`);
+  } else {
+    // Neon: papéis criados pelo console/API entram em `neon_superuser` (BYPASSRLS). O papel da
+    // API precisa ser criado por SQL (este runner faz isso) — ADR 0020.
+    const { rows: privileged } = await client.query<{ rolname: string }>(
+      `select r.rolname from pg_roles r
+        where (r.rolsuper or r.rolbypassrls) and r.rolname <> $1
+          and pg_has_role($1, r.oid, 'member')`,
+      [user],
+    );
+    if (privileged.length > 0) {
+      throw new Error(
+        `Papel ${user} é membro de ${privileged.map((r) => r.rolname).join(', ')} ` +
+          '(SUPERUSER/BYPASSRLS) — crie o papel da API por SQL, não pelo console (ADR 0020)',
+      );
+    }
   }
   const { rows: grant } = await client.query<{ sql: string }>(
     `select format('grant financas_app to %I', $1::text) as sql`,

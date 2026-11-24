@@ -1,0 +1,20 @@
+# Arquivos que o `vercel deploy` (CLI) NÃO envia — ADR 0020.
+# A Vercel já ignora .git, node_modules, .vercel, .env.local e .env.*.local; o resto vai junto
+# se não estiver aqui (o .gitignore não vale para o upload da CLI).
+
+# Segredos locais (o .env de dev não é ignorado por padrão!)
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Saídas locais que o build não usa. (Não ignorar **/dist/: apps/web/dist e
+# apps/api/dist/vercel são recriados no build e packages/tokens/dist é versionado.)
+**/storybook-static/
+**/coverage/
+playwright-report/
+test-results/
+backups/
+
+# Não usados no build
+docs/
