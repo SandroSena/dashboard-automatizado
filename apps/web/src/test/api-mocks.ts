@@ -11,6 +11,7 @@ import type {
 } from '@repo/shared';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
+import { fake, fakeHandlers, seedFake } from './fake-api';
 
 export const SANDRO_ID = '0193a000-0000-7000-8000-000000000001';
 export const LAURA_ID = '0193a000-0000-7000-8000-000000000002';
@@ -76,13 +77,19 @@ export function problem(
   });
 }
 
-/** Estado da "sessão" do servidor falso. */
+/** Estado da "sessão" do servidor falso (o usuário é o mesmo da API falsa em memória). */
 export const session = {
-  user: null as MeResponse | null,
+  get user(): MeResponse | null {
+    return fake.user;
+  },
+  set user(value: MeResponse | null) {
+    fake.user = value;
+  },
   requests: [] as { method: string; path: string; body: JsonBodyType }[],
   reset() {
     this.user = null;
     this.requests = [];
+    seedFake({ householdId: HOUSEHOLD_ID, sandroId: SANDRO_ID, lauraId: LAURA_ID });
   },
 };
 
@@ -248,7 +255,9 @@ export const handlers = [
   }),
 ];
 
-export const server = setupServer(...handlers);
+export const server = setupServer(...handlers, ...fakeHandlers);
+
+session.reset();
 
 export const findRequest = (method: string, path: string) =>
   session.requests.find((r) => r.method === method && r.path === path);

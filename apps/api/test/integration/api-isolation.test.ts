@@ -64,6 +64,10 @@ const routes = (): [Method, string, Record<string, string>?, unknown?][] => [
   ['POST', '/api/invites/accept', undefined, { token: 'x'.repeat(43) }],
   ['PATCH', '/api/me', undefined, { displayName: 'x' }],
   ['DELETE', '/api/me', undefined, { confirmEmail: 'x@x.com' }],
+  ['GET', '/api/oauth/connections'],
+  ['GET', `/api/oauth/requests/${'A'.repeat(24)}`],
+  ['POST', `/api/oauth/requests/${'A'.repeat(24)}/decision`, undefined, { accept: true }],
+  ['DELETE', `/api/oauth/connections/${uuid}`],
 ];
 
 describe('sem sessão', () => {
@@ -77,6 +81,8 @@ describe('sem sessão', () => {
 
   it('token revogado → 401 em todas', async () => {
     for (const [method, url, query, body] of routes()) {
+      // Cada token inválido conta no limite por IP (testado em mcp-oauth.test.ts).
+      await h.owner.pool.query("delete from rate_limits where key like 'bad-token:%'");
       const res = await call(h.server, method, url, {
         token: revokedToken,
         query: query ?? {},

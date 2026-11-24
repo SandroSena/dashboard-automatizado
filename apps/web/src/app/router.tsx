@@ -1,19 +1,34 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
-import { overviewRoute } from '@/features/overview/routes/overview-route';
+import { authorizeRoute } from '@/features/authorize/routes/authorize-route';
+import { budgetsRoute } from '@/features/budgets/routes/budgets-route';
+import { categoriesRoute } from '@/features/categories/routes/categories-route';
+import { claudeTokensRoute } from '@/features/claude-tokens/routes/claude-tokens-route';
+import { createCoupleRoute } from '@/features/couple/routes/create-couple-route';
 import { preferencesRoute } from '@/features/preferences/routes/preferences-route';
+import { transactionsRoute } from '@/features/transactions/routes/transactions-route';
 import { signInRoute } from '@/features/auth/routes/sign-in-route';
 import { signUpRoute } from '@/features/auth/routes/sign-up-route';
 import { inviteRoute } from '@/features/invite/routes/invite-route';
 import { createQueryClient } from './query-client';
 import { authenticatedRoute } from './routes/authenticated-route';
+import { homeRoute } from './routes/home-route';
 import { rootRoute } from './routes/root-route';
 
 export const routeTree = rootRoute.addChildren([
   signInRoute,
   signUpRoute,
   inviteRoute,
-  authenticatedRoute.addChildren([overviewRoute, preferencesRoute]),
+  authorizeRoute,
+  authenticatedRoute.addChildren([
+    homeRoute,
+    transactionsRoute,
+    budgetsRoute,
+    categoriesRoute,
+    createCoupleRoute,
+    preferencesRoute,
+    claudeTokensRoute,
+  ]),
 ]);
 
 const PUBLIC_PATHS = ['/entrar', '/criar-conta', '/convite'];

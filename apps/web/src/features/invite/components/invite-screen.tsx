@@ -27,6 +27,9 @@ export type InviteView =
       onAccept: () => void;
       onSignUp: () => void;
       onSignIn: () => void;
+      /** Logado com a conta errada: sai e volta para /entrar guardando o convite. */
+      onSwitchAccount?: () => void;
+      switching?: boolean;
     };
 
 const CLOSED_COPY: Record<
@@ -110,7 +113,17 @@ function Pending({ view }: { view: Extract<InviteView, { kind: 'pending' }> }) {
             {accepting ? 'Entrando no casal…' : 'Entrar no casal'}
           </Button>
           <p className="text-body-sm text-text-subtle">
-            Você vai entrar como {viewer.displayName} ({viewer.email}).
+            Você vai entrar como {viewer.displayName} ({viewer.email}).{' '}
+            {view.onSwitchAccount ? (
+              <button
+                type="button"
+                className={textLinkClass}
+                disabled={view.switching}
+                onClick={view.onSwitchAccount}
+              >
+                Não é você? Entrar com outra conta
+              </button>
+            ) : null}
           </p>
         </div>
       ) : (

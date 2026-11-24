@@ -1,0 +1,220 @@
+import type { BudgetVsActualDto, MonthlySummaryDto } from '@repo/shared';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { meCouple, meSolo, session } from '@/test/api-mocks';
+import { fake, thisMonth } from '@/test/fake-api';
+import { addMonths, formatMonthAxis } from '@/lib/format';
+import { currentHref, renderApp } from '@/test/render-app';
+import { plain } from '@/test/text';
+import { budgetSentence, consolidatedLead, headlineLead } from './lib/headline';
+
+const summary = (o: Partial<MonthlySummaryDto>): MonthlySummaryDto => ({
+  context: 'personal',
+  householdId: null,
+  month: '2026-11',
+  period: { from: '2026-11-01', to: '2026-11-24' },
+  isPartialMonth: true,
+  incomeCents: 1_248_000,
+  expenseCents: 891_347,
+  balanceCents: 356_653,
+  savingsRate: 0.2858,
+  previous: {
+    month: '2026-10',
+    period: { from: '2026-10-01', to: '2026-10-24' },
+    incomeCents: 0,
+    expenseCents: 0,
+    balanceCents: 0,
+    savingsRate: null,
+  },
+  change: {
+    incomeCents: 0,
+    expenseCents: 0,
+    balanceCents: 0,
+    incomeRatio: null,
+    expenseRatio: null,
+  },
+  ...o,
+});
+
+const budgets = (statuses: ('ok' | 'warning' | 'over')[]): BudgetVsActualDto => ({
+  context: 'personal',
+  householdId: null,
+  month: '2026-11',
+  period: { from: '2026-11-01', to: '2026-11-24' },
+  isPartialMonth: true,
+  totals: { budgetCents: 0, spentCents: 0 },
+  items: statuses.map((status, i) => ({
+    budgetId: `0193a000-0000-7000-8000-00000000000${String(i)}`,
+    category: {
+      id: `0193a000-0000-7000-8000-0000000000c${String(i)}`,
+      name: ['Restaurantes', 'Mercado', 'Lazer'][i] ?? 'X',
+      kind: 'expense',
+      systemKey: null,
+      colorIndex: 1,
+    },
+    budgetCents: 100,
+    spentCents: 100,
+    remainingCents: 0,
+    ratio: 1,
+    status,
+  })),
+});
+
+const lead = (node: ReturnType<typeof headlineLead>) => {
+  render(<p>{node}</p>);
+  return plain(screen.getByRole('paragraph').textContent);
+};
+
+describe('frase-resposta da manchete', () => {
+  it('guardou + taxa + orçamento estourado', () => {
+    expect(lead(headlineLead(summary({}), budgets(['over', 'ok'])))).toBe(
+      'Você guardou R$ 3.566,53 — 28,6% do que recebeu. Restaurantes passou do orçamento.',
+    );
+  });
+
+  it('gastou mais do que recebeu', () => {
+    expect(
+      lead(
+        headlineLead(
+          summary({ incomeCents: 100, expenseCents: 300, balanceCents: -200, savingsRate: -2 }),
+          undefined,
+        ),
+      ),
+    ).toBe('Você gastou R$ 2,00 a mais do que recebeu.');
+  });
+
+  it('sem receita no mês em andamento', () => {
+    expect(
+      lead(
+        headlineLead(
+          summary({ incomeCents: 0, expenseCents: 4590, balanceCents: -4590, savingsRate: null }),
+          undefined,
+        ),
+      ),
+    ).toBe('Você gastou R$ 45,90 até agora.');
+  });
+
+  it('mês vazio', () => {
+    expect(
+      headlineLead(
+        summary({ incomeCents: 0, expenseCents: 0, balanceCents: 0, savingsRate: null }),
+        undefined,
+      ),
+    ).toBe('Seu mês em números vai aparecer aqui.');
+  });
+
+  it('consolidado: a frase acompanha os KPIs (percentual sobre o recebido)', () => {
+    const c = {
+      month: '2026-11',
+      period: { from: '2026-11-01', to: '2026-11-24' },
+      isPartialMonth: true,
+      incomeCents: 1_248_000,
+      personalExpenseCents: 891_347,
+      householdShareCents: 77_475,
+      totalExpenseCents: 968_822,
+      balanceCents: 279_178,
+      households: [],
+      items: [],
+    };
+    expect(lead(consolidatedLead(c, budgets(['over'])))).toBe(
+      'Com a sua parte do casal, sobraram R$ 2.791,78 — 22,4% do que você recebeu. Restaurantes passou do orçamento.',
+    );
+  });
+
+  it('frases de orçamento (estourado > perto do limite)', () => {
+    expect(budgetSentence(budgets(['over', 'over']))).toBe('2 categorias passaram do orçamento.');
+    expect(budgetSentence(budgets(['warning']))).toBe('Restaurantes está perto do limite.');
+    expect(budgetSentence(budgets(['warning', 'warning']))).toBe(
+      '2 categorias estão perto do limite.',
+    );
+    expect(budgetSentence(budgets(['ok']))).toBe('');
+  });
+});
+
+describe('Visão geral pessoal (dados reais)', () => {
+  it('KPIs, manchete, categorias, maiores gastos e orçamento vêm da API', async () => {
+    session.user = meSolo;
+    const h = renderApp('/');
+    const kpis = await h.screen.findByLabelText('Resumo do mês');
+    await waitFor(() => {
+      expect(plain(kpis.textContent)).toContain('R$ 11.000,00');
+    });
+    expect(plain(kpis.textContent)).toContain(`vs ${formatMonthAxis(addMonths(thisMonth(), -1))}`);
+    const headline = h.screen.getByRole('heading', { level: 1, name: /, Sandro$/ }).parentElement;
+    await waitFor(() => {
+      expect(plain(headline?.textContent ?? '')).toMatch(
+        /Você guardou R\$ .* do que recebeu\. Restaurantes passou do orçamento\./,
+      );
+    });
+    const categories = h.screen.getByRole('figure', { name: 'Para onde foi o dinheiro' });
+    expect(await within(categories).findByText('Moradia')).toBeVisible();
+    const top = h.screen.getByRole('region', { name: 'Maiores gastos' });
+    expect(await within(top).findAllByText('Aluguel')).not.toHaveLength(0);
+    const budget = h.screen.getByRole('region', { name: 'Orçamento x realizado' });
+    expect(
+      await within(budget).findByRole('progressbar', { name: 'Restaurantes' }),
+    ).toHaveAttribute('aria-valuetext', expect.stringContaining('passou do orçamento'));
+  });
+
+  it('gráficos têm "ver tabela" com os números', async () => {
+    session.user = meSolo;
+    const h = renderApp('/');
+    const evolution = await h.screen.findByRole('figure', { name: 'Evolução mensal' });
+    await h.user.click(await within(evolution).findByRole('button', { name: 'ver tabela' }));
+    // Só os meses desde o primeiro lançamento (anterior + corrente): meses vazios não viram zero.
+    expect(within(evolution).getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('seletor de mês vai para a URL (?mes=)', async () => {
+    session.user = meSolo;
+    const h = renderApp('/');
+    await h.user.click(await h.screen.findByRole('combobox', { name: 'Mês' }));
+    const prev = addMonths(thisMonth(), -1);
+    await h.user.click(
+      await h.screen.findByRole('option', {
+        name: new RegExp(
+          `${['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][Number(prev.slice(5)) - 1] ?? ''} de ${prev.slice(0, 4)}`,
+        ),
+      }),
+    );
+    await waitFor(() => {
+      expect(currentHref(h.history)).toBe(`/?mes=${prev}`);
+    });
+  });
+
+  it('consolidado (pessoal + 50% do casal) só aparece para quem tem casal', async () => {
+    session.user = meSolo;
+    const solo = renderApp('/');
+    await solo.screen.findByRole('heading', { level: 1, name: /, Sandro$/ });
+    expect(solo.screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('liga o consolidado: KPIs da API de consolidado e URL ?consolidado=true', async () => {
+    session.user = meCouple;
+    const h = renderApp('/');
+    await h.user.click(await h.screen.findByRole('switch', { name: 'Com a minha parte do casal' }));
+    await waitFor(() => {
+      expect(currentHref(h.history)).toBe('/?consolidado=true');
+    });
+    const strip = await h.screen.findByLabelText('Resumo do mês com a sua parte do casal');
+    await waitFor(() => {
+      expect(plain(strip.textContent)).toContain('Sua parte do casal');
+    });
+    expect(plain(strip.textContent)).toMatch(/pessoais \+ R\$ [\d.,]+ do casal/);
+  });
+
+  it('erro num bloco mostra "Tentar de novo" e recupera', async () => {
+    session.user = meSolo;
+    fake.failures.set('/api/dashboard/cash-flow', 500);
+    const h = renderApp('/');
+    const block = await h.screen.findByRole('figure', { name: 'Fluxo de caixa' });
+    const retry = await within(block).findByRole(
+      'button',
+      { name: 'Tentar de novo' },
+      { timeout: 10_000 },
+    );
+    fake.failures.clear();
+    await h.user.click(retry);
+    expect(await within(block).findByTestId('cash-flow-chart')).toBeInTheDocument();
+  }, 30_000);
+});

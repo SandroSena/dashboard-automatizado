@@ -51,7 +51,17 @@ describe('HTTP sem banco', () => {
     expect(res.statusCode).toBe(200);
     const doc = res.json<{ openapi: string; paths: Record<string, unknown> }>();
     expect(doc.openapi).toBe('3.1.0');
-    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/api/me', '/api/health']));
+    expect(Object.keys(doc.paths)).toEqual(
+      expect.arrayContaining([
+        '/api/me',
+        '/api/health',
+        '/api/oauth/connections',
+        '/api/oauth/connections/{id}',
+        '/api/oauth/requests/{id}',
+        '/api/oauth/requests/{id}/decision',
+      ]),
+    );
+    expect(Object.keys(doc.paths)).not.toContain('/mcp');
     expect(Object.keys(doc.paths).some((p) => p.startsWith('/api/auth'))).toBe(false);
   });
 

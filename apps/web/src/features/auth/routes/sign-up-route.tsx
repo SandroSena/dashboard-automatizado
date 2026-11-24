@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import type { SignUpBody } from '@repo/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRoute, redirect, useLocation, useRouter } from '@tanstack/react-router';
@@ -5,7 +6,11 @@ import { rootRoute } from '@/app/routes/root-route';
 import { toast } from '@/components/ui/toast';
 import { clearPendingInvite } from '@/lib/pending-invite';
 import { hasActiveSession, signUp } from '@/lib/session';
-import { SignUpScreen } from '../components/auth-screens';
+
+/** A tela (formulários) baixa sob demanda; a rota fica leve no bundle inicial. */
+const SignUpScreen = lazy(() =>
+  import('../components/auth-screens').then((m) => ({ default: m.SignUpScreen })),
+);
 
 /**
  * Token de convite em `/criar-conta#convite=<token>`: no fragmento, como o link original

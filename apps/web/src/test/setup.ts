@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { useToastStore } from '@/components/ui/toast';
+import { useLaunchStore } from '@/stores/launch-store';
 import { server, session } from './api-mocks';
 import { resetMatchMedia } from './match-media';
 
@@ -30,6 +31,10 @@ window.scrollTo = () => undefined;
 
 resetMatchMedia();
 
+// Rotas são carregadas sob demanda (lazy): o primeiro import de uma tela (com Recharts) pode
+// levar mais que 1s com os arquivos de teste rodando em paralelo.
+configure({ asyncUtilTimeout: 10_000 });
+
 // MSW: qualquer requisição sem handler falha o teste (nada sai para a rede).
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
@@ -43,6 +48,7 @@ afterEach(() => {
   server.resetHandlers();
   session.reset();
   useToastStore.setState({ toasts: [] });
+  useLaunchStore.setState({ open: false, everOpened: false, preset: {} });
   localStorage.clear();
   sessionStorage.clear();
   resetMatchMedia();

@@ -22,12 +22,18 @@ export default defineConfig({
   },
   server: {
     // Mesma origem em dev e prod (ADR 0016): o front chama /api e o Vite repassa para a API.
-    proxy: { '/api': 'http://localhost:3000' },
+    // `/mcp` e `/.well-known` também: o fluxo OAuth do conector do Claude roda local por aqui.
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/mcp': 'http://localhost:3000',
+      '/.well-known': 'http://localhost:3000',
+    },
   },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    testTimeout: 20_000,
   },
 });

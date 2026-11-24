@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/storybook-static/**',
+      // Service Worker gerado pelo MSW (`msw init`) para as stories.
+      '**/.storybook/public/**',
       '**/*.config.js',
       // gerador dos PDFs de direção visual (scripts de design, fora do build)
       'docs/design/opcoes/tools/**',

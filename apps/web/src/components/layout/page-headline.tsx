@@ -13,6 +13,8 @@ export interface PageHeadlineProps {
   lead?: ReactNode;
   /** À direita: seletor de mês e "atualizado hoje, 09:12". */
   aside?: ReactNode;
+  /** Só no mobile, entre a manchete e o `aside` (ex.: abas Pessoal/Casal, ordem da v2). */
+  mobileBetween?: ReactNode;
   className?: string;
 }
 
@@ -23,6 +25,7 @@ export function PageHeadline({
   overline,
   lead,
   aside,
+  mobileBetween,
   className,
 }: PageHeadlineProps) {
   return (
@@ -39,6 +42,7 @@ export function PageHeadline({
         </h1>
         {lead ? <p className="mt-2 text-lead text-text">{lead}</p> : null}
       </div>
+      {mobileBetween ? <div className="desktop:hidden">{mobileBetween}</div> : null}
       {aside ? (
         <div className="flex shrink-0 flex-col items-start gap-2 desktop:items-end">{aside}</div>
       ) : null}

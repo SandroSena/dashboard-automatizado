@@ -123,6 +123,7 @@ export class InMemoryStore implements UnitOfWork {
         .filter((t) => !f.categoryId || t.categoryId === f.categoryId)
         .filter((t) => !f.type || t.props.type === f.type)
         .filter((t) => !f.paymentMethod || t.props.paymentMethod === f.paymentMethod)
+        .filter((t) => !f.paidByUserId || t.props.paidByUserId === f.paidByUserId)
         .filter(
           (t) => !f.search || t.props.description.toLowerCase().includes(f.search.toLowerCase()),
         )

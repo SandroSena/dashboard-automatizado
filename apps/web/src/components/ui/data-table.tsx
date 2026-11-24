@@ -222,6 +222,35 @@ export const chartDotClass = {
 
 export type ChartColorIndex = keyof typeof chartDotClass;
 
+/** Marca de categoria (§16): cor da paleta, vazada (`chart-other`) ou receita (`positive`). */
+export type CategoryColor = ChartColorIndex | 'other' | 'income';
+
+/** Contorno de 1,5 fio para marcas vazadas (categoria que repetiria cor). */
+const hollowClass =
+  'border-[calc(var(--size-hairline-width)*1.5)] border-chart-other bg-transparent';
+
+/** Bolinha da categoria: cheia na cor da paleta, vazada em `chart-other` ou `positive` (receita). */
+export function CategoryDot({ color, className }: { color: CategoryColor; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-mark={typeof color === 'number' ? `chart-${String(color)}` : color}
+      className={cn(
+        'inline-block size-2 shrink-0 rounded-full',
+        color === 'other' ? hollowClass : color === 'income' ? 'bg-positive' : chartDotClass[color],
+        className,
+      )}
+    />
+  );
+}
+
+/** Preenchimento de barra de categoria (vazada = só contorno). */
+export function categoryBarClass(color: CategoryColor): string {
+  if (color === 'other') return hollowClass;
+  if (color === 'income') return 'bg-positive';
+  return chartDotClass[color];
+}
+
 /** Bolinha de categoria + nome (nunca só a cor). */
 export function CategoryTag({
   name,
@@ -229,17 +258,14 @@ export function CategoryTag({
   className,
 }: {
   name: string;
-  color: ChartColorIndex;
+  color: CategoryColor;
   className?: string;
 }) {
   return (
     <span
       className={cn('inline-flex items-center gap-1.5 text-body-sm text-text-subtle', className)}
     >
-      <span
-        aria-hidden="true"
-        className={cn('size-2 shrink-0 rounded-full', chartDotClass[color])}
-      />
+      <CategoryDot color={color} />
       {name}
     </span>
   );
@@ -253,7 +279,7 @@ export function DescriptionCell({
 }: {
   description: string;
   category: string;
-  color: ChartColorIndex;
+  color: CategoryColor;
 }) {
   return (
     <span className="flex min-w-0 flex-col leading-tight">

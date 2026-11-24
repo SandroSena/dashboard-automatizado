@@ -92,3 +92,58 @@ const isoDay = new Intl.DateTimeFormat('en-CA', {
 export function civilDateOf(instant: Date): string {
   return isoDay.format(instant);
 }
+
+/** "2026-11" (mês civil, `YYYY-MM`). */
+export type YearMonth = string;
+
+/** Mês civil de um dia ISO ("2026-11-24" → "2026-11"). */
+export function monthOf(isoDate: string): YearMonth {
+  const { year, month } = parseCivilDate(isoDate);
+  return `${String(year)}-${String(month).padStart(2, '0')}`;
+}
+
+/** Soma `delta` meses a um mês civil ("2026-01", −1 → "2025-12"). */
+export function addMonths(ym: YearMonth, delta: number): YearMonth {
+  const { year, month } = parseCivilDate(ym);
+  const index = year * 12 + (month - 1) + delta;
+  const y = Math.floor(index / 12);
+  const m = (index % 12) + 1;
+  return `${String(y)}-${String(m).padStart(2, '0')}`;
+}
+
+/** Primeiro e último dia civil do mês ("2026-02" → 2026-02-01 … 2026-02-28). */
+export function monthRange(ym: YearMonth): { from: string; to: string } {
+  const { year, month } = parseCivilDate(ym);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, '0');
+  return {
+    from: `${String(year)}-${mm}-01`,
+    to: `${String(year)}-${mm}-${String(last).padStart(2, '0')}`,
+  };
+}
+
+/** Os `count` meses que terminam em `end`, do mais recente para o mais antigo. */
+export function recentMonths(end: YearMonth, count: number): YearMonth[] {
+  return Array.from({ length: count }, (_, i) => addMonths(end, -i));
+}
+
+const weekdayLong = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+
+/**
+ * "2026-11-24" → "terça, 24 de novembro" (cabeçalho de dia nas listas); fora de
+ * `currentYear`, acrescenta o ano ("terça, 8 de junho de 2027").
+ */
+export function formatDayHeading(iso: string, currentYear?: number): string {
+  const { year, month, day } = parseCivilDate(iso);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = weekdayLong.format(date).replace('-feira', '');
+  const monthName = formatMonthTitle(iso).replace(/ de \d{4}$/, '');
+  const yearPart = currentYear !== undefined && year !== currentYear ? ` de ${String(year)}` : '';
+  return `${weekday}, ${String(day)} de ${monthName}${yearPart}`;
+}
+
+/** "2026-11-24" → "24 de novembro de 2026" (frases e confirmações). */
+export function formatDateLong(iso: string): string {
+  const { day } = parseCivilDate(iso);
+  return `${String(day)} de ${formatMonthTitle(iso)}`;
+}

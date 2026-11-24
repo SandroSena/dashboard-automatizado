@@ -5,3 +5,5 @@ storybook-static
 # HTML gerado das opções de direção visual (fonte dos PDFs em docs/design/opcoes)
 docs/design/opcoes/src
 docs/design/opcoes/tools
+# Service Worker gerado pelo MSW (stories)
+apps/web/.storybook/public

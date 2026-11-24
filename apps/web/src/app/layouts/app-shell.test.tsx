@@ -2,7 +2,17 @@ import { waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { sessionKeys } from '@/lib/session';
-import { findRequest, meCouple, meSolo, problem, server, session } from '@/test/api-mocks';
+import {
+  findRequest,
+  LAURA_ID,
+  meCouple,
+  meSolo,
+  problem,
+  SANDRO_ID,
+  server,
+  session,
+} from '@/test/api-mocks';
+import { seedFake } from '@/test/fake-api';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
 import { COUPLE_DISABLED_REASON } from './app-shell';
@@ -128,16 +138,22 @@ describe('Shell autenticado', () => {
     });
   });
 
-  it('visão geral mostra blocos vazios explicando que os gráficos chegam depois', async () => {
+  it('visão geral sem lançamentos: cada bloco vazio convida a lançar', async () => {
+    seedFake({ empty: true, sandroId: SANDRO_ID, lauraId: LAURA_ID });
     session.user = meSolo;
-    const { screen } = renderApp('/');
-    const block = await screen.findByRole('region', { name: 'Para onde foi o dinheiro' });
-    expect(within(block).getByRole('heading', { name: 'Em breve por aqui' })).toBeVisible();
+    const { screen, user } = renderApp('/');
+    const block = await screen.findByRole('figure', { name: 'Para onde foi o dinheiro' });
+    expect(await within(block).findByRole('heading', { name: /Nenhum gasto em/ })).toBeVisible();
     expect(
       within(block).getByText(
         'Assim que houver lançamentos, você vai ver seus gastos por categoria neste espaço.',
       ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /, Sandro$/ }).parentElement,
+    ).toHaveTextContent('Seu mês em números vai aparecer aqui.');
+    await user.click(within(block).getByRole('button', { name: 'Lançar o primeiro gasto' }));
+    expect(await screen.findByRole('dialog', { name: 'Lançar' })).toBeVisible();
   });
 
   it('mobile: abas Pessoal/Casal vêm logo depois da saudação', async () => {
@@ -150,17 +166,17 @@ describe('Shell autenticado', () => {
     ).toBeTruthy();
   });
 
-  it('Lançar (provisório) aponta o caminho que já funciona: o Claude', async () => {
+  it('Lançar do cabeçalho abre o formulário (Dialog no desktop)', async () => {
     setMedia(DESKTOP, true);
     session.user = meSolo;
     const { user, screen } = renderApp('/');
     await user.click(await screen.findByRole('button', { name: 'Lançar' }));
-    // O Radix Toast cria por ~1s um <span role="status" aria-live> com o mesmo texto (anúncio
-    // para leitor de tela); consultar o texto solto na página casa com os dois. Escopo: o toast.
-    const title = await screen.findByText('Lançar por aqui chega em breve');
-    const toastItem = title.closest('li');
-    expect(toastItem).not.toBeNull();
-    expect(toastItem).toHaveTextContent(/lance pelo Claude/);
+    const dialog = await screen.findByRole('dialog', { name: 'Lançar' });
+    expect(within(dialog).getByRole('textbox', { name: 'Descrição' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Lançar' })).not.toBeInTheDocument();
+    });
   });
 });
 

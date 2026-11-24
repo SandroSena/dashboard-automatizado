@@ -29,6 +29,8 @@ export interface BudgetProgressProps extends Omit<ComponentProps<'div'>, 'childr
   ratio: number;
   /** Orçamento − gasto, calculado pela API; negativo quando passou do orçamento. */
   remainingCents: Cents;
+  /** Faixa calculada pela API (`budget-vs-actual`); sem ela, deriva da razão. */
+  status?: BudgetStatus;
 }
 
 function abs(c: Cents): Cents {
@@ -46,11 +48,12 @@ export function BudgetProgress({
   budgetCents,
   ratio,
   remainingCents,
+  status: statusProp,
   className,
   ...props
 }: BudgetProgressProps) {
   const labelId = useId();
-  const status = budgetStatus(ratio);
+  const status = statusProp ?? budgetStatus(ratio);
   const pct = formatPercent(ratio);
   const over = status === 'over' || isNegative(remainingCents);
   const restText = over
@@ -68,10 +71,14 @@ export function BudgetProgress({
   return (
     <div className={cn('flex flex-col gap-1.5', className)} data-status={status} {...props}>
       <div className="flex items-baseline justify-between gap-3">
-        <span id={labelId} className="font-medium text-text">
+        <span
+          id={labelId}
+          className="min-w-0 line-clamp-2 leading-tight font-medium text-text"
+          title={label}
+        >
           {label}
         </span>
-        <span className="text-body-sm text-text-subtle">
+        <span className="shrink-0 text-body-sm whitespace-nowrap text-text-subtle">
           <MoneyText cents={spentCents} className="font-medium text-text" /> de{' '}
           <MoneyText cents={budgetCents} />
         </span>

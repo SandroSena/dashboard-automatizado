@@ -32,7 +32,14 @@ import type { ListHouseholdMembers } from '../../application/use-cases/household
 import type { ListSettlements } from '../../application/use-cases/households/list-settlements.js';
 import { memberViews } from '../../application/use-cases/households/member-view.js';
 import type { RegisterSettlement } from '../../application/use-cases/households/register-settlement.js';
-import { categoryRefDto, iso, isoOrNull, memberDto, periodDto, settlementDto } from './dto.js';
+import {
+  categoryRefDto,
+  householdBalanceDto,
+  iso,
+  memberDto,
+  periodDto,
+  settlementDto,
+} from './dto.js';
 import { anyAuth, errorResponses } from './route-helpers.js';
 import { enforceRateLimit, requireScope } from './security.js';
 
@@ -203,31 +210,9 @@ export function householdRoutes(deps: HouseholdRoutesDeps): FastifyPluginAsyncZo
         },
       },
       async (request) => {
-        const b = await deps.getHouseholdBalance.execute(
-          requireScope(request),
-          request.params.householdId,
+        return householdBalanceDto(
+          await deps.getHouseholdBalance.execute(requireScope(request), request.params.householdId),
         );
-        return {
-          householdId: b.householdId,
-          status: b.status,
-          debtorUserId: b.debtorUserId,
-          creditorUserId: b.creditorUserId,
-          amountCents: b.amountCents,
-          viewerRole: b.viewerRole,
-          since: isoOrNull(b.since),
-          members: b.members.map((m) => ({
-            userId: m.userId,
-            displayName: m.displayName,
-            joinOrder: m.joinOrder,
-            isCurrentUser: m.isCurrentUser,
-            former: m.former,
-            paidCents: m.paidCents,
-            shareCents: m.shareCents,
-            settlementsPaidCents: m.settlementsPaidCents,
-            settlementsReceivedCents: m.settlementsReceivedCents,
-            netCents: m.netCents,
-          })),
-        };
       },
     );
 

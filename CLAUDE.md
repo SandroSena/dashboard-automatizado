@@ -57,8 +57,14 @@ Variáveis (ver `.env.example`): `DATABASE_URL` é o papel da API **sem BYPASSRL
 
 Web: rotas em `apps/web/src/app/router.tsx` (TanStack Router, código; `/entrar`,
 `/criar-conta?convite=`, `/` e `/preferencias` atrás da guarda de sessão; `?escopo=casal` na URL).
-Testes de componente usam MSW (`src/test/api-mocks.ts`); `pnpm --filter @repo/web test:e2e`
-(Playwright com o Edge instalado) tem só a configuração por enquanto.
+Testes de componente usam MSW (`src/test/api-mocks.ts`). E2E: `pnpm --filter @repo/web test:e2e`
+(Playwright com o Edge instalado, `channel: 'msedge'`; requer `pnpm db:up` + `db:migrate` + `db:seed`;
+sobe API :3000 e web :5173 se não estiverem no ar e os derruba ao fim). Projetos: `setup` (entra
+uma vez com Sandro e Laura — o login tem rate limit — e salva as sessões em `e2e/.auth/`),
+`desktop` (1500×1000) e `mobile-360` (ignora `*.desktop-only.spec.ts`); `workers: 1` (os
+fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/acerto, autorizar
+(OAuth), breakpoint 1440, screenshots. Capturas para o manual:
+`CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop screenshots`.
 
 ## API (rotas em `/api`, contrato em `packages/shared`, OpenAPI em `GET /api/openapi.json` fora de produção)
 
@@ -72,6 +78,26 @@ Testes de componente usam MSW (`src/test/api-mocks.ts`); `pnpm --filter @repo/we
 - Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
 - "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje.
 - Convite: link `<origem>/convite#<token>` (token só no fragmento/corpo, nunca em URL da API).
+- OAuth/consentimento/conexões: `/api/oauth/*` (contrato do front em `docs/mcp-oauth-contract.md`).
+
+## MCP + OAuth do Claude (Fase 4, ADR 0021 — skill `mcp-integration`)
+
+- `/mcp` (fora de `/api`): Streamable HTTP stateless (SDK `@modelcontextprotocol/server@2.4.0`),
+  11 tools em `packages/mcp` que chamam os **mesmos casos de uso** via
+  `apps/api/src/interfaces/mcp/finance-backend.ts` com o scope do token. Auth:
+  `Bearer fin_pat_…` (token pessoal) ou `Bearer fin_oat_…` (OAuth); sem token → 401 com
+  `WWW-Authenticate … resource_metadata=` (`/.well-known/oauth-protected-resource/mcp`).
+- OAuth 2.1: `@better-auth/oauth-provider@1.7.28` em `/api/auth/oauth2/{authorize,token,register,revoke}`
+  (só esses expostos), PKCE S256, registro dinâmico restrito ao callback do Claude/loopback,
+  tokens opacos (15 min / refresh rotativo 30 dias, só hash). Login/consentimento no front em
+  `/autorizar?pedido=` (via `/api/oauth/pending`). Recurso = `<BETTER_AUTH_URL>/mcp`.
+- Conector no claude.ai: Personalizar → Conectores → adicionar personalizado com
+  `https://financas-familia-sena.vercel.app/mcp` (cliente OAuth: o padrão "identidade publicada do
+  Claude" usa CIMD; "Registrar automaticamente" usa DCR — os dois funcionam).
+- Endpoints OAuth máquina a máquina (`/api/auth/oauth2/{token,register,revoke}`) não exigem
+  `Origin` (o cookie é descartado na ponte); rotas de sessão continuam exigindo.
+  Claude Code: `claude mcp add --transport http financas <origem>/mcp --header "Authorization: Bearer fin_pat_…"`.
+- Corpus de frases pt-BR → args das tools: `packages/mcp/test/fixtures/frases.json` (testado).
 
 ## Arquitetura
 
@@ -79,7 +105,7 @@ Testes de componente usam MSW (`src/test/api-mocks.ts`); `pnpm --filter @repo/we
 apps/web          React 19 + Vite + TS — UI (organizada por feature)
 apps/api          Node 24 + Fastify — hexagonal: domain / application / infra / interfaces
 packages/shared   Schemas Zod + tipos — contrato único front/back/MCP
-packages/mcp      Tools MCP (montadas na API em /mcp; entrada stdio opcional)   [Fase 4]
+packages/mcp      Tools MCP (SDK v2; montadas na API em /mcp — ADR 0021)
 packages/tokens   Design tokens (TS tipado → CSS vars + tema Tailwind v4 + TS)    [Fase 1]
 packages/config   tsconfig base compartilhados
 docs/adr          Decisões de arquitetura (leia antes de mudar stack)
@@ -87,6 +113,10 @@ docs/design       Design System (princípios, tokens, decisões)
 ```
 
 Hospedagem: Vercel (web + API na **mesma origem**, API em `/api/*`) e Postgres no Neon.
+Produção: **https://financas-familia-sena.vercel.app** (projeto Vercel `financas`, branch de
+produção `main`; o domínio antigo `financas-lake-two.vercel.app` redireciona 308). Previews
+ficam **sem banco** por enquanto (API responde erro de configuração). Migrações de produção:
+`pnpm db:migrate:prod` com `.env.production.local` (ver docs/deploy.md).
 Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 
 ## Regras inegociáveis
@@ -153,6 +183,13 @@ Quando a implementação estiver concluída, testada e funcionando, gerar **dois
 `docs/manual/` (fonte HTML/CSS no estilo Tinta & Papel, gerados com o Edge headless como em
 `docs/design/opcoes/tools/`):
 
+Pedido reforçado pelo usuário: linguagem **fácil de entender**, muitas **figuras** (capturas
+reais, diagramas simples, setas/destaques nos passos) e um **guia de instalação** completo.
+
+0. **Guia de instalação** (pode ser parte do manual ou PDF próprio) — do zero até usar: pré-
+   requisitos (Node, pnpm, Docker, Git), clonar, `.env`, banco local, rodar; publicar na Vercel +
+   Neon (contas, variáveis, migrações, domínio); conectar o Claude (claude.ai/celular e Claude
+   Code); criar a primeira conta e convidar a pessoa do casal. Cada passo com figura.
 1. **Manual do usuário** — passo a passo com capturas de tela reais: criar conta, login, tema e
    cor de destaque, lançar pelo formulário, lançar pelo Claude (configurar conector no claude.ai/
    celular e no Claude Code, frases de exemplo), dashboard e filtros, busca, categorias e
@@ -188,7 +225,11 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
 - TypeScript fixado em 6.0 (typescript-eslint ainda não suporta 7) — ADR 0017.
 - ESLint 10 com `eslint-plugin-jsx-a11y` (peer ainda declara ≤9; verificado funcionando) — ADR 0017.
 - TS 6: `types` não é mais automático; cada tsconfig declara os seus.
-- `better-auth@1.7.28` está em `minimumReleaseAgeExclude` (pnpm 12 bloqueia releases recentes).
+- `better-auth@1.7.28` e `@better-auth/oauth-provider@1.7.28` estão em `minimumReleaseAgeExclude`
+  (pnpm 12 bloqueia releases recentes). Ao atualizar Better Auth ou o SDK MCP, rode
+  `test:integration` (o fluxo OAuth depende de detalhes do plugin).
+- MCP: SDK **v2** (`@modelcontextprotocol/server`/`client` 2.4.0), não o `@modelcontextprotocol/sdk` 1.x.
+  A API também declara `@modelcontextprotocol/server` (o bundle da Vercel o importa direto).
 - Migrações: `drizzle-kit generate` só gera o _up_; aplicar/reverter é com o runner próprio
   (`apps/api/src/infra/db/migrator.ts`), que exige `migrations/down/<tag>.sql` e recusa
   migração aplicada editada (checksum) — ADR 0018.

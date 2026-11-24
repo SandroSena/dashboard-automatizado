@@ -1,3 +1,4 @@
+import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import helmet from '@fastify/helmet';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
@@ -38,6 +39,9 @@ import { LeaveHousehold } from './application/use-cases/households/leave-househo
 import { ListHouseholdMembers } from './application/use-cases/households/list-household-members.js';
 import { ListSettlements } from './application/use-cases/households/list-settlements.js';
 import { RegisterSettlement } from './application/use-cases/households/register-settlement.js';
+import { AuthenticateOAuthToken } from './application/use-cases/oauth/authenticate-oauth-token.js';
+import { ListOAuthConnections } from './application/use-cases/oauth/list-oauth-connections.js';
+import { RevokeOAuthConnection } from './application/use-cases/oauth/revoke-oauth-connection.js';
 import { SeedDefaultCategories } from './application/use-cases/seed-default-categories.js';
 import { AuthenticatePersonalToken } from './application/use-cases/tokens/authenticate-personal-token.js';
 import { CreatePersonalToken } from './application/use-cases/tokens/create-personal-token.js';
@@ -50,7 +54,8 @@ import { ListTransactions } from './application/use-cases/transactions/list-tran
 import { SearchTransactions } from './application/use-cases/transactions/search-transactions.js';
 import { UpdateTransaction } from './application/use-cases/transactions/update-transaction.js';
 import type { AppConfig } from './config/env.js';
-import { createAuth, type Auth } from './infra/auth/better-auth.js';
+import { createAuth, mcpResourceUrl, type Auth } from './infra/auth/better-auth.js';
+import { OAuthAuthorizationService } from './infra/auth/oauth-authorization.js';
 import type { Database } from './infra/db/client.js';
 import { DbRateLimiter } from './infra/rate-limit/db-rate-limiter.js';
 import {
@@ -58,6 +63,10 @@ import {
   DrizzleUnitOfWork,
   resolveAccessScope,
 } from './infra/repositories/drizzle-repositories.js';
+import {
+  DrizzleOAuthConnectionRepository,
+  DrizzleOAuthTokenLookup,
+} from './infra/repositories/oauth-repositories.js';
 import { cryptoSecrets, systemClock, uuidV7 } from './infra/system.js';
 import { authRoutes } from './interfaces/http/auth.routes.js';
 import { categoryRoutes } from './interfaces/http/categories.routes.js';
@@ -65,10 +74,13 @@ import { dashboardRoutes } from './interfaces/http/dashboard.routes.js';
 import { registerErrorHandler } from './interfaces/http/error-handler.js';
 import { healthRoutes } from './interfaces/http/health.routes.js';
 import { householdRoutes } from './interfaces/http/households.routes.js';
+import { INVALID_TOKEN_RULE, invalidTokenKey, mcpRoutes } from './interfaces/http/mcp.routes.js';
 import { meRoutes } from './interfaces/http/me.routes.js';
+import { oauthRoutes } from './interfaces/http/oauth.routes.js';
 import { registerOpenApi } from './interfaces/http/openapi.js';
 import { registerSecurity } from './interfaces/http/security.js';
 import { transactionRoutes } from './interfaces/http/transactions.routes.js';
+import { wellKnownRoutes } from './interfaces/http/well-known.routes.js';
 
 export interface AppDeps {
   readonly config: AppConfig;
@@ -76,6 +88,8 @@ export interface AppDeps {
   readonly clock?: Clock;
   readonly ids?: IdGenerator;
   readonly secrets?: SecretGenerator;
+  /** Transporte do CIMD (testes); padrão: o de Node com proteção SSRF. */
+  readonly fetchClientMetadata?: ClientMetadataResourceFetch;
 }
 
 export interface App {
@@ -120,6 +134,7 @@ export function buildApp(deps: AppDeps): App {
     rateLimiter,
     seedDefaultCategories,
     acceptInvite,
+    ...(deps.fetchClientMetadata ? { fetchClientMetadata: deps.fetchClientMetadata } : {}),
     onError: (message, err) => {
       server.log.error({ err }, message);
     },
@@ -128,19 +143,38 @@ export function buildApp(deps: AppDeps): App {
   registerErrorHandler(server);
   void server.register(helmet, { global: true });
   registerOpenApi(server, { exposeJson: !config.isProduction });
+  const authenticatePersonalToken = new AuthenticatePersonalToken(tokenLookup, clock, secrets);
+  const resolveScope = (userId: string) => resolveAccessScope(db, userId);
+  const mcpResource = mcpResourceUrl(config.auth.baseUrl);
   registerSecurity(server, {
     auth,
     baseUrl: config.auth.baseUrl,
-    resolveScope: (userId) => resolveAccessScope(db, userId),
-    authenticateToken: new AuthenticatePersonalToken(tokenLookup, clock, secrets),
+    resolveScope,
+    authenticateToken: authenticatePersonalToken,
+    invalidTokenLimit: { limiter: rateLimiter, rule: INVALID_TOKEN_RULE, key: invalidTokenKey },
   });
+
+  // Casos de uso compartilhados por rotas HTTP e tools MCP (mesmas regras, mesmo isolamento).
+  const createTransaction = new CreateTransaction(uow, ids);
+  const updateTransaction = new UpdateTransaction(uow);
+  const deleteTransaction = new DeleteTransaction(uow);
+  const listTransactions = new ListTransactions(uow);
+  const getTransaction = new GetTransaction(uow);
+  const searchTransactions = new SearchTransactions(uow);
+  const listCategories = new ListCategories(uow);
+  const getMonthlySummary = new GetMonthlySummary(uow, clock);
+  const getSpendingByCategory = new GetSpendingByCategory(uow, clock);
+  const setBudget = new SetBudget(uow, ids);
+  const getMe = new GetMe(uow);
+  const getHouseholdBalance = new GetHouseholdBalance(uow);
+  const registerSettlement = new RegisterSettlement(uow, ids);
 
   const api = { prefix: '/api' };
   void server.register(healthRoutes, api);
   void server.register(authRoutes(auth, config.auth.baseUrl), api);
   void server.register(
     meRoutes({
-      getMe: new GetMe(uow),
+      getMe,
       updateProfile: new UpdateProfile(uow),
       deleteAccount: new DeleteAccount(uow, clock),
       createToken: new CreatePersonalToken(uow, ids, clock, secrets),
@@ -152,18 +186,18 @@ export function buildApp(deps: AppDeps): App {
   );
   void server.register(
     transactionRoutes({
-      createTransaction: new CreateTransaction(uow, ids),
-      updateTransaction: new UpdateTransaction(uow),
-      deleteTransaction: new DeleteTransaction(uow),
-      listTransactions: new ListTransactions(uow),
-      getTransaction: new GetTransaction(uow),
-      searchTransactions: new SearchTransactions(uow),
+      createTransaction,
+      updateTransaction,
+      deleteTransaction,
+      listTransactions,
+      getTransaction,
+      searchTransactions,
     }),
     api,
   );
   void server.register(
     categoryRoutes({
-      listCategories: new ListCategories(uow),
+      listCategories,
       createCategory: new CreateCategory(uow, ids),
       updateCategory: new UpdateCategory(uow),
       archiveCategory: new ArchiveCategory(uow, clock),
@@ -174,15 +208,15 @@ export function buildApp(deps: AppDeps): App {
   );
   void server.register(
     dashboardRoutes({
-      getMonthlySummary: new GetMonthlySummary(uow, clock),
-      getSpendingByCategory: new GetSpendingByCategory(uow, clock),
+      getMonthlySummary,
+      getSpendingByCategory,
       getMonthlyEvolution: new GetMonthlyEvolution(uow, clock),
       getCashFlow: new GetCashFlow(uow, clock),
       getTopExpenses: new GetTopExpenses(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),
       getConsolidatedPersonal: new GetConsolidatedPersonal(uow, clock),
       listBudgets: new ListBudgets(uow, clock),
-      setBudget: new SetBudget(uow, ids),
+      setBudget,
       deleteBudget: new DeleteBudget(uow),
       getDashboardLayout: new GetDashboardLayout(uow),
       saveDashboardLayout: new SaveDashboardLayout(uow, clock),
@@ -198,14 +232,69 @@ export function buildApp(deps: AppDeps): App {
       getInvite: new GetInvite(uow, clock, secrets),
       acceptInvite,
       listHouseholdMembers: new ListHouseholdMembers(uow),
-      getHouseholdBalance: new GetHouseholdBalance(uow),
+      getHouseholdBalance,
       getHouseholdSpendingByMember: new GetHouseholdSpendingByMember(uow, clock),
-      registerSettlement: new RegisterSettlement(uow, ids),
+      registerSettlement,
       listSettlements: new ListSettlements(uow),
       deleteSettlement: new DeleteSettlement(uow),
       leaveHousehold: new LeaveHousehold(uow, clock),
     }),
     api,
+  );
+
+  void server.register(
+    oauthRoutes({
+      baseUrl: config.auth.baseUrl,
+      authorization: new OAuthAuthorizationService(
+        auth,
+        db,
+        config.auth.secret,
+        ids,
+        clock,
+        secrets,
+      ),
+      listConnections: new ListOAuthConnections(new DrizzleOAuthConnectionRepository(db)),
+      revokeConnection: new RevokeOAuthConnection(new DrizzleOAuthConnectionRepository(db)),
+      rateLimiter,
+    }),
+    api,
+  );
+
+  // Fora de /api (a Vercel reescreve /mcp e /.well-known/* para a mesma função — ADR 0020).
+  void server.register(
+    wellKnownRoutes({ auth, baseUrl: config.auth.baseUrl, resource: mcpResource }),
+  );
+  void server.register(
+    mcpRoutes({
+      baseUrl: config.auth.baseUrl,
+      resource: mcpResource,
+      rateLimiter,
+      authenticatePersonalToken,
+      // Tokens OAuth são emitidos pelo Better Auth com o relógio do sistema.
+      authenticateOAuthToken: new AuthenticateOAuthToken(
+        new DrizzleOAuthTokenLookup(db),
+        systemClock,
+        secrets,
+        mcpResource,
+      ),
+      resolveScope,
+      useCases: {
+        getMe,
+        listCategories,
+        createTransaction,
+        getTransaction,
+        updateTransaction,
+        deleteTransaction,
+        listTransactions,
+        searchTransactions,
+        getMonthlySummary,
+        getSpendingByCategory,
+        setBudget,
+        getHouseholdBalance,
+        registerSettlement,
+      },
+      clock,
+    }),
   );
 
   return { server, auth };

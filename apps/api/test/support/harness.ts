@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto';
+import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../../src/app.js';
 import type { Clock } from '../../src/application/ports/system.js';
@@ -25,7 +26,7 @@ export interface Harness {
 
 export function createHarness(
   overrides: Partial<Record<string, string>> = {},
-  options: { clock?: Clock } = {},
+  options: { clock?: Clock; fetchClientMetadata?: ClientMetadataResourceFetch } = {},
 ): Harness {
   const config = testConfig(overrides);
   const app = createDb(config.databaseUrl, { max: 5 });
@@ -34,6 +35,7 @@ export function createHarness(
     config,
     db: app.db,
     ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.fetchClientMetadata ? { fetchClientMetadata: options.fetchClientMetadata } : {}),
   });
   return {
     config,

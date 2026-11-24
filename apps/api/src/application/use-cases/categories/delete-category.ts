@@ -14,10 +14,18 @@ export class DeleteCategory {
       const current = await categories.findById(scope, id);
       if (!current) throw new NotFoundError('Categoria');
       if (current.systemKey !== null) {
-        throw new ConflictError('Categorias padrão não podem ser apagadas; arquive-a.');
+        throw new ConflictError(
+          'Categorias padrão não podem ser apagadas; arquive-a.',
+          undefined,
+          'category_is_default',
+        );
       }
       if (await categories.hasTransactions(scope, id)) {
-        throw new ConflictError('Esta categoria tem lançamentos; arquive-a em vez de apagar.');
+        throw new ConflictError(
+          'Esta categoria tem lançamentos; arquive-a em vez de apagar.',
+          undefined,
+          'category_has_transactions',
+        );
       }
       await categories.delete(scope, id);
     });

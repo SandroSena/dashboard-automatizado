@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { inviteTokenBodySchema } from '@repo/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRoute, useLocation, useRouter } from '@tanstack/react-router';
@@ -5,9 +6,14 @@ import { rootRoute } from '@/app/routes/root-route';
 import { toast } from '@/components/ui/toast';
 import { errorMessage, isApiError, isRateLimited } from '@/lib/api-client';
 import { clearPendingInvite, savePendingInvite } from '@/lib/pending-invite';
-import { meQueryOptions, sessionKeys } from '@/lib/session';
+import { meQueryOptions, sessionKeys, signOut } from '@/lib/session';
 import { acceptInvite, inviteQueryOptions, inviteTokenFrom } from '../api/invite';
-import { InviteScreen, type InviteView } from '../components/invite-screen';
+import type { InviteView } from '../components/invite-screen';
+
+/** A tela (formulários) baixa sob demanda; a rota fica leve no bundle inicial. */
+const InviteScreen = lazy(() =>
+  import('../components/invite-screen').then((m) => ({ default: m.InviteScreen })),
+);
 
 /** Token com o formato do contrato (o servidor valida de novo). */
 const isWellFormed = (token: string | undefined): token is string =>
@@ -31,6 +37,19 @@ function InvitePage() {
       await queryClient.invalidateQueries({ queryKey: sessionKeys.me });
       toast({ tone: 'success', title: 'Você entrou no casal' });
       await router.navigate({ to: '/', search: { escopo: 'casal' }, replace: true });
+    },
+  });
+
+  // Conta errada (parecer Fase 2): sai da sessão e volta ao login guardando o convite.
+  const switchAccount = useMutation({
+    mutationFn: signOut,
+    onSuccess: async () => {
+      if (token) savePendingInvite(token);
+      queryClient.removeQueries({ queryKey: sessionKeys.me });
+      await router.navigate({ to: '/entrar', search: { redirect: '/convite' } });
+    },
+    onError: (error) => {
+      toast({ tone: 'error', title: 'Não foi possível sair', description: errorMessage(error) });
     },
   });
 
@@ -75,6 +94,10 @@ function InvitePage() {
         savePendingInvite(token);
         void router.navigate({ to: '/entrar', search: { redirect: '/convite' } });
       },
+      onSwitchAccount: () => {
+        if (!switchAccount.isPending) switchAccount.mutate();
+      },
+      switching: switchAccount.isPending,
     };
   }
 

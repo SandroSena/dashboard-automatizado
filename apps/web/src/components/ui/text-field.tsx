@@ -11,6 +11,8 @@ export interface TextFieldProps extends Omit<ComponentProps<'input'>, 'size'> {
   error?: string;
   /** Elemento à direita, dentro do campo (ex.: botão "mostrar senha"). */
   trailing?: ReactNode;
+  /** Prefixo decorativo à esquerda, dentro do campo (ex.: "R$"). */
+  leading?: ReactNode;
   className?: string;
   inputClassName?: string;
 }
@@ -19,6 +21,8 @@ export const inputClass = cn(
   'focus-ring transition-fast h-(--size-control-lg) w-full min-w-0 rounded-control border border-border-input bg-surface px-3',
   'text-body text-text placeholder:text-text-subtle dark:bg-surface-raised',
   'hover:border-text-subtle disabled:cursor-not-allowed disabled:opacity-50',
+  // Dentro de diálogo/folha no escuro: fundo do próprio overlay (só o contorno marca o campo).
+  'dark:in-data-[slot=overlay]:bg-transparent',
   'aria-invalid:border-negative',
 );
 
@@ -38,6 +42,7 @@ export function TextField({
   hint,
   error,
   trailing,
+  leading,
   className,
   inputClassName,
   id: idProp,
@@ -59,11 +64,24 @@ export function TextField({
         {label}
       </label>
       <div className="relative flex items-center">
+        {leading ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 text-body text-text-subtle"
+          >
+            {leading}
+          </span>
+        ) : null}
         <input
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(inputClass, trailing ? 'pr-11' : undefined, inputClassName)}
+          className={cn(
+            inputClass,
+            trailing ? 'pr-11' : undefined,
+            leading ? 'pl-10' : undefined,
+            inputClassName,
+          )}
           {...props}
         />
         {trailing ? (

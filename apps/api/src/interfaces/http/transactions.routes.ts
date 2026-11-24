@@ -44,7 +44,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           summary: 'Listar lançamentos',
           description:
             'Ordenados por data desc (paginação por cursor). `context=all` = pessoais + casais ' +
-            'do usuário. `q` busca na descrição.',
+            'do usuário. `q` busca na descrição. `paidByUserId` (só no casal) filtra por quem pagou.',
           security: anyAuth,
           querystring: listTransactionsQuerySchema,
           response: { 200: listTransactionsResponseSchema, ...errorResponses },
@@ -62,6 +62,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           categoryId: q.categoryId,
           type: q.type,
           paymentMethod: q.paymentMethod,
+          paidByUserId: q.paidByUserId,
           search: q.q,
           cursor,
           limit: q.limit,

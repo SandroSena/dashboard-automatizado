@@ -1,12 +1,23 @@
 /** Conversões entidade/read model → DTO (`@repo/shared`). Entidades não vazam para HTTP. */
 import type {
+  BudgetDto,
   CategoryDto,
   CategoryRefDto,
+  HouseholdBalanceDto,
   HouseholdMemberDto,
+  MeResponse,
+  MonthlySummaryDto,
   PersonalTokenDto,
   SettlementDto,
+  SpendingByCategoryDto,
   TransactionDto,
 } from '@repo/shared';
+import type { BudgetView } from '../../application/use-cases/budgets/list-budgets.js';
+import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
+import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
+import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
+import type { MeView } from '../../application/use-cases/get-me.js';
+import type { GetHouseholdBalance } from '../../application/use-cases/households/get-household-balance.js';
 import type { MemberView } from '../../application/use-cases/households/member-view.js';
 import type { TransactionCursor } from '../../application/use-cases/transactions/list-transactions.js';
 import type { TransactionView } from '../../application/use-cases/transactions/transaction-view.js';
@@ -124,4 +135,96 @@ export function decodeCursor(raw: string | undefined): TransactionCursor | undef
   const m = CURSOR_RE.exec(Buffer.from(raw, 'base64url').toString('utf8'));
   if (!m?.[1] || !m[2]) return undefined;
   return { occurredOn: m[1], id: m[2] };
+}
+
+// ─── Read models compartilhados por rotas HTTP e tools MCP ──────────────────────────────
+
+type SummaryView = Awaited<ReturnType<GetMonthlySummary['execute']>>;
+type SpendingView = Awaited<ReturnType<GetSpendingByCategory['execute']>>;
+type BalanceView = Awaited<ReturnType<GetHouseholdBalance['execute']>>;
+
+export const monthWindowDto = (w: MonthWindow) => ({
+  month: w.month.toString(),
+  period: periodDto(w.period),
+  isPartialMonth: w.isPartialMonth,
+});
+
+export function monthlySummaryDto(s: SummaryView): MonthlySummaryDto {
+  return {
+    ...contextDto(s.context),
+    ...monthWindowDto(s),
+    incomeCents: s.incomeCents,
+    expenseCents: s.expenseCents,
+    balanceCents: s.balanceCents,
+    savingsRate: s.savingsRate,
+    previous: {
+      month: s.previous.month.toString(),
+      period: periodDto(s.previous.period),
+      incomeCents: s.previous.incomeCents,
+      expenseCents: s.previous.expenseCents,
+      balanceCents: s.previous.balanceCents,
+      savingsRate: s.previous.savingsRate,
+    },
+    change: s.change,
+  };
+}
+
+export function spendingByCategoryDto(r: SpendingView): SpendingByCategoryDto {
+  return {
+    ...contextDto(r.context),
+    ...monthWindowDto(r),
+    totalCents: r.totalCents,
+    items: r.items.map((i) => ({
+      category: categoryRefDto(i.category),
+      totalCents: i.totalCents,
+      count: i.count,
+      share: i.share,
+    })),
+  };
+}
+
+export const budgetDto = ({ budget, category }: BudgetView): BudgetDto => ({
+  id: budget.props.id,
+  ...contextDto(budget.props.context),
+  month: budget.props.month.toString(),
+  category: categoryRefDto(category),
+  amountCents: budget.props.amount.cents,
+});
+
+export function householdBalanceDto(b: BalanceView): HouseholdBalanceDto {
+  return {
+    householdId: b.householdId,
+    status: b.status,
+    debtorUserId: b.debtorUserId,
+    creditorUserId: b.creditorUserId,
+    amountCents: b.amountCents,
+    viewerRole: b.viewerRole,
+    since: isoOrNull(b.since),
+    members: b.members.map((m) => ({
+      userId: m.userId,
+      displayName: m.displayName,
+      joinOrder: m.joinOrder,
+      isCurrentUser: m.isCurrentUser,
+      former: m.former,
+      paidCents: m.paidCents,
+      shareCents: m.shareCents,
+      settlementsPaidCents: m.settlementsPaidCents,
+      settlementsReceivedCents: m.settlementsReceivedCents,
+      netCents: m.netCents,
+    })),
+  };
+}
+
+export function meDto(view: MeView): MeResponse {
+  return {
+    id: view.id,
+    email: view.email,
+    displayName: view.displayName,
+    households: view.households.map((h) => ({
+      id: h.id,
+      name: h.name,
+      role: h.role,
+      members: h.members.map(memberDto),
+    })),
+  };
 }

@@ -19,7 +19,11 @@ export function registerOpenApi(app: FastifyInstance, options: { exposeJson: boo
           '(RFC 9457). Autenticação por cookie de sessão (Better Auth em /api/auth/*: ' +
           'POST sign-up/email, POST sign-in/email, POST sign-out, GET get-session) ou token ' +
           'pessoal (Authorization: Bearer fin_pat_…; read = só GET). Mutações com cookie exigem ' +
-          'Origin da própria aplicação.',
+          'Origin da própria aplicação. MCP (fora de /api, ADR 0021): POST /mcp (Streamable HTTP ' +
+          'stateless; Bearer fin_pat_… ou access token OAuth fin_oat_…), descoberta em ' +
+          '/.well-known/oauth-protected-resource[/mcp] e /.well-known/oauth-authorization-server' +
+          '[/api/auth]; OAuth 2.1 em /api/auth/oauth2/{authorize,token,register,revoke}. A tela de ' +
+          'consentimento e as conexões usam as rotas /api/oauth/* abaixo.',
       },
       components: {
         securitySchemes: {

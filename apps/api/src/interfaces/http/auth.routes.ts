@@ -69,6 +69,35 @@ async function toProblem(
 }
 
 /**
+ * Endpoints do provedor OAuth expostos por HTTP (ADR 0021). O resto do plugin (CRUD de
+ * clientes/recursos, consentimentos, userinfo…) fica inacessível: a tela de consentimento e as
+ * conexões passam pelas nossas rotas `/api/oauth/*`.
+ */
+const OAUTH_ENDPOINTS: Readonly<Record<string, string>> = {
+  '/api/auth/oauth2/authorize': 'GET',
+  '/api/auth/oauth2/token': 'POST',
+  '/api/auth/oauth2/register': 'POST',
+  '/api/auth/oauth2/revoke': 'POST',
+};
+
+/**
+ * Endpoints OAuth máquina a máquina (chamados pelo backend do Claude, sem navegador): não usam
+ * sessão — a proteção é PKCE, autenticação do cliente e a allowlist de redirect URIs. O cookie é
+ * descartado antes do Better Auth para que a checagem de Origin/CSRF (que só vale para
+ * requisições com cookie) nunca os bloqueie; as rotas de sessão continuam exigindo Origin.
+ */
+const OAUTH_MACHINE_ENDPOINTS = new Set([
+  '/api/auth/oauth2/token',
+  '/api/auth/oauth2/register',
+  '/api/auth/oauth2/revoke',
+]);
+
+const isOAuthPath = (path: string): boolean =>
+  path.startsWith('/api/auth/oauth2/') ||
+  path.startsWith('/api/auth/admin/') ||
+  path.startsWith('/api/auth/.well-known/');
+
+/**
  * Ponte Fastify → Better Auth em `/api/auth/*`. O corpo vai cru (o Better Auth valida); o IP
  * do cliente vem de `request.ip` (respeita `trustProxy`) num header interno que o cliente
  * não consegue forjar. Erros saem como problem+json.
@@ -90,9 +119,16 @@ export function authRoutes(auth: Auth, baseUrl: string): FastifyPluginAsync {
       config: { public: true },
       schema: { hide: true },
       handler: async (request, reply) => {
+        const path = request.url.split('?')[0] ?? '';
+        const oauth = isOAuthPath(path);
+        if (oauth && OAUTH_ENDPOINTS[path] !== request.method) {
+          return sendProblem(reply, request, { status: 404, code: 'not_found' });
+        }
+        const machine = OAUTH_MACHINE_ENDPOINTS.has(path);
         const headers = new Headers();
         for (const [key, value] of Object.entries(request.headers)) {
           if (value === undefined || key === CLIENT_IP_HEADER) continue;
+          if (machine && key === 'cookie') continue;
           if (Array.isArray(value)) for (const v of value) headers.append(key, v);
           else headers.set(key, value);
         }
@@ -112,13 +148,16 @@ export function authRoutes(auth: Auth, baseUrl: string): FastifyPluginAsync {
 
         const cookies = res.headers.getSetCookie();
         if (cookies.length > 0) void reply.header('set-cookie', cookies);
-        if (res.status >= 400) return toProblem(request, reply, res);
+        // OAuth: erros no formato RFC 6749 (`{ error, error_description }`), que os clientes
+        // OAuth (Claude) entendem — nada de problem+json aqui.
+        if (res.status >= 400 && !oauth) return toProblem(request, reply, res);
 
         res.headers.forEach((value, key) => {
           if (key !== 'set-cookie' && key !== 'content-length') void reply.header(key, value);
         });
         const text = await res.text();
-        return reply.status(res.status).send(text.length > 0 ? withoutSessionToken(text) : null);
+        const out = text.length > 0 ? (oauth ? text : withoutSessionToken(text)) : null;
+        return reply.status(res.status).send(out);
       },
     });
     return Promise.resolve();

@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { TOOL_INPUT_SCHEMAS, type ToolName } from '../src/index.js';
+import { FakeBackend, LAURA, SANDRO } from './fake-backend.js';
+import { connect, textOf } from './helpers.js';
+
+interface Frase {
+  frase: string;
+  tool?: ToolName;
+  args?: Record<string, unknown>;
+  ask?: boolean;
+  pergunta?: string;
+  expect?: {
+    systemKey?: string;
+    context?: 'personal' | 'household';
+    paidBy?: 'self' | 'Laura';
+    amounts?: number[];
+    installments?: number;
+    occurredOn?: string;
+    text?: string;
+  };
+}
+
+const corpus = JSON.parse(
+  readFileSync(new URL('./fixtures/frases.json', import.meta.url), 'utf8'),
+) as { today: string; frases: Frase[] };
+
+describe('corpus de frases (frases.json)', () => {
+  it('tem ao menos 25 frases, com chamadas e perguntas', () => {
+    expect(corpus.frases.length).toBeGreaterThanOrEqual(25);
+    expect(corpus.frases.filter((f) => f.ask).length).toBeGreaterThanOrEqual(5);
+    for (const f of corpus.frases) {
+      if (f.ask) expect(f.pergunta, f.frase).toBeTruthy();
+      else expect(f.tool && f.args, f.frase).toBeTruthy();
+    }
+  });
+
+  const calls = corpus.frases.filter((f) => !f.ask);
+
+  it.each(calls.map((f) => [f.frase, f] as const))('args válidos no schema: %s', (_, f) => {
+    const schema = TOOL_INPUT_SCHEMAS[f.tool as ToolName];
+    const parsed = schema.safeParse(f.args);
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  });
+
+  it.each(calls.map((f) => [f.frase, f] as const))('executa pela tool: %s', async (_, f) => {
+    const backend = new FakeBackend();
+    const { client, close } = await connect({ backend, canWrite: true, today: corpus.today });
+    try {
+      const result = await client.callTool({ name: f.tool as string, arguments: f.args ?? {} });
+      expect(result.isError, textOf(result)).toBeFalsy();
+      const e = f.expect;
+      if (!e) return;
+      const created = backend.transactions;
+      expect(created.length).toBeGreaterThan(0);
+      const first = created[0];
+      if (!first) return;
+      if (e.systemKey) expect(first.category.systemKey).toBe(e.systemKey);
+      if (e.context) expect(first.context).toBe(e.context);
+      if (e.paidBy) expect(first.paidByUserId).toBe(e.paidBy === 'self' ? SANDRO : LAURA);
+      if (e.context === 'personal') expect(first.paidByUserId).toBeNull();
+      if (e.amounts) expect(created.map((t) => t.amountCents)).toEqual(e.amounts);
+      if (e.installments) expect(created).toHaveLength(e.installments);
+      if (e.occurredOn) expect(first.occurredOn).toBe(e.occurredOn);
+      if (e.text) expect(textOf(result)).toBe(e.text);
+    } finally {
+      await close();
+    }
+  });
+});

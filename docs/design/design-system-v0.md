@@ -257,3 +257,31 @@ Fora da Fase 1: grade de widgets arrastáveis (dnd-kit), Sankey de fluxo, compar
   - Toast de "Lançar" provisório: título **"Lançar por aqui chega em breve"**, texto **"Por
     enquanto, lance pelo Claude — por exemplo: “gastei 45 no iFood ontem”."**
 - **Rate limit** é bloqueio temporário, não erro do usuário: FormAlert em tom `warning`.
+
+## 16. Decisões da revisão das Fases 3 e 4 (24/11/2026)
+
+- **Cores de categoria (8 cores, N categorias).** A paleta tem 8 cores e o app tem mais categorias.
+  Regras:
+  1. **Num mesmo gráfico ou lista, duas categorias nunca dividem a cor.** A de menor valor
+     (ou a que aparece depois) é desenhada **vazada** em `--color-chart-other`, com o rótulo ao lado.
+  2. O seed atribui as 8 cores às categorias de despesa mais comuns (Moradia, Mercado,
+     Restaurantes e delivery, Transporte, Saúde, Lazer, Assinaturas, Outros). As demais nascem
+     sem cor própria; o usuário pode escolher uma em Categorias.
+  3. Categorias de **receita** não usam a paleta: bolinha em `--color-positive`. Em gráfico de
+     receita, cada categoria usa a paleta normalmente.
+- **Meses sem dados não são zero.** Evolução, Fluxo de caixa e "Quem pagou" começam no primeiro
+  mês com lançamento (ou no mês em que o casal foi criado). Com menos de 2 meses, mostrar o
+  estado "A evolução aparece a partir do segundo mês" no lugar da linha.
+- **Casal · Por categoria = barras empilhadas por pessoa** (parte do total, ordenadas pelo total;
+  segmento A depois B, 2px de vão, total à direita; valores por pessoa na dica e em "ver
+  tabela"). **Quem pagou, mês a mês = barras agrupadas** (comparar as duas pessoas no tempo).
+- **Interruptor do consolidado** ("Com a minha parte do casal") fica **ao lado da manchete,
+  junto do seletor de mês**: é um filtro da página inteira, como o período. Ligado, **tudo** muda
+  junto: rótulos dos KPIs e a frase-resposta ("Com a sua parte do casal, sobraram R$ …").
+- **Parcelas futuras em "Todo o período"**: ficam no topo, numa seção própria **"Próximas
+  parcelas"**, recolhida por padrão com contagem e soma ("4 parcelas · R$ 938,70"). O histórico
+  vem logo abaixo, do mais recente ao mais antigo, começando hoje.
+- **Consentimento OAuth (/autorizar)**: o título e o texto usam o **nome informado pelo
+  aplicativo** ("Conectar <cliente> ao Finanças"; "Um aplicativo" se não houver nome) e nunca
+  afirmam "Claude" quando não for verificado. Permissões têm os mesmos nomes e descrições em
+  /autorizar e em Tokens: **"Só consultar"** e **"Consultar e lançar"**.

@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { formatPercent, formatPoints, type Cents } from '@/lib/format';
+import { formatMoney, formatPercent, formatPoints, type Cents } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MoneyText } from './money-text';
 import { SkeletonKpi } from './skeleton';
@@ -12,9 +12,12 @@ export type KpiValue =
   | { kind: 'text'; text: string };
 
 export interface KpiDelta {
-  /** Variação vinda da API: razão (−0.194) para `percent`, pontos (−5.5) para `points`. */
+  /**
+   * Variação vinda da API: razão (−0.194) para `percent`, pontos (−5.5) para `points`,
+   * centavos (−86000) para `money`.
+   */
   value: number;
-  unit: 'percent' | 'points';
+  unit: 'percent' | 'points' | 'money';
   /** Rótulo da comparação: "vs out/26". */
   comparison: string;
 }
@@ -47,6 +50,7 @@ function renderValue(value: KpiValue): ReactNode {
 
 /** Arredonda como o formatador, para que "0,0%" seja tratado como estável. */
 function direction(delta: KpiDelta): -1 | 0 | 1 {
+  if (delta.unit === 'money') return delta.value > 0 ? 1 : delta.value < 0 ? -1 : 0;
   const scaled = delta.unit === 'percent' ? delta.value * 100 : delta.value;
   const r = Math.round(scaled * 10) / 10;
   return r > 0 ? 1 : r < 0 ? -1 : 0;
@@ -59,7 +63,9 @@ function Delta({ delta, goodWhen }: { delta: KpiDelta; goodWhen: 'up' | 'down' }
   const text =
     delta.unit === 'percent'
       ? formatPercent(delta.value, { signed: true })
-      : formatPoints(delta.value);
+      : delta.unit === 'money'
+        ? formatMoney(delta.value, { sign: 'always' })
+        : formatPoints(delta.value);
   return (
     <span className="inline-flex items-baseline gap-1.5 text-body-sm">
       <span

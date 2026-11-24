@@ -143,7 +143,9 @@ C="npx vercel@latest curl --deployment $URL"   # passa pela Deployment Protectio
 $C /api/health                                    # {"status":"ok"}
 $C /api/me -i            | head -1                # 401 (problem+json)
 $C /api/openapi.json -o /dev/null -w '%{http_code}\n'   # 404 (produção não expõe OpenAPI)
-$C /mcp -X POST -o /dev/null -w '%{http_code}\n'        # 404 da API (reservado p/ Fase 4)
+$C /mcp -X POST -i | grep -i 'HTTP/\|www-authenticate'   # 401 + resource_metadata (Fase 4)
+$C /.well-known/oauth-protected-resource/mcp          # {"resource":"<URL>/mcp",…}
+$C /.well-known/oauth-authorization-server/api/auth  # issuer <URL>/api/auth + registration_endpoint
 $C /entrar -I                                     # 200 text/html + content-security-policy
 $C /assets/nao-existe.js -o /dev/null -w '%{http_code}\n'   # 404 (não cai na SPA)
 $C /api/health -I | grep -i 'cache-control\|strict-transport\|x-content-type'
@@ -215,6 +217,24 @@ da allowlist.
 - [ ] Logs da função (`vercel logs <url>`) sem senha, token, cookie ou valores.
 - [ ] Backup: restauração a um ponto no tempo habilitada no Neon. (`pnpm db:backup` usa o
       `pg_dump` 17 do container — o Neon novo é Postgres 18: use `PG_LOCAL=1` com cliente 18.)
+
+## Fase 4 — MCP + OAuth (ADR 0021)
+
+1. **Migração** `0006_oauth_provider` (tabelas OAuth) **antes** do deploy: `pnpm db:migrate:prod`
+   (e `db:migrate:preview` se o Preview tiver banco) → `pnpm db:verify:prod`.
+2. **Nenhuma variável nova**: o recurso OAuth é `BETTER_AUTH_URL` + `/mcp`. Com
+   `BETTER_AUTH_URL=https://financas-familia-sena.vercel.app`, a URL do conector é
+   `https://financas-familia-sena.vercel.app/mcp`. O `vercel.json` já reescreve `/mcp` e
+   `/.well-known/*` para a função.
+3. Smoke em produção (`curl` comum):
+   - `curl -si -X POST https://financas-familia-sena.vercel.app/mcp | grep -i www-authenticate` →
+     `resource_metadata="https://financas-familia-sena.vercel.app/.well-known/oauth-protected-resource/mcp"`;
+   - os dois `/.well-known/…` acima → 200 JSON;
+   - com token pessoal (Configurações → Tokens):
+     `curl -s https://financas-familia-sena.vercel.app/mcp -H 'authorization: Bearer fin_pat_…' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+     → 11 tools.
+4. Conectar no claude.ai (skill `mcp-integration`) e conferir a conexão em Configurações →
+   "Conexões do Claude" (ou `select client_id, scopes from oauth_consents` no Neon).
 
 ## Rotina
 

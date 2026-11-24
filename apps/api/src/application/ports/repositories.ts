@@ -81,6 +81,8 @@ export interface TransactionFilter {
   readonly categoryId?: string;
   readonly type?: TransactionType;
   readonly paymentMethod?: PaymentMethod;
+  /** Só casal: quem pagou. */
+  readonly paidByUserId?: string;
   /** Busca por descrição (ILIKE + índice pg_trgm). */
   readonly search?: string;
   readonly limit: number;
@@ -283,4 +285,46 @@ export interface PersonalTokenLookup {
   findByPrefix(prefix: string): Promise<PersonalToken | null>;
   /** Atualiza `last_used_at` (no máximo 1×/min). */
   touch(token: PersonalToken, now: Date): Promise<void>;
+}
+
+/** Access token OAuth (opaco) encontrado pelo hash, com o que é preciso para validá-lo. */
+export interface OAuthAccessTokenRecord {
+  readonly id: string;
+  readonly clientId: string;
+  readonly userId: string | null;
+  readonly scopes: readonly string[];
+  readonly resources: readonly string[];
+  readonly expiresAt: Date;
+  readonly revokedAt: Date | null;
+  /** Sessão de origem ainda existe e não expirou (`true` quando o token não tem sessão). */
+  readonly sessionActive: boolean;
+  readonly clientDisabled: boolean;
+  /** Conta excluída (anonimizada). */
+  readonly userDeleted: boolean;
+}
+
+/** Autenticação por access token OAuth no /mcp (antes de existir scope). */
+export interface OAuthTokenLookup {
+  findAccessToken(tokenHash: string): Promise<OAuthAccessTokenRecord | null>;
+}
+
+/** Conexão OAuth = consentimento de um usuário a um cliente (Configurações). */
+export interface OAuthConnection {
+  readonly id: string;
+  readonly clientId: string;
+  readonly clientName: string | null;
+  readonly redirectUris: readonly string[];
+  readonly scopes: readonly string[];
+  readonly connectedAt: Date;
+  readonly lastUsedAt: Date | null;
+}
+
+export interface OAuthConnectionRepository {
+  /** Só as do próprio usuário. */
+  listForUser(userId: string): Promise<OAuthConnection[]>;
+  /**
+   * Revoga na hora: apaga consentimento + tokens de acesso/refresh do par (usuário, cliente).
+   * `false` se a conexão não existe ou é de outro usuário.
+   */
+  revoke(userId: string, connectionId: string): Promise<boolean>;
 }

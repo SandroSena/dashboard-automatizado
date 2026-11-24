@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '@/components/ui/button';
-import { chartDotClass, type ChartColorIndex } from '@/components/ui/data-table';
+import { CategoryDot, type CategoryColor } from '@/components/ui/data-table';
 import { IconButton } from '@/components/ui/icon-button';
 import { Kbd } from '@/components/ui/kbd';
 import { MoneyText } from '@/components/ui/money-text';
@@ -23,7 +23,8 @@ export interface SearchResult {
   date: string;
   description: string;
   categoryName: string;
-  categoryColor: ChartColorIndex;
+  /** Marca da categoria (cor, vazada se repetiria cor na lista, ou receita). */
+  categoryColor: CategoryColor;
   /** Centavos com sinal (despesa negativa). */
   amountCents: Cents;
   scope: 'personal' | 'couple';
@@ -268,17 +269,17 @@ export function SearchField({
             <Highlight text={r.description} term={term} />
           </span>
           <span className="inline-flex items-center gap-1.5 text-body-sm text-text-subtle">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-2 shrink-0 rounded-full',
-                r.paidBy
-                  ? r.paidBy.member === 1
-                    ? 'bg-member-a'
-                    : 'bg-member-b'
-                  : chartDotClass[r.categoryColor],
-              )}
-            />
+            {r.paidBy ? (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2 shrink-0 rounded-full',
+                  r.paidBy.member === 1 ? 'bg-member-a' : 'bg-member-b',
+                )}
+              />
+            ) : (
+              <CategoryDot color={r.categoryColor} />
+            )}
             {r.paidBy ? r.paidBy.label : r.categoryName}
           </span>
         </span>

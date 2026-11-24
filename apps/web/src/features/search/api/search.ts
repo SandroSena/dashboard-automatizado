@@ -8,8 +8,8 @@ import {
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { SearchResult, SearchResults, SearchStatus } from '@/components/layout/search-field';
-import type { ChartColorIndex } from '@/components/ui/data-table';
 import { apiRequest } from '@/lib/api-client';
+import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
 
 /** Mínimo do contrato (`searchQuerySchema.q`: 2 caracteres). */
 export const SEARCH_MIN_LENGTH = 2;
@@ -27,9 +27,6 @@ export const searchQueryOptions = (q: string) =>
     staleTime: 30 * 1000,
   });
 
-const toColor = (index: number): ChartColorIndex =>
-  (index >= 1 && index <= 8 ? index : 1) as ChartColorIndex;
-
 /** "você pagou" · "Laura pagou" · "Laura (ex-membro) pagou" — do ponto de vista de quem vê. */
 export function paidByLabel(member: HouseholdMemberDto | undefined): string {
   if (!member) return 'ex-membro pagou';
@@ -41,6 +38,7 @@ function toResult(
   t: TransactionDto,
   scope: SearchResult['scope'],
   members: readonly HouseholdMemberDto[],
+  marks: Map<string, CategoryMark>,
 ): SearchResult {
   const payer = t.paidByUserId ? members.find((m) => m.userId === t.paidByUserId) : undefined;
   return {
@@ -48,7 +46,7 @@ function toResult(
     date: t.occurredOn,
     description: t.description,
     categoryName: t.category.name,
-    categoryColor: toColor(t.category.colorIndex),
+    categoryColor: markOf(marks, t.category.id),
     // Formatação: despesa com sinal negativo (o valor vem positivo + `type`).
     amountCents: t.type === 'expense' ? -t.amountCents : t.amountCents,
     scope,
@@ -60,11 +58,15 @@ function toResult(
 
 /** Resposta da API → grupos do SearchField (o total vem pronto do servidor). */
 export function toSearchResults(data: SearchResponse, me: MeResponse): SearchResults {
+  // Uma lista só: a mesma cor não se repete entre categorias diferentes (§16).
+  const marks = categoryMarks(
+    [...data.personal.items, ...data.households.flatMap((h) => h.items)].map((t) => t.category),
+  );
   return {
-    personal: data.personal.items.map((t) => toResult(t, 'personal', [])),
+    personal: data.personal.items.map((t) => toResult(t, 'personal', [], marks)),
     couple: data.households.flatMap((h) => {
       const members = me.households.find((x) => x.id === h.householdId)?.members ?? [];
-      return h.items.map((t) => toResult(t, 'couple', members));
+      return h.items.map((t) => toResult(t, 'couple', members, marks));
     }),
     total: data.total,
   };

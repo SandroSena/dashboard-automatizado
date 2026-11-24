@@ -181,10 +181,24 @@ describe('função api/index.mjs (bundle)', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('/mcp está reservado para a Fase 4 (404 problem+json da API, não a SPA)', async () => {
+  it('/mcp sem token → 401 com WWW-Authenticate apontando o resource metadata (inicia o OAuth)', async () => {
     const res = await inject(handler, { method: 'POST', url: '/mcp', payload: {} });
-    expect(res.statusCode).toBe(404);
-    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.statusCode).toBe(401);
+    expect(res.headers['www-authenticate']).toContain(
+      'resource_metadata="https://financas.example/.well-known/oauth-protected-resource/mcp"',
+    );
+  });
+
+  it('/.well-known/oauth-protected-resource/mcp → documento RFC 9728 da função', async () => {
+    const res = await inject(handler, {
+      method: 'GET',
+      url: '/.well-known/oauth-protected-resource/mcp',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      resource: 'https://financas.example/mcp',
+      authorization_servers: ['https://financas.example/api/auth'],
+    });
   });
 
   it('configuração inválida → 500 genérico, sem detalhes, e tenta de novo depois', async () => {
