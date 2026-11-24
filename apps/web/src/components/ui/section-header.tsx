@@ -1,0 +1,85 @@
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+export interface SectionHeaderProps extends Omit<ComponentProps<'header'>, 'title'> {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  /** Nível do título (padrão h2). */
+  as?: 'h2' | 'h3';
+  /** Ações à direita: legenda, "ver tabela", alça de arraste. */
+  actions?: ReactNode;
+  /** id aplicado ao título (para `aria-labelledby`). */
+  titleId?: string;
+  /** Desliga a régua de 2px quando o bloco-pai já a desenha. */
+  rule?: boolean;
+}
+
+/** Abre cada bloco: régua de 2px, título Fraunces e subtítulo curto. */
+export function SectionHeader({
+  title,
+  subtitle,
+  as: Heading = 'h2',
+  actions,
+  titleId,
+  rule = true,
+  className,
+  ...props
+}: SectionHeaderProps) {
+  return (
+    <header
+      className={cn('flex items-start justify-between gap-4 pt-3', rule && 'rule-t', className)}
+      {...props}
+    >
+      <div className="min-w-0">
+        <Heading id={titleId} className="font-display text-section opsz-section text-text">
+          {title}
+        </Heading>
+        {subtitle ? <p className="mt-0.5 text-body-sm text-text-subtle">{subtitle}</p> : null}
+      </div>
+      {actions ? <div className="flex shrink-0 items-center gap-3">{actions}</div> : null}
+    </header>
+  );
+}
+
+export interface SectionBlockProps extends Omit<ComponentProps<'section'>, 'title'> {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  as?: 'h2' | 'h3';
+  actions?: ReactNode;
+}
+
+/**
+ * Bloco de conteúdo editorial: régua de 2px + SectionHeader + corpo. No claro é só fio;
+ * no escuro vira painel `surface` com respiro interno (elevação por tom, Carbon).
+ */
+export function SectionBlock({
+  title,
+  subtitle,
+  as = 'h2',
+  actions,
+  className,
+  children,
+  ...props
+}: SectionBlockProps) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={cn(
+        'flex min-w-0 flex-col gap-4 rule-t dark:bg-surface dark:px-6 dark:pb-6',
+        className,
+      )}
+      {...props}
+    >
+      <SectionHeader
+        title={title}
+        subtitle={subtitle}
+        as={as}
+        actions={actions}
+        titleId={titleId}
+        rule={false}
+      />
+      {children}
+    </section>
+  );
+}

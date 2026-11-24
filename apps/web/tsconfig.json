@@ -1,0 +1,11 @@
+{
+  "extends": "@repo/config/tsconfig.react.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node", "@testing-library/jest-dom/vitest"],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", ".storybook/*.ts", ".storybook/*.tsx", "vite.config.ts"]
+}

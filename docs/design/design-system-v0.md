@@ -1,0 +1,242 @@
+# Design System v0 — Tinta & Papel
+
+Direção aprovada pelo usuário em 24/11/2026: **Opção 1 — Tinta & Papel, v2**
+([PDF](./opcoes/opcao-1-tinta-e-papel-v2.pdf)). Este documento registra cada decisão e **de onde
+ela veio**. Valores: [`tokens.md`](./tokens.md) e `packages/tokens`. Princípios:
+[`principios.md`](./principios.md). Sensação: [`moodboard.md`](./moodboard.md).
+
+## Pesquisa (Fase 1)
+
+Base: [11 best design system examples in 2026](https://designsystems.surf/articles/11-best-design-system-examples-in-2026).
+Consultados nas fontes oficiais: Atlassian (tokens, elevação), IBM Carbon (camadas e contraste),
+Fluent 2 (paletas), GOV.UK (estados de foco), Mozilla protocol-tokens (pacote npm), Salesforce
+Lightning Kinetics (durações). **Não carregaram** (SPA/redirect) e foram usados de memória:
+Material 3, Apple HIG, a página de escala tipográfica do Spectrum, o Theme Provider do Paste e o
+conteúdo interno do Det Fælles Designsystem.
+
+| Sistema              | O que adotamos                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Atlassian            | Camadas primitivo → semântico, nomes `propriedade-papel`, escala de espaço `100`=8px, cores alpha via `color-mix`, sombra só no overlay do claro |
+| IBM Carbon           | Elevação **por tom** no escuro (cada camada um passo mais clara), nada mais escuro que o fundo, foco ≥ 3:1, padrão de busca/filtros              |
+| Material Design 3    | Cor de destaque escolhida pelo usuário e derivada com contraste garantido                                                                        |
+| Fluent 2             | Separação neutros (papel/tinta) × compartilhadas (dinheiro, membros) × marca (destaque); marca com moderação                                     |
+| Twilio Paste         | Tema exposto por variáveis + documentação de padrões (cabeçalho, busca, conta)                                                                   |
+| Salesforce Lightning | Motion com propósito, durações curtas por tamanho do elemento                                                                                    |
+| Adobe Spectrum       | Escala com passos maiores em títulos, corpo maior no mobile; voz direta                                                                          |
+| Apple HIG            | Clareza e deferência ao conteúdo: o número antes da moldura                                                                                      |
+| GOV.UK / Det Fælles  | Acessibilidade primeiro, linguagem simples, foco forte, estados de erro claros                                                                   |
+| Mozilla Protocol     | Tokens como pacote versionado (`@repo/tokens`) consumido pelo app                                                                                |
+
+## 1. Cor
+
+| Decisão                                                                                                                                                                                                       | Origem                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Duas famílias neutras com caráter: **papel** (OKLCH, matiz 85, croma baixo) e **tinta** (matiz 262). Claro = tinta sobre papel; escuro = papel sobre tinta.                                                   | Moodboard editorial; Fluent 2 (paleta neutra como base)          |
+| Cores definidas em **OKLCH** e emitidas como `oklch()`; croma reduzido até caber no sRGB.                                                                                                                     | Material 3 (tons perceptuais); CSS Color 4                       |
+| Semânticos de dinheiro: `positive` (receita), `negative` (despesa), `warning` (orçamento 80–100%). Sempre com sinal/ícone.                                                                                    | WCAG 1.4.1; skill dataviz-financeiro                             |
+| Destaque padrão **azul-tinta**; 6 presets (Azul-tinta, Petróleo, Musgo, Ameixa, Vinho, Grafite) via `deriveAccent`, que só ajusta L até ≥ 4.5:1 (texto sobre destaque e destaque sobre todas as superfícies). | Material 3 (cor dinâmica) com a garantia de contraste do GOV.UK  |
+| Foco **fixo** (não segue o destaque): azul-tinta no claro, azul claro no escuro.                                                                                                                              | GOV.UK / Atlassian (foco consistente)                            |
+| Membros do casal: **petróleo** (A) e **laranja-queimado** (B), fixos pela **ordem de entrada no casal**, iguais para os dois usuários, independentes do destaque.                                             | Fluent 2 (cores "compartilhadas"); regra de produto do CLAUDE.md |
+| Cores alpha por `color-mix`: hover, pressed, `accent-subtle`, `scrim`.                                                                                                                                        | Atlassian (alpha colors)                                         |
+| Paleta categórica de 8 cores otimizada: ≥ 3:1 contra a superfície e ΔE mínimo ≥ 0,09 sob deuteranopia/protanopia.                                                                                             | Skill dataviz; Okabe–Ito como inspiração; simulação Machado 2009 |
+
+## 2. Tipografia
+
+| Decisão                                                                                                                                                                                         | Origem                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Fraunces Variable** (`@fontsource-variable/fraunces` 5.3.0) para manchete, título de página e título de bloco; eixo `opsz` (144 nas manchetes, 36 nos títulos). Itálico na marca e nas notas. | Moodboard editorial                                 |
+| **Inter Variable** (`@fontsource-variable/inter` 5.3.0) para interface e **todos os números**, `tabular-nums`; `opsz` 32 nos KPIs (Inter Display).                                              | Spectrum (algarismos tabulares); HIG (legibilidade) |
+| Serifa nunca em números, tabelas ou eixos.                                                                                                                                                      | Clareza (HIG)                                       |
+| Escala com passos grandes em títulos (46 → 21) e corpo **maior no mobile** (16 vs 14). Ver `tokens.md`.                                                                                         | Spectrum (escala mobile/desktop)                    |
+| Sobretítulos em caixa alta, 11px, `letter-spacing` 0,1em.                                                                                                                                       | Tradição editorial                                  |
+
+## 3. Espaço e densidade
+
+Base 8px com meio-passo de 4 (`--space-050`…`--space-1000`). Densidade **confortável**: respiro
+generoso entre seções (24–48px), tabelas compactas (linhas de 40–44px). Gutter 16px no mobile e
+48px no desktop; largura máxima 1440px. _Origem: Atlassian (escala), Carbon (densidade de
+tabelas)._
+
+## 4. Raios
+
+Blocos **retos** (0) — a página é organizada por fios, não por cartões. Controles 4px; overlays
+6px; folha mobile 12px no topo; avatar e botão da conta redondos. _Origem: moodboard editorial;
+v2 aprovada._
+
+## 5. Elevação
+
+| Tema   | Como                                                                                                                                                                                                                                              | Origem     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Claro  | Sem sombra nos blocos: régua de 2px + fios de 1px + `surface-sunken` para agrupar. **Sombra sutil só em overlays** (menu, busca, tooltip, widget sendo arrastado).                                                                                | Atlassian  |
+| Escuro | **Por tom, sem sombras**: 0 `bg` L17% → 1 `surface` L20,5% (masthead, faixa de KPIs, blocos) → 2 `surface-raised` L24,5% (trilhas, botões, busca) → 3 `surface-overlay` L29% + borda (menu, busca, tooltip, folha). Nada mais escuro que o fundo. | IBM Carbon |
+
+No escuro os blocos viram painéis em `surface` com padding interno (a régua continua no topo,
+em `rule`), porque sem fios claros a separação precisa vir do tom.
+
+## 6. Motion
+
+150ms (hover, foco, abrir menu) · 200ms (troca de número em fade, tooltip de gráfico) · 250ms
+(folha, diálogo, reordenar widget); curvas `standard`/`enter`/`exit`. Nada de bounce; números
+não "contam" animando. Com `prefers-reduced-motion`, durações viram 0. _Origem: Salesforce
+Lightning Kinetics (durações curtas, por tamanho do elemento)._
+
+## 7. Iconografia
+
+**lucide-react** (compatível com shadcn/ui), traço **1,5px**, 16–20px; só em navegação, ações e
+estados — nunca decorando títulos. Ícone sozinho sempre com `aria-label` e tooltip. Fixar uma
+versão com alguns dias de publicação (ex.: `1.77.0`) por causa da idade mínima de release do pnpm.
+_Origem: moodboard (parcimônia); shadcn._
+
+## 8. Dataviz
+
+Segue a skill `dataviz-financeiro` (forma por pergunta, formatação pt-BR) com estas decisões:
+
+- Paleta `--color-chart-1..8`, cor fixa por categoria (id estável). Receita/gasto em gráficos de
+  linha e fluxo usam `positive`/`negative`; saldo em linha na cor do texto.
+- Grid só horizontal, em `border`; eixos em `--text-axis`, valores compactos (`R$ 12 mil`);
+  rótulo direto no último ponto ("Recebido R$ 12,5 mil") em vez de legenda quando couber.
+- Tooltip: `surface-overlay`, raio 6, título (mês/categoria) + valor + % do total; no claro
+  com sombra do overlay, no escuro só tom.
+- Barras horizontais de categoria com trilha `surface-sunken` (claro) / `surface-raised` (escuro).
+- Orçamento: barra de progresso — até 80% em `accent`, 80–100% em `warning`, > 100% em
+  `negative` com "▲ 130,3%" e "R$ 212,35 acima".
+- Casal: barras agrupadas por pessoa com `member-a/b` + legenda com nome ("Você", "Marina").
+- Estados: skeleton com a forma do gráfico; vazio com frase + ação; erro com "Tentar de novo".
+- Todo gráfico: título, resumo textual (`aria-describedby`) e "ver tabela".
+
+## 9. Acessibilidade (WCAG 2.2 AA)
+
+- Contraste testado em `packages/tokens` (Vitest) para todos os pares da v2 nos dois temas e
+  para os 6 presets de destaque (+ qualquer matiz).
+- Foco: anel de 2px `--color-focus`, offset 2px, em tudo que é interativo (GOV.UK).
+- Alvos ≥ 24×24px; 40px no mobile e no cabeçalho (botão da conta, ícones).
+- Nunca só cor: sinal (+/−) ou seta em valores; nome junto da cor do membro; padrão de texto em
+  estados de orçamento.
+- Teclado completo: busca por `/` ou Ctrl+K; menus com setas, Esc devolve o foco; widgets
+  arrastáveis também movem com teclado (WCAG 2.5.7).
+- `prefers-reduced-motion` e `prefers-color-scheme` respeitados.
+
+## 10. Voz e copy (pt-BR)
+
+- Segunda pessoa, frases curtas, sem jargão: "Para onde foi o dinheiro", "Você guardou…".
+- **Nome de quem está logado** (`display_name`), nunca fixo. Saudação por horário em
+  `America/Sao_Paulo`: **Bom dia** 5h–11h59 · **Boa tarde** 12h–17h59 · **Boa noite** 18h–4h59.
+- **Casal do ponto de vista de quem vê**: "Marina deve R$ 612,35 para você" / "Você deve
+  R$ 612,35 para Sandro"; "Você" no lugar do próprio nome; "você pagou" / "Marina pagou".
+- Valores `R$ 1.234,56`; despesas com `−` (sinal de menos real, U+2212); compacto em eixos
+  (`R$ 1,2 mil`); percentual com 1 casa (`28,6%`), variação com sinal (`+4,2%`), pontos
+  percentuais como `−5,5 p.p.`.
+- Datas: `24 nov` · `novembro de 2026` · `nov/26`.
+- Vazios convidam ("Lance seu primeiro gasto"); erros dizem o que houve e como resolver.
+- _Origem: Spectrum (voz e copy), GOV.UK (linguagem simples), CLAUDE.md._
+
+## 11. Padrões de tela
+
+### Cabeçalho (Masthead / AppHeader)
+
+Altura 64px; no escuro em `surface` (nível 1) com borda inferior. Da esquerda para a direita:
+marca "Finanças" (Fraunces itálico) · navegação em texto (ativo sublinhado 2px) · **busca** ·
+abas **Pessoal | Casal** (ativa sublinhada em `accent`) · botão **Lançar** (primário) · **conta**.
+
+### Busca de lançamentos
+
+- Campo editorial: só sublinhado, ícone de lupa, placeholder em Fraunces itálico "Buscar
+  lançamentos", tecla `/` exibida. Abre por clique, `/` ou Ctrl+K.
+- Foco: sublinhado 2px em `accent` + anel de foco; placeholder vira "Descrição, categoria ou
+  valor".
+- Resultados em overlay (`--size-overlay-search`, 420px), agrupados **Pessoal · N** e **Casal · N**; termo destacado com
+  `accent-subtle`; item ativo com barra de 3px em `accent`; rodapé "Ver todos os N resultados" e
+  dicas `↑ ↓ Enter Esc`. Resultados do casal mostram quem pagou.
+- Sem resultados: "Nada encontrado para "…". Tente outro termo ou um valor, como 45,90."
+- **Só procura** lançamentos existentes do usuário + casal (nunca os pessoais do outro membro);
+  não cria, não interpreta frases, não sugere lançar (CLAUDE.md).
+- ARIA: `role="combobox"` + `listbox`/`option`, `aria-activedescendant`.
+- Mobile: ícone de lupa (40px) que expande para campo de largura total com voltar e limpar.
+
+### Menu da conta
+
+Botão: avatar com iniciais (fundo na cor do membro do usuário, texto `on-member`; fora de um casal, `member-a`) +
+`display_name` + chevron. Abre overlay de `--size-overlay-menu` (360px — subiu de 340 na revisão da Fase 1 para os rótulos caberem numa linha) com:
+
+1. cabeçalho: avatar, nome e e-mail;
+2. **Preferências**: Tema (Claro | Escuro | Automático) e Cor de destaque (6 bolinhas, a
+   escolhida com anel) + "Todas as preferências";
+3. **Tokens do Claude e conectores** (contagem de ativos);
+4. **Espaço do casal** ("com <nome>");
+5. separador e **Sair** por último.
+
+Teclado: Enter/Espaço abre, setas navegam, Esc fecha e devolve o foco. Mobile: avatar abre o
+mesmo conteúdo numa **folha inferior** (Sheet) com `scrim`.
+
+### Manchete com saudação
+
+Sobretítulo "NOVEMBRO DE 2026 · PESSOAL" → manchete `--text-display` **"Boa tarde, <nome>"** →
+frase-resposta `--text-lead` ("Você guardou **R$ 3.566,53** — **28,6%** do que recebeu.
+Restaurantes passou do orçamento."). À direita: seletor de mês e "atualizado hoje, 09:12"
+(Fraunces itálico). No casal: sobretítulo "BOA TARDE, SANDRO · NOVEMBRO DE 2026" + título
+"Espaço do casal" + aviso de privacidade.
+
+### KPIs
+
+Faixa entre régua de 2px (topo) e fio (base), 4 colunas separadas por fios verticais: sobretítulo,
+valor `--text-kpi` tabular, variação com seta + cor semântica + "vs out/26". No escuro, a faixa é
+um painel `surface`.
+
+### Mobile (360px)
+
+**Barra inferior fixa** (64px + safe-area, `surface`, fio no topo) com **Menu** (ghost, à esquerda)
+e **Lançar** (primário, à direita, maior) — lançar é a ação principal e fica sempre ao alcance do
+polegar; a folha "Menu" guarda só a navegação. Conteúdo com padding inferior igual à barra.
+
+Topo: marca + lupa + avatar (40px). Saudação em itálico, abas Pessoal/Casal em largura total,
+blocos empilhados, tabelas viram listas. Navegação secundária em folha inferior.
+
+## 12. Componentes base para a Fase 1
+
+Construir com shadcn/ui (Radix) adaptado aos tokens; cada um com story no Storybook (claro,
+escuro, foco, estados). Prioridade: **P0** = necessário para a primeira tela; **P1** = logo em
+seguida; **P2** = quando a feature pedir.
+
+| #   | Componente                                             | Prio | Spec                                                                                                                                                                                                                                                                                                                                               |
+| --- | ------------------------------------------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **MoneyText**                                          | P0   | Recebe **centavos** (`bigint`/`number`), formata `Intl` pt-BR BRL; `tabular-nums`; `sign`: `auto` (`−` U+2212 em despesa) \| `always` (`+`) \| `none`; `tone`: `neutral` \| `semantic` (positive/negative); `compact` para eixos; `aria-label` com valor por extenso quando abreviado.                                                             |
+| 2   | **Button**                                             | P0   | Variantes `primary` (accent/accent-contrast, hover `accent-hover`), `secondary` (borda `border`, fundo `surface`; escuro `surface-raised`), `ghost` (hover `interaction-hover`), `danger` (negative). Alturas 32/36/40 (`--size-control-*`), raio 4, texto 13–14 600, ícone opcional à esquerda; estados hover/pressed/disabled/loading; foco 2px. |
+| 3   | **IconButton**                                         | P0   | Quadrado 36 (desktop) / 40 (toque), ícone 18–20, `aria-label` obrigatório + Tooltip; variantes `ghost`/`secondary`.                                                                                                                                                                                                                                |
+| 4   | **AppHeader (Masthead)**                               | P0   | Layout da seção 11; altura 64; responsivo (≥ 1024 completo; < 1024 marca + lupa + avatar e navegação em Sheet). Recebe `displayName`, `scope`, `onScopeChange`.                                                                                                                                                                                    |
+| 5   | **ScopeTabs (SegmentedControl / Tabs Pessoal\|Casal)** | P0   | Radix Tabs; desktop: texto com sublinhado 2px em `accent` no ativo; mobile: segmentado em largura total (ativo `accent`/`accent-contrast`, raio 4). Ícone de pessoas em "Casal". Setas trocam.                                                                                                                                                     |
+| 6   | **SearchField**                                        | P0   | Seção 11; atalho global `/` e Ctrl/⌘+K (ignorar quando o foco estiver em outro campo); `kbd` visível; combobox com resultados agrupados; debounce 200ms; estados fechado/foco/resultados/vazio/carregando/erro. Só busca — nada de criar.                                                                                                          |
+| 7   | **AccountMenu (DropdownMenu)**                         | P0   | Seção 11; overlay `surface-overlay`, raio 6, `shadow-overlay` (claro) / borda (escuro); itens 40px; seções com sobretítulo; Tema como SegmentedControl pequeno; destaque como radiogroup de 6 swatches 20px com anel no ativo e nome em `aria-label`.                                                                                              |
+| 8   | **SectionHeader**                                      | P0   | Régua 2px `rule` no topo, título `--text-section` (Fraunces), subtítulo `body-sm` `text-subtle`, ações à direita (legenda, "ver tabela", alça de arraste). `h2`/`h3` configurável.                                                                                                                                                                 |
+| 9   | **KpiStat**                                            | P0   | Sobretítulo `overline`, valor via MoneyText `--text-kpi`, variação (seta lucide + % com sinal + cor semântica, "vs out/26"), `goodWhen: 'up' \| 'down'` define a cor; sparkline opcional; skeleton.                                                                                                                                                |
+| 10  | **ChartFrame**                                         | P0   | Moldura de gráfico Recharts: SectionHeader + área + legenda + "ver tabela" (alterna para DataTable) + `aria-describedby` com resumo; estados `loading` (skeleton com a forma), `empty` (EmptyState), `error` (mensagem + "Tentar de novo"); tooltip padrão (seção 8); cores só por `var(--color-*)`.                                               |
+| 11  | **Skeleton**                                           | P0   | Blocos em `surface-sunken` (claro) / `surface-raised` (escuro), pulso de opacidade 1,2s; sem animação com reduced-motion; formas: linha, KPI, barras, linha de gráfico.                                                                                                                                                                            |
+| 12  | **EmptyState**                                         | P0   | Título curto (Fraunces `section`), frase de apoio, ação primária ("Lance seu primeiro gasto"); ícone opcional 24px em `text-subtle`.                                                                                                                                                                                                               |
+| 13  | **DataTable compacta**                                 | P1   | Cabeçalho `overline` com fio; linhas 40–44px com fio 1px; valores à direita, MoneyText; descrição + categoria (bolinha `chart-N`) empilhadas; hover `interaction-hover`; vira lista no mobile; ordenação acessível (`aria-sort`).                                                                                                                  |
+| 14  | **BudgetProgress (ProgressBar)**                       | P1   | Trilha 8px raio 2 (`surface-sunken`/`raised`), preenchimento `accent` < 80%, `warning` 80–100%, `negative` > 100%; linha superior nome + "R$ 912,35 de R$ 700,00"; inferior "▲ 130,3%" + "R$ 212,35 acima" / "restam R$ …"; `role="progressbar"` com `aria-valuetext`.                                                                             |
+| 15  | **Select**                                             | P1   | Radix Select; gatilho 36/40px, borda `border`, raio 4; lista no overlay; busca interna se > 10 itens.                                                                                                                                                                                                                                              |
+| 16  | **Tooltip**                                            | P1   | `surface-overlay`, raio 6, texto `body-sm`; abre em 150ms; nunca é o único lugar de uma informação.                                                                                                                                                                                                                                                |
+| 17  | **Sheet (folha mobile)**                               | P1   | Radix Dialog ancorado embaixo; raio 12 no topo; alça 36×4; `scrim`; 250ms `enter`; foco preso; usado pela conta e navegação no mobile.                                                                                                                                                                                                             |
+| 18  | **Dialog**                                             | P1   | Overlay centralizado, raio 6, título Fraunces `section`, ações à direita (primária por último); Esc fecha; `scrim`. Confirmações destrutivas com `danger`.                                                                                                                                                                                         |
+| 19  | **Toast**                                              | P1   | Canto inferior (desktop) / topo (mobile); `surface-overlay`; ícone + texto + ação opcional ("Desfazer"); 5s, pausa no hover/foco; `role="status"`.                                                                                                                                                                                                 |
+| 20  | **Badge**                                              | P2   | Pílula 20px, `body-sm` 600; tons `neutral` (`surface-sunken`), `accent` (`accent-subtle`), `positive`/`negative`/`warning` com texto na cor semântica sobre fundo `color-mix` 14%.                                                                                                                                                                 |
+| 21  | **Avatar**                                             | P2   | Círculo 32/40, iniciais 600, fundo `member-a/b` conforme a ordem no casal, texto `on-member` (branco no claro, tinta no escuro — ≥ 4.5:1 testado).                                                                                                                                                                                                 |
+
+Fora da Fase 1: grade de widgets arrastáveis (dnd-kit), Sankey de fluxo, comparativo _slope_.
+
+## 13. Pendências
+
+- `display_name` editável em Preferências (backend).
+- Revisar o croma do preset **Petróleo** (limitado pelo sRGB a 0,075 no claro) quando houver tela real.
+- Destaque não altera o foco (decisão consciente — reavaliar com o usuário se pedir).
+
+## 14. Decisões da revisão da Fase 1 (24/11/2026)
+
+- **Overlays com borda nos dois temas** (menu, busca, tooltip, select, toast): no claro o overlay
+  (`#fffdfa`) quase não se separa do papel (`#f8f5ef`, ~1,04:1), então borda `border` + sombra
+  sutil; no escuro, borda + tom (sem sombra). Coerente com a v2 aprovada.
+- **"Lançar" no mobile** sai da folha "Menu" e vai para a barra inferior fixa (ver Mobile).
+- **Grade da 2ª linha do dashboard**: em `wide` (≥ 1440) **4 / 5 / 3** (Fluxo / Maiores gastos /
+  Orçamento); entre 1024 e 1439, Fluxo 6 + Orçamento 6 e Maiores gastos 12 abaixo. Na tabela, a
+  descrição não quebra (trunca com `title`) e "Pagamento" só aparece em `wide`.
+- **Sem flash de tema/destaque**: script inline no `<head>` aplica `data-theme` e o destaque
+  salvos antes do primeiro paint (ver `review/fase-1/parecer.md`).

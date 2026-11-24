@@ -1,0 +1,177 @@
+import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { formatPercent, formatPoints, type Cents } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { MoneyText } from './money-text';
+import { SkeletonKpi } from './skeleton';
+
+export type KpiValue =
+  | { kind: 'money'; cents: Cents }
+  /** Razão (0.286 → "28,6%"); `null` vira "—" (ex.: sem receitas). */
+  | { kind: 'percent'; ratio: number | null }
+  | { kind: 'text'; text: string };
+
+export interface KpiDelta {
+  /** Variação vinda da API: razão (−0.194) para `percent`, pontos (−5.5) para `points`. */
+  value: number;
+  unit: 'percent' | 'points';
+  /** Rótulo da comparação: "vs out/26". */
+  comparison: string;
+}
+
+export interface KpiStatProps extends Omit<ComponentProps<'dl'>, 'children'> {
+  /** Sobretítulo: "Saldo do mês" (renderizado em caixa alta). */
+  label: string;
+  value?: KpiValue;
+  delta?: KpiDelta;
+  /** Define a cor da variação: em gasto, subir é ruim (`down`). */
+  goodWhen?: 'up' | 'down';
+  /** Série curta opcional para a sparkline (valores na mesma unidade). */
+  sparkline?: readonly number[];
+  size?: 'lg' | 'sm';
+  loading?: boolean;
+  /** Linha de apoio abaixo do valor (ex.: "metade de cada um: R$ 2.118,40"). */
+  hint?: ReactNode;
+}
+
+function renderValue(value: KpiValue): ReactNode {
+  switch (value.kind) {
+    case 'money':
+      return <MoneyText cents={value.cents} />;
+    case 'percent':
+      return <span className="tabular-nums">{formatPercent(value.ratio)}</span>;
+    case 'text':
+      return value.text;
+  }
+}
+
+/** Arredonda como o formatador, para que "0,0%" seja tratado como estável. */
+function direction(delta: KpiDelta): -1 | 0 | 1 {
+  const scaled = delta.unit === 'percent' ? delta.value * 100 : delta.value;
+  const r = Math.round(scaled * 10) / 10;
+  return r > 0 ? 1 : r < 0 ? -1 : 0;
+}
+
+function Delta({ delta, goodWhen }: { delta: KpiDelta; goodWhen: 'up' | 'down' }) {
+  const dir = direction(delta);
+  const good = dir === 0 ? null : (dir === 1) === (goodWhen === 'up');
+  const Icon = dir === 1 ? ArrowUpRight : dir === -1 ? ArrowDownRight : ArrowRight;
+  const text =
+    delta.unit === 'percent'
+      ? formatPercent(delta.value, { signed: true })
+      : formatPoints(delta.value);
+  return (
+    <span className="inline-flex items-baseline gap-1.5 text-body-sm">
+      <span
+        data-tone={good === null ? 'neutral' : good ? 'positive' : 'negative'}
+        className={cn(
+          'inline-flex items-center gap-0.5 font-semibold tabular-nums',
+          good === null ? 'text-text-subtle' : good ? 'text-positive' : 'text-negative',
+        )}
+      >
+        <Icon aria-hidden="true" className="size-3.5 self-center" />
+        {text}
+      </span>
+      <span className="text-text-subtle">{delta.comparison}</span>
+      {good === null ? null : (
+        <span className="sr-only">{good ? '(favorável)' : '(desfavorável)'}</span>
+      )}
+    </span>
+  );
+}
+
+function Sparkline({ points }: { points: readonly number[] }) {
+  if (points.length < 2) return null;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const d = points
+    .map((p, i) => {
+      const x = (i / (points.length - 1)) * 100;
+      const y = 28 - ((p - min) / span) * 24;
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(' ');
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 32"
+      preserveAspectRatio="none"
+      className="mt-2 h-8 w-full max-w-40 overflow-visible"
+    >
+      <path
+        d={d}
+        fill="none"
+        className="stroke-text-subtle"
+        style={{ strokeWidth: 'calc(var(--size-hairline-width) * 1.5)' }}
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+/** Número-manchete com sobretítulo e variação (seta + sinal + cor semântica). */
+export function KpiStat({
+  label,
+  value,
+  delta,
+  goodWhen = 'up',
+  sparkline,
+  size = 'lg',
+  loading = false,
+  hint,
+  className,
+  ...props
+}: KpiStatProps) {
+  const labelId = useId();
+  if (loading || value === undefined) {
+    return <SkeletonKpi label={`Carregando ${label}`} className={cn('py-1', className)} />;
+  }
+  return (
+    <dl className={cn('flex min-w-0 flex-col gap-1', className)} {...props}>
+      <dt id={labelId} className="text-overline text-text-subtle uppercase">
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          'font-sans text-text tabular-nums opsz-kpi',
+          size === 'lg' ? 'text-kpi' : 'text-kpi-sm',
+        )}
+      >
+        {renderValue(value)}
+      </dd>
+      {delta ? (
+        <dd>
+          <Delta delta={delta} goodWhen={goodWhen} />
+        </dd>
+      ) : null}
+      {hint ? <dd className="text-body-sm text-text-subtle">{hint}</dd> : null}
+      {sparkline ? (
+        <dd>
+          <Sparkline points={sparkline} />
+        </dd>
+      ) : null}
+    </dl>
+  );
+}
+
+/**
+ * Faixa de KPIs entre régua (topo) e fio (base), colunas separadas por fios verticais.
+ * No escuro vira painel `surface` (elevação por tom).
+ */
+export function KpiStrip({ className, children, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-1 rule-t hairline-b tablet:grid-cols-2 desktop:grid-cols-4 dark:bg-surface',
+        '[&>*]:py-4 [&>*]:px-0 dark:[&>*]:px-4 tablet:[&>*]:px-6 tablet:dark:[&>*]:px-6',
+        'desktop:[&>*:first-child]:pl-0 desktop:dark:[&>*:first-child]:pl-6',
+        'divide-y divide-border tablet:divide-y-0 desktop:divide-x',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}

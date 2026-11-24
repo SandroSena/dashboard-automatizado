@@ -1,0 +1,172 @@
+import { Check, ChevronDown } from 'lucide-react';
+import { Select as SelectPrimitive } from 'radix-ui';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+export const SelectRoot = SelectPrimitive.Root;
+export const SelectValue = SelectPrimitive.Value;
+export const SelectGroup = SelectPrimitive.Group;
+
+export function SelectTrigger({
+  className,
+  children,
+  size = 'md',
+  icon,
+  ...props
+}: ComponentProps<typeof SelectPrimitive.Trigger> & { size?: 'md' | 'lg'; icon?: ReactNode }) {
+  return (
+    <SelectPrimitive.Trigger
+      className={cn(
+        'focus-ring transition-fast inline-flex w-full items-center justify-between gap-2 rounded-control border border-border',
+        'bg-surface px-3 text-left text-body-sm font-medium text-text hover:bg-interaction-hover dark:bg-surface-raised',
+        'disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-text-subtle',
+        '[&_svg]:size-4 [&_svg]:shrink-0',
+        size === 'md' ? 'h-(--size-control-md)' : 'h-(--size-control-lg)',
+        className,
+      )}
+      {...props}
+    >
+      <span className="flex min-w-0 items-center gap-2 truncate">
+        {icon ? <span aria-hidden="true">{icon}</span> : null}
+        {children}
+      </span>
+      <SelectPrimitive.Icon asChild>
+        <ChevronDown aria-hidden="true" className="text-text-subtle" />
+      </SelectPrimitive.Icon>
+    </SelectPrimitive.Trigger>
+  );
+}
+
+export function SelectContent({
+  className,
+  children,
+  position = 'popper',
+  ...props
+}: ComponentProps<typeof SelectPrimitive.Content>) {
+  return (
+    <SelectPrimitive.Portal>
+      <SelectPrimitive.Content
+        position={position}
+        sideOffset={4}
+        className={cn(
+          'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden',
+          'rounded-overlay border border-border bg-surface-overlay text-text shadow-overlay',
+          'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out',
+          className,
+        )}
+        {...props}
+      >
+        <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+      </SelectPrimitive.Content>
+    </SelectPrimitive.Portal>
+  );
+}
+
+export function SelectItem({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof SelectPrimitive.Item>) {
+  return (
+    <SelectPrimitive.Item
+      className={cn(
+        'relative flex h-(--size-control-md) cursor-pointer items-center rounded-control pr-8 pl-2 text-body-sm outline-none select-none',
+        'data-[highlighted]:bg-interaction-hover data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        className,
+      )}
+      {...props}
+    >
+      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <SelectPrimitive.ItemIndicator className="absolute right-2 inline-flex items-center text-accent">
+        <Check aria-hidden="true" className="size-4" />
+      </SelectPrimitive.ItemIndicator>
+    </SelectPrimitive.Item>
+  );
+}
+
+export function SelectLabel({ className, ...props }: ComponentProps<typeof SelectPrimitive.Label>) {
+  return (
+    <SelectPrimitive.Label
+      className={cn('px-2 pt-2 pb-1 text-overline text-text-subtle uppercase', className)}
+      {...props}
+    />
+  );
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface SelectProps {
+  /** Rótulo do campo (visível por padrão; `labelHidden` o deixa só para leitor de tela). */
+  label: string;
+  labelHidden?: boolean;
+  options: readonly SelectOption[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  size?: 'md' | 'lg';
+  icon?: ReactNode;
+  className?: string;
+  /** Mensagem de erro (associada por `aria-describedby`). */
+  error?: string;
+}
+
+/** Select pronto com rótulo. Radix já oferece busca por digitação (typeahead). */
+export function Select({
+  label,
+  labelHidden = false,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
+  placeholder,
+  disabled,
+  size,
+  icon,
+  className,
+  error,
+}: SelectProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className={cn('flex flex-col gap-1', className)}>
+      <label htmlFor={id} className={cn('text-label text-text-subtle', labelHidden && 'sr-only')}>
+        {label}
+      </label>
+      <SelectRoot
+        value={value}
+        defaultValue={defaultValue}
+        onValueChange={onValueChange}
+        disabled={disabled}
+      >
+        <SelectTrigger
+          id={id}
+          size={size}
+          icon={icon}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={cn(error && 'border-negative')}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </SelectRoot>
+      {error ? (
+        <p id={errorId} className="text-body-sm text-negative">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

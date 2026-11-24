@@ -1,0 +1,119 @@
+import { useId, type ComponentProps } from 'react';
+import { formatMoney, formatPercent, type Cents } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { MoneyText } from './money-text';
+
+export type BudgetStatus = 'ok' | 'warning' | 'over';
+
+/** Faixas visuais da spec (dataviz §8): < 80% destaque · 80–100% atenção · > 100% estourado. */
+export function budgetStatus(ratio: number): BudgetStatus {
+  if (ratio > 1) return 'over';
+  if (ratio >= 0.8) return 'warning';
+  return 'ok';
+}
+
+const fillClass: Record<BudgetStatus, string> = {
+  ok: 'bg-accent',
+  warning: 'bg-warning',
+  over: 'bg-negative',
+};
+
+export interface BudgetProgressProps extends Omit<ComponentProps<'div'>, 'children'> {
+  /** Nome da categoria. */
+  label: string;
+  /** Gasto no período (centavos, positivo). */
+  spentCents: Cents;
+  /** Orçamento (centavos). */
+  budgetCents: Cents;
+  /** Gasto ÷ orçamento, calculado pela API (1.303 = 130,3%). */
+  ratio: number;
+  /** Orçamento − gasto, calculado pela API; negativo quando passou do orçamento. */
+  remainingCents: Cents;
+}
+
+function abs(c: Cents): Cents {
+  return typeof c === 'bigint' ? (c < 0n ? -c : c) : Math.abs(c);
+}
+
+function isNegative(c: Cents): boolean {
+  return typeof c === 'bigint' ? c < 0n : c < 0;
+}
+
+/** Orçamento x realizado. Só exibe — razão e saldo chegam prontos da API. */
+export function BudgetProgress({
+  label,
+  spentCents,
+  budgetCents,
+  ratio,
+  remainingCents,
+  className,
+  ...props
+}: BudgetProgressProps) {
+  const labelId = useId();
+  const status = budgetStatus(ratio);
+  const pct = formatPercent(ratio);
+  const over = status === 'over' || isNegative(remainingCents);
+  const restText = over
+    ? `${formatMoney(abs(remainingCents))} acima do orçamento`
+    : `restam ${formatMoney(remainingCents)}`;
+  const statusText =
+    status === 'over'
+      ? 'passou do orçamento'
+      : status === 'warning'
+        ? 'perto do limite'
+        : 'dentro do orçamento';
+  const valueText = `${formatMoney(spentCents)} de ${formatMoney(budgetCents)} (${pct}), ${restText}; ${statusText}`;
+  const width = `${String(Math.min(Math.max(ratio, 0), 1) * 100)}%`;
+
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)} data-status={status} {...props}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span id={labelId} className="font-medium text-text">
+          {label}
+        </span>
+        <span className="text-body-sm text-text-subtle">
+          <MoneyText cents={spentCents} className="font-medium text-text" /> de{' '}
+          <MoneyText cents={budgetCents} />
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-labelledby={labelId}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(Math.min(ratio, 1) * 1000) / 10}
+        aria-valuetext={valueText}
+        className="h-2 w-full overflow-hidden rounded-sm bg-surface-sunken dark:bg-surface-raised"
+      >
+        <div
+          data-slot="budget-fill"
+          data-tone={status}
+          className={cn('h-full rounded-sm transition-fast', fillClass[status])}
+          style={{ width }}
+        />
+      </div>
+      <div className="flex items-baseline justify-between gap-3 text-body-sm" aria-hidden="true">
+        <span
+          className={cn(
+            'font-semibold tabular-nums',
+            status === 'over' ? 'text-negative' : 'text-text',
+          )}
+        >
+          {status === 'over' ? '▲ ' : ''}
+          {pct}
+        </span>
+        <span className="text-text-subtle">
+          {over ? (
+            <>
+              <MoneyText cents={abs(remainingCents)} /> acima
+            </>
+          ) : (
+            <>
+              restam <MoneyText cents={remainingCents} />
+            </>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}

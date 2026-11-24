@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatDateShort,
+  formatMoney,
+  formatMoneyCompact,
+  formatMonthAxis,
+  formatMonthTitle,
+  formatPercent,
+  formatPoints,
+  formatTime,
+  MINUS,
+  parseCivilDate,
+} from '.';
+import { plain as n } from '@/test/text';
+
+describe('formatMoney', () => {
+  it('formata centavos em BRL pt-BR', () => {
+    expect(n(formatMoney(123456))).toBe('R$ 1.234,56');
+    expect(n(formatMoney(5))).toBe('R$ 0,05');
+    expect(n(formatMoney(0))).toBe('R$ 0,00');
+  });
+
+  it('usa o sinal de menos U+2212 em negativos', () => {
+    expect(n(formatMoney(-48632))).toBe(`${MINUS}R$ 486,32`);
+    expect(formatMoney(-1).startsWith('−')).toBe(true);
+  });
+
+  it('aceita bigint sem perder precisão', () => {
+    expect(n(formatMoney(900719925474099312n))).toBe('R$ 9.007.199.254.740.993,12');
+  });
+
+  it('respeita o modo de sinal', () => {
+    expect(n(formatMoney(1000, { sign: 'always' }))).toBe('+R$ 10,00');
+    expect(n(formatMoney(-1000, { sign: 'none' }))).toBe('R$ 10,00');
+    expect(n(formatMoney(0, { sign: 'always' }))).toBe('R$ 0,00');
+  });
+
+  it('rejeita centavos não inteiros', () => {
+    expect(() => formatMoney(10.5)).toThrow(RangeError);
+  });
+
+  it('formata de forma compacta para eixos', () => {
+    expect(n(formatMoneyCompact(1_500_000))).toBe('R$ 15 mil');
+    expect(n(formatMoneyCompact(125_000))).toBe('R$ 1,3 mil');
+    expect(n(formatMoneyCompact(340_000_000))).toBe('R$ 3,4 mi');
+    expect(n(formatMoneyCompact(-750_000))).toBe(`${MINUS}R$ 7,5 mil`);
+  });
+});
+
+describe('formatPercent / formatPoints', () => {
+  it('usa 1 casa decimal', () => {
+    expect(formatPercent(0.286)).toBe('28,6%');
+    expect(formatPercent(1.303)).toBe('130,3%');
+    expect(formatPercent(0)).toBe('0,0%');
+  });
+
+  it('inclui sinal em variações', () => {
+    expect(formatPercent(0.042, { signed: true })).toBe('+4,2%');
+    expect(formatPercent(-0.194, { signed: true })).toBe(`${MINUS}19,4%`);
+    expect(formatPercent(-0.0001, { signed: true })).toBe('0,0%');
+  });
+
+  it('mostra travessão quando não há valor', () => {
+    expect(formatPercent(null)).toBe('—');
+    expect(formatPercent(Number.NaN)).toBe('—');
+  });
+
+  it('formata pontos percentuais', () => {
+    expect(formatPoints(-5.5)).toBe(`${MINUS}5,5 p.p.`);
+    expect(formatPoints(2)).toBe('+2,0 p.p.');
+  });
+});
+
+describe('datas pt-BR', () => {
+  it('formata data curta sem deslocar o dia civil', () => {
+    expect(formatDateShort('2026-11-24')).toBe('24 nov');
+    expect(formatDateShort('2026-03-05')).toBe('05 mar');
+    expect(formatDateShort('2027-01-01')).toBe('01 jan');
+  });
+
+  it('formata título de mês', () => {
+    expect(formatMonthTitle('2026-11')).toBe('novembro de 2026');
+    expect(formatMonthTitle('2026-03-31')).toBe('março de 2026');
+  });
+
+  it('formata mês de eixo', () => {
+    expect(formatMonthAxis('2026-10')).toBe('out/26');
+    expect(formatMonthAxis('2025-12-01')).toBe('dez/25');
+  });
+
+  it('formata hora no fuso America/Sao_Paulo', () => {
+    // 12:12 UTC = 09:12 em São Paulo (UTC−3, sem horário de verão)
+    expect(formatTime(new Date('2026-11-24T12:12:00Z'))).toBe('09:12');
+  });
+
+  it('rejeita datas inválidas', () => {
+    expect(() => parseCivilDate('24/11/2026')).toThrow(RangeError);
+    expect(() => parseCivilDate('2026-13-01')).toThrow(RangeError);
+  });
+});

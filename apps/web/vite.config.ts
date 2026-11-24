@@ -1,0 +1,33 @@
+import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
+import { bootThemeInlineScript } from './src/app/theme-boot.ts';
+
+/** Injeta o script anti-flash (tema/destaque salvos) no <head>, antes do primeiro paint. */
+function themeBootScript(): Plugin {
+  return {
+    name: 'financas:theme-boot',
+    transformIndexHtml: () => [
+      { tag: 'script', children: bootThemeInlineScript(), injectTo: 'head' },
+    ],
+  };
+}
+
+export default defineConfig({
+  plugins: [themeBootScript(), react(), tailwindcss()],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  server: {
+    // Mesma origem em dev e prod (ADR 0016): o front chama /api e o Vite repassa para a API.
+    proxy: { '/api': 'http://localhost:3000' },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    css: false,
+  },
+});

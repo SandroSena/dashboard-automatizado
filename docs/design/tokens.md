@@ -1,0 +1,206 @@
+# Tokens — catálogo e regras de uso
+
+Fonte da verdade: `packages/tokens/src/tokens/*.ts` (tipado). O build gera
+`packages/tokens/dist/tokens.css` (CSS puro) e `packages/tokens/dist/tailwind-theme.css`
+(Tailwind v4). Decisões e referências de origem: [`design-system-v0.md`](./design-system-v0.md).
+Direção aprovada: **Tinta & Papel v2** (`docs/design/opcoes/opcao-1-tinta-e-papel-v2.pdf`).
+
+## Como consumir
+
+```css
+/* apps/web/src/styles/globals.css */
+@import 'tailwindcss';
+@import '@repo/tokens/tailwind-theme.css';
+/* opsz.css = eixos wght + opsz (Inter Display nos KPIs, Fraunces 144 nas manchetes) */
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/fraunces/opsz-italic.css'; /* marca "Finanças" e notas */
+```
+
+```ts
+import {
+  deriveAccent,
+  accentStyleSheet,
+  accentPresets,
+  cssVar,
+  memberColorVar,
+} from '@repo/tokens';
+```
+
+- Sem Tailwind (ex.: página de docs): `@import '@repo/tokens/tokens.css';`.
+- Tema: `data-theme="light" | "dark"` no `<html>`; sem o atributo, segue `prefers-color-scheme`.
+- Destaque escolhido: injete `accentStyleSheet(presetId)` num `<style id="accent">` após o CSS
+  base (cobre claro, escuro e automático). O padrão (`azul-tinta`) já está no CSS.
+
+### Build e versionamento
+
+`pnpm --filter @repo/tokens build` (tsx). O `dist/` é **versionado** (exceção no `.gitignore`):
+é a opção mais simples e confiável no Vercel — nenhum consumidor depende de um passo de build
+antes de `typecheck`/`test`/`vite build`. O teste `css.test.ts` usa o próprio `dist/*.css` como
+snapshot: se alguém mudar um token e esquecer o build, `pnpm check` falha.
+
+## Camadas (nomenclatura inspirada em Atlassian)
+
+1. **Primitivos** — `--ref-color-<família>-<L×1000>` (ex.: `--ref-color-ink-245`). Famílias:
+   `paper` (neutro quente, matiz 85), `ink` (azul-noite, 262), `blue`, `green`, `red`, `amber`,
+   `teal`, `orange`. **Proibido em componentes.**
+2. **Semânticos** — `--color-*`, `--space-*`, `--radius-*`, `--elevation-*`, `--motion-*`,
+   `--text-*`, `--size-*`, `--layout-*`. É o que componentes usam.
+3. **Componente** — só quando necessário; hoje nenhum (alturas vêm de `--size-control-*`).
+
+## Cor — semânticos
+
+| Token                     | Claro                           | Escuro                           |
+| ------------------------- | ------------------------------- | -------------------------------- |
+| `--color-bg`              | #f8f5ef · oklch(97.2% 0.009 85) | #0b0f18 · oklch(17% 0.02 262)    |
+| `--color-surface`         | #fdfbf7 · oklch(98.8% 0.006 85) | #121721 · oklch(20.5% 0.022 262) |
+| `--color-surface-raised`  | #fffdfa · oklch(99.5% 0.004 85) | #1a212c · oklch(24.5% 0.024 262) |
+| `--color-surface-overlay` | #fffdfa · oklch(99.5% 0.004 85) | #242c39 · oklch(29% 0.026 262)   |
+| `--color-surface-sunken`  | #f0ece4 · oklch(94.5% 0.012 85) | #060a12 · oklch(14.5% 0.018 262) |
+| `--color-text`            | #191f2b · oklch(24% 0.025 262)  | #efebe2 · oklch(94% 0.012 85)    |
+| `--color-text-subtle`     | #555b66 · oklch(47% 0.02 262)   | #afaaa0 · oklch(74% 0.015 85)    |
+| `--color-border`          | #d4d0c8 · oklch(86% 0.012 85)   | #373d48 · oklch(36% 0.02 262)    |
+| `--color-rule`            | #191f2b · oklch(24% 0.025 262)  | #afaaa0 · oklch(74% 0.015 85)    |
+| `--color-accent`          | #1e5099 · oklch(44% 0.13 258)   | #85b4f0 · oklch(76% 0.1 255)     |
+| `--color-accent-contrast` | #fdfcf8 · oklch(99% 0.005 85)   | #0d121b · oklch(18% 0.02 262)    |
+| `--color-positive`        | #106c3e · oklch(47% 0.11 155)   | #65c98c · oklch(76% 0.13 155)    |
+| `--color-negative`        | #b02b27 · oklch(50% 0.17 27)    | #f3827a · oklch(73% 0.14 25)     |
+| `--color-warning`         | #b17000 · oklch(60% 0.13 70)    | #e9b452 · oklch(80% 0.13 80)     |
+| `--color-focus`           | #1e5099 · oklch(44% 0.13 258)   | #9cc7ff · oklch(82% 0.091 255)   |
+| `--color-member-a`        | #036e8b · oklch(50% 0.094 225)  | #5cb8da · oklch(74% 0.1 225)     |
+| `--color-member-b`        | #bf5914 · oklch(58% 0.15 48)    | #f0995b · oklch(76% 0.13 55)     |
+| `--color-on-member`       | #ffffff · oklch(100% 0 85)      | #0d121b · oklch(18% 0.02 262)    |
+| `--color-on-negative`     | #ffffff · oklch(100% 0 85)      | #0d121b · oklch(18% 0.02 262)    |
+
+Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atlassian):
+`--color-accent-hover`, `--color-negative-hover`, `--color-accent-subtle` (fundo de seleção, `<mark>` da busca),
+`--color-interaction-hover`, `--color-interaction-pressed`, `--color-scrim` (atrás de folha/diálogo).
+
+### Regras de uso de cor
+
+- **Elevação** — claro: blocos no `bg`/`surface` separados por fios; `surface-sunken` agrupa
+  (trilhas de barra, seleção). Escuro: **por tom** — `bg` (0) → `surface` (1: masthead, KPIs,
+  blocos) → `surface-raised` (2: trilhas, botões, campo de busca) → `surface-overlay` (3: menu,
+  busca, tooltip, folha). No escuro, nada mais escuro que o `bg` (evitar `surface-sunken`).
+- **Texto**: `text` para conteúdo, `text-subtle` para rótulos/apoio. Nunca cinza próprio.
+- **Destaque** (`accent`): botão primário, seleção, aba ativa, link. Não colorir números
+  com ele (exceto o valor do acerto no casal). Não usar em áreas grandes.
+- **Receita/despesa**: `positive`/`negative` **sempre com sinal** (`+`/`−`) ou ícone de seta.
+  `warning` só em orçamento 80–100% e avisos.
+- **Foco**: `focus` fixo (não muda com o destaque), anel de 2px com offset 2px.
+- **Membros**: `member-a` = 1º membro a entrar no casal, `member-b` = 2º — iguais para os dois
+  usuários, não mudam com o destaque; sempre com rótulo ("Você", nome). Texto sobre a cor do
+  membro (iniciais do avatar) usa `on-member`.
+- **Sobre `negative`** (botão danger, selo de erro): texto/ícone em `on-negative` (≥ 4.5:1 testado).
+- **Gráficos**: `--color-chart-1..8` (alias `--chart-1..8`); cor fixa por categoria
+  (`system_key`/id estável), nunca por posição. ≥ 3:1 contra a superfície nos dois temas.
+
+## Cor de destaque personalizável
+
+`deriveAccent(presetId | hue | { hue, chroma }, theme)` — função pura: parte do preset e ajusta
+**só a luminosidade** até garantir texto-sobre-destaque ≥ 4.5:1 e destaque contra
+`bg`/`surface`/`raised`/`overlay` ≥ 4.5:1 (pode ser usado como cor de link). Testado para os 6
+presets e para qualquer matiz (passo de 15°) nos dois temas.
+
+| Preset     | id           | Claro                          | Escuro                         |
+| ---------- | ------------ | ------------------------------ | ------------------------------ |
+| Azul-tinta | `azul-tinta` | #1e5099 · oklch(44% 0.13 258)  | #85b4f0 · oklch(76% 0.1 255)   |
+| Petróleo   | `petroleo`   | #005e66 · oklch(44% 0.075 205) | #70c0c9 · oklch(76% 0.08 205)  |
+| Musgo      | `musgo`      | #325f27 · oklch(44% 0.1 140)   | #96be8e · oklch(76% 0.08 140)  |
+| Ameixa     | `ameixa`     | #6b3a7f · oklch(44% 0.12 315)  | #c89fdb · oklch(76% 0.096 315) |
+| Vinho      | `vinho`      | #862c56 · oklch(44% 0.13 355)  | #e695b4 · oklch(76% 0.104 355) |
+| Grafite    | `grafite`    | #4d535e · oklch(44% 0.02 262)  | #acb1bc · oklch(76% 0.016 262) |
+
+Petróleo fica com croma menor que o pedido (0,075) porque o sRGB não comporta mais nessa
+luminosidade; o valor exibido é o real.
+
+## Paleta categórica
+
+| Token             | Claro   | Escuro  |
+| ----------------- | ------- | ------- |
+| `--color-chart-1` | #376296 | #5ca5ed |
+| `--color-chart-2` | #8d5c00 | #f78507 |
+| `--color-chart-3` | #008763 | #00d998 |
+| `--color-chart-4` | #902c49 | #ec4685 |
+| `--color-chart-5` | #b08e00 | #ffde11 |
+| `--color-chart-6` | #56257b | #9247c4 |
+| `--color-chart-7` | #85959a | #c5e4f2 |
+| `--color-chart-8` | #4b2e14 | #93681c |
+
+ΔE OKLab mínimo entre pares — claro: 0,148 (deuteranopia 0,092 · protanopia 0,094); escuro:
+0,196 (0,121 · 0,124). Testes exigem ≥ 0,12 normal e ≥ 0,08 com daltonismo simulado.
+
+## Tipografia
+
+Famílias: `--font-display` (Fraunces Variable — manchetes e títulos de bloco),
+`--font-sans` (Inter Variable — interface e **todos os números**), `--font-mono` (só código).
+
+| Token (`--text-*`) | Mobile | Desktop (≥ 1024px) | Peso | Família | Uso                         |
+| ------------------ | ------ | ------------------ | ---- | ------- | --------------------------- |
+| `display`          | 32/36  | 46/48              | 400  | display | "Boa tarde, Sandro"         |
+| `title`            | 28/34  | 34/40              | 400  | display | "Espaço do casal"           |
+| `section`          | 18/24  | 21/26              | 600  | display | título de bloco             |
+| `lead`             | 16/24  | 18/26              | 400  | sans    | frase-resposta              |
+| `kpi`              | 32/36  | 42/48              | 600  | sans    | valor de KPI (tabular)      |
+| `kpi-sm`           | 26/32  | 30/36              | 600  | sans    | KPI secundário              |
+| `body`             | 16/24  | 14/20              | 400  | sans    | texto corrido, tabelas      |
+| `body-sm`          | 14/20  | 13/18              | 400  | sans    | descrições, listas densas   |
+| `label`            | 13/18  | 12/16              | 500  | sans    | rótulos de campo, legendas  |
+| `overline`         | 11/16  | 11/16              | 600  | sans    | "SALDO DO MÊS" (caixa alta) |
+| `axis`             | 11/14  | 11/14              | 400  | sans    | eixos de gráfico            |
+
+Cada um traz `--line-height`, `--font-weight` e `--letter-spacing` (Tailwind: `text-kpi`).
+Regras: números sempre com `tabular-nums` (Inter); Fraunces nunca em números, tabelas ou eixos;
+manchetes com `font-variation-settings: 'opsz' 144`, títulos de bloco `'opsz' 36`.
+
+## Espaço, raio, tamanhos, layout
+
+- `--space-*` (base 8, à la Atlassian): `025`=2 · `050`=4 · `100`=8 · `150`=12 · `200`=16 ·
+  `300`=24 · `400`=32 · `500`=40 · `600`=48 · `800`=64 · `1000`=80 px. No Tailwind, a escala
+  padrão (`p-2` = 8px) é compatível; use múltiplos de 2 (8px).
+- `--radius-*`: `none` 0 (blocos) · `sm` 2 · `control` 4 (botões, campos, kbd) · `overlay` 6
+  (menu, busca, tooltip) · `sheet` 12 (folha mobile) · `full` (avatar, botão da conta). Aliases
+  shadcn no Tailwind: `rounded-xs`=2, `rounded-md`=4, `rounded-lg`=6, `rounded-xl`=12.
+- `--size-icon-sm|md|lg`: 16 · **18** (padrão em menus e botões) · 20 (mobile).
+- `--size-overlay-search` 420 · `--size-overlay-menu` 360 (no mobile, limitar a `100vw − 32px`).
+  Tailwind: `w-(--size-overlay-menu)`, `size-(--size-icon-md)`.
+- `--size-*`: `target-min` 24 · `control-sm` 32 · `control-md` 36 (desktop) · `control-lg` 40
+  (toque, ícones do mobile) · `focus-ring-width` 2 · `focus-ring-offset` 2 · `rule-width` 2 ·
+  `hairline-width` 1.
+- `--layout-*`: `max-width` 1440 · `gutter` (16 mobile / 48 desktop) · `masthead-height` 64.
+- Breakpoints extras no Tailwind: `tablet` 640 · `desktop` 1024 · `wide` 1440 (padrões mantidos).
+
+## Elevação
+
+| Token                        | Claro                             | Escuro |
+| ---------------------------- | --------------------------------- | ------ |
+| `--elevation-shadow-raised`  | none                              | none   |
+| `--elevation-shadow-overlay` | 0 10px 28px … / 0 2px 6px (sutil) | none   |
+
+Tailwind: `shadow-overlay`, `shadow-raised` — **todas as outras sombras foram removidas**
+(`--shadow-*: initial`). Overlay no escuro = `surface-overlay` + `border`.
+
+## Motion
+
+`--motion-duration-fast` 150ms (hover, foco, menu) · `medium` 200ms (troca de número, tooltip)
+· `slow` 250ms (folha, diálogo, reordenar) · `pulse` 1200ms (ciclo do Skeleton). Curvas `--motion-easing-standard|enter|exit`
+(Tailwind: `ease-standard` etc.). Em `prefers-reduced-motion: reduce` todas as durações viram
+`0ms` — use sempre os tokens, nunca ms literais.
+
+## Tailwind v4 — o que muda para quem vem do shadcn/ui
+
+- Cores padrão (`red-500` etc.) **não existem**; use `bg-surface`, `text-text-subtle`,
+  `border-border`, `bg-accent`, `text-accent-contrast`, `fill-chart-3`…
+- Mapeamento sugerido ao adaptar componentes shadcn: `background`→`bg`, `foreground`→`text`,
+  `card`→`surface`, `popover`→`surface-overlay`, `primary`→`accent`,
+  `primary-foreground`→`accent-contrast`, `muted`→`surface-sunken`,
+  `muted-foreground`→`text-subtle`, `input`/`border`→`border`, `ring`→`focus`,
+  `destructive`→`negative`. **Atenção:** o `accent` do shadcn é o fundo de hover de itens —
+  aqui use `interaction-hover`; o nosso `accent` é a cor de destaque.
+- `dark:` existe para `[data-theme=dark]`, mas quase nunca é necessário: os tokens já trocam.
+
+## Checklist de revisão (designer)
+
+Nada hard-coded (cor, sombra, ms, px de espaço fora da escala) · só semânticos · `tabular-nums`
+em valores · sinal + cor em receita/despesa · foco visível · alvo ≥ 24px (40px no mobile) ·
+contraste AA nos dois temas · motion por token.

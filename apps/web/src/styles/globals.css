@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+@import '@repo/tokens/tailwind-theme.css';
+/* opsz.css = eixos wght + opsz (Inter Display nos KPIs, Fraunces 144 nas manchetes) */
+@import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/fraunces/opsz-italic.css';
+
+/* Animações do app: durações e curvas só pelos tokens --motion-* (zeram com prefers-reduced-motion). */
+@theme {
+  --animate-fade-in: fade-in var(--motion-duration-fast) var(--motion-easing-enter);
+  --animate-fade-out: fade-out var(--motion-duration-fast) var(--motion-easing-exit);
+  --animate-sheet-in: sheet-in var(--motion-duration-slow) var(--motion-easing-enter);
+  --animate-sheet-out: sheet-out var(--motion-duration-slow) var(--motion-easing-exit);
+  --animate-dialog-in: dialog-in var(--motion-duration-slow) var(--motion-easing-enter);
+  --animate-skeleton: skeleton-pulse var(--motion-duration-pulse) var(--motion-easing-standard)
+    infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -48%);
+    }
+  }
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  ::selection {
+    background-color: var(--color-accent-subtle);
+  }
+
+  /* Ícones lucide com traço de 1,5px (seção 7). */
+  svg.lucide {
+    stroke-width: 1.5;
+  }
+
+  :focus-visible {
+    outline: var(--size-focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}
+
+/* Anel de foco (GOV.UK): 2px em --color-focus com offset 2px. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: var(--size-focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}
+
+/* Régua de 2px no topo dos blocos e fios de 1px. */
+@utility rule-t {
+  border-top: var(--size-rule-width) solid var(--color-rule);
+}
+@utility rule-b {
+  border-bottom: var(--size-rule-width) solid var(--color-rule);
+}
+@utility hairline-t {
+  border-top: var(--size-hairline-width) solid var(--color-border);
+}
+@utility hairline-b {
+  border-bottom: var(--size-hairline-width) solid var(--color-border);
+}
+
+/* Eixos ópticos: manchete (Fraunces 144), títulos de bloco (36), KPIs (Inter Display 32). */
+@utility opsz-display {
+  font-variation-settings: 'opsz' 144;
+}
+@utility opsz-section {
+  font-variation-settings: 'opsz' 36;
+}
+@utility opsz-kpi {
+  font-variation-settings: 'opsz' 32;
+}
+
+/* Transições curtas por token (Lightning kinetics). */
+@utility transition-fast {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+  transition-duration: var(--motion-duration-fast);
+  transition-timing-function: var(--motion-easing-standard);
+}

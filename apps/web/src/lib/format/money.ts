@@ -1,0 +1,67 @@
+/** Sinal de menos tipográfico (U+2212) — usado em despesas e variações negativas. */
+export const MINUS = '−';
+
+export type Cents = number | bigint;
+
+export type SignMode = 'auto' | 'always' | 'none';
+
+const currency = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const compactCurrency = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+function toBigInt(cents: Cents): bigint {
+  if (typeof cents === 'bigint') return cents;
+  if (!Number.isSafeInteger(cents)) {
+    throw new RangeError(`Valor em centavos deve ser inteiro: ${String(cents)}`);
+  }
+  return BigInt(cents);
+}
+
+/** Converte centavos para string decimal exata ("1234.56"), sem passar por float. */
+function toDecimalString(abs: bigint): `${number}` {
+  const reais = abs / 100n;
+  const rest = (abs % 100n).toString().padStart(2, '0');
+  return `${reais.toString()}.${rest}` as `${number}`;
+}
+
+function signPrefix(negative: boolean, isZero: boolean, sign: SignMode): string {
+  if (sign === 'none' || isZero) return '';
+  if (negative) return MINUS;
+  return sign === 'always' ? '+' : '';
+}
+
+export interface FormatMoneyOptions {
+  /** `auto`: "−" só em negativos · `always`: também "+" em positivos · `none`: sem sinal. */
+  sign?: SignMode;
+  /** Formato compacto para eixos e resumos ("R$ 1,2 mil", "R$ 3,4 mi"). */
+  compact?: boolean;
+}
+
+/**
+ * Formata centavos em BRL pt-BR: `123456` → "R$ 1.234,56"; `-48632` → "−R$ 486,32".
+ * O espaço entre "R$" e o número é o NBSP do Intl.
+ */
+export function formatMoney(cents: Cents, options: FormatMoneyOptions = {}): string {
+  const { sign = 'auto', compact = false } = options;
+  const value = toBigInt(cents);
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  const decimal = toDecimalString(abs);
+  const body = compact ? compactCurrency.format(decimal) : currency.format(decimal);
+  return `${signPrefix(negative, abs === 0n, sign)}${body}`;
+}
+
+/** Atalho para eixos de gráfico: "R$ 15 mil", "R$ 1,2 mi". */
+export function formatMoneyCompact(cents: Cents, sign: SignMode = 'auto'): string {
+  return formatMoney(cents, { compact: true, sign });
+}
