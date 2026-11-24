@@ -2,6 +2,7 @@
   "extends": "@repo/config/tsconfig.node.json",
   "include": [
     "src",
+    "scripts",
     "test",
     "vitest.config.ts",
     "vitest.integration.config.ts",

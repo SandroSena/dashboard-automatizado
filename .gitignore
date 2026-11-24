@@ -16,3 +16,6 @@ backups/
 .claude/settings.local.json
 # tokens gerados são versionados (ver docs/design/tokens.md)
 !packages/tokens/dist/
+
+.vercel
+.env*

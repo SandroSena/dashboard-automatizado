@@ -34,6 +34,15 @@ export default tseslint.config(
     files: ['apps/api/**', 'packages/mcp/**', 'packages/shared/**', 'packages/tokens/**'],
     languageOptions: { globals: globals.node },
   },
+  // JS puro de deploy (entrada da Vercel Function e checagens de build): fora dos tsconfigs.
+  {
+    files: ['api/**/*.mjs', 'scripts/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    files: ['api/**/*.mjs', 'scripts/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
   {
     files: ['apps/web/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
