@@ -78,6 +78,13 @@
       "when": 1795582878088,
       "tag": "0010_category_colors_custom",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795603939050,
+      "tag": "0011_cleanup_expired",
+      "breakpoints": true
     }
   ]
 }

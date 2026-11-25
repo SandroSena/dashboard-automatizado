@@ -1,5 +1,10 @@
 import { createHash, randomBytes, randomInt, randomUUIDv7, timingSafeEqual } from 'node:crypto';
-import type { Clock, IdGenerator, SecretGenerator } from '../application/ports/system.js';
+import type {
+  Clock,
+  IdGenerator,
+  JobLogger,
+  SecretGenerator,
+} from '../application/ports/system.js';
 
 export const systemClock: Clock = { now: () => new Date() };
 
@@ -17,5 +22,12 @@ export const cryptoSecrets: SecretGenerator = {
     const x = Buffer.from(a, 'hex');
     const y = Buffer.from(b, 'hex');
     return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
+  },
+};
+
+/** Uma linha JSON por evento (Vercel/CLI). Só contagens e durações — nunca dados pessoais. */
+export const consoleJobLogger: JobLogger = {
+  info: (message, data) => {
+    console.log(JSON.stringify({ level: 'info', msg: message, ...data }));
   },
 };

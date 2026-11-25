@@ -1,8 +1,11 @@
-# Deploy — Vercel + Neon (ADR 0015, 0016, 0020)
+# Deploy — Vercel + Neon (ADR 0015, 0016, 0020, 0023)
 
 Um projeto Vercel serve a SPA (`apps/web/dist`, CDN) e a API (função `api/index.mjs`, região
-`gru1`) na **mesma origem**. Banco: Neon em `aws-sa-east-1`. Legenda: **[CLI]** = orquestrador no
-terminal (raiz do repo, Git Bash) · **[Painel]** = cliques do usuário.
+`gru1`) na **mesma origem**; uma segunda função, privada, faz a limpeza diária
+(`api/cleanup.mjs`, também `gru1` — [Limpeza agendada](#limpeza-agendada-adr-0023)). As funções
+estão confirmadas em São Paulo (`X-Vercel-Id: gru1::gru1::…` conferido em 2026-11-25). Banco:
+Neon em `aws-sa-east-1`. Legenda: **[CLI]** = orquestrador no terminal (raiz do repo, Git Bash) ·
+**[Painel]** = cliques do usuário.
 
 ## Variáveis
 
@@ -25,10 +28,10 @@ assume `production`), `DATABASE_URL_MIGRATOR` (o runtime não precisa do dono), 
 
 ### Locais (ignorados pelo git e pela Vercel; apague depois se quiser)
 
-| Arquivo                 | Conteúdo                                                                                  | Usado por                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `.env.production.local` | `DATABASE_URL_MIGRATOR` (dono, URL **direta**, branch `main`) + `DATABASE_URL` (produção) | `pnpm db:migrate:prod`, `db:status:prod`, `db:verify:prod` |
-| `.env.preview.local`    | o mesmo para o branch `preview` (senha da API **diferente**)                              | `pnpm db:migrate:preview`, `db:verify:preview`             |
+| Arquivo                 | Conteúdo                                                                                  | Usado por                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `.env.production.local` | `DATABASE_URL_MIGRATOR` (dono, URL **direta**, branch `main`) + `DATABASE_URL` (produção) | `pnpm db:migrate:prod`, `db:status:prod`, `db:verify:prod`, `db:backup:prod` |
+| `.env.preview.local`    | o mesmo para o branch `preview` (senha da API **diferente**)                              | `pnpm db:migrate:preview`, `db:verify:preview`                               |
 
 Esses comandos leem **somente** o arquivo indicado (nem `.env` nem o ambiente do shell) e
 recusam banco local, URL sem `sslmode`, migrador com `-pooler` e senha da API com menos de 24
@@ -215,8 +218,10 @@ da allowlist.
 
 - [ ] Headers: CSP/X-Frame-Options/HSTS nas páginas; `cache-control: no-store` em `/api/*`.
 - [ ] Logs da função (`vercel logs <url>`) sem senha, token, cookie ou valores.
-- [ ] Backup: restauração a um ponto no tempo habilitada no Neon. (`pnpm db:backup` usa o
-      `pg_dump` 17 do container — o Neon novo é Postgres 18: use `PG_LOCAL=1` com cliente 18.)
+- [ ] Backup: restauração a um ponto no tempo habilitada no Neon **e** um `pnpm db:backup:prod`
+      de conferência ([Backup lógico](#backup-lógico-pg_dump-18)).
+- [ ] Limpeza agendada: `cleanup-expired` ativo em Settings → Schedules, com uma execução manual
+      OK ([Limpeza agendada](#limpeza-agendada-adr-0023)).
 
 ## Fase 4 — MCP + OAuth (ADR 0021)
 
@@ -235,6 +240,61 @@ da allowlist.
      → 14 tools.
 4. Conectar no claude.ai (skill `mcp-integration`) e conferir a conexão em Configurações →
    "Conexões do Claude" (ou `select client_id, scopes from oauth_consents` no Neon).
+
+## Backup lógico (pg_dump 18)
+
+O Neon de produção é **Postgres 18**, e o `pg_dump` recusa servidor mais novo que ele. Por isso
+`scripts/backup.sh` e `scripts/restore.sh` rodam o cliente num container descartável
+`postgres:18.7-alpine` (versão fixa; serve para o dev 17 e para o Neon 18) — não precisa instalar
+cliente no Windows, só o Docker Desktop aberto. Dentro do container, `localhost` vira
+`host.docker.internal`; a URL vai por variável de ambiente (não aparece na linha de comando).
+
+| Comando                                    | O que faz                                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm db:backup`                           | dump do banco dev (:5432) em `backups/finance-<data>.dump`                                                                                                                      |
+| `pnpm db:backup:prod`                      | dump da produção: lê **só** `DATABASE_URL_MIGRATOR` de `.env.production.local` (URL **direta**, sem `-pooler`, com `sslmode=require`) → `backups/neondb-production-<data>.dump` |
+| `scripts/restore.sh <arquivo> <url> --yes` | `pg_restore --clean --if-exists --single-transaction` (substitui o destino; use o papel dono)                                                                                   |
+
+- `backups/` está no `.gitignore`. O dump contém dados pessoais: guarde fora da máquina com
+  cuidado (cofre/disco criptografado) e apague cópias antigas.
+- Papéis (`financas_app`, `financas_api`) são do cluster e não vão no dump: num destino novo,
+  rode `db:migrate` antes (cria os papéis) e depois o restore.
+- Teste de restauração (feito em 2026-11-25): `pnpm db:backup` → banco descartável
+  (`create database finance_restore_check`) →
+  `scripts/restore.sh <dump> postgres://finance:finance@localhost:5432/finance_restore_check --yes`
+  → contagens de `users`, `transactions`, `categories`, `settlements`, `budgets`, `households` e
+  `app_migrations.applied` idênticas, RLS forçado e `app.cleanup_expired()` presentes →
+  `drop database finance_restore_check`.
+- `PG_LOCAL=1` usa o cliente instalado na máquina; `PG_IMAGE=…` troca a imagem.
+
+## Limpeza agendada (ADR 0023)
+
+Todo dia às **06:00 (America/Sao_Paulo)** o Vercel Schedules invoca a função privada
+`api/cleanup` (`api/cleanup.mjs`, que reexporta `apps/api/dist/vercel/cleanup.mjs`, gerado pelo
+mesmo `pnpm vercel-build`). Ela roda o caso de uso `CleanupExpiredData` →
+`select app.cleanup_expired()` (migração `0011`) com o papel da API. Apaga só o que venceu
+(sessões, tokens OAuth, verificações, rate limits, clientes OAuth de registro dinâmico
+abandonados) — nunca dados financeiros, usuários, casais ou tokens pessoais. Regras exatas na
+ADR 0023.
+
+- **Config** (`vercel.json`): em `functions`, `"api/cleanup.mjs"` com
+  `"experimentalTriggers": [{ "type": "schedule/v1beta" }]`; em `schedules`,
+  `"cleanup-expired": { "schedule": "0 6 * * *", "timezone": "America/Sao_Paulo", "function": "api/cleanup" }`.
+  Sem `path`, sem `crons`, sem `CRON_SECRET` e sem rewrite: só o agendador invoca a função. Sem
+  `jitter` (no Hobby só 15 ou nenhum). `regions: ["gru1"]` vale para as duas funções.
+- **Pré-requisito**: o Schedules está em beta — o deploy **falha** se o recurso não estiver
+  habilitado para a conta/time na Vercel. Variável: só `DATABASE_URL` (a mesma da API).
+- **Antes do primeiro deploy com a limpeza**: `pnpm db:migrate:prod` (aplica a `0011`) →
+  `pnpm db:verify:prod`.
+- **Ver/rodar** [Painel]: Project → **Settings → Schedules** (ou a aba Schedules do projeto) →
+  `cleanup-expired`: estado, próxima execução e histórico; **Run/Invoke** dispara agora; dá para
+  desativar/ativar (agendamentos estáticos não se editam no painel — mude o `vercel.json`). O log
+  da execução fica nos logs da função `api/cleanup`: uma linha
+  `{"level":"info","msg":"cleanup-expired","sessions":…,"total":…,"durationMs":…}` (só contagens).
+- **Preview**: o agendamento é registrado quando o deployment vira o atual do ambiente; no
+  Preview ele fica **inativo por padrão** (e o Preview não tem banco). Promover ou fazer rollback
+  de um deployment aplica os agendamentos daquele deployment.
+- **Manual/local**: `pnpm db:cleanup` roda o mesmo caso de uso contra o banco do `.env` (dev).
 
 ## Rotina
 

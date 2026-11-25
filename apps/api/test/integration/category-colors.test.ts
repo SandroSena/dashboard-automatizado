@@ -14,7 +14,12 @@ import {
   LEGACY_DEFAULT_COLORS,
   OPTION_C_BACKFILL_COLORS,
 } from '../../src/domain/default-categories.js';
-import { migrateDown, migrateUp, migrationStatus } from '../../src/infra/db/migrator.js';
+import {
+  migrateDown,
+  migrateUp,
+  migrationStatus,
+  readMigrations,
+} from '../../src/infra/db/migrator.js';
 import {
   NOV_24_CLOCK,
   call,
@@ -118,13 +123,21 @@ async function hasCustomColorColumn(): Promise<boolean> {
   return rows.length === 1;
 }
 
+/** Migrações posteriores à 0010 (ex.: 0011): descem antes e sobem depois, junto com as testadas. */
+const LATER = readMigrations()
+  .map((m) => m.tag)
+  .filter((tag) => tag > M0010);
+
 async function migrate(direction: 'up' | 'down', tags: string[]): Promise<void> {
   const client = await h.owner.pool.connect();
   try {
     if (direction === 'down') {
-      expect(await migrateDown(client, { steps: tags.length })).toEqual(tags);
+      expect(await migrateDown(client, { steps: LATER.length + tags.length })).toEqual([
+        ...[...LATER].reverse(),
+        ...tags,
+      ]);
     } else {
-      expect(await migrateUp(client)).toEqual(tags);
+      expect(await migrateUp(client)).toEqual([...tags, ...LATER]);
     }
   } finally {
     client.release();

@@ -38,3 +38,8 @@ export interface SecretGenerator {
 export interface RateLimitPeek {
   isBlocked(key: string, rule: RateLimitRule): Promise<RateLimitDecision>;
 }
+
+/** Log estruturado de tarefas de sistema (sem dados pessoais: só contagens/durações). */
+export interface JobLogger {
+  info(message: string, data: Readonly<Record<string, number | string>>): void;
+}

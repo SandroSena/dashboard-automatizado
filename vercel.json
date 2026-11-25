@@ -8,6 +8,17 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 30
+    },
+    "api/cleanup.mjs": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "cleanup-expired": {
+      "schedule": "0 6 * * *",
+      "timezone": "America/Sao_Paulo",
+      "function": "api/cleanup"
     }
   },
   "rewrites": [
