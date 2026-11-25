@@ -1,6 +1,6 @@
 # 0021 — Servidor MCP remoto + OAuth 2.1 para o conector do Claude
 
-**Status:** Proposto · 2026-11-24 (implementa 0005 e 0013; complementa 0019 e 0020)
+**Status:** Aceito · 2026-11-24 (implementa 0005 e 0013; complementa 0019 e 0020)
 
 ## Contexto
 

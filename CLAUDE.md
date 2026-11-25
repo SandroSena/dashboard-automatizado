@@ -122,7 +122,8 @@ docs/design       Design System (princípios, tokens, decisões)
 Hospedagem: Vercel (web + API na **mesma origem**, API em `/api/*`) e Postgres no Neon.
 Produção: **https://financas-familia-sena.vercel.app** (projeto Vercel `financas`, branch de
 produção `main`; o domínio antigo `financas-lake-two.vercel.app` redireciona 308). Previews
-ficam **sem banco** por enquanto (API responde erro de configuração). Migrações de produção:
+usam o branch `preview` do Neon (`db:migrate:preview`, `.env.preview.local`); login no preview
+só pela URL única do deploy (origem = `VERCEL_URL`), não pelo apelido `…-git-<branch>-…`. Migrações de produção:
 `pnpm db:migrate:prod` com `.env.production.local` (ver docs/deploy.md).
 Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 
@@ -186,7 +187,7 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 
 ## Entrega final (pedida pelo usuário em 2026-11-24)
 
-Quando a implementação estiver concluída, testada e funcionando, gerar **dois PDFs** em
+Quando a implementação estiver concluída, testada e funcionando, gerar **três PDFs** (decidido em 2026-11-25: instalação, usuário, técnica) em
 `docs/manual/` (fonte HTML/CSS no estilo Tinta & Papel, gerados com o Edge headless como em
 `docs/design/opcoes/tools/`):
 

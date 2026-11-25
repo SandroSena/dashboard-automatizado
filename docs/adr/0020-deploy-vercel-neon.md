@@ -1,6 +1,6 @@
 # 0020 — Deploy: Vercel Function única + SPA estática, Neon em São Paulo, migrações manuais
 
-**Status:** Proposto · 2026-11-24 (detalha 0015 e 0016; ajusta 0018 no ponto "papel da API no
+**Status:** Aceito · 2026-11-24 (detalha 0015 e 0016; ajusta 0018 no ponto "papel da API no
 console")
 
 ## Contexto

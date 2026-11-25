@@ -1,0 +1,1971 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Finanças — Documentação técnica</title>
+    <link rel="stylesheet" href="./manual.css" />
+  </head>
+  <body class="numbered">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-tip" viewBox="0 0 24 24">
+        <path
+          d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+        />
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-prompt" viewBox="0 0 24 24">
+        <path d="m6 6 6 6-6 6" />
+        <path d="M14 18h6" />
+      </symbol>
+    </svg>
+
+    <!-- ══════════════════════════════ CAPA ══════════════════════════════ -->
+    <section class="sheet cover" id="capa">
+      <div class="brand">Finanças</div>
+      <div class="brand-rule">
+        <span class="overline">Parte 3 de 3</span><span class="overline">Novembro de 2026</span>
+      </div>
+      <h1>Documentação <em>técnica</em></h1>
+      <p class="cover-lead">
+        Como o Finanças é feito: estrutura, arquitetura, dados e privacidade, segurança, testes,
+        deploy e a história das decisões.
+      </p>
+      <ul class="docs">
+        <li>
+          <span class="overline">Código</span><b>Monorepo pnpm</b
+          ><span>React 19, Fastify, Postgres, MCP.</span>
+        </li>
+        <li>
+          <span class="overline">Privacidade</span><b>Duas barreiras</b
+          ><span>AccessScope na aplicação e RLS no banco.</span>
+        </li>
+        <li>
+          <span class="overline">Operação</span><b>Vercel + Neon</b
+          ><span>São Paulo, migrações manuais.</span>
+        </li>
+      </ul>
+      <div class="cover-shot">
+        <img
+          src="../../design/review/fase-5-cores/pessoal-1440-escuro.png"
+          alt="Painel do Finanças no tema escuro"
+        />
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ SUMÁRIO ══════════════════════════════ -->
+    <section class="sheet one-page" id="sumario">
+      <div class="chapter">
+        <p class="overline">Sumário</p>
+        <h2>O que tem aqui</h2>
+        <p class="subtle">
+          Para quem vai manter ou evoluir o projeto. As decisões detalhadas ficam nos ADRs
+          (<code>docs/adr/</code>); este documento resume e aponta para eles.
+        </p>
+      </div>
+      <ol class="toc">
+        <li>
+          <div class="toc-doc"><span class="overline">Visão</span>O sistema</div>
+          <ol>
+            <li>
+              <a href="#estrutura">Estrutura do monorepo</a
+              ><span class="pg" data-for="estrutura"></span>
+            </li>
+            <li>
+              <a href="#arquitetura">Arquitetura e o caminho de uma requisição</a
+              ><span class="pg" data-for="arquitetura"></span>
+            </li>
+            <li>
+              <a href="#tecnologias">Tecnologias e por quê</a
+              ><span class="pg" data-for="tecnologias"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-front">Front-end</a><span class="pg" data-for="tec-front"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-api">API e back-end</a><span class="pg" data-for="tec-api"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-banco">Banco de dados</a><span class="pg" data-for="tec-banco"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-auth">Autenticação e segurança</a
+              ><span class="pg" data-for="tec-auth"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-mcp">Integração com o Claude</a
+              ><span class="pg" data-for="tec-mcp"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-infra">Infraestrutura e publicação</a
+              ><span class="pg" data-for="tec-infra"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-qualidade">Qualidade e testes</a
+              ><span class="pg" data-for="tec-qualidade"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-ferramentas">Ferramentas de desenvolvimento</a
+              ><span class="pg" data-for="tec-ferramentas"></span>
+            </li>
+            <li class="sub">
+              <a href="#tec-adrs">Decisões registradas (ADRs)</a
+              ><span class="pg" data-for="tec-adrs"></span>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Dados</span>Dados e proteção</div>
+          <ol>
+            <li>
+              <a href="#dados">Modelo de dados e isolamento</a
+              ><span class="pg" data-for="dados"></span>
+            </li>
+            <li><a href="#seguranca">Segurança</a><span class="pg" data-for="seguranca"></span></li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Qualidade</span>Interface e testes</div>
+          <ol>
+            <li><a href="#design">Design system</a><span class="pg" data-for="design"></span></li>
+            <li><a href="#testes">Testes</a><span class="pg" data-for="testes"></span></li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Operação</span>Rodar, publicar, evoluir</div>
+          <ol>
+            <li>
+              <a href="#deploy">Deploy, backup e limpeza</a
+              ><span class="pg" data-for="deploy"></span>
+            </li>
+            <li>
+              <a href="#evoluir">Como rodar e evoluir</a><span class="pg" data-for="evoluir"></span>
+            </li>
+            <li>
+              <a href="#historia">Como o projeto foi desenvolvido</a
+              ><span class="pg" data-for="historia"></span>
+            </li>
+          </ol>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ══════════════════════════════ 1. ESTRUTURA ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="estrutura">Estrutura do monorepo</h2>
+        <p>
+          Um repositório, um gerenciador (pnpm workspaces, ADR 0001) e um contrato único: os schemas
+          Zod de
+          <code>packages/shared</code> valem para o front, a API e as tools MCP.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div class="frame illustration" style="padding: 4mm 5mm">
+          <svg
+            viewBox="0 0 600 300"
+            role="img"
+            aria-label="Árvore de pastas do monorepo"
+            style="display: block; width: 100%; height: auto; font-family: var(--font-mono)"
+          >
+            <g style="font-size: 11px">
+              <text x="0" y="14" style="fill: var(--color-text); font-weight: 700">financas/</text>
+              <path
+                d="M8 20 V286"
+                style="fill: none; stroke: var(--color-border-input); stroke-width: 1.2"
+              />
+              <g style="fill: var(--color-text)">
+                <text x="22" y="36">apps/web/</text>
+                <text x="22" y="62">apps/api/</text>
+                <text x="22" y="88">packages/shared/</text>
+                <text x="22" y="114">packages/mcp/</text>
+                <text x="22" y="140">packages/tokens/</text>
+                <text x="22" y="166">packages/config/</text>
+                <text x="22" y="192">api/</text>
+                <text x="22" y="218">scripts/</text>
+                <text x="22" y="244">docs/</text>
+                <text x="22" y="270">vercel.json</text>
+              </g>
+              <g
+                style="
+                  fill: var(--color-text-subtle);
+                  font-family: var(--font-sans);
+                  font-size: 10.5px;
+                "
+              >
+                <text x="200" y="36">
+                  React 19 + Vite. UI por feature (src/features/*), TanStack Router
+                </text>
+                <text x="200" y="62">
+                  Node 24 + Fastify, hexagonal: domain · application · infra · interfaces
+                </text>
+                <text x="200" y="88">Schemas Zod + tipos: o contrato único front/back/MCP</text>
+                <text x="200" y="114">As 14 tools MCP (SDK v2), montadas na API em /mcp</text>
+                <text x="200" y="140">Design tokens: TS tipado → CSS vars + tema Tailwind v4</text>
+                <text x="200" y="166">tsconfig base compartilhados</text>
+                <text x="200" y="192">
+                  Entradas das funções Vercel: index.mjs (API) e cleanup.mjs
+                </text>
+                <text x="200" y="218">
+                  backup.sh / restore.sh (pg_dump 18 em container) e check-csp.mjs
+                </text>
+                <text x="200" y="244">
+                  adr/ (decisões), design/ (design system), deploy.md, manual/
+                </text>
+                <text x="200" y="270">
+                  Deploy da Vercel (e docker-compose.yml: Postgres local :5432 e :5433)
+                </text>
+              </g>
+              <path
+                d="M8 32 H18 M8 58 H18 M8 84 H18 M8 110 H18 M8 136 H18 M8 162 H18 M8 188 H18 M8 214 H18 M8 240 H18 M8 266 H18"
+                style="fill: none; stroke: var(--color-border-input); stroke-width: 1.2"
+              />
+            </g>
+          </svg>
+        </div>
+        <figcaption>As pastas principais e o papel de cada uma.</figcaption>
+      </figure>
+
+      <h3>Dentro da API</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 24%">Pasta</th>
+            <th>O que tem</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>domain/</code></td>
+            <td>
+              Entidades e regras puras: <code>Money</code> (centavos), <code>CivilDate</code>,
+              <code>Transaction</code>, <code>Household</code>, <code>HouseholdBalance</code>,
+              <code>Budget</code>, <code>Invite</code>, categorias padrão.
+            </td>
+          </tr>
+          <tr>
+            <td><code>application/</code></td>
+            <td>
+              Casos de uso (contas, lançamentos, categorias, orçamentos, painel, casal, tokens,
+              OAuth, manutenção), <code>AccessScope</code> e portas (interfaces de repositório,
+              relógio, ids).
+            </td>
+          </tr>
+          <tr>
+            <td><code>infra/</code></td>
+            <td>
+              Drizzle (schema, migrações, runner próprio, seed), repositórios Postgres, Better Auth,
+              rate limit, relógio de São Paulo.
+            </td>
+          </tr>
+          <tr>
+            <td><code>interfaces/</code></td>
+            <td>
+              Rotas HTTP Fastify (<code>/api/*</code>, <code>/.well-known/*</code>), OpenAPI,
+              tratamento de erros (problem+json) e a ponte MCP (<code>finance-backend.ts</code>).
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ══════════════════════════════ 2. ARQUITETURA ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="arquitetura">Arquitetura e o caminho de uma requisição</h2>
+        <p>
+          Web e API na mesma origem (ADR 0016). A API é hexagonal: regras no centro, entradas e
+          saídas nas bordas. O MCP não tem regra própria: as tools chamam os mesmos casos de uso.
+        </p>
+      </div>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 220" role="img" aria-labelledby="cam-t">
+          <title id="cam-t">
+            Camadas da API: interfaces chamam a aplicação, que usa o domínio; a infra implementa as
+            portas
+          </title>
+          <defs>
+            <marker
+              id="ca"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <rect class="node soft" x="10" y="20" width="150" height="180" rx="4" />
+          <text class="t title" x="22" y="44">interfaces</text>
+          <text class="s" x="22" y="66">HTTP /api/* (Fastify)</text>
+          <text class="s" x="22" y="82">MCP /mcp (14 tools)</text>
+          <text class="s" x="22" y="98">/.well-known/* (OAuth)</text>
+          <text class="s" x="22" y="114">agendador (limpeza)</text>
+          <text class="s" x="22" y="140">valida com Zod,</text>
+          <text class="s" x="22" y="156">resolve o AccessScope</text>
+          <text class="s" x="22" y="172">da sessão ou do token</text>
+          <rect class="node" x="210" y="20" width="170" height="180" rx="4" />
+          <text class="t title" x="222" y="44">application</text>
+          <text class="s" x="222" y="66">casos de uso</text>
+          <text class="s" x="222" y="82">recebem AccessScope</text>
+          <text class="s" x="222" y="98">{ userId, householdIds }</text>
+          <text class="s" x="222" y="124">portas: repositórios,</text>
+          <text class="s" x="222" y="140">Clock (São Paulo), ids</text>
+          <rect class="node" x="250" y="152" width="90" height="36" rx="4" />
+          <text class="t" x="262" y="168">domain</text>
+          <text class="s" x="262" y="181">Money, regras</text>
+          <rect class="node soft" x="430" y="20" width="180" height="120" rx="4" />
+          <text class="t title" x="442" y="44">infra</text>
+          <text class="s" x="442" y="66">repositórios Drizzle</text>
+          <text class="s" x="442" y="82">Better Auth + OAuth</text>
+          <text class="s" x="442" y="98">rate limit, relógio</text>
+          <text class="s" x="442" y="114">transação com app.user_id</text>
+          <rect class="node" x="430" y="160" width="180" height="40" rx="4" />
+          <text class="t" x="442" y="178">Postgres</text>
+          <rect class="badge" x="500" y="168" width="30" height="13" rx="2" />
+          <text class="badge-t" x="504.5" y="178">RLS</text>
+          <path class="edge" d="M160 110 H208" marker-end="url(#ca)" />
+          <path class="edge back" d="M428 80 H382" marker-end="url(#ca)" />
+          <text class="lbl" x="405" y="98" style="text-anchor: middle">implementa</text>
+          <path class="edge" d="M520 140 V158" marker-end="url(#ca)" />
+        </svg>
+        <figcaption>
+          Camadas da API. As setas apontam para quem é chamado; a infra implementa as portas da
+          aplicação.
+        </figcaption>
+      </figure>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 215" role="img" aria-labelledby="dg-t">
+          <title id="dg-t">Fluxo: Claude e navegador até o Postgres</title>
+          <defs>
+            <marker
+              id="dt"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <rect class="zone" x="180" y="10" width="295" height="200" rx="6" />
+          <text class="s" x="190" y="25" style="font-weight: 650; letter-spacing: 0.1em">
+            VERCEL · MESMA ORIGEM · gru1
+          </text>
+          <rect class="node" x="10" y="35" width="130" height="64" rx="4" />
+          <text class="t title" x="22" y="58">Claude</text>
+          <text class="s" x="22" y="74">claude.ai, celular</text>
+          <text class="s" x="22" y="87">ou Claude Code</text>
+          <rect class="node" x="200" y="35" width="110" height="64" rx="4" />
+          <text class="t title" x="212" y="58">/mcp</text>
+          <text class="s" x="212" y="74">14 tools (SDK v2)</text>
+          <text class="s" x="212" y="87">Bearer fin_oat_…</text>
+          <rect class="node" x="345" y="35" width="115" height="64" rx="4" />
+          <text class="t title" x="357" y="58">API Fastify</text>
+          <text class="s" x="357" y="74">casos de uso</text>
+          <text class="s" x="357" y="87">AccessScope</text>
+          <rect class="node" x="495" y="35" width="115" height="64" rx="4" />
+          <text class="t title" x="507" y="58">Postgres</text>
+          <text class="s" x="507" y="74">Neon · sa-east-1</text>
+          <rect class="badge" x="507" y="80" width="30" height="13" rx="2" />
+          <text class="badge-t" x="511.5" y="90">RLS</text>
+          <rect class="node soft" x="10" y="135" width="130" height="64" rx="4" />
+          <text class="t title" x="22" y="158">Navegador</text>
+          <text class="s" x="22" y="174">você abre o painel</text>
+          <text class="s" x="22" y="187">computador ou celular</text>
+          <rect class="node soft" x="200" y="135" width="110" height="64" rx="4" />
+          <text class="t title" x="212" y="158">App web</text>
+          <text class="s" x="212" y="174">React (SPA)</text>
+          <text class="s" x="212" y="187">/api/* com cookie</text>
+          <path class="edge" d="M140 67 H198" marker-end="url(#dt)" />
+          <path class="edge" d="M310 67 H343" marker-end="url(#dt)" />
+          <path class="edge" d="M460 67 H493" marker-end="url(#dt)" />
+          <path class="edge" d="M140 167 H198" marker-end="url(#dt)" />
+          <path class="edge" d="M310 167 H402 V101" marker-end="url(#dt)" />
+          <circle class="step-n" cx="169" cy="67" r="8" />
+          <text class="step-nt" x="166.3" y="70.2">1</text>
+          <circle class="step-n" cx="327" cy="67" r="8" />
+          <text class="step-nt" x="324.3" y="70.2">2</text>
+          <circle class="step-n" cx="477" cy="67" r="8" />
+          <text class="step-nt" x="474.3" y="70.2">3</text>
+          <circle class="step-n" cx="169" cy="167" r="8" />
+          <text class="step-nt" x="166.3" y="170.2">4</text>
+          <circle class="step-n" cx="360" cy="167" r="8" />
+          <text class="step-nt" x="357.3" y="170.2">5</text>
+        </svg>
+        <figcaption>Duas portas de entrada, um só backend, numa única origem na Vercel.</figcaption>
+      </figure>
+
+      <ol class="actions mt-4">
+        <li>
+          <span class="ref accent">1</span
+          ><span
+            >O Claude chama <code>POST /mcp</code> (Streamable HTTP, sem estado) com token OAuth 2.1
+            (<code>fin_oat_…</code>) ou token pessoal (<code>fin_pat_…</code>). Sem token: 401 com
+            <code>WWW-Authenticate … resource_metadata=</code>.</span
+          >
+        </li>
+        <li>
+          <span class="ref accent">2</span
+          ><span
+            >A tool valida os argumentos com o schema Zod e chama o caso de uso via
+            <code>finance-backend.ts</code>; o escopo vem do token, nunca do argumento.</span
+          >
+        </li>
+        <li>
+          <span class="ref accent">3</span
+          ><span
+            >O repositório abre uma transação com <code>set_config('app.user_id', …, true)</code>; o
+            papel da API não tem <code>BYPASSRLS</code> e o RLS filtra cada linha (ADR 0006).</span
+          >
+        </li>
+        <li>
+          <span class="ref accent">4</span
+          ><span
+            >A SPA vem da mesma origem; o cookie de sessão é <code>HttpOnly</code>,
+            <code>Secure</code>, <code>SameSite=Lax</code>, e mutações exigem
+            <code>Origin</code> próprio.</span
+          >
+        </li>
+        <li>
+          <span class="ref accent">5</span
+          ><span
+            ><code>GET /api/dashboard/*</code> passa pelos mesmos casos de uso e pelo mesmo RLS: o
+            gasto do passo 1 já aparece.</span
+          >
+        </li>
+      </ol>
+
+      <h3>As 14 tools MCP</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 30%">Grupo</th>
+            <th>Tools</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Lançamentos</td>
+            <td>
+              <code>add_transaction</code>, <code>list_transactions</code>,
+              <code>search_transactions</code>, <code>update_transaction</code>,
+              <code>delete_transaction</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Consultas e orçamento</td>
+            <td><code>get_summary</code>, <code>list_categories</code>, <code>set_budget</code></td>
+          </tr>
+          <tr>
+            <td>Casal</td>
+            <td>
+              <code>list_households</code>, <code>get_household_balance</code>,
+              <code>register_settlement</code>
+            </td>
+          </tr>
+          <tr>
+            <td>Categorias (só pessoais)</td>
+            <td>
+              <code>create_category</code>, <code>rename_category</code>,
+              <code>delete_category</code>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="mt-2">
+        Regra de contexto: menção a "casal" → casal; sem menção → pessoal; na dúvida, o modelo
+        pergunta. O corpus de frases pt-BR → argumentos
+        (<code>packages/mcp/test/fixtures/frases.json</code>) é testado.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 3. TECNOLOGIAS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="tecnologias">Tecnologias e por quê</h2>
+        <p>O que cada peça faz e por que está aqui, agrupado por área.</p>
+      </div>
+      <p>
+        Cada tecnologia em poucas linhas: para que serve no Finanças, por que foi escolhida e,
+        quando houve, o que foi descartado. Os motivos vêm das decisões registradas (ADRs, em
+        <code>docs/adr/</code>, resumidas na tabela do fim do capítulo); onde não há registro, está
+        o motivo técnico evidente. Versões conferidas nos <code>package.json</code> em 25/11/2026.
+      </p>
+      <h3 id="tec-front">Front-end</h3>
+      <p class="subtle">O que roda no navegador: telas, formulários e gráficos.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>React <span class="ver">19.3</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Monta as telas a partir de componentes
+            reutilizáveis (botão, bloco do painel, formulário).
+          </p>
+          <p>
+            <span class="k">Por quê</span>Base pedida para o projeto; o resto da stack do front
+            (TanStack, Radix, Recharts, dnd-kit) é feita para ele.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Vite <span class="ver">8.3</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Serve o app em desenvolvimento (recarrega ao
+            salvar) e gera os arquivos estáticos publicados.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Rápido e simples para uma SPA. O proxy de desenvolvimento
+            manda <code>/api</code> para a API em :3000, o que mantém web e API na mesma origem
+            também no computador (ADR 0016).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>TypeScript <span class="ver">6.0.3</span></h4>
+          <p>
+            <span class="k">Para que serve</span>JavaScript com tipos: o editor e o
+            <code>pnpm typecheck</code> pegam erros antes de rodar. Usado no monorepo inteiro.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Fixado no 6.0 porque o typescript-eslint ainda não suporta
+            o 7 (ADR 0017).
+          </p>
+          <p><span class="k">Alternativa</span>TypeScript 7 (compilador nativo), adiado.</p>
+        </div>
+        <div class="tech">
+          <h4>TanStack Router <span class="ver">1.170</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Define as rotas (<code>/</code>,
+            <code>/lancamentos</code>, <code>/autorizar</code>…) e lê os filtros da URL.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Rotas e parâmetros de busca tipados, validados com os
+            schemas Zod de <code>packages/shared</code>: período, categoria e Pessoal/Casal ficam na
+            URL, recarregáveis e compartilháveis (ADR 0007). Também dá o <code>useBlocker</code> que
+            protege o "Editar painel" com mudanças não salvas (ADR 0022).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>TanStack Query <span class="ver">5.108</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Busca e guarda em cache os dados da API; atualiza a
+            tela depois de lançar.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Separa estado do servidor do estado de tela; os loaders do
+            Router pré-carregam com ele (ADR 0007). Permite atualização otimista com desfazer em
+            caso de erro (skill react-patterns).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Zustand <span class="ver">5.1</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Guarda estado só de interface: tema, cor de
+            destaque e o diálogo "Lançar" aberto.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Pequeno e sem cerimônia; a regra do projeto é nunca copiar
+            dados do servidor para ele (skill react-patterns). Tema e destaque ficam salvos no
+            navegador.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>React Hook Form + Zod <span class="ver">7.92 · 4.6</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Formulários (lançar, categoria, acerto, criar
+            conta) com validação e mensagens por campo.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Os mesmos schemas Zod do contrato validam no front e na
+            API (ADR 0009); o resolver <code>@hookform/resolvers</code> liga os dois. Erros da API
+            (problem+json) voltam para o campo certo.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>
+            Tailwind CSS + tokens próprios <span class="ver">4.3 · <code>@repo/tokens</code></span>
+          </h4>
+          <p>
+            <span class="k">Para que serve</span>Estilo das telas com classes utilitárias, todas
+            ligadas aos tokens do design system (cores, espaços, tipos).
+          </p>
+          <p>
+            <span class="k">Por quê</span>O pacote de tokens gera o CSS e o tema do Tailwind v4 a
+            partir de um arquivo TypeScript; componente usa só token semântico, nunca cor solta
+            (<code>docs/design/tokens.md</code>). Cor de destaque derivada em OKLCH com contraste
+            garantido.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>
+            Radix (shadcn/ui) e lucide-react <span class="ver">radix-ui 1.8 · lucide 1.77</span>
+          </h4>
+          <p>
+            <span class="k">Para que serve</span>Peças acessíveis de interface (diálogo, menu, abas,
+            seletor) e os ícones.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Componentes base do shadcn/ui sobre Radix, adaptados aos
+            tokens: teclado, foco e leitor de tela já resolvidos. Ícones lucide com traço 1,5 px
+            (<code>design-system-v0.md</code>). <code>class-variance-authority</code>,
+            <code>clsx</code> e <code>tailwind-merge</code> montam as variantes.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Recharts <span class="ver">3.11</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Os gráficos do painel: evolução, categorias, fluxo
+            de caixa, orçamento, quem pagou.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Gráficos em SVG, fáceis de tematizar pelas variáveis CSS,
+            encapsulados em <code>components/charts</code> com estados vazio e carregando
+            padronizados (ADR 0008).
+          </p>
+          <p><span class="k">Alternativa</span>ECharts, só se surgir necessidade concreta.</p>
+        </div>
+        <div class="tech">
+          <h4>dnd-kit <span class="ver">core 6.3 · sortable 10.0</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Arrastar e soltar os blocos no "Editar painel", com
+            mouse e toque.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Resolve só "pegar e soltar" numa lista; a grade é CSS
+            comum, e teclado/botões Subir e Descer são do próprio app, para acessibilidade (ADR
+            0022).
+          </p>
+          <p><span class="k">Alternativa</span>react-grid-layout (grade livre), descartado.</p>
+        </div>
+        <div class="tech">
+          <h4>Fontsource (Fraunces e Inter) <span class="ver">5.3</span></h4>
+          <p><span class="k">Para que serve</span>As duas fontes do app, servidas junto com ele.</p>
+          <p>
+            <span class="k">Por quê</span>Fontes variáveis empacotadas, sem depender de serviço
+            externo (também usadas nestes PDFs).
+          </p>
+        </div>
+      </div>
+      <h3 id="tec-api">API e back-end</h3>
+      <p class="subtle">O servidor que recebe os pedidos do app e do Claude.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>Node.js <span class="ver">24 LTS</span></h4>
+          <p>
+            <span class="k">Para que serve</span>O ambiente que roda a API, as tools MCP e os
+            scripts.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Em nov/2026 o 24 é o LTS ativo, suportado pela Vercel; o
+            22 já estava em manutenção (ADR 0002).
+          </p>
+          <p><span class="k">Alternativa</span>Node 22, pedido no início.</p>
+        </div>
+        <div class="tech">
+          <h4>Fastify <span class="ver">5.12</span></h4>
+          <p>
+            <span class="k">Para que serve</span>O servidor HTTP da API: rotas <code>/api/*</code>,
+            <code>/mcp</code> e <code>/.well-known/*</code>.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Leve e rápido, com validação por schema:
+            <code>fastify-type-provider-zod</code> usa os schemas de <code>packages/shared</code>, e
+            <code>@fastify/swagger</code> gera o OpenAPI deles (ADR 0009). Erros no formato padrão
+            problem+json. <code>@fastify/helmet</code> põe os cabeçalhos de segurança.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Zod <span class="ver">4.6</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Descreve o formato de cada pedido e resposta, uma
+            vez só.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Contrato único para front, API e MCP em
+            <code>packages/shared</code> (ADR 0009).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Arquitetura hexagonal</h4>
+          <p>
+            <span class="k">Para que serve</span>Separa regras (domínio), casos de uso,
+            infraestrutura e entradas (HTTP, MCP, agendador).
+          </p>
+          <p>
+            <span class="k">Por quê</span>Permite que o MCP chame os mesmos casos de uso da API sem
+            HTTP interno (ADR 0013) e testar regras sem banco (skill node-clean-architecture).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>tsx e esbuild <span class="ver">tsx 4.23 · esbuild 0.28</span></h4>
+          <p>
+            <span class="k">Para que serve</span>tsx roda scripts TypeScript (migrações, seed, build
+            dos tokens); esbuild empacota a API para a Vercel.
+          </p>
+          <p>
+            <span class="k">Por quê</span>O bundle evita que a Vercel recompile cada arquivo TS do
+            monorepo, o que quebrava os pacotes internos (ADR 0020).
+          </p>
+        </div>
+      </div>
+      <h3 id="tec-banco">Banco de dados</h3>
+      <p class="subtle">Onde os lançamentos ficam guardados e protegidos.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>PostgreSQL <span class="ver">17 (local) · 18 (Neon)</span></h4>
+          <p>
+            <span class="k">Para que serve</span>O banco relacional de tudo: lançamentos,
+            categorias, casais, sessões.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Tem o que a privacidade exige: CHECK (exatamente um dono),
+            funções e Row-Level Security. Local roda no Docker (17); a produção no Neon é 18, por
+            isso o backup usa o cliente 18 (<code>docs/deploy.md</code>).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Row-Level Security (RLS)</h4>
+          <p>
+            <span class="k">Para que serve</span>O próprio banco filtra as linhas: cada pessoa só
+            enxerga o que é dela e do seu casal.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Segunda barreira de privacidade: mesmo um filtro esquecido
+            no código não vaza dados. A API conecta com um papel sem BYPASSRLS e marca o usuário em
+            cada transação (ADR 0006).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Drizzle ORM <span class="ver">0.45 · drizzle-kit 0.31</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Escreve as consultas em TypeScript e descreve as
+            tabelas; o drizzle-kit gera o SQL das migrações.
+          </p>
+          <p>
+            <span class="k">Por quê</span>SQL explícito, sem motor binário, bom em serverless e com
+            CHECK, índices parciais e RLS (ADR 0003).
+          </p>
+          <p><span class="k">Alternativa</span>Prisma, descartado.</p>
+        </div>
+        <div class="tech">
+          <h4>Runner de migrações próprio</h4>
+          <p>
+            <span class="k">Para que serve</span>Aplica e desfaz migrações (<code
+              >pnpm db:migrate</code
+            >, <code>db:rollback</code>).
+          </p>
+          <p>
+            <span class="k">Por quê</span>O <code>drizzle-kit migrate</code> não tem "desfazer" nem
+            percebe migração já aplicada que foi editada; o runner exige o <em>down</em> e confere o
+            checksum (ADR 0018).
+          </p>
+          <p><span class="k">Alternativa</span><code>drizzle-kit migrate/push</code>, proibidos.</p>
+        </div>
+        <div class="tech">
+          <h4>node-postgres (pg) <span class="ver">8.23</span></h4>
+          <p><span class="k">Para que serve</span>O driver que conversa com o Postgres.</p>
+          <p>
+            <span class="k">Por quê</span>Um pool por instância da função, liberado antes da
+            suspensão com <code>attachDatabasePool</code> (ADR 0020).
+          </p>
+        </div>
+      </div>
+      <h3 id="tec-auth">Autenticação e segurança</h3>
+      <p class="subtle">Quem é você e o que pode fazer.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>Better Auth <span class="ver">1.7.28</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Cadastro, login, sessão por cookie, rate limit de
+            login.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Evita escrever autenticação à mão: cookie
+            httpOnly/secure/sameSite, verificação de Origin, rate limit guardado no banco
+            (serverless tem várias instâncias) e cadastro fechado por allowlist ou convite (ADR
+            0004). Fixado porque o fluxo OAuth depende de detalhes do plugin.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>@better-auth/oauth-provider (+ cimd) <span class="ver">1.7.28</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Transforma o Finanças num servidor OAuth 2.1 para o
+            conector do Claude.
+          </p>
+          <p>
+            <span class="k">Por quê</span>PKCE S256, tokens opacos curtos (15 min) com refresh
+            rotativo, guardados só como hash; revogação imediata (ADR 0021). O
+            <code>@better-auth/cimd</code> aceita também a identidade publicada do Claude.
+          </p>
+          <p>
+            <span class="k">Alternativa</span><code>@better-auth/mcp</code> e tokens JWT,
+            descartados (ADR 0021).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>argon2id (@node-rs/argon2) <span class="ver">2.2</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Guarda as senhas de um jeito que não dá para
+            reverter.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Troca o padrão da biblioteca (scrypt) por argon2id (ADR
+            0004). Tokens pessoais, que já são aleatórios, usam SHA-256 (ADR 0005).
+          </p>
+          <p><span class="k">Alternativa</span>scrypt (padrão do Better Auth).</p>
+        </div>
+      </div>
+      <h3 id="tec-mcp">Integração com o Claude</h3>
+      <p class="subtle">Como o Claude lança e consulta.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>MCP SDK v2 <span class="ver">2.4.0</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Implementa o protocolo que o Claude usa para chamar
+            as 14 tools do Finanças.
+          </p>
+          <p>
+            <span class="k">Por quê</span>A linha 1.x (<code>@modelcontextprotocol/sdk</code>) virou
+            legado; a v2 atende clientes 2025 e 2026 e funciona sem estado, uma instância por
+            requisição (ADR 0021).
+          </p>
+          <p><span class="k">Alternativa</span>SDK 1.x.</p>
+        </div>
+        <div class="tech">
+          <h4>Streamable HTTP, sem estado</h4>
+          <p>
+            <span class="k">Para que serve</span>O "transporte": cada chamada do Claude é um POST em
+            <code>/mcp</code>, com resposta JSON.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Cabe numa função serverless e roda dentro da própria API,
+            chamando os mesmos casos de uso (ADR 0013).
+          </p>
+        </div>
+      </div>
+      <h3 id="tec-infra">Infraestrutura e publicação</h3>
+      <p class="subtle">Onde o app roda na internet.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>Vercel (Functions, gru1)</h4>
+          <p>
+            <span class="k">Para que serve</span>Hospeda o app (CDN) e a API como função Node, em
+            São Paulo.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Preferência do usuário; web e API no mesmo projeto e na
+            mesma origem (ADR 0015, 0016). Uma função só com rewrites, para o Fluid compute
+            reaproveitar instâncias (ADR 0020).
+          </p>
+          <p>
+            <span class="k">Alternativa</span>Fastify "zero-config" e Vercel Services (beta),
+            descartados (ADR 0020).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Vercel Schedules <span class="ver">@vercel/schedules 0.0.3</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Dispara a limpeza diária às 06:00 de São Paulo.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Função privada, sem rota pública nem segredo compartilhado
+            (ADR 0023).
+          </p>
+          <p>
+            <span class="k">Alternativa</span>Cron Jobs com <code>CRON_SECRET</code>,
+            <code>pg_cron</code> no Neon, limpeza durante as requisições.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Neon <span class="ver">Postgres 18 · sa-east-1</span></h4>
+          <p><span class="k">Para que serve</span>O Postgres gerenciado da produção.</p>
+          <p>
+            <span class="k">Por quê</span>Plano gratuito, restauração a um ponto no tempo e branches
+            (o <code>preview</code> usa um), integrado à Vercel (ADR 0015).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Docker Compose <span class="ver">postgres:17-alpine</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Sobe os bancos locais: dev (:5432) e testes (:5433,
+            em memória).
+          </p>
+          <p>
+            <span class="k">Por quê</span>Mesmo banco real em todo lugar, inclusive nos testes (ADR
+            0014). O backup roda o <code>pg_dump</code> 18 num container descartável, sem instalar
+            nada no Windows.
+          </p>
+        </div>
+      </div>
+      <h3 id="tec-qualidade">Qualidade e testes</h3>
+      <p class="subtle">Como garantir que nada quebrou.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>Vitest <span class="ver">5.1</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Roda os testes unitários e de integração (<code
+              >pnpm test</code
+            >, <code>test:integration</code>).
+          </p>
+          <p>
+            <span class="k">Por quê</span>Domínio com repositórios em memória (rápido) e integração
+            contra Postgres real, porque RLS e isolamento só se provam no banco (ADR 0014).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Testing Library + MSW <span class="ver">16.3 · MSW 3.0</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Testa componentes como o usuário usa (clicar,
+            digitar) com a API simulada.
+          </p>
+          <p>
+            <span class="k">Por quê</span>O MSW responde no lugar da API nos testes de tela
+            (<code>src/test/api-mocks.ts</code>).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Playwright (Edge) <span class="ver">1.65</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Testes ponta a ponta no navegador de verdade, em
+            computador e celular (360 px); também gera as capturas do manual.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Fluxos principais com o app inteiro rodando (ADR 0014);
+            usa o Edge já instalado (<code>channel: msedge</code>).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>Storybook <span class="ver">10.6</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Catálogo dos componentes, cada um em claro e
+            escuro, com checagem de acessibilidade.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Regra do design system: componente base tem story (skill
+            design-system).
+          </p>
+        </div>
+        <div class="tech">
+          <h4>ESLint + jsx-a11y <span class="ver">10.15 · 6.10</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Aponta erros e problemas de acessibilidade no
+            código (zero avisos).
+          </p>
+          <p>
+            <span class="k">Por quê</span>ESLint 10 porque a linha 9 saiu de suporte; o jsx-a11y
+            funciona mesmo declarando suporte só até a 9 (ADR 0017).
+          </p>
+          <p><span class="k">Alternativa</span>ESLint 9.</p>
+        </div>
+        <div class="tech">
+          <h4>Prettier <span class="ver">3.10</span></h4>
+          <p><span class="k">Para que serve</span>Formata o código sempre do mesmo jeito.</p>
+          <p>
+            <span class="k">Por quê</span>Evita discussão de estilo; conferido no
+            <code>pnpm check</code>.
+          </p>
+        </div>
+        <div class="tech">
+          <h4>commitlint, Husky e lint-staged <span class="ver">21.2 · 9.1 · 17.6</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Antes de cada commit, corrige e formata os arquivos
+            alterados e confere a mensagem.
+          </p>
+          <p><span class="k">Por quê</span>Mensagens no padrão Conventional Commits (CLAUDE.md).</p>
+        </div>
+      </div>
+      <h3 id="tec-ferramentas">Ferramentas de desenvolvimento</h3>
+      <p class="subtle">O que se usa para trabalhar no projeto.</p>
+      <div class="techs">
+        <div class="tech">
+          <h4>pnpm (via corepack) <span class="ver">12.23</span></h4>
+          <p>
+            <span class="k">Para que serve</span>Instala as dependências e organiza o monorepo
+            (<code>apps/*</code>, <code>packages/*</code>).
+          </p>
+          <p>
+            <span class="k">Por quê</span>Workspaces com pacotes internos usados direto do
+            TypeScript (ADR 0001). A versão vem do <code>packageManager</code>; o pnpm 12 bloqueia
+            versões publicadas há pouco tempo, e as exceções (Better Auth, typescript-eslint) ficam
+            listadas em <code>pnpm-workspace.yaml</code> (CLAUDE.md).
+          </p>
+          <p><span class="k">Alternativa</span>Turborepo, "por enquanto não" (ADR 0001).</p>
+        </div>
+        <div class="tech">
+          <h4>Edge headless + pypdf</h4>
+          <p>
+            <span class="k">Para que serve</span>Gera os PDFs de design e estes manuais a partir de
+            HTML/CSS.
+          </p>
+          <p>
+            <span class="k">Por quê</span>Usa o Edge que já está na máquina; o pypdf lê o PDF para
+            numerar o sumário (<code>docs/manual/tools</code>).
+          </p>
+        </div>
+      </div>
+      <h3 id="tec-adrs">Decisões registradas (ADRs)</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 7%">ADR</th>
+            <th style="width: 33%">Decisão</th>
+            <th>Por quê</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">0001</td>
+            <td>Monorepo com pnpm workspaces</td>
+            <td>Um contrato Zod único para web, API e MCP; versões fixadas.</td>
+          </tr>
+          <tr>
+            <td class="num">0002</td>
+            <td>Node 24 LTS</td>
+            <td>Pedido era Node 22; o 24 é o LTS atual, com suporte mais longo.</td>
+          </tr>
+          <tr>
+            <td class="num">0003</td>
+            <td>Drizzle ORM (em vez de Prisma)</td>
+            <td>SQL explícito, sem engine binária; bom com RLS e funções do Postgres.</td>
+          </tr>
+          <tr>
+            <td class="num">0004</td>
+            <td>Better Auth com argon2id</td>
+            <td>Sessão por cookie no próprio banco; hash de senha forte.</td>
+          </tr>
+          <tr>
+            <td class="num">0005</td>
+            <td>MCP: OAuth + token pessoal</td>
+            <td>OAuth para claude.ai e celular; token para Claude Code/Desktop.</td>
+          </tr>
+          <tr>
+            <td class="num">0006</td>
+            <td>AccessScope + Row-Level Security</td>
+            <td>Privacidade em duas camadas: um <code>WHERE</code> esquecido não vaza.</td>
+          </tr>
+          <tr>
+            <td class="num">0007</td>
+            <td>TanStack Router</td>
+            <td>Rotas e parâmetros de busca tipados (escopo na URL).</td>
+          </tr>
+          <tr>
+            <td class="num">0008</td>
+            <td>Recharts</td>
+            <td>Gráficos SVG acessíveis, tematizáveis pelos tokens.</td>
+          </tr>
+          <tr>
+            <td class="num">0009</td>
+            <td>Fastify + Zod + OpenAPI gerado</td>
+            <td>Validação e documentação do mesmo schema.</td>
+          </tr>
+          <tr>
+            <td class="num">0010</td>
+            <td>Dinheiro em centavos, datas civis</td>
+            <td>
+              <code>bigint</code> e <code>Money</code>, nunca float; dia civil em America/Sao_Paulo.
+            </td>
+          </tr>
+          <tr>
+            <td class="num">0011</td>
+            <td>Casal: só despesas, 50/50, acerto acumulado</td>
+            <td>Regra simples, sem fechamento mensal; centavo ímpar fica com quem pagou.</td>
+          </tr>
+          <tr>
+            <td class="num">0012</td>
+            <td>Categorias com <code>system_key</code></td>
+            <td>Renomear não muda como o Claude e o app reconhecem a categoria.</td>
+          </tr>
+          <tr>
+            <td class="num">0013</td>
+            <td>MCP remoto (Streamable HTTP) na API</td>
+            <td>Mesmo processo, mesmos casos de uso, sem servidor separado.</td>
+          </tr>
+          <tr>
+            <td class="num">0014</td>
+            <td>Integração com Postgres real</td>
+            <td>RLS e isolamento só se provam no banco de verdade.</td>
+          </tr>
+          <tr>
+            <td class="num">0015</td>
+            <td>Vercel + Neon</td>
+            <td>Plano gratuito, Postgres gerenciado em São Paulo.</td>
+          </tr>
+          <tr>
+            <td class="num">0016</td>
+            <td>Mesma origem para web e API</td>
+            <td>Cookie de primeira parte, sem CORS.</td>
+          </tr>
+          <tr>
+            <td class="num">0017</td>
+            <td>TypeScript 6.0, ESLint 10</td>
+            <td>typescript-eslint ainda não suporta o TS 7.</td>
+          </tr>
+          <tr>
+            <td class="num">0018</td>
+            <td>Runner de migrações próprio</td>
+            <td>
+              Exige o <em>down</em> de cada migração e recusa migração aplicada editada (checksum).
+            </td>
+          </tr>
+          <tr>
+            <td class="num">0019</td>
+            <td>Sair do casal, excluir conta, tokens</td>
+            <td>
+              Participação arquivada (<code>left_at</code>), usuário anonimizado, RLS só para
+              membros ativos.
+            </td>
+          </tr>
+          <tr>
+            <td class="num">0020</td>
+            <td>Deploy: função única + SPA estática</td>
+            <td>Neon em São Paulo, migrações manuais antes do deploy, nunca no build.</td>
+          </tr>
+          <tr>
+            <td class="num">0021</td>
+            <td>MCP + OAuth 2.1 para o Claude</td>
+            <td>PKCE S256, tokens opacos curtos com refresh rotativo, consentimento no app.</td>
+          </tr>
+          <tr>
+            <td class="num">0022</td>
+            <td>"Editar painel" com dnd-kit</td>
+            <td>Lista ordenada com larguras fixas: acessível por teclado, sem grade livre.</td>
+          </tr>
+          <tr>
+            <td class="num">0023</td>
+            <td>Limpeza diária agendada</td>
+            <td>Apaga só o vencido de autenticação, por função <code>SECURITY DEFINER</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ══════════════════════════════ 4. DADOS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="dados">Modelo de dados e isolamento</h2>
+        <p>
+          Toda tabela financeira tem <b>exatamente um</b> de <code>owner_id</code> (pessoal) ou
+          <code>household_id</code> (casal), garantido por <code>CHECK</code> no banco.
+        </p>
+      </div>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 270" role="img" aria-labelledby="md-t">
+          <title id="md-t">
+            Modelo de dados: usuários, casais, membros e tabelas financeiras com dono pessoal ou de
+            casal
+          </title>
+          <defs>
+            <marker
+              id="ma"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <rect class="node soft" x="10" y="20" width="140" height="70" rx="4" />
+          <text class="t title" x="22" y="42">users</text>
+          <text class="s" x="22" y="60">Better Auth + display_name</text>
+          <text class="s" x="22" y="75">sessions, accounts…</text>
+          <rect class="node soft" x="10" y="180" width="140" height="70" rx="4" />
+          <text class="t title" x="22" y="202">households</text>
+          <text class="s" x="22" y="220">household_members</text>
+          <text class="s" x="22" y="235">(left_at) · invites</text>
+          <rect class="zone" x="200" y="10" width="410" height="250" rx="6" />
+          <text class="s" x="212" y="26" style="font-weight: 650; letter-spacing: 0.1em">
+            FINANCEIRAS · owner_id XOR household_id · RLS FORÇADO
+          </text>
+          <rect class="node" x="215" y="40" width="185" height="100" rx="4" />
+          <text class="t title" x="227" y="62">transactions</text>
+          <text class="s" x="227" y="80">type · amount_cents (bigint)</text>
+          <text class="s" x="227" y="94">occurred_on (date) · category_id</text>
+          <text class="s" x="227" y="108">paid_by_user_id (casal)</text>
+          <text class="s" x="227" y="122">installment_group/number/total</text>
+          <rect class="node" x="415" y="40" width="185" height="60" rx="4" />
+          <text class="t title" x="427" y="62">categories</text>
+          <text class="s" x="427" y="80">system_key · cor · apelidos</text>
+          <rect class="node" x="415" y="112" width="185" height="50" rx="4" />
+          <text class="t title" x="427" y="134">budgets</text>
+          <text class="s" x="427" y="150">categoria · mês · valor</text>
+          <rect class="node" x="215" y="155" width="185" height="56" rx="4" />
+          <text class="t title" x="227" y="177">settlements</text>
+          <text class="s" x="227" y="195">só casal · from → to · valor</text>
+          <rect class="node" x="415" y="175" width="185" height="70" rx="4" />
+          <text class="t title" x="427" y="197">dashboard_layouts</text>
+          <text class="s" x="427" y="215">personal_access_tokens</text>
+          <text class="s" x="427" y="230">(por usuário, RLS)</text>
+          <path class="edge" d="M150 55 H213" marker-end="url(#ma)" />
+          <text class="lbl" x="158" y="49">owner</text>
+          <path class="edge" d="M150 215 H170 V110 H213" marker-end="url(#ma)" />
+          <path class="edge" d="M150 230 H190 V183 H213" marker-end="url(#ma)" />
+        </svg>
+        <figcaption>
+          As tabelas principais. A seta de cima liga ao dono pessoal (<code>owner_id</code>); as de
+          baixo, ao casal (<code>household_id</code>). Tabelas do OAuth e de rate limit ficam fora.
+        </figcaption>
+      </figure>
+
+      <h3>As duas barreiras</h3>
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 120" role="img" aria-labelledby="iso-t">
+          <title id="iso-t">
+            Isolamento: sessão ou token gera o AccessScope; o banco aplica RLS com app.user_id
+          </title>
+          <defs>
+            <marker
+              id="ia"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <rect class="node soft" x="10" y="25" width="130" height="70" rx="4" />
+          <text class="t" x="22" y="48">Sessão ou token</text>
+          <text class="s" x="22" y="66">cookie, fin_pat_…,</text>
+          <text class="s" x="22" y="80">fin_oat_…</text>
+          <rect class="node" x="185" y="25" width="190" height="70" rx="4" />
+          <text class="t" x="197" y="48">1ª barreira: AccessScope</text>
+          <text class="s" x="197" y="66">userId + casais ativos; ids do</text>
+          <text class="s" x="197" y="80">cliente são ignorados</text>
+          <rect class="node" x="420" y="25" width="190" height="70" rx="4" />
+          <text class="t" x="432" y="48">2ª barreira: RLS</text>
+          <text class="s" x="432" y="66">FORCE RLS; app.user_id local à</text>
+          <text class="s" x="432" y="80">transação; papel sem BYPASSRLS</text>
+          <path class="edge" d="M140 60 H183" marker-end="url(#ia)" />
+          <path class="edge" d="M375 60 H418" marker-end="url(#ia)" />
+        </svg>
+        <figcaption>
+          Um vazamento exigiria dois erros independentes: no caso de uso e na política do banco.
+        </figcaption>
+      </figure>
+
+      <h3>Regras de domínio que o banco e o código garantem</h3>
+      <ul>
+        <li>
+          <b>Dinheiro</b> em centavos inteiros (<code>bigint</code> no banco, <code>Money</code> no
+          domínio). A formatação em BRL acontece só na borda.
+        </li>
+        <li>
+          <b>Datas</b> de lançamento são dia civil (<code>date</code>) em America/Sao_Paulo; "hoje"
+          vem do <code>Clock</code>. O mês em andamento conta até hoje.
+        </li>
+        <li>
+          <b>Casal</b>: só despesas, sempre 50/50, com <code>paid_by</code>. Saldo = (o que cada um
+          pagou − metade do total) − acertos, acumulado desde o início (ou desde a reentrada).
+          Centavo ímpar fica com quem pagou. Acerto não é gasto e não entra em totais.
+        </li>
+        <li>
+          <b>Consolidado pessoal</b> (só o dono vê) = gastos pessoais + 50% das despesas do casal.
+        </li>
+        <li>
+          <b>Membros</b>: no máximo um casal ativo por pessoa; sair arquiva a participação
+          (<code>left_at</code>) e exige saldo zero; o RLS considera só membros ativos (ADR 0019).
+        </li>
+        <li>
+          <b>Parcelamento</b>: "10x" gera N lançamentos mensais ligados por
+          <code>installment_group_id</code>.
+        </li>
+        <li>
+          <b>Excluir conta</b> apaga os dados pessoais e anonimiza o usuário para manter o histórico
+          do casal.
+        </li>
+      </ul>
+
+      <h3>Migrações</h3>
+      <p>
+        <code>drizzle-kit generate</code> gera só o <em>up</em>; o runner próprio
+        (<code>infra/db/migrator.ts</code>) exige <code>migrations/down/&lt;tag&gt;.sql</code>,
+        registra o checksum e recusa migração aplicada editada (ADR 0018). Migração aplicada nunca
+        se edita: cria-se outra. Hoje são 12, de <code>0000_init</code> a
+        <code>0011_cleanup_expired</code>.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 5. SEGURANÇA ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="seguranca">Segurança</h2>
+        <p>
+          Privacidade é regra de produto: transação pessoal só é visível ao dono, em qualquer tela,
+          total, gráfico ou resposta MCP.
+        </p>
+      </div>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 24%">Tema</th>
+            <th>Como está feito</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Contas</td>
+            <td>
+              Cadastro fechado por <code>SIGNUP_ALLOWLIST</code> + convite do casal. Senhas com
+              argon2id (10 a 128 caracteres).
+            </td>
+          </tr>
+          <tr>
+            <td>Sessão</td>
+            <td>
+              Cookie <code>__Secure-financas.session_token</code> HttpOnly, Secure, SameSite=Lax.
+              Mutações exigem <code>Origin</code> da própria origem (403
+              <code>invalid_origin</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>Força bruta</td>
+            <td>
+              Login: 5 tentativas a cada 15 min por IP + e-mail (429 com <code>Retry-After</code>),
+              com o IP real atrás do proxy da Vercel.
+            </td>
+          </tr>
+          <tr>
+            <td>OAuth 2.1</td>
+            <td>
+              <code>@better-auth/oauth-provider</code>: PKCE S256, registro dinâmico restrito ao
+              callback do Claude e a loopback, CIMD aceito, tokens opacos (acesso 15 min, refresh
+              rotativo 30 dias) guardados só como hash. Consentimento em <code>/autorizar</code>,
+              com escopo de escrita opcional.
+            </td>
+          </tr>
+          <tr>
+            <td>Tokens pessoais</td>
+            <td>
+              <code>fin_pat_&lt;prefixo&gt;_&lt;segredo&gt;</code>, só o hash no banco, mostrado uma
+              vez; escopo <code>read</code> = só GET; com Bearer o cookie é ignorado; RLS na tabela.
+            </td>
+          </tr>
+          <tr>
+            <td>Convites</td>
+            <td>
+              Token só no fragmento da URL (<code>/convite#…</code>) e no corpo, nunca em URL da
+              API; uso único; 7 dias.
+            </td>
+          </tr>
+          <tr>
+            <td>Navegador</td>
+            <td>
+              CSP com hash do script anti-flash (conferido no build por <code>check-csp.mjs</code>),
+              X-Frame-Options, HSTS; <code>cache-control: no-store</code> em <code>/api/*</code>;
+              OpenAPI só fora de produção.
+            </td>
+          </tr>
+          <tr>
+            <td>Banco</td>
+            <td>
+              Papel da API sem SUPERUSER/BYPASSRLS, conferido por <code>pnpm db:verify:prod</code>;
+              o dono do schema só migra, do computador.
+            </td>
+          </tr>
+          <tr>
+            <td>Logs</td>
+            <td>Sem senha, token, cookie ou valores; a limpeza registra só contagens.</td>
+          </tr>
+          <tr>
+            <td>Minimização</td>
+            <td>
+              Limpeza diária do que venceu (ADR 0023); exclusão de conta apaga os dados pessoais.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Escopo vem da sessão</span>O <code>AccessScope</code> é derivado
+          do usuário autenticado. A API nunca confia em <code>owner_id</code> ou
+          <code>household_id</code> vindos do cliente; um casal fora do escopo responde 404.
+        </div>
+      </div>
+
+      <h3>Conexão do Claude (OAuth)</h3>
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 210" role="img" aria-labelledby="oa-t">
+          <title id="oa-t">Sequência OAuth entre Claude, Finanças e você</title>
+          <defs>
+            <marker
+              id="oa"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <text class="t" x="40" y="18">Claude</text>
+          <text class="t" x="270" y="18">Finanças (API)</text>
+          <text class="t" x="510" y="18">Você (navegador)</text>
+          <path
+            d="M60 26 V205 M310 26 V205 M545 26 V205"
+            style="fill: none; stroke: var(--color-border-input); stroke-dasharray: 3 3"
+          />
+          <path class="edge" d="M62 42 H306" marker-end="url(#oa)" />
+          <text class="lbl" x="70" y="38">POST /mcp sem token</text>
+          <path class="edge back" d="M308 58 H64" marker-end="url(#oa)" />
+          <text class="s" x="120" y="54">401 + resource_metadata</text>
+          <path class="edge" d="M62 80 H306" marker-end="url(#oa)" />
+          <text class="lbl" x="70" y="76">/.well-known/* · registro (DCR ou CIMD)</text>
+          <path class="edge" d="M62 102 H306" marker-end="url(#oa)" />
+          <text class="lbl" x="70" y="98">/oauth2/authorize (PKCE S256)</text>
+          <path class="edge" d="M312 118 H541" marker-end="url(#oa)" />
+          <text class="lbl" x="320" y="114">/autorizar?pedido=</text>
+          <path class="edge back" d="M543 140 H314" marker-end="url(#oa)" />
+          <text class="s" x="330" y="136">login + Permitir (+ escrita)</text>
+          <path class="edge back" d="M308 160 H64" marker-end="url(#oa)" />
+          <text class="s" x="120" y="156">código → /oauth2/token</text>
+          <path class="edge" d="M62 186 H306" marker-end="url(#oa)" />
+          <text class="lbl" x="70" y="182">
+            POST /mcp · Bearer fin_oat_… (15 min, refresh 30 dias)
+          </text>
+        </svg>
+        <figcaption>
+          Simplificado. Contrato completo do front em <code>docs/mcp-oauth-contract.md</code>;
+          decisão na ADR 0021.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ══════════════════════════════ 6. DESIGN ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="design">Design system</h2>
+        <p>
+          Direção visual <b>Tinta &amp; Papel v2</b>, escolhida pelo usuário entre quatro propostas
+          em PDF (<code>docs/design/opcoes/</code>). Decisões e referências em
+          <code>docs/design/design-system-v0.md</code>.
+        </p>
+      </div>
+      <ul>
+        <li>
+          <b>Tokens como pacote</b> (<code>packages/tokens</code>): fonte em TS tipado →
+          <code>tokens.css</code> e tema Tailwind v4. Camadas: primitivos
+          <code>--ref-*</code> (proibidos em componente), semânticos <code>--color-*</code>,
+          <code>--space-*</code>, <code>--radius-*</code>, <code>--motion-*</code>.
+        </li>
+        <li>
+          <b>Cor de destaque</b> escolhida pelo usuário (6 opções), derivada em OKLCH com contraste
+          garantido (texto ≥ 4,5:1, gráficos ≥ 3:1) nos dois temas.
+        </li>
+        <li><b>Escuro</b>: elevação por cor de superfície mais clara, não por sombra (Carbon).</li>
+        <li>
+          <b>Casal</b>: cores fixas por pessoa (ordem de entrada), iguais para os dois, sempre com
+          rótulo.
+        </li>
+        <li>
+          <b>Categorias</b>: 16 cores validadas para daltonismo + "Personalizada"; a cor segue a
+          categoria em todos os gráficos.
+        </li>
+        <li><b>Tipografia</b>: Fraunces (títulos) e Inter (texto), números tabulares.</li>
+        <li>
+          <b>Acessibilidade</b> WCAG 2.2 AA: foco visível de 2px, alvos ≥ 24px, nada só por cor
+          (receita/despesa com sinal), gráficos com "ver tabela", movimento respeita
+          <code>prefers-reduced-motion</code>.
+        </li>
+        <li>
+          Componentes base shadcn/ui (Radix) adaptados aos tokens, com stories claro/escuro no
+          Storybook. Telas passam por parecer do designer antes de ficarem prontas
+          (<code>docs/design/review/</code>).
+        </li>
+      </ul>
+      <figure class="fig">
+        <div class="swatches">
+          <div class="swatch">
+            <i style="background: var(--color-bg)"></i
+            ><span><code>--color-bg</code><br />papel</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-text)"></i
+            ><span><code>--color-text</code><br />tinta</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-accent)"></i
+            ><span><code>--color-accent</code><br />Azul-tinta</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-text-subtle)"></i
+            ><span><code>--color-text-subtle</code></span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-positive)"></i
+            ><span><code>--color-positive</code><br />receita</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-negative)"></i
+            ><span><code>--color-negative</code><br />despesa</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-member-a)"></i
+            ><span><code>--color-member-a</code><br />1º do casal</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-member-b)"></i
+            ><span><code>--color-member-b</code><br />2º do casal</span>
+          </div>
+        </div>
+        <figcaption>
+          Alguns tokens semânticos do tema claro, lidos do próprio <code>tokens.css</code> ao gerar
+          este PDF.
+        </figcaption>
+      </figure>
+      <div class="cols-2 mt-4">
+        <figure class="fig">
+          <div
+            class="shot frame crop"
+            style="aspect-ratio: 1440/900"
+            data-cap="visao-geral-1440-claro.png"
+            data-fallback="../../design/review/fase-5-cores/pessoal-1440-claro.png"
+            data-src="app"
+            data-alt="Painel no tema claro"
+          ></div>
+          <figcaption>Tema claro.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame crop"
+            style="aspect-ratio: 1440/900"
+            data-cap="visao-geral-1440-escuro.png"
+            data-fallback="../../design/review/fase-5-cores/pessoal-1440-escuro.png"
+            data-src="app"
+            data-alt="Painel no tema escuro"
+          ></div>
+          <figcaption>Tema escuro, mesma tela.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 7. TESTES ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="testes">Testes</h2>
+        <p>Três níveis. O primeiro roda sem Docker; os outros dois precisam do banco local.</p>
+      </div>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 22%">Nível</th>
+            <th style="width: 30%">Comando</th>
+            <th>O que cobre</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Unitários</td>
+            <td><code>pnpm test</code></td>
+            <td>
+              Domínio (dinheiro, datas, saldo do casal), casos de uso com fakes, tools MCP e o
+              corpus de frases, tokens e contraste, componentes React com MSW.
+            </td>
+          </tr>
+          <tr>
+            <td>Integração</td>
+            <td><code>pnpm test:integration</code></td>
+            <td>
+              API contra Postgres real (:5433, tmpfs): migrações up/down, auth, RLS e isolamento
+              entre usuários (também pelo MCP), OAuth, tokens, casal, painel, limpeza (ADR 0014).
+            </td>
+          </tr>
+          <tr>
+            <td>Ponta a ponta</td>
+            <td><code>pnpm --filter @repo/web test:e2e</code></td>
+            <td>
+              Playwright com o Edge: lançar, casal e acerto, autorizar (OAuth), editar painel,
+              breakpoint 1440 e capturas. Projetos <code>desktop</code> (1500×1000) e
+              <code>mobile-360</code>.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="mt-4">
+        <code>pnpm check</code> = lint (zero warnings) + Prettier + typecheck + unitários, e roda ao
+        fim de cada fase. Commits seguem Conventional Commits (commitlint no hook do Husky).
+      </p>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Isolamento é teste obrigatório</span>Para cada recurso novo: o
+          usuário A nunca lê, altera ou agrega dados de B, pela API e pelo MCP; métricas do casal só
+          consideram linhas com <code>household_id</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 8. DEPLOY ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="deploy">Deploy, backup e limpeza</h2>
+        <p>
+          Um projeto Vercel serve a SPA e a API na mesma origem; o banco é o Neon em São Paulo (ADR
+          0015, 0016, 0020). Passo a passo completo em <code>docs/deploy.md</code>.
+        </p>
+      </div>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 200" role="img" aria-labelledby="dp-t">
+          <title id="dp-t">
+            Deploy: GitHub, Vercel com SPA, função da API e função de limpeza, Neon
+          </title>
+          <defs>
+            <marker
+              id="da"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <rect class="node soft" x="10" y="70" width="110" height="56" rx="4" />
+          <text class="t title" x="22" y="93">GitHub</text>
+          <text class="s" x="22" y="110">main → produção</text>
+          <rect class="zone" x="160" y="10" width="290" height="180" rx="6" />
+          <text class="s" x="170" y="26" style="font-weight: 650; letter-spacing: 0.1em">
+            VERCEL · gru1
+          </text>
+          <rect class="node" x="175" y="36" width="260" height="40" rx="4" />
+          <text class="t" x="187" y="54">SPA estática</text>
+          <text class="s" x="187" y="68">apps/web/dist (CDN) · rewrites</text>
+          <rect class="node" x="175" y="86" width="260" height="40" rx="4" />
+          <text class="t" x="187" y="104">api/index.mjs</text>
+          <text class="s" x="187" y="118">/api/*, /mcp, /.well-known/*</text>
+          <rect class="node" x="175" y="136" width="260" height="44" rx="4" />
+          <text class="t" x="187" y="154">api/cleanup.mjs (privada)</text>
+          <text class="s" x="187" y="169">Schedules 06:00 America/Sao_Paulo</text>
+          <rect class="node" x="490" y="70" width="120" height="56" rx="4" />
+          <text class="t title" x="502" y="93">Neon</text>
+          <text class="s" x="502" y="110">Postgres 18, sa-east-1</text>
+          <path class="edge" d="M120 98 H173" marker-end="url(#da)" />
+          <path class="edge" d="M435 106 H488" marker-end="url(#da)" />
+          <path class="edge" d="M435 158 H470 V120 H488" marker-end="url(#da)" />
+        </svg>
+        <figcaption>
+          O que roda onde. Migrações não rodam no build: são aplicadas à mão, antes do deploy.
+        </figcaption>
+      </figure>
+
+      <h3>Variáveis</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 32%">Na Vercel</th>
+            <th>Uso</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>DATABASE_URL</code></td>
+            <td>Papel <code>financas_api</code> (sem BYPASSRLS), com pooler.</td>
+          </tr>
+          <tr>
+            <td><code>BETTER_AUTH_SECRET</code></td>
+            <td>Assinatura de sessão; um por ambiente.</td>
+          </tr>
+          <tr>
+            <td><code>BETTER_AUTH_URL</code></td>
+            <td>
+              Origem de produção (CSRF, convites, recurso OAuth = origem + <code>/mcp</code>).
+            </td>
+          </tr>
+          <tr>
+            <td><code>SIGNUP_ALLOWLIST</code></td>
+            <td>E-mails que podem criar conta.</td>
+          </tr>
+          <tr>
+            <td><code>ENABLE_EXPERIMENTAL_COREPACK=1</code></td>
+            <td>Build com o pnpm de <code>packageManager</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="mt-2">
+        Nunca na Vercel: <code>NODE_ENV</code> e <code>DATABASE_URL_MIGRATOR</code>. O dono do banco
+        fica só em <code>.env.production.local</code>, lido apenas por <code>db:migrate:prod</code>,
+        <code>db:status:prod</code>, <code>db:verify:prod</code> e <code>db:backup:prod</code>, que
+        recusam banco local, URL sem <code>sslmode</code> e migrador com <code>-pooler</code>. O
+        Preview usa o branch <code>preview</code> do Neon (migrado com
+        <code>.env.preview.local</code> e <code>pnpm db:migrate:preview</code>). No Preview,
+        <code>BETTER_AUTH_URL</code> fica sem valor e a origem confiável é a
+        <code>VERCEL_URL</code>: o login só funciona pela URL única do deploy, não pelo apelido
+        <code>…-git-&lt;branch&gt;-…</code>.
+      </p>
+
+      <h3>Backup</h3>
+      <p>
+        O Neon de produção é Postgres 18. <code>scripts/backup.sh</code> e
+        <code>restore.sh</code> rodam o <code>pg_dump</code>/<code>pg_restore</code> num container
+        <code>postgres:18.7-alpine</code> (só precisa do Docker Desktop).
+        <code>pnpm db:backup:prod</code> gera
+        <code>backups/neondb-production-&lt;data&gt;.dump</code>; a restauração usa
+        <code>--clean --if-exists --single-transaction</code>. Os papéis não vão no dump: num
+        destino novo, rode <code>db:migrate</code> antes. A restauração foi testada em 2026-11-25
+        num banco descartável, com contagens idênticas.
+      </p>
+
+      <h3>Limpeza diária (ADR 0023)</h3>
+      <p>
+        A função privada <code>api/cleanup</code> roda pelo Vercel Schedules (beta) às 06:00 de São
+        Paulo e executa o caso de uso <code>CleanupExpiredData</code> →
+        <code>select app.cleanup_expired()</code> (migração 0011, <code>SECURITY DEFINER</code>, só
+        para <code>financas_app</code>). Apaga só o vencido: sessões, tokens OAuth (guardando o
+        último de cada conexão), verificações, rate limits e clientes de registro dinâmico
+        abandonados. Nunca apaga dados financeiros, usuários, casais, tokens pessoais nem convites.
+        Sem rota pública: só o agendador invoca. Local: <code>pnpm db:cleanup</code>.
+      </p>
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">Vercel Schedules é beta</span>Os deploys de preview e de produção
+          com o agendamento passaram. Se um dia o recurso falhar, remova o bloco
+          <code>schedules</code> do <code>vercel.json</code> e rode <code>pnpm db:cleanup</code>. Em
+          banco novo, a migração 0011 precisa estar aplicada antes do deploy.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 9. EVOLUIR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="evoluir">Como rodar e evoluir</h2>
+        <p>Comandos na raiz. O primeiro uso está no Guia de instalação.</p>
+      </div>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 30%">Comando</th>
+            <th>O que faz</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>pnpm dev</code></td>
+            <td>Web (Vite, :5173) e API (Fastify, :3000); o Vite repassa <code>/api</code>.</td>
+          </tr>
+          <tr>
+            <td><code>pnpm db:up</code> / <code>db:down</code></td>
+            <td>Postgres de dev (:5432) e de teste (:5433) no Docker.</td>
+          </tr>
+          <tr>
+            <td><code>pnpm db:migrate</code> / <code>db:rollback [n]</code></td>
+            <td>Aplica ou reverte migrações (usa <code>migrations/down/</code>).</td>
+          </tr>
+          <tr>
+            <td><code>pnpm db:seed</code></td>
+            <td>Sandro e Laura, casal e dados de novembro de 2026 (só banco local).</td>
+          </tr>
+          <tr>
+            <td><code>pnpm check</code></td>
+            <td>Lint + formatação + tipos + unitários.</td>
+          </tr>
+          <tr>
+            <td><code>pnpm test:integration</code></td>
+            <td>Integração contra o Postgres de teste.</td>
+          </tr>
+          <tr>
+            <td><code>pnpm --filter @repo/api db:generate</code></td>
+            <td>
+              Gera o <em>up</em> de uma migração a partir do schema Drizzle (escreva o
+              <em>down</em> à mão).
+            </td>
+          </tr>
+          <tr>
+            <td><code>pnpm db:migrate:prod</code> → <code>db:verify:prod</code></td>
+            <td>Migra e confere a produção, antes do deploy.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Regras para mudar o projeto</h3>
+      <ol>
+        <li>Leia os ADRs antes de mudar a stack; decisão nova vira ADR novo.</li>
+        <li>
+          Regra de negócio fica no domínio/aplicação, nunca no front. DTOs em
+          <code>packages/shared</code>, separados das entidades.
+        </li>
+        <li>
+          Todo caso de uso recebe <code>AccessScope</code> (exceção consciente: a limpeza, tarefa de
+          sistema).
+        </li>
+        <li>
+          Nova tabela financeira: exatamente um de <code>owner_id</code>/<code>household_id</code>,
+          RLS forçado, teste de isolamento.
+        </li>
+        <li>
+          Migração aplicada nunca se edita. Mudança de schema compatível primeiro; remoções num
+          deploy seguinte. Rollback da Vercel não desfaz migração.
+        </li>
+        <li>Componentes usam só tokens semânticos; tela nova passa pelo parecer de design.</li>
+        <li>
+          Mudou o script anti-flash? Atualize o hash do CSP no <code>vercel.json</code> (<code
+            >node scripts/check-csp.mjs --print</code
+          >).
+        </li>
+        <li>
+          Ao atualizar Better Auth ou o SDK MCP, rode <code>test:integration</code>: o fluxo OAuth
+          depende de detalhes do plugin.
+        </li>
+      </ol>
+    </section>
+
+    <!-- ══════════════════════════════ 10. HISTÓRIA ══════════════════════════════ -->
+    <section class="sheet flow chap doc-tecnica dense">
+      <div class="chapter">
+        <p class="overline">Documentação técnica</p>
+        <h2 id="historia">Como o projeto foi desenvolvido</h2>
+        <p>
+          Em fases pequenas, com o usuário aprovando cada plano e cada direção visual antes da
+          implementação. O trabalho foi feito com o Claude Code, dividido entre agentes
+          especializados.
+        </p>
+      </div>
+
+      <ol class="timeline">
+        <li>
+          <span class="when">24/11/2026 · Fase 0</span>
+          <h4>Fundação do monorepo</h4>
+          pnpm workspaces, TypeScript, ESLint, Prettier, commitlint e Husky; ADRs iniciais.
+        </li>
+        <li>
+          <span class="when">24/11/2026 · Fase 1</span>
+          <h4>Design system v0</h4>
+          Quatro direções visuais apresentadas em PDF (Tinta &amp; Papel, Observatório, Jardim,
+          Mosaico). O usuário escolheu Tinta &amp; Papel v2. Tokens, componentes base e Storybook.
+        </li>
+        <li>
+          <span class="when">24/11/2026 · Fase 2</span>
+          <h4>Domínio, banco, autenticação e API</h4>
+          Drizzle e migrações com runner próprio, RLS, Better Auth, Fastify com OpenAPI, convite do
+          casal.
+        </li>
+        <li>
+          <span class="when">24/11/2026 · PR #1</span>
+          <h4>Deploy Vercel + Neon</h4>
+          Função única em São Paulo, SPA estática, migrações manuais.
+        </li>
+        <li>
+          <span class="when">24/11/2026 · Fases 3 e 4 (PR #2, #3)</span>
+          <h4>Dashboard completo e Claude</h4>
+          Visão geral, lançamentos, orçamentos, categorias, espaço do casal; servidor MCP com OAuth
+          2.1. Correção rápida da renovação OAuth do Claude (migração 0007).
+        </li>
+        <li>
+          <span class="when">25/11/2026 · Fase 5 (PR #4, #5)</span>
+          <h4>Personalização e acabamentos</h4>
+          Editar painel, Próximas parcelas, categorias pelo Claude; 16 cores de categoria +
+          Personalizada, tela de autorização revista, Petróleo mais profundo.
+        </li>
+        <li>
+          <span class="when">25/11/2026 · PR #6</span>
+          <h4>Limpeza diária e backup</h4>
+          Limpeza agendada pelo Vercel Schedules (ADR 0023, migração 0011 em produção) e backup com
+          pg_dump 18 em container.
+        </li>
+        <li>
+          <span class="when">25/11/2026 · Entrega final</span>
+          <h4>Estes três documentos</h4>
+          Guia de instalação, manual do usuário e documentação técnica, gerados em HTML/CSS com o
+          Edge.
+        </li>
+      </ol>
+
+      <h3>Agentes e skills</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 26%">Agente</th>
+            <th>Papel</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>designer-ux-ui</code></td>
+            <td>
+              Direção visual, tokens, dataviz e parecer de cada tela antes de ela ficar pronta.
+            </td>
+          </tr>
+          <tr>
+            <td><code>frontend-engineer</code></td>
+            <td>UI, estados, formulários e integração com a API.</td>
+          </tr>
+          <tr>
+            <td><code>backend-engineer</code></td>
+            <td>Domínio, casos de uso, API, autenticação, banco e MCP.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="mt-2">
+        Conhecimento compartilhado em <code>.claude/skills/</code>: <code>design-system</code>,
+        <code>dataviz-financeiro</code>, <code>react-patterns</code>,
+        <code>node-clean-architecture</code>, <code>database</code>, <code>auth-security</code>,
+        <code>dominio-financeiro</code>, <code>mcp-integration</code> e as de TanStack Router/Query.
+      </p>
+
+      <h3>Decisões tomadas com o usuário</h3>
+      <ul>
+        <li>Node 24 no lugar do 22 pedido inicialmente (ADR 0002).</li>
+        <li>
+          Direção visual Tinta &amp; Papel v2, entre quatro propostas; depois, cores de categoria
+          (opção C) e ajustes da tela de autorização e do Petróleo.
+        </li>
+        <li>
+          Casal: só despesas, 50/50, acerto acumulado; sair do casal arquiva e exige saldo zero;
+          voltar só com convite novo; um casal ativo por pessoa; excluir conta apaga os dados
+          pessoais (24/11/2026).
+        </li>
+        <li>
+          Pelo Claude, só categorias pessoais ("categorias são individuais"); as do casal, pela
+          tela.
+        </li>
+        <li>Busca só procura; criar é só pelo botão Lançar ou pelo Claude.</li>
+        <li>
+          Fluxo de publicação: branch → PR → preview → <code>db:migrate:prod</code> → merge; commits
+          e deploy só com autorização.
+        </li>
+        <li>
+          Entrega final em três PDFs, com linguagem fácil, muitas figuras e um guia de instalação
+          completo.
+        </li>
+      </ul>
+    </section>
+
+    <script src="./documentacao-tecnica.paginas.js"></script>
+    <script src="./manual.js"></script>
+  </body>
+</html>

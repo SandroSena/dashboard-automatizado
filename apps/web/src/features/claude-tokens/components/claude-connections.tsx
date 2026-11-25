@@ -27,12 +27,13 @@ export function ConnectInstructions() {
     <div className="flex flex-col gap-4">
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-body text-text">
         <li>
-          No Claude (claude.ai, Desktop ou celular), abra{' '}
-          <strong>Configurações → Conectores</strong> e adicione um conector personalizado com a URL
+          No Claude (claude.ai, Desktop ou celular), abra <strong>Personalizar → Conectores</strong>
+          , toque em <strong>Adicionar</strong> → “Adicionar conector personalizado” e cole a URL
           abaixo.
         </li>
         <li>
-          Em <strong>Cliente OAuth</strong>, deixe “Registrar automaticamente”.
+          Em <strong>Cliente OAuth</strong>, pode deixar o padrão (“Usar a identidade publicada do
+          Claude”) ou escolher “Registrar automaticamente”: os dois funcionam.
         </li>
         <li>Entre com sua conta do Finanças e toque em “Permitir”.</li>
       </ol>

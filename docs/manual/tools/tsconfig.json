@@ -1,0 +1,13 @@
+{
+  "//": "Só para o ESLint (projectService) achar os scripts do manual; não faz parte de nenhum pacote.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "types": []
+  },
+  "include": ["*.mjs"]
+}

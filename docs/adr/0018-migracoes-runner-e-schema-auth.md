@@ -1,6 +1,6 @@
 # 0018 — Runner de migrações próprio e schema do Better Auth escrito no Drizzle
 
-**Status:** Proposto · 2026-11-24 (complementa 0003 e 0004)
+**Status:** Aceito · 2026-11-24 (complementa 0003 e 0004)
 
 ## Contexto
 
