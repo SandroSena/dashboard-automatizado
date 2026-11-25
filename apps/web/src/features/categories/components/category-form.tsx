@@ -3,40 +3,22 @@ import {
   aliasesSchema,
   categoryColorIndexSchema,
   categoryNameSchema,
-  type CategoryColorIndex,
+  customColorInputSchema,
   type CategoryDto,
 } from '@repo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { categoryBarClass, chartDotClass, type ChartColorIndex } from '@/components/ui/data-table';
+import type { ChartColorIndex } from '@/components/ui/data-table';
 import { FormAlert } from '@/components/ui/form-alert';
 import { TextField } from '@/components/ui/text-field';
 import { errorMessage, fieldErrorsFromProblem, isApiError } from '@/lib/api-client';
 import { fieldErrorMap } from '@/lib/form';
-import { isPaletteColor } from '@/lib/category-marks';
-import { cn } from '@/lib/utils';
+import { isCustomColor, isPaletteColor } from '@/lib/category-marks';
+import { CategoryColorField, type ColorNeighbor } from './category-color-field';
 
-/** Nome de cada cor da paleta (o rótulo do botão — nunca só a cor). */
-const COLOR_NAMES = [
-  'Azul',
-  'Ocre',
-  'Verde',
-  'Vinho',
-  'Mostarda',
-  'Roxo',
-  'Cinza',
-  'Marrom',
-] as const;
-
-/** Rótulo da opção neutra (`colorIndex: null`). */
-export const NO_COLOR_LABEL = 'Sem cor';
-
-const COLOR_OPTIONS: readonly { value: CategoryColorIndex; label: string }[] = [
-  ...COLOR_NAMES.map((label, i) => ({ value: (i + 1) as ChartColorIndex, label })),
-  { value: null, label: NO_COLOR_LABEL },
-];
+export { NO_COLOR_LABEL } from './category-color-field';
 
 /** "iFood, delivery" → ["iFood", "delivery"] (sem vazios nem repetidos). */
 export function parseAliases(text: string): string[] {
@@ -53,7 +35,14 @@ export function parseAliases(text: string): string[] {
 }
 
 const formSchema = z
-  .object({ name: categoryNameSchema, colorIndex: categoryColorIndexSchema, aliases: z.string() })
+  .object({
+    name: categoryNameSchema,
+    color: z.object({
+      colorIndex: categoryColorIndexSchema,
+      customColor: customColorInputSchema,
+    }),
+    aliases: z.string(),
+  })
   .superRefine((v, ctx) => {
     if (!aliasesSchema.safeParse(parseAliases(v.aliases)).success) {
       ctx.addIssue({
@@ -68,26 +57,38 @@ type Values = z.input<typeof formSchema>;
 const messages = fieldErrorMap<keyof Values>({
   name: (issue) =>
     issue.code === 'too_big' ? 'Use no máximo 40 caracteres.' : 'Dê um nome, por exemplo “Pets”.',
-  colorIndex: () => 'Escolha uma cor.',
+  color: () => 'Escolha uma cor.',
   aliases: () => 'Até 20 apelidos, cada um com até 40 caracteres.',
 });
 
 export interface CategoryFormValues {
   name: string;
-  /** `null` = "Sem cor" (neutra). */
-  colorIndex: CategoryColorIndex;
+  /** Cor pronta (1–16). Exclusiva com `customColor`; os dois `null` = "Sem cor" (neutra). */
+  colorIndex: number | null;
+  /** Cor livre `#rrggbb` ("Personalizada"). */
+  customColor: string | null;
   aliases: string[];
 }
 
 export interface CategoryFormProps {
   initial?: CategoryDto;
+  /** Outras categorias do mesmo tipo e contexto: base do aviso "cor muito parecida". */
+  neighbors?: readonly ColorNeighbor[];
   submitLabel: string;
   onSubmit: (values: CategoryFormValues) => Promise<void>;
   onCancel: () => void;
 }
 
-/** Nome, cor da paleta (1–8, com nome — nunca só cor) e apelidos usados pelo Claude. */
-export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: CategoryFormProps) {
+const NO_NEIGHBORS: readonly ColorNeighbor[] = [];
+
+/** Nome, cor (16 prontas, "Sem cor" ou "Personalizada" — sempre com nome) e apelidos do Claude. */
+export function CategoryForm({
+  initial,
+  neighbors = NO_NEIGHBORS,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: CategoryFormProps) {
   const [failure, setFailure] = useState<string | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const {
@@ -100,8 +101,14 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
     resolver: zodResolver(formSchema, { error: messages }),
     defaultValues: {
       name: initial?.name ?? '',
-      // Nova categoria nasce neutra: as 8 cores já são das principais (Fase 5, opção 3).
-      colorIndex: initial && isPaletteColor(initial.colorIndex) ? initial.colorIndex : null,
+      // Nova categoria nasce neutra ("Sem cor"); a pessoa escolhe uma das 16 ou uma livre.
+      color: {
+        colorIndex: initial && isPaletteColor(initial.colorIndex) ? initial.colorIndex : null,
+        customColor:
+          initial && !isPaletteColor(initial.colorIndex) && isCustomColor(initial.customColor)
+            ? initial.customColor.toLowerCase()
+            : null,
+      },
       aliases: initial?.aliases.join(', ') ?? '',
     },
   });
@@ -115,7 +122,8 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
     try {
       await onSubmit({
         name: v.name.trim(),
-        colorIndex: v.colorIndex,
+        colorIndex: v.color.colorIndex,
+        customColor: v.color.colorIndex === null ? v.color.customColor : null,
         aliases: parseAliases(v.aliases),
       });
     } catch (error) {
@@ -127,9 +135,15 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
         );
         return;
       }
-      const fields = fieldErrorsFromProblem(error, ['name', 'colorIndex', 'aliases'] as const);
+      const fields = fieldErrorsFromProblem(error, [
+        'name',
+        'colorIndex',
+        'customColor',
+        'aliases',
+      ] as const);
       fields.forEach((f, i) => {
-        setError(f.field, { type: 'server', message: f.message }, { shouldFocus: i === 0 });
+        const field = f.field === 'colorIndex' || f.field === 'customColor' ? 'color' : f.field;
+        setError(field, { type: 'server', message: f.message }, { shouldFocus: i === 0 });
       });
       if (fields.length === 0) setFailure(errorMessage(error));
     }
@@ -151,48 +165,19 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
       />
       <Controller
         control={control}
-        name="colorIndex"
+        name="color"
         render={({ field }) => (
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-label text-text">Cor nos gráficos</legend>
-            <div className="flex flex-wrap gap-1">
-              {COLOR_OPTIONS.map(({ value, label }) => {
-                const checked = field.value === value;
-                return (
-                  <label
-                    key={label}
-                    className={cn(
-                      'inline-flex size-10 cursor-pointer items-center justify-center rounded-full',
-                      'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="cor"
-                      value={value ?? 'sem-cor'}
-                      checked={checked}
-                      onChange={() => {
-                        field.onChange(value);
-                      }}
-                      aria-label={label}
-                      className="sr-only"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'block size-6 rounded-full',
-                        isPaletteColor(value) ? chartDotClass[value] : categoryBarClass('other'),
-                        checked && 'ring-2 ring-text ring-offset-2 ring-offset-surface-overlay',
-                      )}
-                    />
-                  </label>
-                );
-              })}
-            </div>
-            <p className="text-body-sm text-text-subtle">
-              “{NO_COLOR_LABEL}” aparece vazada nos gráficos e listas.
-            </p>
-          </fieldset>
+          <CategoryColorField
+            value={{
+              colorIndex: isPaletteColor(field.value.colorIndex)
+                ? (field.value.colorIndex satisfies ChartColorIndex)
+                : null,
+              customColor: field.value.customColor,
+            }}
+            onChange={field.onChange}
+            neighbors={neighbors}
+            error={errors.color?.message}
+          />
         )}
       />
       <TextField

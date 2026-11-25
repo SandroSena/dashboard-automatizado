@@ -8,7 +8,7 @@ import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { blockActionClass } from '@/components/ui/text-link';
 import { categoriesQueryOptions } from '@/lib/api/categories';
-import { categoryMarks, markOf } from '@/lib/category-marks';
+import { categoryMarks, colorFields, markOf } from '@/lib/category-marks';
 import { PERSONAL_CONTEXT } from '@/lib/finance-context';
 import { baseDescription } from '@/lib/labels';
 import { addMonths, formatDateShort, formatMoney, formatMonthAxis, monthOf } from '@/lib/format';
@@ -41,7 +41,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
   const marks = categoryMarks(
     items.flatMap((i) => {
       const c = i.categoryId ? byId.get(i.categoryId) : undefined;
-      return c ? [{ id: c.id, colorIndex: c.colorIndex, systemKey: c.systemKey }] : [];
+      return c ? [{ id: c.id, ...colorFields(c), systemKey: c.systemKey }] : [];
     }),
   );
   const detailed = size !== 'sm';

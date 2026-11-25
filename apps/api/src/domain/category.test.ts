@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Category } from './category.js';
+import { CATEGORY_COLOR_COUNT, Category } from './category.js';
 import { personalContext } from './context.js';
 import {
   DEFAULT_CATEGORIES,
   LEGACY_DEFAULT_COLORS,
+  OPTION_C_BACKFILL_COLORS,
   defaultCategoriesFor,
 } from './default-categories.js';
 import { ValidationError } from './errors.js';
@@ -17,56 +18,91 @@ const base = {
   aliases: [],
 };
 
-describe('cor da categoria (1..8 ou null = "Sem cor")', () => {
-  it('aceita null (neutra) e 1..8; recusa fora da paleta', () => {
-    expect(Category.create({ ...base, colorIndex: null }).props.colorIndex).toBeNull();
-    expect(Category.create({ ...base, colorIndex: 8 }).props.colorIndex).toBe(8);
-    for (const bad of [0, 9, 1.5]) {
+describe('cor da categoria (paleta 1..16, cor livre ou "Sem cor")', () => {
+  it('paleta: aceita null (neutra) e 1..16; recusa fora da paleta', () => {
+    expect(CATEGORY_COLOR_COUNT).toBe(16);
+    const neutral = Category.create({ ...base, colorIndex: null });
+    expect(neutral.color).toEqual({ colorIndex: null, customColor: null });
+    expect(Category.create({ ...base, colorIndex: 16 }).props.colorIndex).toBe(16);
+    for (const bad of [0, 17, 1.5]) {
       expect(() => Category.create({ ...base, colorIndex: bad })).toThrow(ValidationError);
     }
   });
 
-  it('update: null tira a cor; número dá cor; omitido mantém', () => {
+  it('cor livre: normaliza #RRGGBB para minúsculo; recusa outros formatos', () => {
+    const c = Category.create({ ...base, colorIndex: null, customColor: '#A1B2C3' });
+    expect(c.color).toEqual({ colorIndex: null, customColor: '#a1b2c3' });
+    for (const bad of ['#abc', 'a1b2c3', '#a1b2c3ff', 'rgb(1,2,3)', '#ggghhh', '']) {
+      expect(() => Category.create({ ...base, colorIndex: null, customColor: bad }), bad).toThrow(
+        ValidationError,
+      );
+    }
+  });
+
+  it('nunca paleta e cor livre ao mesmo tempo', () => {
+    expect(() => Category.create({ ...base, colorIndex: 3, customColor: '#aabbcc' })).toThrow(
+      ValidationError,
+    );
     const c = Category.create({ ...base, colorIndex: 3 });
-    const neutral = c.update({ colorIndex: null });
-    expect(neutral.props.colorIndex).toBeNull();
-    expect(neutral.update({ name: 'Bicicleta' }).props.colorIndex).toBeNull();
-    expect(neutral.update({ colorIndex: 5 }).props.colorIndex).toBe(5);
-    expect(() => neutral.update({ colorIndex: 9 })).toThrow(ValidationError);
+    expect(() => c.update({ colorIndex: 4, customColor: '#aabbcc' })).toThrow(ValidationError);
+  });
+
+  it('update: escolher uma zera a outra; null tira a cor; omitido mantém', () => {
+    const c = Category.create({ ...base, colorIndex: 3 });
+    const custom = c.update({ customColor: '#00FF88' });
+    expect(custom.color).toEqual({ colorIndex: null, customColor: '#00ff88' });
+    expect(custom.update({ name: 'Bicicleta' }).color).toEqual(custom.color);
+    const palette = custom.update({ colorIndex: 12 });
+    expect(palette.color).toEqual({ colorIndex: 12, customColor: null });
+    expect(custom.update({ colorIndex: null }).color).toEqual({
+      colorIndex: null,
+      customColor: null,
+    });
+    expect(palette.update({ colorIndex: null, customColor: null }).color).toEqual({
+      colorIndex: null,
+      customColor: null,
+    });
+    expect(() => palette.update({ colorIndex: 17 })).toThrow(ValidationError);
   });
 });
 
-describe('cores das categorias padrão (Fase 5, opção 3)', () => {
+describe('cores das categorias padrão (Fase 5, opção C)', () => {
   const expenses = defaultCategoriesFor('household');
-  const color = (key: string) => DEFAULT_CATEGORIES.find((c) => c.systemKey === key)?.colorIndex;
-
-  it('só as 8 principais têm cor, cada uma com um índice diferente', () => {
-    const colored = expenses.filter((c) => c.colorIndex !== null);
-    expect(colored.map((c) => c.systemKey).sort()).toEqual(
-      [
-        'housing',
-        'groceries',
-        'restaurants',
-        'transport',
-        'health',
-        'leisure',
-        'subscriptions',
-        'utilities',
-      ].sort(),
+  const colors = (kind: 'expense' | 'income') =>
+    Object.fromEntries(
+      DEFAULT_CATEGORIES.filter((c) => c.kind === kind).map((c) => [c.systemKey, c.colorIndex]),
     );
-    expect(colored.map((c) => c.colorIndex).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+
+  it('mapa aprovado das despesas: índices distintos, só "Outros" neutra', () => {
+    expect(colors('expense')).toEqual({
+      housing: 1,
+      groceries: 2,
+      restaurants: 3,
+      transport: 4,
+      health: 5,
+      leisure: 6,
+      subscriptions: 7,
+      utilities: 8,
+      pets: 10,
+      shopping: 11,
+      travel: 12,
+      education: 14,
+      gifts: 16,
+      other: null,
+    });
+    const used = expenses.flatMap((c) => (c.colorIndex === null ? [] : [c.colorIndex]));
+    expect(new Set(used).size).toBe(used.length);
+    expect(LEGACY_DEFAULT_COLORS.other).toBe(8);
   });
 
-  it('"Outros" e as demais são neutras; Contas da casa herda a cor antiga de Outros', () => {
-    for (const key of ['other', 'education', 'shopping', 'pets', 'travel', 'gifts']) {
-      expect(color(key), key).toBeNull();
+  it('o preenchimento da 0010 é o mesmo mapa do padrão para as 5 chaves', () => {
+    for (const [key, color] of Object.entries(OPTION_C_BACKFILL_COLORS)) {
+      expect(colors('expense')[key], key).toBe(color);
     }
-    expect(color('utilities')).toBe(LEGACY_DEFAULT_COLORS.other);
   });
 
-  it('receitas mantêm as cores, exceto "Outras receitas", neutra como "Outros"', () => {
-    const income = DEFAULT_CATEGORIES.filter((c) => c.kind === 'income');
-    expect(Object.fromEntries(income.map((c) => [c.systemKey, c.colorIndex]))).toEqual({
+  it('receitas mantêm 1..4; "Outras receitas" neutra como "Outros"', () => {
+    expect(colors('income')).toEqual({
       salary: 1,
       freelance: 2,
       investment_income: 3,

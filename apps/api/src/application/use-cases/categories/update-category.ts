@@ -6,8 +6,12 @@ import type { UnitOfWork } from '../../ports/repositories.js';
 
 export interface UpdateCategoryInput {
   readonly name?: string | undefined;
-  /** `null` tira a cor ("Sem cor"); `undefined` mantém. */
+  /**
+   * Cor: informar `colorIndex` e/ou `customColor` substitui a cor inteira (o omitido vira
+   * `null`); os dois `undefined` mantêm a cor atual.
+   */
   readonly colorIndex?: number | null | undefined;
+  readonly customColor?: string | null | undefined;
   readonly aliases?: readonly string[] | undefined;
 }
 
@@ -26,9 +30,10 @@ export class UpdateCategory {
       if (!current) throw new NotFoundError('Categoria');
       if (options.personalOnly) assertPersonalCategory(current);
       const updated = current.update({
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.colorIndex !== undefined ? { colorIndex: input.colorIndex } : {}),
-        ...(input.aliases !== undefined ? { aliases: input.aliases } : {}),
+        name: input.name,
+        colorIndex: input.colorIndex,
+        customColor: input.customColor,
+        aliases: input.aliases,
       });
       await categories.save(scope, updated);
       return updated;

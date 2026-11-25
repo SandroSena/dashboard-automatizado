@@ -4,7 +4,7 @@ export interface DefaultCategory {
   readonly systemKey: string;
   readonly name: string;
   readonly kind: CategoryKind;
-  /** Índice da paleta (1–8) ou `null` = "Sem cor" (neutra). */
+  /** Índice da paleta (1–16) ou `null` = "Sem cor" (neutra). Padrão nunca tem cor livre. */
   readonly colorIndex: number | null;
   readonly aliases: readonly string[];
 }
@@ -27,12 +27,12 @@ const income = (
  * Categorias padrão pt-BR (skill `database`, ADR 0012). A `system_key` é estável: renomear
  * não muda a chave.
  *
- * Cores (Fase 5, opção 3 de "Cores das categorias"): só as 8 despesas principais têm cor, uma
- * por índice da paleta categórica (sem repetir); "Outros" e as demais nascem **neutras**
- * (`null`) e cada pessoa pode dar cor pela tela Categorias. A cor que era de "Outros" (8) foi
- * para "Contas da casa". Receitas mantêm as cores (gráfico próprio), exceto "Outras receitas",
- * neutra como "Outros". A migração 0009 aplica o mesmo mapa nas categorias existentes — ver
- * `LEGACY_DEFAULT_COLORS`.
+ * Cores (Fase 5, opção C de "Cores das categorias" — paleta de 16 + "Personalizada"): as 8
+ * despesas principais usam 1..8 e Pets/Compras/Viagem/Educação/Presentes ganham 10, 11, 12, 14
+ * e 16. "Outros" e "Outras receitas" continuam **neutras** (`null`). Receitas mantêm 1..4.
+ * Histórico: a 0009 aplicou a opção 3 (só 8 cores; ver `LEGACY_DEFAULT_COLORS`) e a 0010
+ * preenche os novos índices nas categorias existentes só onde a cor ainda é `null`
+ * (`OPTION_C_BACKFILL_COLORS`).
  */
 export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   expense('housing', 'Moradia', 1, ['aluguel', 'condomínio', 'iptu']),
@@ -44,17 +44,29 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   expense('subscriptions', 'Assinaturas', 7, ['streaming', 'netflix', 'spotify', 'academia']),
   expense('other', 'Outros', null, ['diversos']),
   expense('utilities', 'Contas da casa', 8, ['luz', 'energia', 'água', 'gás', 'internet']),
-  expense('education', 'Educação', null, ['curso', 'escola', 'faculdade', 'livros']),
-  expense('shopping', 'Compras', null, ['roupas', 'eletrônicos']),
-  expense('pets', 'Pets', null, ['pet shop', 'veterinário', 'ração']),
-  expense('travel', 'Viagem', null, ['hotel', 'passagem', 'hospedagem']),
-  expense('gifts', 'Presentes', null, ['presente', 'aniversário']),
+  expense('education', 'Educação', 14, ['curso', 'escola', 'faculdade', 'livros']),
+  expense('shopping', 'Compras', 11, ['roupas', 'eletrônicos']),
+  expense('pets', 'Pets', 10, ['pet shop', 'veterinário', 'ração']),
+  expense('travel', 'Viagem', 12, ['hotel', 'passagem', 'hospedagem']),
+  expense('gifts', 'Presentes', 16, ['presente', 'aniversário']),
   income('salary', 'Salário', 1, ['pagamento', 'holerite']),
   income('freelance', 'Freelance', 2, ['freela', 'projeto']),
   income('investment_income', 'Rendimentos', 3, ['juros', 'dividendos', 'rendimento']),
   income('refund', 'Reembolso', 4, ['estorno', 'devolução']),
   income('other_income', 'Outras receitas', null, []),
 ];
+
+/**
+ * Despesas padrão que a migração 0010 colore (só onde `color_index` ainda é `null`). Mesmo mapa
+ * de `DEFAULT_CATEGORIES` para essas chaves; o _down_ da 0010 as devolve a `null`.
+ */
+export const OPTION_C_BACKFILL_COLORS: Readonly<Record<string, number>> = {
+  pets: 10,
+  shopping: 11,
+  travel: 12,
+  education: 14,
+  gifts: 16,
+};
 
 /**
  * Cores das categorias padrão **antes** da Fase 5 (migração 0000–0008) que a 0009 altera:

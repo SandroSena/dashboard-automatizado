@@ -7,11 +7,10 @@ import { requireHousehold, resolveContext, type ContextInput } from '../../suppo
 export interface CreateCategoryInput extends ContextInput {
   readonly kind: CategoryKind;
   readonly name: string;
-  /**
-   * Índice da paleta (1–8). `null`/omitida → "Sem cor" (neutra): na Fase 5 (opção 3) só as 8
-   * principais têm cor; a pessoa dá cor pela tela Categorias.
-   */
+  /** Índice da paleta (1–16). Exclusivo com `customColor`; os dois ausentes → "Sem cor". */
   readonly colorIndex?: number | null | undefined;
+  /** Cor livre `#rrggbb` (normalizada para minúsculo). Exclusiva com `colorIndex`. */
+  readonly customColor?: string | null | undefined;
   readonly aliases?: readonly string[] | undefined;
 }
 
@@ -38,6 +37,7 @@ export class CreateCategory {
         name: input.name,
         aliases: input.aliases ?? [],
         colorIndex: input.colorIndex ?? null,
+        customColor: input.customColor ?? null,
       });
       await repos.categories.insert(scope, category);
       return category;

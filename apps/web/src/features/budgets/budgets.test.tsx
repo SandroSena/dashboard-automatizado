@@ -26,7 +26,7 @@ describe('Orçamentos', () => {
     expect(await within(budgeted).findByText('Lazer')).toBeVisible();
   });
 
-  it('cores (Fase 5, opção 3): sem cor = neutra; Moradia e Contas da casa com cores próprias', async () => {
+  it('cores (Fase 5, opção C): sem cor = neutra; 16 cores prontas com cores próprias', async () => {
     session.user = meSolo;
     const h = renderApp('/orcamentos');
     const without = await h.screen.findByRole('region', { name: 'Sem orçamento' });
@@ -34,7 +34,8 @@ describe('Orçamentos', () => {
       within(without).getByText(name).parentElement?.querySelector('[data-mark]');
     await within(without).findByText('Lazer');
     expect(markOf('Lazer')).toHaveAttribute('data-mark', 'chart-6');
-    expect(markOf('Pets')).toHaveAttribute('data-mark', 'other');
+    expect(markOf('Pets')).toHaveAttribute('data-mark', 'chart-10');
+    expect(markOf('Presentes')).toHaveAttribute('data-mark', 'chart-16');
     expect(markOf('Outros')).toHaveAttribute('data-mark', 'other');
     expect(markOf('Moradia')).toHaveAttribute('data-mark', 'chart-1');
     expect(markOf('Contas da casa')).toHaveAttribute('data-mark', 'chart-8');

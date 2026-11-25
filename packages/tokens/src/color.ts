@@ -118,6 +118,27 @@ function linearToOklab([r, g, b]: Rgb): Rgb {
   ];
 }
 
+const toLinear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/**
+ * `#rrggbb` (ou `#rgb`) → OKLCH. Para a cor livre ("Personalizada") que vem do seletor nativo.
+ * Lança erro se o texto não for um hex sRGB válido.
+ */
+export function hexToOklch(hex: string): Oklch {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m?.[1]) throw new Error(`Cor hex inválida: ${hex}`);
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+  const rgb: Rgb = [0, 2, 4].map((i) => toLinear(parseInt(h.slice(i, i + 2), 16) / 255)) as [
+    number,
+    number,
+    number,
+  ];
+  const [l, a, b] = linearToOklab(rgb);
+  const c = Math.hypot(a, b);
+  const hue = c < 1e-4 ? 0 : ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  return [l, c, hue];
+}
+
 /** Diferença perceptual (ΔE em OKLab) entre duas cores, opcionalmente sob daltonismo simulado. */
 export function deltaE(a: Oklch, b: Oklch, vision: VisionType = 'normal'): number {
   const [l1, a1, b1] = linearToOklab(simulate(toLinearRgb(a), vision));

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { categoryColorIndexSchema, categoryRefSchema } from './categories.js';
+import {
+  categoryColorIndexSchema,
+  categoryCustomColorSchema,
+  categoryRefSchema,
+} from './categories.js';
 import {
   contextKindSchema,
   contextQuerySchema,
@@ -143,6 +147,7 @@ export const consolidatedSchema = z.object({
       systemKey: z.string().nullable(),
       name: z.string(),
       colorIndex: categoryColorIndexSchema,
+      customColor: categoryCustomColorSchema,
       /** `personal` / `household` só para categorias sem chave (origem). */
       origin: z.enum(['shared_key', 'personal', 'household']),
       personalCents: centsSchema,

@@ -18,6 +18,7 @@ import {
   type BudgetDto,
   type BudgetVsActualDto,
   type CategoryDto,
+  type CategoryRefDto,
   type DashboardLayout,
   type ConsolidatedDto,
   type HouseholdBalanceDto,
@@ -97,10 +98,11 @@ function category(
   id: string,
   name: string,
   kind: 'expense' | 'income',
-  /** `null` = "Sem cor" (neutra) — mapa da Fase 5, opção 3. */
+  /** `null` = sem cor pronta; com `customColor` também `null` = "Sem cor" (Fase 5, opção C). */
   colorIndex: number | null,
   systemKey: string | null,
   householdId: string | null = null,
+  customColor: string | null = null,
 ): CategoryDto {
   return {
     id,
@@ -108,11 +110,24 @@ function category(
     kind,
     systemKey,
     colorIndex,
+    customColor,
     context: householdId ? 'household' : 'personal',
     householdId,
     aliases: [],
     archived: false,
     archivedAt: null,
+  };
+}
+
+/** Categoria resumida (embutida em transações, orçamentos e agregações). */
+function categoryRef(c: CategoryDto): CategoryRefDto {
+  return {
+    id: c.id,
+    name: c.name,
+    kind: c.kind,
+    systemKey: c.systemKey,
+    colorIndex: c.colorIndex,
+    customColor: c.customColor,
   };
 }
 
@@ -133,6 +148,13 @@ export const CAT = {
   hhHome: uuid(14, 'c'),
   custom: uuid(15, 'c'),
   utilities: uuid(16, 'c'),
+  shopping: uuid(17, 'c'),
+  travel: uuid(18, 'c'),
+  education: uuid(19, 'c'),
+  gifts: uuid(20, 'c'),
+  investmentIncome: uuid(21, 'c'),
+  refund: uuid(22, 'c'),
+  otherIncome: uuid(23, 'c'),
 };
 
 export interface SeedOptions {
@@ -151,6 +173,8 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
   fake.delayMs = 0;
   const hh = householdId ?? null;
   fake.categories = [
+    // Mapa da Fase 5, opção C: 8 principais + 5 secundárias com cor (sem repetir);
+    // "Outros" e "Outras receitas" nascem neutras.
     category(CAT.housing, 'Moradia', 'expense', 1, 'housing'),
     category(CAT.groceries, 'Mercado', 'expense', 2, 'groceries'),
     category(CAT.restaurants, 'Restaurantes', 'expense', 3, 'restaurants'),
@@ -158,12 +182,19 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
     category(CAT.health, 'Saúde', 'expense', 5, 'health'),
     category(CAT.leisure, 'Lazer', 'expense', 6, 'leisure'),
     category(CAT.subscriptions, 'Assinaturas', 'expense', 7, 'subscriptions'),
-    // Fase 5, opção 3: "Outros" e as secundárias são neutras; a cor 8 é de "Contas da casa".
     category(CAT.other, 'Outros', 'expense', null, 'other'),
     category(CAT.utilities, 'Contas da casa', 'expense', 8, 'utilities'),
+    category(CAT.shopping, 'Compras', 'expense', 11, 'shopping'),
+    category(CAT.travel, 'Viagem', 'expense', 12, 'travel'),
+    category(CAT.education, 'Educação', 'expense', 14, 'education'),
+    category(CAT.gifts, 'Presentes', 'expense', 16, 'gifts'),
     category(CAT.salary, 'Salário', 'income', 1, 'salary'),
     category(CAT.freelance, 'Freelance', 'income', 2, 'freelance'),
-    { ...category(CAT.custom, 'Pets', 'expense', null, null), aliases: ['petshop'] },
+    category(CAT.investmentIncome, 'Rendimentos', 'income', 3, 'investment_income'),
+    category(CAT.refund, 'Reembolso', 'income', 4, 'refund'),
+    category(CAT.otherIncome, 'Outras receitas', 'income', null, 'other_income'),
+    // Criada pelo usuário (sem chave padrão): dá para excluir.
+    { ...category(CAT.custom, 'Pets', 'expense', 10, null), aliases: ['petshop'] },
     ...(hh
       ? [
           category(CAT.hhGroceries, 'Mercado', 'expense', 2, 'groceries', hh),
@@ -220,13 +251,7 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
       householdId: c.householdId,
       type: c.kind,
       paymentMethod: 'credit',
-      category: {
-        id: c.id,
-        name: c.name,
-        kind: c.kind,
-        systemKey: c.systemKey,
-        colorIndex: c.colorIndex,
-      },
+      category: categoryRef(c),
       paidByUserId: null,
       createdByUserId: sandroId,
       installment: null,
@@ -372,13 +397,7 @@ function budget(categoryId: string, month: string, amountCents: number): BudgetD
     context: c.context,
     householdId: c.householdId,
     month,
-    category: {
-      id: c.id,
-      name: c.name,
-      kind: c.kind,
-      systemKey: c.systemKey,
-      colorIndex: c.colorIndex,
-    },
+    category: categoryRef(c),
     amountCents,
   };
 }
@@ -659,7 +678,15 @@ export const fakeHandlers: HttpHandler[] = [
     );
     if (taken) return problem(409, 'category_name_taken', 'Já existe uma categoria com esse nome.');
     const c = {
-      ...category(nextId(), b.name, b.kind, b.colorIndex ?? null, null, b.householdId ?? null),
+      ...category(
+        nextId(),
+        b.name,
+        b.kind,
+        b.colorIndex ?? null,
+        null,
+        b.householdId ?? null,
+        b.customColor ?? null,
+      ),
       aliases: b.aliases ?? [],
     };
     fake.categories.push(c);
@@ -672,7 +699,13 @@ export const fakeHandlers: HttpHandler[] = [
     if (!parsed.success) return zodProblem(parsed.error);
     const c = fake.categories.find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
-    Object.assign(c, parsed.data);
+    const { colorIndex, customColor, ...rest } = parsed.data;
+    Object.assign(c, rest);
+    // Mandar qualquer um dos dois substitui a cor inteira (o omitido vira `null`).
+    if (colorIndex !== undefined || customColor !== undefined) {
+      c.colorIndex = colorIndex ?? null;
+      c.customColor = customColor ?? null;
+    }
     return json(c);
   }),
   http.post('*/api/categories/:id/:action', async ({ request, params }) => {
@@ -780,13 +813,7 @@ export const fakeHandlers: HttpHandler[] = [
         i === 0 ? b.occurredOn : `${addMonths(monthOf(b.occurredOn), i)}-${b.occurredOn.slice(8)}`,
       description: b.description,
       paymentMethod: b.paymentMethod ?? null,
-      category: {
-        id: c.id,
-        name: c.name,
-        kind: c.kind,
-        systemKey: c.systemKey,
-        colorIndex: c.colorIndex,
-      },
+      category: categoryRef(c),
       paidByUserId: b.paidByUserId ?? null,
       createdByUserId: fake.user?.id ?? '',
       installment: groupId ? { groupId, number: i + 1, total: n } : null,
@@ -805,14 +832,7 @@ export const fakeHandlers: HttpHandler[] = [
     Object.assign(t, rest);
     if (categoryId) {
       const c = fake.categories.find((x) => x.id === categoryId);
-      if (c)
-        t.category = {
-          id: c.id,
-          name: c.name,
-          kind: c.kind,
-          systemKey: c.systemKey,
-          colorIndex: c.colorIndex,
-        };
+      if (c) t.category = categoryRef(c);
     }
     return json(t);
   }),
@@ -900,6 +920,7 @@ export const fakeHandlers: HttpHandler[] = [
           systemKey: t.category.systemKey,
           name: t.category.name,
           colorIndex: t.category.colorIndex,
+          customColor: t.category.customColor,
           origin: t.category.systemKey
             ? 'shared_key'
             : t.context === 'household'

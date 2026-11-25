@@ -1,9 +1,11 @@
+import type { CategoryPaletteIndex } from './category-colors.js';
 import { formatOklch, toHex, type Oklch } from './color.js';
 import { categorical, primitives } from './tokens/primitives.js';
 import { semanticColors, type SemanticColorName, type Theme } from './tokens/semantic.js';
 
 export * from './color.js';
 export * from './accent.js';
+export * from './category-colors.js';
 export { generateTailwindThemeCss, generateTokensCss } from './css.js';
 export { categorical, primitives, type PrimitiveName } from './tokens/primitives.js';
 export {
@@ -35,9 +37,10 @@ export function semanticColor(name: SemanticColorName, theme: Theme): Oklch {
 export const cssVar = (name: SemanticColorName | `chart-${CategoricalIndex}`): string =>
   `var(--color-${name})`;
 
-export type CategoricalIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+/** Índice de uma cor categórica (`--color-chart-1..16`). */
+export type CategoricalIndex = CategoryPaletteIndex;
 
-/** `var(--color-chart-N)` para as 8 cores categóricas, na ordem. */
+/** `var(--color-chart-N)` para as 16 cores categóricas, na ordem. */
 export const chartColorVars: readonly string[] = categorical.light.map(
   (_, i) => `var(--color-chart-${String(i + 1)})`,
 );

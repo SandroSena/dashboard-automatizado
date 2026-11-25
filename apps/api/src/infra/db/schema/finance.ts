@@ -53,6 +53,8 @@ export const categories = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     colorIndex: smallint('color_index'),
+    /** Cor livre ("Personalizada", Fase 5 opção C): `#rrggbb` minúsculo; exclusiva com `color_index`. */
+    customColor: text('custom_color'),
     archivedAt: timestamp('archived_at', { withTimezone: true, mode: 'date' }),
     ...timestamps,
   },
@@ -61,7 +63,12 @@ export const categories = pgTable(
     check('categories_kind_chk', sql`kind in ('expense', 'income')`),
     check('categories_household_expense_only_chk', sql`household_id is null or kind = 'expense'`),
     check('categories_name_len_chk', sql`char_length(btrim(name)) between 1 and 40`),
-    check('categories_color_index_chk', sql`color_index is null or color_index between 1 and 8`),
+    check('categories_color_index_chk', sql`color_index is null or color_index between 1 and 16`),
+    check(
+      'categories_custom_color_chk',
+      sql`custom_color is null or custom_color ~ '^#[0-9a-f]{6}$'`,
+    ),
+    check('categories_color_exclusive_chk', sql`color_index is null or custom_color is null`),
     check('categories_system_key_chk', sql`system_key is null or system_key ~ '^[a-z_]{2,40}$'`),
     foreignKey({
       name: 'categories_owner_id_fk',

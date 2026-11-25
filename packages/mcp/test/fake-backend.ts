@@ -47,6 +47,7 @@ function categoriesFor(
       kind,
       systemKey,
       colorIndex: (i % 8) + 1,
+      customColor: null,
       context,
       householdId,
       aliases,
@@ -131,6 +132,7 @@ export class FakeBackend implements FinanceBackend {
       kind,
       systemKey: null,
       colorIndex: null,
+      customColor: null,
       context: 'personal' as const,
       householdId: null,
       aliases: [...aliases],
@@ -226,6 +228,7 @@ export class FakeBackend implements FinanceBackend {
           kind: category.kind,
           systemKey: category.systemKey,
           colorIndex: category.colorIndex,
+          customColor: category.customColor,
         },
         paidByUserId: body.paidByUserId ?? null,
         createdByUserId: this.userId,
@@ -260,6 +263,7 @@ export class FakeBackend implements FinanceBackend {
           kind: c.kind,
           systemKey: c.systemKey,
           colorIndex: c.colorIndex,
+          customColor: c.customColor,
         };
     }
     return Promise.resolve(t);
@@ -380,6 +384,7 @@ export class FakeBackend implements FinanceBackend {
         kind: c.kind,
         systemKey: c.systemKey,
         colorIndex: c.colorIndex,
+        customColor: c.customColor,
       },
       amountCents: input.amountCents,
     });

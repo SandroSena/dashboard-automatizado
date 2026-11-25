@@ -613,7 +613,7 @@ export async function createCategory(ctx: McpContext, input: CreateCategoryInput
     );
   }
   const colorHint =
-    r.category.colorIndex === null
+    r.category.colorIndex === null && r.category.customColor === null
       ? '. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.'
       : '';
   return ok(`Categoria criada: ${categoryLine(r.category)}${colorHint}`, {

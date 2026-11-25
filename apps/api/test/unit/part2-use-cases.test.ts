@@ -247,6 +247,43 @@ describe('Categorias e orçamentos', () => {
     ).rejects.toMatchObject({ problemCode: 'category_name_taken' });
   });
 
+  it('cor (opção C): livre normalizada; exclusiva com a paleta; trocar uma zera a outra', async () => {
+    const { store } = await setup();
+    const { CreateCategory } =
+      await import('../../src/application/use-cases/categories/create-category.js');
+    const create = new CreateCategory(store, { next: store.nextId });
+    const custom = await create.execute(sandro, {
+      context: 'personal',
+      kind: 'expense',
+      name: 'Bike',
+      customColor: '#AA00FF',
+    });
+    expect(custom.color).toEqual({ colorIndex: null, customColor: '#aa00ff' });
+    await expect(
+      create.execute(sandro, {
+        context: 'personal',
+        kind: 'expense',
+        name: 'Skate',
+        colorIndex: 2,
+        customColor: '#aa00ff',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    const update = new UpdateCategory(store);
+    const palette = await update.execute(sandro, custom.id, { colorIndex: 15 });
+    expect(palette.color).toEqual({ colorIndex: 15, customColor: null });
+    const back = await update.execute(sandro, custom.id, { customColor: '#123abc' });
+    expect(back.color).toEqual({ colorIndex: null, customColor: '#123abc' });
+    const renamed = await update.execute(sandro, custom.id, { name: 'Bicicleta' });
+    expect(renamed.color).toEqual(back.color);
+    const neutral = await update.execute(sandro, custom.id, { colorIndex: null });
+    expect(neutral.color).toEqual({ colorIndex: null, customColor: null });
+    // Escopo: categoria de outra pessoa → não encontrada, mesmo só trocando a cor.
+    await expect(
+      update.execute(laura, custom.id, { customColor: '#000000' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it('personalOnly: categoria do casal é recusada em renomear/apagar (canal MCP)', async () => {
     const { store, cat } = await setup();
     const casaMercado = cat('casa', 'groceries');

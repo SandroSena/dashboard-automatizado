@@ -40,6 +40,7 @@ export function toCategory(r: CategoryRow): Category {
     name: r.name,
     aliases: r.aliases,
     colorIndex: r.colorIndex,
+    customColor: r.customColor,
     archivedAt: r.archivedAt,
   });
 }

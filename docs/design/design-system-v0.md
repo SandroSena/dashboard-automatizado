@@ -29,16 +29,16 @@ conteúdo interno do Det Fælles Designsystem.
 
 ## 1. Cor
 
-| Decisão                                                                                                                                                                                                       | Origem                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Duas famílias neutras com caráter: **papel** (OKLCH, matiz 85, croma baixo) e **tinta** (matiz 262). Claro = tinta sobre papel; escuro = papel sobre tinta.                                                   | Moodboard editorial; Fluent 2 (paleta neutra como base)          |
-| Cores definidas em **OKLCH** e emitidas como `oklch()`; croma reduzido até caber no sRGB.                                                                                                                     | Material 3 (tons perceptuais); CSS Color 4                       |
-| Semânticos de dinheiro: `positive` (receita), `negative` (despesa), `warning` (orçamento 80–100%). Sempre com sinal/ícone.                                                                                    | WCAG 1.4.1; skill dataviz-financeiro                             |
-| Destaque padrão **azul-tinta**; 6 presets (Azul-tinta, Petróleo, Musgo, Ameixa, Vinho, Grafite) via `deriveAccent`, que só ajusta L até ≥ 4.5:1 (texto sobre destaque e destaque sobre todas as superfícies). | Material 3 (cor dinâmica) com a garantia de contraste do GOV.UK  |
-| Foco **fixo** (não segue o destaque): azul-tinta no claro, azul claro no escuro.                                                                                                                              | GOV.UK / Atlassian (foco consistente)                            |
-| Membros do casal: **petróleo** (A) e **laranja-queimado** (B), fixos pela **ordem de entrada no casal**, iguais para os dois usuários, independentes do destaque.                                             | Fluent 2 (cores "compartilhadas"); regra de produto do CLAUDE.md |
-| Cores alpha por `color-mix`: hover, pressed, `accent-subtle`, `scrim`.                                                                                                                                        | Atlassian (alpha colors)                                         |
-| Paleta categórica de 8 cores otimizada: ≥ 3:1 contra a superfície e ΔE mínimo ≥ 0,09 sob deuteranopia/protanopia.                                                                                             | Skill dataviz; Okabe–Ito como inspiração; simulação Machado 2009 |
+| Decisão                                                                                                                                                                                                                                                          | Origem                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Duas famílias neutras com caráter: **papel** (OKLCH, matiz 85, croma baixo) e **tinta** (matiz 262). Claro = tinta sobre papel; escuro = papel sobre tinta.                                                                                                      | Moodboard editorial; Fluent 2 (paleta neutra como base)          |
+| Cores definidas em **OKLCH** e emitidas como `oklch()`; croma reduzido até caber no sRGB.                                                                                                                                                                        | Material 3 (tons perceptuais); CSS Color 4                       |
+| Semânticos de dinheiro: `positive` (receita), `negative` (despesa), `warning` (orçamento 80–100%). Sempre com sinal/ícone.                                                                                                                                       | WCAG 1.4.1; skill dataviz-financeiro                             |
+| Destaque padrão **azul-tinta**; 6 presets (Azul-tinta, Petróleo, Musgo, Ameixa, Vinho, Grafite) via `deriveAccent`, que só ajusta L até ≥ 4.5:1 (texto sobre destaque e destaque sobre todas as superfícies).                                                    | Material 3 (cor dinâmica) com a garantia de contraste do GOV.UK  |
+| Foco **fixo** (não segue o destaque): azul-tinta no claro, azul claro no escuro.                                                                                                                                                                                 | GOV.UK / Atlassian (foco consistente)                            |
+| Membros do casal: **petróleo** (A) e **laranja-queimado** (B), fixos pela **ordem de entrada no casal**, iguais para os dois usuários, independentes do destaque.                                                                                                | Fluent 2 (cores "compartilhadas"); regra de produto do CLAUDE.md |
+| Cores alpha por `color-mix`: hover, pressed, `accent-subtle`, `scrim`.                                                                                                                                                                                           | Atlassian (alpha colors)                                         |
+| Paleta categórica de **16 cores** (Fase 5, opção C): as 8 do núcleo (≥ 3:1 em todas as superfícies; ΔE mínimo ≥ 0,12 típica e ≥ 0,08 com daltonismo) + 8 ampliadas (as 16 juntas: ≥ 0,08 / ≥ 0,05), mais a cor livre "Personalizada" ajustada por tema. Ver §17. | Skill dataviz; Okabe–Ito como inspiração; simulação Machado 2009 |
 
 ## 2. Tipografia
 
@@ -91,7 +91,7 @@ _Origem: moodboard (parcimônia); shadcn._
 
 Segue a skill `dataviz-financeiro` (forma por pergunta, formatação pt-BR) com estas decisões:
 
-- Paleta `--color-chart-1..8`, cor fixa por categoria (id estável). Receita/gasto em gráficos de
+- Paleta `--color-chart-1..16` (+ cor livre ajustada por tema, §17), cor fixa por categoria (id estável). Receita/gasto em gráficos de
   linha e fluxo usam `positive`/`negative`; saldo em linha na cor do texto.
 - Grid só horizontal, em `border`; eixos em `--text-axis`, valores compactos (`R$ 12 mil`);
   rótulo direto no último ponto ("Recebido R$ 12,5 mil") em vez de legenda quando couber.
@@ -285,3 +285,55 @@ Fora da Fase 1: grade de widgets arrastáveis (dnd-kit), Sankey de fluxo, compar
   aplicativo** ("Conectar <cliente> ao Finanças"; "Um aplicativo" se não houver nome) e nunca
   afirmam "Claude" quando não for verificado. Permissões têm os mesmos nomes e descrições em
   /autorizar e em Tokens: **"Só consultar"** e **"Consultar e lançar"**.
+
+## 17. Cores das categorias — Fase 5, opção C (25/11/2026, aprovada pelo usuário)
+
+Pedido do usuário: toda categoria de despesa padrão com cor (menos "Outros") e mais opções de
+cor ao editar. Escolha: **16 cores prontas + "Personalizada"** (cor livre) como última opção.
+
+- **Paleta** (`packages/tokens`: `categorical`, `categoryColorNames`): 1 Azul · 2 Ocre · 3 Verde ·
+  4 Vinho · 5 Mostarda · 6 Roxo · 7 Cinza · 8 Marrom · 9 Framboesa · 10 Bronze · 11 Oliva ·
+  12 Esmeralda · 13 Turquesa · 14 Anil · 15 Lavanda · 16 Amora. As 8 primeiras são as de antes,
+  com ajuste fino só de luminosidade (claro: Mostarda e Cinza, que tinham 2,85:1 no fundo da
+  página; escuro: Roxo e Marrom, que tinham 2,6–2,8:1 na janela). Agora todas ficam ≥ 3:1 contra
+  `bg`, `surface`, `surface-raised` e `surface-overlay`. As 8 novas foram buscadas mantendo as 8
+  fixas (`docs/design/opcoes/tools/cores-categorias.mjs`, `SEED=555`): mesma matiz nos dois
+  temas, longe do cinza "Sem cor" e do verde/vermelho de dinheiro.
+- **Limite real**: com 16 cores a pior dupla cai para ΔE ≈ 0,09 (visão típica) e ≈ 0,05 (com
+  daltonismo), contra 0,133 / 0,086 das 8. Por isso a cor **nunca anda sozinha**: o nome da
+  categoria está sempre ao lado (legenda, rótulo da barra, lista). A regra de repetição (§16,
+  segunda categoria com a mesma cor fica vazada) continua, e a de "Mais N categorias" também.
+- **Categorias padrão**: Moradia 1, Mercado 2, Restaurantes e delivery 3, Transporte 4, Saúde 5,
+  Lazer 6, Assinaturas 7, Contas da casa 8, **Pets 10 (Bronze), Compras 11 (Oliva), Viagem 12
+  (Esmeralda), Educação 14 (Anil), Presentes 16 (Amora)**: o conjunto de 5 que dá a maior
+  distância mínima entre as 13 em uso. **Outros** e **Outras receitas** ficam neutras (vazadas).
+  Receitas: Salário 1, Freelance 2, Rendimentos 3, Reembolso 4. Livres para categorias novas:
+  Framboesa, Turquesa e Lavanda (ou repetir uma cor, ou Personalizada).
+- **Personalizada** (cor livre): guarda-se o hex escolhido (`#rrggbb`); a cor de cada tema é
+  derivada na hora de desenhar com `deriveCategoryColor`, que mantém a matiz e só ajusta a
+  luminosidade até ≥ 3:1 em todas as superfícies (mesma ideia do `deriveAccent`). No CSS,
+  `customCategoryColorCss(hex)` devolve `light-dark(…, …)`, que funciona porque cada tema declara
+  `color-scheme`.
+- **Avisos** (`categoryColorWarnings` + `categoryColorWarningText`), que **não impedem salvar**
+  (decisão do usuário): tom ajustado num tema ("Escurecemos um pouco o tom para ele aparecer bem
+  no tema claro."), quase cinza ("Essa cor é quase cinza e pode ser confundida com “Sem cor”."),
+  muito parecida com outra categoria ("Muito parecida com Moradia: nos gráficos as duas podem se
+  confundir." / "Para quem tem daltonismo, fica muito parecida com Moradia."). Limiares: ΔE 0,06
+  (típica) e 0,04 (com daltonismo), abaixo da pior dupla da paleta; cores prontas nunca disparam
+  o aviso entre si.
+- **Seletor "Cor nos gráficos"**: 16 amostras (alvo ≥ 40px), depois "Sem cor" e, por último,
+  "Personalizada" (abre o `<input type="color">` nativo, acessível por teclado). Mostrar o **nome
+  da cor escolhida em texto** ("Cor: Anil") e a prévia nos dois temas; avisos numa região
+  `aria-live="polite"`.
+- **Cor repetida avisa também** (revisão de 25/11/2026): escolher uma cor (pronta ou a mesma cor
+  livre) que outra categoria do mesmo tipo e contexto já usa mostra, na mesma região de avisos e
+  sem bloquear: **"Mercado já usa Ocre. Quando aparecem no mesmo gráfico ou lista, só uma fica
+  colorida; a outra fica vazada (sem cor). Ainda livres: Turquesa, Lavanda e Framboesa."** As
+  amostras já usadas levam um **ponto no meio** na cor da janela (`surface-overlay`; toda cor
+  pronta tem ≥ 3:1 contra ela), descrição acessível "Já usada por Mercado" e dica no rodapé
+  ("Cores com um ponto no meio já são de outra categoria."). Ordem de exibição: por matiz
+  (quentes em cima, frias embaixo, Cinza por último) — o índice salvo não muda.
+
+_Origem: Material 3 (cor dinâmica derivada), GOV.UK (acessibilidade primeiro: contraste garantido
+e nunca só cor), Atlassian (nomenclatura de tokens), skill `dataviz-financeiro` (cor fixa por
+categoria, por id estável)._

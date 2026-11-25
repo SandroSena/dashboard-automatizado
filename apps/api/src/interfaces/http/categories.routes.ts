@@ -57,7 +57,7 @@ export function categoryRoutes(deps: CategoryRoutesDeps): FastifyPluginAsyncZod 
           tags,
           summary: 'Criar categoria',
           description:
-            'Sem `system_key`. O casal só aceita categorias de despesa. `colorIndex` 1–8 (paleta) ou `null`/omitido = "Sem cor" (neutra).',
+            'Sem `system_key`. O casal só aceita categorias de despesa. Cor: `colorIndex` 1–16 (paleta) **ou** `customColor` `#rrggbb` (normalizado para minúsculo); os dois juntos → 400; nenhum (ou `null`) = "Sem cor" (neutra).',
           security: anyAuth,
           body: createCategoryBodySchema,
           response: { 201: categorySchema, ...errorResponses },
@@ -78,7 +78,7 @@ export function categoryRoutes(deps: CategoryRoutesDeps): FastifyPluginAsyncZod 
           tags,
           summary: 'Editar categoria',
           description:
-            'Renomear/recolorir não altera a `system_key`. `colorIndex: null` tira a cor ("Sem cor", neutra).',
+            'Renomear/recolorir não altera a `system_key`. Mandar `colorIndex` e/ou `customColor` substitui a cor inteira (o omitido vira `null`): `{ colorIndex: 5 }` zera a cor livre, `{ customColor: "#aabbcc" }` zera a paleta, `{ colorIndex: null }` = "Sem cor". Os dois preenchidos → 400.',
           security: anyAuth,
           params: idParamSchema,
           body: updateCategoryBodySchema,

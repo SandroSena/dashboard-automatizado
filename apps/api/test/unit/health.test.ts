@@ -66,15 +66,25 @@ describe('HTTP sem banco', () => {
     expect(Object.keys(doc.paths).some((p) => p.startsWith('/api/auth'))).toBe(false);
   });
 
-  it('OpenAPI: colorIndex de categoria é 1..8 ou null (criar, alterar e resposta)', async () => {
+  it('OpenAPI: colorIndex 1..16 ou null e customColor #rrggbb ou null (criar, alterar e resposta)', async () => {
     const res = await server.inject({ method: 'GET', url: '/api/openapi.json' });
     const { paths } = res.json<{ paths: Record<string, Record<string, unknown>> }>();
     const nullableColor =
-      /"colorIndex":\{"anyOf":\[\{"type":"integer","minimum":1,"maximum":8\},\{"type":"null"\}\]/;
+      /"colorIndex":\{"anyOf":\[\{"type":"integer","minimum":1,"maximum":16\},\{"type":"null"\}\]/g;
+    const customOut =
+      /"customColor":\{"anyOf":\[\{"type":"string","pattern":"\^#\[0-9a-f\]\{6\}\$"\},\{"type":"null"\}\]/g;
+    const customIn =
+      /"customColor":\{"anyOf":\[\{"type":"string","pattern":"\^#\[0-9a-fA-F\]\{6\}\$"\},\{"type":"null"\}\]/g;
     for (const op of [paths['/api/categories']?.post, paths['/api/categories/{id}']?.patch]) {
       const text = JSON.stringify(op);
       // corpo (requestBody) e resposta (categorySchema)
-      expect(text.match(new RegExp(nullableColor, 'g'))?.length).toBeGreaterThanOrEqual(2);
+      expect(text.match(nullableColor)?.length).toBeGreaterThanOrEqual(2);
+      expect(text.match(customIn)?.length, 'corpo').toBe(1);
+      expect(text.match(customOut)?.length, 'resposta').toBeGreaterThanOrEqual(1);
+    }
+    // Agregações também levam customColor (ex.: consolidado e gastos por categoria).
+    for (const path of ['/api/dashboard/consolidated', '/api/dashboard/spending-by-category']) {
+      expect(JSON.stringify(paths[path]?.get), path).toMatch(new RegExp(customOut.source));
     }
   });
 

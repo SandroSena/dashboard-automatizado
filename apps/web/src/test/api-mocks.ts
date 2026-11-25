@@ -143,6 +143,7 @@ export function transaction(overrides: Partial<TransactionDto> = {}): Transactio
       kind: 'expense',
       systemKey: 'restaurants',
       colorIndex: 3,
+      customColor: null,
     },
     paidByUserId: null,
     createdByUserId: SANDRO_ID,

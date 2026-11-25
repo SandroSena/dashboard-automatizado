@@ -66,6 +66,7 @@ function optimisticItem(
       kind: category.kind,
       systemKey: category.systemKey,
       colorIndex: category.colorIndex,
+      customColor: category.customColor,
     },
     paidByUserId: body.paidByUserId ?? null,
     createdByUserId: me.id,

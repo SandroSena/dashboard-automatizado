@@ -97,6 +97,7 @@ function BudgetRow({
               kind: category.kind,
               systemKey: category.systemKey,
               colorIndex: category.colorIndex,
+              customColor: category.customColor,
             },
             amountCents,
           };

@@ -47,9 +47,12 @@ describe.each(themes)('contraste AA — tema %s', (theme) => {
     ).toBeGreaterThanOrEqual(min);
   });
 
-  it('todas as cores categóricas ≥ 3:1 contra a superfície', () => {
+  it('todas as cores categóricas ≥ 3:1 contra fundo, superfície, elevado e janela', () => {
+    const levels: SemanticColorName[] = ['bg', 'surface', 'surface-raised', 'surface-overlay'];
     for (const c of categorical[theme]) {
-      expect(contrastRatio(c, semanticColor('surface', theme))).toBeGreaterThanOrEqual(GRAPHIC);
+      for (const level of levels) {
+        expect(contrastRatio(c, semanticColor(level, theme))).toBeGreaterThanOrEqual(GRAPHIC);
+      }
     }
   });
 });
@@ -64,18 +67,34 @@ describe('elevação por tom no escuro (Carbon)', () => {
 
 describe.each(themes)('paleta categórica distinguível — tema %s', (theme) => {
   const palette: readonly Oklch[] = categorical[theme];
+  /** As 8 principais (núcleo): continuam com os limites originais. */
+  const core = palette.slice(0, 8);
 
-  it('tem 8 cores', () => {
-    expect(palette).toHaveLength(8);
+  it('tem 16 cores', () => {
+    expect(palette).toHaveLength(16);
   });
 
-  it('ΔE OKLab mínimo entre pares ≥ 0,12 (visão típica)', () => {
-    expect(minPairDeltaE(palette, 'normal')).toBeGreaterThanOrEqual(0.12);
+  it('8 principais: ΔE OKLab mínimo entre pares ≥ 0,12 (visão típica)', () => {
+    expect(minPairDeltaE(core, 'normal')).toBeGreaterThanOrEqual(0.12);
   });
 
-  it.each(['deuteranopia', 'protanopia'] as const)('ΔE mínimo ≥ 0,08 com %s simulada', (vision) => {
-    expect(minPairDeltaE(palette, vision)).toBeGreaterThanOrEqual(0.08);
+  it.each(['deuteranopia', 'protanopia'] as const)(
+    '8 principais: ΔE mínimo ≥ 0,08 com %s simulada',
+    (vision) => {
+      expect(minPairDeltaE(core, vision)).toBeGreaterThanOrEqual(0.08);
+    },
+  );
+
+  it('16 cores: ΔE mínimo ≥ 0,08 (visão típica)', () => {
+    expect(minPairDeltaE(palette, 'normal')).toBeGreaterThanOrEqual(0.08);
   });
+
+  it.each(['deuteranopia', 'protanopia'] as const)(
+    '16 cores: ΔE mínimo ≥ 0,05 com %s simulada',
+    (vision) => {
+      expect(minPairDeltaE(palette, vision)).toBeGreaterThanOrEqual(0.05);
+    },
+  );
 
   it.each(['normal', 'deuteranopia', 'protanopia'] as const)(
     'membros A × B distinguíveis (%s)',

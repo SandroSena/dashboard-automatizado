@@ -381,6 +381,7 @@ export function CategoriesBlock({
         id: i.key,
         name: i.name,
         colorIndex: i.colorIndex,
+        customColor: i.customColor,
         systemKey: i.systemKey,
         cents: i.totalCents,
         share: i.share,
@@ -389,6 +390,7 @@ export function CategoriesBlock({
         id: i.category.id,
         name: i.category.name,
         colorIndex: i.category.colorIndex,
+        customColor: i.category.customColor,
         systemKey: i.category.systemKey,
         cents: i.totalCents,
         share: i.share,
@@ -646,6 +648,7 @@ export function TopExpensesBlock({
               items.map((t) => ({
                 id: t.category.id,
                 colorIndex: t.category.colorIndex,
+                customColor: t.category.customColor,
                 systemKey: t.category.systemKey,
               })),
             ),

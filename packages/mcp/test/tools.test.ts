@@ -379,7 +379,13 @@ describe('categorias pessoais (create/rename/delete_category)', () => {
     );
     expect(r.structuredContent).toMatchObject({
       created: true,
-      category: { name: 'Card Games', kind: 'expense', context: 'personal', colorIndex: null },
+      category: {
+        name: 'Card Games',
+        kind: 'expense',
+        context: 'personal',
+        colorIndex: null,
+        customColor: null,
+      },
     });
     const income = await client.callTool({
       name: 'create_category',

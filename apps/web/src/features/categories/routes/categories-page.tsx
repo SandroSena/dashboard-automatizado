@@ -115,7 +115,12 @@ export function CategoriesPage() {
       try {
         await updateCategory(c.id, values);
       } catch (e) {
-        patchCached(c.id, { name: c.name, colorIndex: c.colorIndex, aliases: c.aliases });
+        patchCached(c.id, {
+          name: c.name,
+          colorIndex: c.colorIndex,
+          customColor: c.customColor,
+          aliases: c.aliases,
+        });
         throw e;
       } finally {
         void invalidate();
@@ -265,7 +270,7 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="grid gap-8 desktop:grid-cols-2 desktop:gap-12">
+        <div className="grid grid-cols-1 gap-8 desktop:grid-cols-2 desktop:gap-12">
           <section
             aria-label={
               kind === 'expense' ? 'Categorias de despesa ativas' : 'Categorias de receita ativas'
@@ -314,6 +319,9 @@ export function CategoriesPage() {
           <CategoryForm
             key={editing.mode === 'edit' ? editing.category.id : 'nova'}
             initial={editing.mode === 'edit' ? editing.category : undefined}
+            neighbors={active.filter(
+              (c) => editing.mode !== 'edit' || c.id !== editing.category.id,
+            )}
             submitLabel={editing.mode === 'edit' ? 'Salvar' : 'Criar categoria'}
             onSubmit={save}
             onCancel={() => {
