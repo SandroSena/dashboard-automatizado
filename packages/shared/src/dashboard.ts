@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { categoryRefSchema } from './categories.js';
-import { contextKindSchema, contextShape, periodSchema, refineContext } from './context.js';
-import { centsSchema, positiveCentsSchema, yearMonthSchema } from './primitives.js';
+import {
+  contextKindSchema,
+  contextQuerySchema,
+  contextShape,
+  periodSchema,
+  refineContext,
+} from './context.js';
+import { centsSchema, isoDateSchema, positiveCentsSchema, yearMonthSchema } from './primitives.js';
 import { transactionSchema } from './transactions.js';
 
 /**
@@ -182,6 +188,62 @@ export type SetBudgetBody = z.infer<typeof setBudgetBodySchema>;
 
 // ─── Layout do dashboard ──────────────────────────────────────────────────────────────────
 
+/** Blocos do painel pessoal (ordem = ordem padrão). */
+export const personalWidgetIdSchema = z.enum([
+  'summary',
+  'evolution',
+  'spending-by-category',
+  'cash-flow',
+  'top-expenses',
+  'budget-vs-actual',
+  'upcoming-installments',
+]);
+export type PersonalWidgetId = z.infer<typeof personalWidgetIdSchema>;
+
+/**
+ * Blocos do painel do casal (ordem = ordem padrão). "Saldo do acerto" e Membros/Sair **não**
+ * são blocos: ficam fixos, fora do layout.
+ */
+export const householdWidgetIdSchema = z.enum([
+  'household-summary',
+  'paid-by-month',
+  'household-by-category',
+  'recent-household-expenses',
+  'settlements',
+]);
+export type HouseholdWidgetId = z.infer<typeof householdWidgetIdSchema>;
+
+export type WidgetId = PersonalWidgetId | HouseholdWidgetId;
+
+export const widgetSizeSchema = z.enum(['sm', 'md', 'lg']);
+/** sm = 1/3 · md = 2/3 (no casal, metade) · lg = linha inteira. */
+export type WidgetSize = z.infer<typeof widgetSizeSchema>;
+
+const ALL_SIZES = ['sm', 'md', 'lg'] as const;
+const HOUSEHOLD_SIZES = ['md', 'lg'] as const;
+
+/** Tamanhos permitidos por bloco (o primeiro **não** é o padrão; o front decide o padrão). */
+export const widgetAllowedSizes: Record<WidgetId, readonly WidgetSize[]> = {
+  summary: ['lg'],
+  evolution: ALL_SIZES,
+  'spending-by-category': ALL_SIZES,
+  'cash-flow': ALL_SIZES,
+  'top-expenses': ALL_SIZES,
+  'budget-vs-actual': ALL_SIZES,
+  'upcoming-installments': ['sm', 'md'],
+  'household-summary': ['lg'],
+  'paid-by-month': HOUSEHOLD_SIZES,
+  'household-by-category': HOUSEHOLD_SIZES,
+  'recent-household-expenses': HOUSEHOLD_SIZES,
+  settlements: HOUSEHOLD_SIZES,
+};
+
+/**
+ * Formato genérico (leitura): lista ordenada de blocos. A validação por contexto (ids do
+ * contexto certo, sem duplicados, tamanho permitido) é feita no salvamento
+ * (`saveDashboardLayoutBodySchema` / `validateDashboardLayout`). Ids que faltarem são
+ * permitidos: o front acrescenta os blocos novos no fim.
+ */
 export const dashboardLayoutSchema = z.object({
   version: z.literal(1),
   widgets: z
@@ -189,12 +251,41 @@ export const dashboardLayoutSchema = z.object({
       z.object({
         id: z.string().regex(/^[a-z0-9-]{1,40}$/),
         visible: z.boolean(),
-        size: z.enum(['sm', 'md', 'lg']).optional(),
+        size: widgetSizeSchema.optional(),
       }),
     )
     .max(40),
 });
 export type DashboardLayout = z.infer<typeof dashboardLayoutSchema>;
+
+/** Problemas do layout para o contexto (vazio = válido). `path` relativo ao layout. */
+export function validateDashboardLayout(
+  context: 'personal' | 'household',
+  layout: DashboardLayout,
+): { path: (string | number)[]; message: string }[] {
+  const ids = context === 'personal' ? personalWidgetIdSchema : householdWidgetIdSchema;
+  const label = context === 'personal' ? 'pessoal' : 'do casal';
+  const seen = new Set<string>();
+  const issues: { path: (string | number)[]; message: string }[] = [];
+  layout.widgets.forEach((widget, i) => {
+    const parsed = ids.safeParse(widget.id);
+    if (!parsed.success) {
+      issues.push({ path: ['widgets', i, 'id'], message: `Bloco desconhecido no painel ${label}` });
+      return;
+    }
+    if (seen.has(widget.id)) {
+      issues.push({ path: ['widgets', i, 'id'], message: 'Bloco repetido no layout' });
+    }
+    seen.add(widget.id);
+    if (widget.size && !widgetAllowedSizes[parsed.data].includes(widget.size)) {
+      issues.push({
+        path: ['widgets', i, 'size'],
+        message: `Tamanho não permitido para este bloco (use ${widgetAllowedSizes[parsed.data].join(', ')})`,
+      });
+    }
+  });
+  return issues;
+}
 
 export const dashboardLayoutResponseSchema = z.object({
   context: contextKindSchema,
@@ -206,4 +297,40 @@ export const dashboardLayoutResponseSchema = z.object({
 
 export const saveDashboardLayoutBodySchema = z
   .object({ ...contextShape, layout: dashboardLayoutSchema })
-  .superRefine(refineContext);
+  .superRefine((value, ctx) => {
+    refineContext(value, ctx);
+    for (const issue of validateDashboardLayout(value.context, value.layout)) {
+      ctx.addIssue({ code: 'custom', path: ['layout', ...issue.path], message: issue.message });
+    }
+  });
+export type SaveDashboardLayoutBody = z.infer<typeof saveDashboardLayoutBodySchema>;
+
+// ─── Próximas parcelas ────────────────────────────────────────────────────────────────────
+
+export const upcomingInstallmentsQuerySchema = contextQuerySchema;
+
+/**
+ * `GET /api/dashboard/upcoming-installments` — parcelas (despesas parceladas) com data
+ * **depois de hoje** (São Paulo). `items`: as 6 próximas por data; `months`: soma por mês
+ * (próximos meses com parcela, no máximo 12); `totalCents`: soma de **todas** as futuras.
+ */
+export const upcomingInstallmentsResponseSchema = z.object({
+  context: contextKindSchema,
+  householdId: z.uuid().nullable(),
+  totalCents: centsSchema,
+  months: z.array(z.object({ month: yearMonthSchema, totalCents: centsSchema })),
+  items: z.array(
+    z.object({
+      transactionId: z.uuid(),
+      description: z.string(),
+      categoryId: z.uuid().nullable(),
+      amountCents: positiveCentsSchema,
+      date: isoDateSchema,
+      installment: z.object({
+        number: z.number().int().min(1),
+        total: z.number().int().min(2),
+      }),
+    }),
+  ),
+});
+export type UpcomingInstallmentsDto = z.infer<typeof upcomingInstallmentsResponseSchema>;

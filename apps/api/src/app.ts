@@ -27,6 +27,7 @@ import { GetMonthlyEvolution } from './application/use-cases/dashboard/get-month
 import { GetMonthlySummary } from './application/use-cases/dashboard/get-monthly-summary.js';
 import { GetSpendingByCategory } from './application/use-cases/dashboard/get-spending-by-category.js';
 import { GetTopExpenses } from './application/use-cases/dashboard/get-top-expenses.js';
+import { GetUpcomingInstallments } from './application/use-cases/dashboard/get-upcoming-installments.js';
 import { GetMe } from './application/use-cases/get-me.js';
 import { AcceptInvite } from './application/use-cases/households/accept-invite.js';
 import { CreateHousehold } from './application/use-cases/households/create-household.js';
@@ -175,7 +176,7 @@ export function buildApp(deps: AppDeps): App {
   void server.register(
     meRoutes({
       getMe,
-      updateProfile: new UpdateProfile(uow),
+      updateProfile: new UpdateProfile(uow, clock),
       deleteAccount: new DeleteAccount(uow, clock),
       createToken: new CreatePersonalToken(uow, ids, clock, secrets),
       listTokens: new ListPersonalTokens(uow),
@@ -213,6 +214,7 @@ export function buildApp(deps: AppDeps): App {
       getMonthlyEvolution: new GetMonthlyEvolution(uow, clock),
       getCashFlow: new GetCashFlow(uow, clock),
       getTopExpenses: new GetTopExpenses(uow, clock),
+      getUpcomingInstallments: new GetUpcomingInstallments(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),
       getConsolidatedPersonal: new GetConsolidatedPersonal(uow, clock),
       listBudgets: new ListBudgets(uow, clock),

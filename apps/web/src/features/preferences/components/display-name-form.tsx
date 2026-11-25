@@ -1,13 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  displayNameSchema,
-  updateMeBodySchema,
-  type MeResponse,
-  type UpdateMeBody,
-} from '@repo/shared';
+import { displayNameSchema, type MeResponse } from '@repo/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormAlert } from '@/components/ui/form-alert';
 import { TextField } from '@/components/ui/text-field';
@@ -18,7 +14,14 @@ import { sessionKeys, updateMe } from '@/lib/session';
 
 const NAME_MAX = displayNameSchema.maxLength ?? 60;
 
-const messages = fieldErrorMap<keyof UpdateMeBody>({
+/**
+ * Formulário do nome: o mesmo `displayNameSchema` do contrato, mas obrigatório aqui (no
+ * `PATCH /api/me` ele é opcional porque o corpo também pode só dispensar a dica do painel).
+ */
+const displayNameFormSchema = z.object({ displayName: displayNameSchema });
+type DisplayNameFormValues = z.infer<typeof displayNameFormSchema>;
+
+const messages = fieldErrorMap<keyof DisplayNameFormValues>({
   displayName: (issue) =>
     issue.code === 'too_big'
       ? `Use no máximo ${NAME_MAX} caracteres.`
@@ -39,8 +42,8 @@ export function DisplayNameForm({ me }: { me: MeResponse }) {
     setError,
     reset,
     formState: { errors, isDirty },
-  } = useForm<UpdateMeBody>({
-    resolver: zodResolver(updateMeBodySchema, { error: messages }),
+  } = useForm<DisplayNameFormValues>({
+    resolver: zodResolver(displayNameFormSchema, { error: messages }),
     defaultValues: { displayName: me.displayName },
   });
 
@@ -49,7 +52,7 @@ export function DisplayNameForm({ me }: { me: MeResponse }) {
   }, [failure]);
 
   const mutation = useMutation({
-    mutationFn: updateMe,
+    mutationFn: (body: DisplayNameFormValues) => updateMe(body),
     onMutate: async (body) => {
       await queryClient.cancelQueries({ queryKey: sessionKeys.me });
       const previous = queryClient.getQueryData<MeResponse>(sessionKeys.me);

@@ -21,6 +21,7 @@ export const meSolo: MeResponse = {
   id: SANDRO_ID,
   email: 'sandro@exemplo.com',
   displayName: 'Sandro',
+  dashboardHintDismissedAt: '2026-11-01T12:00:00.000Z',
   households: [],
 };
 
@@ -187,8 +188,21 @@ export const handlers = [
   http.patch('*/api/me', async ({ request }) => {
     await record(request);
     if (!session.user) return unauthenticated();
-    const body = (await request.json()) as { displayName: string };
-    session.user = { ...session.user, displayName: body.displayName.trim() };
+    const body = (await request.json()) as {
+      displayName?: string;
+      dashboardHintDismissed?: true;
+    };
+    session.user = {
+      ...session.user,
+      ...(body.displayName !== undefined ? { displayName: body.displayName.trim() } : {}),
+      // Dispensar de novo mantém a primeira data (como a API).
+      ...(body.dashboardHintDismissed
+        ? {
+            dashboardHintDismissedAt:
+              session.user.dashboardHintDismissedAt ?? new Date().toISOString(),
+          }
+        : {}),
+    };
     return HttpResponse.json(session.user);
   }),
   http.post('*/api/invites/preview', async ({ request }) => {

@@ -11,9 +11,18 @@ import {
   spendingByCategorySchema,
   spendingByMemberSchema,
   topExpensesSchema,
+  upcomingInstallmentsResponseSchema,
 } from '@repo/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { NOV_24_CLOCK, call, createHarness, createWorld, type World } from '../support/harness.js';
+import {
+  NOV_24_CLOCK,
+  call,
+  categoryId,
+  createHarness,
+  createToken,
+  createWorld,
+  type World,
+} from '../support/harness.js';
 
 const h = createHarness({}, { clock: NOV_24_CLOCK });
 let w: World;
@@ -291,6 +300,119 @@ describe('casal: saldo e gastos por pessoa', () => {
   });
 });
 
+describe('GET /api/dashboard/upcoming-installments', () => {
+  const upcoming = async (cookie: string, query: Record<string, string> = {}) => {
+    const res = await get(cookie, '/api/dashboard/upcoming-installments', query);
+    expect(res.statusCode).toBe(200);
+    return upcomingInstallmentsResponseSchema.parse(res.json());
+  };
+
+  it('Sandro: seguro do carro 4/10…10/10 (depois de hoje); 6 itens, 7 meses, total das 7', async () => {
+    const r = await upcoming(w.sandro.cookie);
+    expect(r).toMatchObject({ context: 'personal', householdId: null, totalCents: 7 * 31_290 });
+    expect(r.items).toHaveLength(6);
+    expect(r.items.map((i) => [i.date, i.installment.number, i.amountCents])).toEqual([
+      ['2026-12-08', 4, 31_290],
+      ['2027-01-08', 5, 31_290],
+      ['2027-02-08', 6, 31_290],
+      ['2027-03-08', 7, 31_290],
+      ['2027-04-08', 8, 31_290],
+      ['2027-05-08', 9, 31_290],
+    ]);
+    expect(r.items[0]).toMatchObject({
+      description: 'Seguro do carro (4/10)',
+      installment: { number: 4, total: 10 },
+      categoryId: await categoryId(h, { ownerId: w.sandro.id }, 'transport'),
+    });
+    expect(r.months.map((m) => [m.month, m.totalCents])).toEqual([
+      ['2026-12', 31_290],
+      ['2027-01', 31_290],
+      ['2027-02', 31_290],
+      ['2027-03', 31_290],
+      ['2027-04', 31_290],
+      ['2027-05', 31_290],
+      ['2027-06', 31_290],
+    ]);
+  });
+
+  it('isolamento: parcela pessoal de Laura não aparece para Sandro (sessão e token); casal para os dois', async () => {
+    // Laura: 3x a partir de hoje (a de hoje não conta) — pessoal.
+    const personal = await call(h.server, 'POST', '/api/transactions', {
+      cookie: w.laura.cookie,
+      body: {
+        context: 'personal',
+        type: 'expense',
+        amountCents: 90_000,
+        categoryId: await categoryId(h, { ownerId: w.laura.id }, 'shopping'),
+        occurredOn: '2026-11-24',
+        description: 'Celular',
+        installments: 3,
+      },
+    });
+    expect(personal.statusCode).toBe(201);
+    // Casal: geladeira em 2x, Laura pagou.
+    const household = await call(h.server, 'POST', '/api/transactions', {
+      cookie: w.laura.cookie,
+      body: {
+        context: 'household',
+        householdId: w.casa,
+        type: 'expense',
+        amountCents: 400_001,
+        categoryId: await categoryId(h, { householdId: w.casa }, 'housing'),
+        occurredOn: '2026-12-15',
+        description: 'Geladeira',
+        paidByUserId: w.laura.id,
+        installments: 2,
+      },
+    });
+    expect(household.statusCode).toBe(201);
+
+    const laura = await upcoming(w.laura.cookie);
+    expect(laura.totalCents).toBe(60_000);
+    expect(laura.items.map((i) => [i.date, i.description])).toEqual([
+      ['2026-12-24', 'Celular'],
+      ['2027-01-24', 'Celular'],
+    ]);
+
+    const sandro = await upcoming(w.sandro.cookie);
+    expect(sandro.totalCents).toBe(7 * 31_290);
+    expect(sandro.items.some((i) => i.description === 'Celular')).toBe(false);
+    const { token } = await createToken(h, w.sandro, ['read']);
+    const byToken = await call(h.server, 'GET', '/api/dashboard/upcoming-installments', { token });
+    expect(byToken.statusCode).toBe(200);
+    expect(upcomingInstallmentsResponseSchema.parse(byToken.json()).totalCents).toBe(7 * 31_290);
+
+    const hh = { context: 'household', householdId: w.casa };
+    for (const person of [w.sandro, w.laura]) {
+      const r = await upcoming(person.cookie, hh);
+      expect(r).toMatchObject({ context: 'household', householdId: w.casa, totalCents: 400_001 });
+      expect(r.months).toEqual([
+        { month: '2026-12', totalCents: 200_001 },
+        { month: '2027-01', totalCents: 200_000 },
+      ]);
+      expect(r.items.map((i) => i.description)).toEqual(['Geladeira', 'Geladeira']);
+    }
+    // Outro casal: 404 (não revela existência).
+    const ana = await get(w.ana.cookie, '/api/dashboard/upcoming-installments', hh);
+    expect(ana.statusCode).toBe(404);
+    expect(ana.headers['content-type']).toContain('application/problem+json');
+    // O casal de Ana não tem parcelas.
+    expect(
+      (await upcoming(w.ana.cookie, { context: 'household', householdId: w.ape })).items,
+    ).toEqual([]);
+  });
+
+  it('sem sessão → 401; pessoal com householdId → 400', async () => {
+    const anon = await call(h.server, 'GET', '/api/dashboard/upcoming-installments');
+    expect(anon.statusCode).toBe(401);
+    const bad = await get(w.sandro.cookie, '/api/dashboard/upcoming-installments', {
+      context: 'personal',
+      householdId: w.casa,
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
 describe('índices: agregações usam os índices parciais', () => {
   const plan = async (query: string, params: unknown[]): Promise<string> => {
     const client = await h.owner.pool.connect();
@@ -325,6 +447,15 @@ describe('índices: agregações usam os índices parciais', () => {
         [w.casa],
       ),
     ).toMatch(/transactions_household_\w+_idx/);
+    expect(
+      await plan(
+        `select to_char(occurred_on, 'YYYY-MM'), sum(amount_cents) from transactions
+         where owner_id = $1 and type = 'expense' and installment_group_id is not null
+           and occurred_on > '2026-11-24'
+         group by 1 order by 1`,
+        [w.sandro.id],
+      ),
+    ).toMatch(/transactions_owner_\w+_idx/);
     expect(await plan(`select id from transactions where description ilike '%ifood%'`, [])).toMatch(
       /transactions_description_trgm_idx/,
     );

@@ -369,6 +369,7 @@ export class DrizzleAccountRepository implements AccountRepository {
         emailVerified: false,
         image: null,
         displayName: DELETED_USER_NAME,
+        dashboardHintDismissedAt: null,
         deletedAt: now,
         updatedAt: now,
       })

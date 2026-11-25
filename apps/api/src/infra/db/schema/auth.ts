@@ -38,6 +38,11 @@ export const users = pgTable(
     image: text('image'),
     /** Conta excluída: linha anonimizada mantida só para o histórico do casal. */
     deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+    /** Dica de primeiro uso do "Editar painel" dispensada (`null` = mostrar). */
+    dashboardHintDismissedAt: timestamp('dashboard_hint_dismissed_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
     ...timestamps,
   },
   (t) => [

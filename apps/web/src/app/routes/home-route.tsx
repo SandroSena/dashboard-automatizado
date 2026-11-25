@@ -6,7 +6,7 @@ import { authenticatedRoute } from './authenticated-route';
 /**
  * Visão geral (`/`): Pessoal ou Espaço do casal conforme `?escopo=`. Filtros na URL (pt-BR):
  * `mes` (`YYYY-MM`, padrão = mês corrente), `consolidado` (pessoal + 50% do casal, só do
- * dono), e no casal `periodo` (1/3/6/12 meses) e `categoria`.
+ * dono), e no casal `periodo` (1/3/6/12 meses) e `categoria`; `editar` abre o modo edição.
  */
 export const homeSearchSchema = z.object({
   mes: yearMonthSchema.optional().catch(undefined),
@@ -16,6 +16,8 @@ export const homeSearchSchema = z.object({
     .optional()
     .catch(undefined),
   categoria: z.uuid().optional().catch(undefined),
+  /** Abre a visão geral já no modo "Editar painel" (atalho de Preferências). */
+  editar: z.boolean().optional().catch(undefined),
 });
 
 export const homeRoute = createRoute({

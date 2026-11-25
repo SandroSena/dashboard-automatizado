@@ -15,6 +15,8 @@ export interface CategoryBarItem {
 
 export interface CategoryBarsProps {
   items: readonly CategoryBarItem[];
+  /** Coluna de % (o bloco Pequeno esconde; o % continua na tabela). */
+  showShare?: boolean;
   className?: string;
 }
 
@@ -22,7 +24,7 @@ export interface CategoryBarsProps {
  * Barras horizontais ordenadas ("Para onde foi o dinheiro"). HTML acessível: cada linha
  * traz nome, valor e % em texto; a barra é só reforço visual (largura relativa à maior).
  */
-export function CategoryBars({ items, className }: CategoryBarsProps) {
+export function CategoryBars({ items, showShare = true, className }: CategoryBarsProps) {
   const max = Math.max(...items.map((i) => i.share), 0) || 1;
   return (
     <ul className={cn('flex flex-col', className)}>
@@ -30,7 +32,12 @@ export function CategoryBars({ items, className }: CategoryBarsProps) {
         <li
           key={item.id}
           data-mark={typeof item.color === 'number' ? `chart-${String(item.color)}` : item.color}
-          className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5 tablet:grid-cols-[8rem_minmax(0,1fr)_6rem_3.5rem] wide:grid-cols-[10rem_minmax(0,1fr)_6rem_3.5rem]"
+          className={cn(
+            'grid items-center gap-x-3 py-1.5',
+            showShare
+              ? 'grid-cols-[minmax(0,1fr)_auto_auto] tablet:grid-cols-[8rem_minmax(0,1fr)_6rem_3.5rem] wide:grid-cols-[10rem_minmax(0,1fr)_6rem_3.5rem]'
+              : 'grid-cols-[minmax(0,1fr)_auto] tablet:grid-cols-[7rem_minmax(0,1fr)_6rem]',
+          )}
         >
           <span className="inline-flex min-w-0 items-center gap-2 text-body text-text">
             <CategoryDot color={item.color} />
@@ -41,7 +48,10 @@ export function CategoryBars({ items, className }: CategoryBarsProps) {
           </span>
           <span
             aria-hidden="true"
-            className="col-span-3 row-start-2 mt-1 h-2 rounded-sm bg-surface-sunken tablet:col-span-1 tablet:row-start-auto tablet:mt-0 dark:bg-surface-raised"
+            className={cn(
+              'row-start-2 mt-1 h-2 rounded-sm bg-surface-sunken tablet:col-span-1 tablet:row-start-auto tablet:mt-0 dark:bg-surface-raised',
+              showShare ? 'col-span-3' : 'col-span-2',
+            )}
           >
             <span
               className={cn('block h-full rounded-sm', categoryBarClass(item.color))}
@@ -49,9 +59,11 @@ export function CategoryBars({ items, className }: CategoryBarsProps) {
             />
           </span>
           <MoneyText cents={item.cents} className="text-right text-body font-medium text-text" />
-          <span className="text-right text-body-sm text-text-subtle tabular-nums">
-            {formatPercent(item.share)}
-          </span>
+          {showShare ? (
+            <span className="text-right text-body-sm text-text-subtle tabular-nums">
+              {formatPercent(item.share)}
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>

@@ -12,7 +12,7 @@ import type {
 } from '../../src/application/ports/repositories.js';
 import { Budget } from '../../src/domain/budget.js';
 import { Category } from '../../src/domain/category.js';
-import type { Period } from '../../src/domain/civil-date.js';
+import type { CivilDate, Period } from '../../src/domain/civil-date.js';
 import { sameContext, type FinancialContext } from '../../src/domain/context.js';
 import { ConflictError } from '../../src/domain/errors.js';
 import type { Household } from '../../src/domain/household.js';
@@ -29,7 +29,13 @@ const inPeriod = (t: Transaction, p: Period): boolean => p.contains(t.props.occu
  * está fora do scope simplesmente não existe.
  */
 export class InMemoryStore implements UnitOfWork {
-  readonly users = new Map<string, UserProfile & { deleted?: boolean }>();
+  readonly users = new Map<
+    string,
+    Omit<UserProfile, 'dashboardHintDismissedAt'> & {
+      dashboardHintDismissedAt?: Date | null;
+      deleted?: boolean;
+    }
+  >();
   readonly households = new Map<string, Household>();
   readonly categories: Category[] = [];
   transactions: Transaction[] = [];
@@ -144,6 +150,22 @@ export class InMemoryStore implements UnitOfWork {
         (t) => sameContext(t.context, context) && t.props.type === 'expense' && inPeriod(t, period),
       );
 
+    const upcoming = (context: FinancialContext, after: CivilDate) =>
+      visibleTx()
+        .filter(
+          (t) =>
+            sameContext(t.context, context) &&
+            t.props.type === 'expense' &&
+            t.props.installment !== null &&
+            t.props.occurredOn.isAfter(after),
+        )
+        .sort(
+          (a, b) =>
+            a.props.occurredOn.compare(b.props.occurredOn) ||
+            (a.props.installment?.number ?? 0) - (b.props.installment?.number ?? 0) ||
+            (a.id < b.id ? -1 : 1),
+        );
+
     const queries: DashboardQueries = {
       totals: (_s, context, period) => {
         assertCtx(context);
@@ -184,6 +206,23 @@ export class InMemoryStore implements UnitOfWork {
             .sort((a, b) => b.amount.cents - a.amount.cents)
             .slice(0, limit),
         );
+      },
+      upcomingInstallmentsByMonth: (_s, context, after) => {
+        assertCtx(context);
+        const map = new Map<string, number>();
+        for (const t of upcoming(context, after)) {
+          const m = t.props.occurredOn.yearMonth.toString();
+          map.set(m, (map.get(m) ?? 0) + t.amount.cents);
+        }
+        return Promise.resolve(
+          [...map]
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([month, totalCents]) => ({ month, totalCents })),
+        );
+      },
+      upcomingInstallments: (_s, context, after, limit) => {
+        assertCtx(context);
+        return Promise.resolve(upcoming(context, after).slice(0, limit));
       },
       householdShares: (_s, ids, period) => {
         const map = new Map<string, number>();
@@ -248,11 +287,26 @@ export class InMemoryStore implements UnitOfWork {
       users: {
         findProfile: () => {
           const u = this.users.get(scope.userId);
-          return Promise.resolve(u && !u.deleted ? u : null);
+          return Promise.resolve(
+            u && !u.deleted
+              ? { ...u, dashboardHintDismissedAt: u.dashboardHintDismissedAt ?? null }
+              : null,
+          );
         },
-        updateDisplayName: (_s, displayName) => {
+        updateProfile: (_s, changes) => {
           const u = this.users.get(scope.userId);
-          if (u) this.users.set(scope.userId, { ...u, displayName });
+          if (u && !u.deleted) {
+            this.users.set(scope.userId, {
+              ...u,
+              ...(changes.displayName !== undefined ? { displayName: changes.displayName } : {}),
+              ...(changes.dashboardHintDismissedAt
+                ? {
+                    dashboardHintDismissedAt:
+                      u.dashboardHintDismissedAt ?? changes.dashboardHintDismissedAt,
+                  }
+                : {}),
+            });
+          }
           return Promise.resolve();
         },
       },
@@ -473,7 +527,15 @@ export class InMemoryStore implements UnitOfWork {
             if (c && mine(c.context)) this.categories.splice(i, 1);
           }
           const u = this.users.get(me);
-          if (u) this.users.set(me, { ...u, email: '', displayName: 'Ex-membro', deleted: true });
+          if (u) {
+            this.users.set(me, {
+              ...u,
+              email: '',
+              displayName: 'Ex-membro',
+              dashboardHintDismissedAt: null,
+              deleted: true,
+            });
+          }
           return Promise.resolve();
         },
       },

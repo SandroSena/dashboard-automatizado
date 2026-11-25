@@ -11,12 +11,14 @@ import {
   createSettlementBodySchema,
   createTokenBodySchema,
   createTransactionBodySchema,
+  saveDashboardLayoutBodySchema,
   setBudgetBodySchema,
   updateCategoryBodySchema,
   updateTransactionBodySchema,
   type BudgetDto,
   type BudgetVsActualDto,
   type CategoryDto,
+  type DashboardLayout,
   type ConsolidatedDto,
   type HouseholdBalanceDto,
   type HouseholdMemberDto,
@@ -31,6 +33,7 @@ import {
   type SpendingByCategoryDto,
   type SpendingByMemberDto,
   type TransactionDto,
+  type UpcomingInstallmentsDto,
 } from '@repo/shared';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
@@ -51,6 +54,8 @@ export interface FakeState {
   decisions: { id: string; body: OAuthDecisionBody }[];
   /** Rotas que devem falhar (prefixo de caminho → status). */
   failures: Map<string, number>;
+  /** Layout do painel salvo por contexto ("personal" | "household:<id>"). */
+  layouts: Map<string, { layout: DashboardLayout; updatedAt: string }>;
   /** Atraso artificial (ms) por resposta — para ver skeletons em stories. */
   delayMs: number;
   seq: number;
@@ -70,6 +75,7 @@ export const fake: FakeState = {
   connections: [],
   decisions: [],
   failures: new Map(),
+  layouts: new Map(),
   delayMs: 0,
   seq: 1,
 };
@@ -139,6 +145,7 @@ export interface SeedOptions {
 export function seedFake({ empty = false, householdId, sandroId, lauraId }: SeedOptions): void {
   fake.seq = 1;
   fake.failures = new Map();
+  fake.layouts = new Map();
   fake.delayMs = 0;
   const hh = householdId ?? null;
   fake.categories = [
@@ -512,6 +519,51 @@ function byCategory(items: readonly TransactionDto[]) {
   };
 }
 
+/**
+ * Próximas parcelas: a partir da parcela mais recente de cada compra (só despesas), as que
+ * faltam, uma por mês. No seed: "Seguro do carro" 3/10 → 7 parcelas de R$ 312,90 (R$ 2.190,30).
+ */
+function upcomingOf(ctx: Ctx): UpcomingInstallmentsDto {
+  const latest = new Map<string, TransactionDto>();
+  for (const t of fake.transactions) {
+    if (!t.installment || t.type !== 'expense' || !inCtx(t, ctx)) continue;
+    const prev = latest.get(t.installment.groupId);
+    if (!prev?.installment || prev.installment.number < t.installment.number) {
+      latest.set(t.installment.groupId, t);
+    }
+  }
+  const all: UpcomingInstallmentsDto['items'] = [];
+  for (const t of latest.values()) {
+    if (!t.installment) continue;
+    const { number, total } = t.installment;
+    for (let n = number + 1; n <= total; n += 1) {
+      const date = `${addMonths(monthOf(t.occurredOn), n - number)}-${t.occurredOn.slice(8)}`;
+      if (date <= today()) continue;
+      all.push({
+        transactionId: t.id,
+        description: t.description,
+        categoryId: t.category.id,
+        amountCents: t.amountCents,
+        date,
+        installment: { number: n, total },
+      });
+    }
+  }
+  all.sort((a, b) => a.date.localeCompare(b.date));
+  const byMonth = new Map<string, number>();
+  for (const i of all) {
+    const m = monthOf(i.date);
+    byMonth.set(m, (byMonth.get(m) ?? 0) + i.amountCents);
+  }
+  return {
+    context: ctx.context,
+    householdId: ctx.context === 'household' ? ctx.householdId : null,
+    totalCents: all.reduce((a, i) => a + i.amountCents, 0),
+    months: [...byMonth].slice(0, 12).map(([month, totalCents]) => ({ month, totalCents })),
+    items: all.slice(0, 6),
+  };
+}
+
 function balanceOf(householdId: string): HouseholdBalanceDto {
   const h = householdOf(householdId);
   const members = h?.members ?? [];
@@ -777,6 +829,45 @@ export const fakeHandlers: HttpHandler[] = [
         : [t];
     fake.transactions = fake.transactions.filter((x) => !removed.includes(x));
     return json({ deletedIds: removed.map((x) => x.id) });
+  }),
+
+  // Layout do painel (por contexto) e próximas parcelas — antes da rota genérica do dashboard.
+  http.get('*/api/dashboard/layout', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const ctx = readCtx(new URL(request.url).searchParams);
+    if (ctx instanceof Response) return ctx;
+    const key = ctx.context === 'household' ? `household:${ctx.householdId}` : 'personal';
+    const stored = fake.layouts.get(key);
+    return json({
+      context: ctx.context,
+      householdId: ctx.context === 'household' ? ctx.householdId : null,
+      layout: stored?.layout ?? null,
+      updatedAt: stored?.updatedAt ?? null,
+    });
+  }),
+  http.put('*/api/dashboard/layout', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = saveDashboardLayoutBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const { context, householdId, layout } = parsed.data;
+    const key = context === 'household' ? `household:${householdId ?? ''}` : 'personal';
+    const updatedAt = new Date().toISOString();
+    fake.layouts.set(key, { layout, updatedAt });
+    return json({
+      context,
+      householdId: context === 'household' ? (householdId ?? null) : null,
+      layout,
+      updatedAt,
+    });
+  }),
+  http.get('*/api/dashboard/upcoming-installments', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const ctx = readCtx(new URL(request.url).searchParams);
+    if (ctx instanceof Response) return ctx;
+    return json(upcomingOf(ctx));
   }),
 
   // Dashboard

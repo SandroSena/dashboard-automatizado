@@ -12,22 +12,26 @@ async function sizes(page: Page) {
   return { figure: Math.round(f.width), svg: Math.round(s.width) };
 }
 
-test('resize atravessando 1440: o Fluxo de caixa re-mede (grade 4/5/3 ↔ 6+6)', async ({ page }) => {
+// Fase 5 (ADR 0022): o Fluxo de caixa é "Pequeno" (1/3) no padrão em qualquer desktop; a
+// largura muda com a tela (máx. 1440) e o gráfico precisa re-medir nos dois sentidos.
+test('resize atravessando 1440: o Fluxo de caixa (1/3) re-mede e acompanha a moldura', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1500, height: 1000 });
   await page.goto('/');
   await expect(page.getByTestId('cash-flow-chart').locator('svg.recharts-surface')).toBeVisible();
   const wide = await sizes(page);
   expect(wide.svg).toBeLessThanOrEqual(wide.figure);
 
-  // < 1440: o Fluxo passa de 4 para 6 colunas — fica mais largo e acompanha a moldura.
-  await page.setViewportSize({ width: 1300, height: 1000 });
-  await expect.poll(async () => (await sizes(page)).svg).toBeGreaterThan(wide.svg + 40);
+  // < 1440: a coluna de 1/3 fica mais estreita — o gráfico encolhe junto.
+  await page.setViewportSize({ width: 1100, height: 1000 });
+  await expect.poll(async () => (await sizes(page)).svg).toBeLessThan(wide.svg - 40);
   const desktop = await sizes(page);
   expect(desktop.svg).toBeLessThanOrEqual(desktop.figure);
 
-  // E volta: ≥ 1440 encolhe de novo sem estourar a coluna.
+  // E volta: ≥ 1440 cresce de novo sem estourar a coluna.
   await page.setViewportSize({ width: 1500, height: 1000 });
-  await expect.poll(async () => (await sizes(page)).svg).toBeLessThan(desktop.svg - 40);
+  await expect.poll(async () => (await sizes(page)).svg).toBeGreaterThan(desktop.svg + 40);
   const back = await sizes(page);
   expect(back.svg).toBeLessThanOrEqual(back.figure);
   expect(Math.abs(back.svg - wide.svg)).toBeLessThanOrEqual(2);

@@ -32,12 +32,24 @@ export const meResponseSchema = z.object({
   id: z.uuid(),
   email: z.email(),
   displayName: z.string(),
+  /** Quando a dica de primeiro uso do "Editar painel" foi dispensada (`null` = mostrar). */
+  dashboardHintDismissedAt: z.iso.datetime({ offset: true }).nullable(),
   households: z.array(householdSummarySchema),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
-/** `PATCH /api/me`. */
-export const updateMeBodySchema = z.object({ displayName: displayNameSchema });
+/**
+ * `PATCH /api/me` — pelo menos um campo. `dashboardHintDismissed: true` marca a dica do
+ * "Editar painel" como vista (o servidor grava a hora; a data não vem do cliente).
+ */
+export const updateMeBodySchema = z
+  .object({
+    displayName: displayNameSchema.optional(),
+    dashboardHintDismissed: z.literal(true).optional(),
+  })
+  .refine((v) => v.displayName !== undefined || v.dashboardHintDismissed !== undefined, {
+    error: 'Informe ao menos um campo',
+  });
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
 
 /** `DELETE /api/me` — confirmação forte: o e-mail da conta digitado. */

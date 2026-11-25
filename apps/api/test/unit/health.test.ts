@@ -55,6 +55,7 @@ describe('HTTP sem banco', () => {
       expect.arrayContaining([
         '/api/me',
         '/api/health',
+        '/api/dashboard/upcoming-installments',
         '/api/oauth/connections',
         '/api/oauth/connections/{id}',
         '/api/oauth/requests/{id}',

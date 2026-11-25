@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessScope } from '../../src/application/access-scope.js';
 import { DeleteAccount } from '../../src/application/use-cases/account/delete-account.js';
+import { UpdateProfile } from '../../src/application/use-cases/account/update-profile.js';
 import { SetBudget } from '../../src/application/use-cases/budgets/set-budget.js';
 import { DeleteCategory } from '../../src/application/use-cases/categories/delete-category.js';
 import { UpdateCategory } from '../../src/application/use-cases/categories/update-category.js';
 import { GetBudgetVsActual } from '../../src/application/use-cases/dashboard/get-budget-vs-actual.js';
 import { GetConsolidatedPersonal } from '../../src/application/use-cases/dashboard/get-consolidated-personal.js';
 import { GetMonthlySummary } from '../../src/application/use-cases/dashboard/get-monthly-summary.js';
+import { GetUpcomingInstallments } from '../../src/application/use-cases/dashboard/get-upcoming-installments.js';
 import { AcceptInvite } from '../../src/application/use-cases/households/accept-invite.js';
 import { CreateHousehold } from '../../src/application/use-cases/households/create-household.js';
 import { GetHouseholdBalance } from '../../src/application/use-cases/households/get-household-balance.js';
@@ -386,7 +388,88 @@ describe('Casal: saldo, acertos, convite, sair', () => {
   });
 });
 
+describe('GetUpcomingInstallments', () => {
+  it('só parcelas depois de hoje: 6 itens por data, até 12 meses, total de todas', async () => {
+    const { create, cat, store } = await setup();
+    // 20x a partir de 24/10 (hoje = 24/11): futuras = 25/12/2026 … 24/05/2028 → parcelas 3..20.
+    await create.execute(sandro, {
+      ...expense(cat('sandro', 'shopping'), 20_005, '2026-10-24'),
+      description: 'Notebook',
+      installments: 20,
+    });
+    // Outro parcelamento intercalado + despesa avulsa futura (não é parcela) + receita.
+    await create.execute(sandro, {
+      ...expense(cat('sandro', 'health'), 300, '2026-12-01'),
+      description: 'Dentista',
+      installments: 3,
+    });
+    await create.execute(sandro, expense(cat('sandro', 'health'), 999, '2026-12-20'));
+    const r = await new GetUpcomingInstallments(store, clock).execute(sandro, {
+      context: 'personal',
+    });
+    expect(r.items.map((t) => t.props.occurredOn.toString())).toEqual([
+      '2026-12-01',
+      '2026-12-24',
+      '2027-01-01',
+      '2027-01-24',
+      '2027-02-01',
+      '2027-02-24',
+    ]);
+    expect(r.items[1]?.props.installment).toMatchObject({ number: 3, total: 20 });
+    expect(r.months).toHaveLength(12);
+    expect(r.months[0]).toEqual({ month: '2026-12', totalCents: 1_000 + 100 });
+    // 18 parcelas de 1.000 (a 1ª, com o resto, é passada) + 3 de 100.
+    expect(r.totalCents).toBe(18 * 1_000 + 300);
+  });
+
+  it('pessoal de outra pessoa nunca aparece; casal só para membros', async () => {
+    const { create, cat, store } = await setup();
+    await create.execute(laura, {
+      ...expense(cat('laura', 'shopping'), 600, '2026-12-05'),
+      installments: 3,
+    });
+    await create.execute(laura, {
+      context: 'household',
+      householdId: 'casa',
+      type: 'expense',
+      amountCents: 400,
+      categoryId: cat('casa', 'groceries'),
+      occurredOn: '2026-12-10',
+      description: 'Geladeira',
+      paidByUserId: 'laura',
+      installments: 2,
+    });
+    const uc = new GetUpcomingInstallments(store, clock);
+    expect((await uc.execute(sandro, { context: 'personal' })).totalCents).toBe(0);
+    const hh = await uc.execute(sandro, { context: 'household', householdId: 'casa' });
+    expect(hh.totalCents).toBe(400);
+    expect(hh.items).toHaveLength(2);
+    await expect(
+      uc.execute(ana, { context: 'household', householdId: 'casa' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
 describe('Conta e tokens', () => {
+  it('perfil: nome e dica do painel (hora do Clock, mantém a 1ª), ao menos um campo', async () => {
+    const { store } = await setup();
+    let now = new Date('2026-11-24T15:00:00Z');
+    const update = new UpdateProfile(store, { now: () => now });
+    await expect(update.execute(sandro, {})).rejects.toBeInstanceOf(ValidationError);
+    await expect(update.execute(sandro, { displayName: '  ' })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    await update.execute(sandro, { dashboardHintDismissed: true });
+    now = new Date('2026-11-25T15:00:00Z');
+    await update.execute(sandro, { displayName: ' Sandrão ', dashboardHintDismissed: true });
+    const profile = await store.run(sandro, (r) => r.users.findProfile(sandro));
+    expect(profile).toMatchObject({
+      displayName: 'Sandrão',
+      dashboardHintDismissedAt: new Date('2026-11-24T15:00:00Z'),
+    });
+    expect(store.users.get('laura')?.dashboardHintDismissedAt ?? null).toBeNull();
+  });
+
   it('excluir conta: e-mail confere e sem casal ativo', async () => {
     const { store } = await setup();
     const del = new DeleteAccount(store, clock);

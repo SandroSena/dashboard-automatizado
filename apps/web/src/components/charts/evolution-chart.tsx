@@ -57,7 +57,14 @@ type LabelProps = { index?: number; x?: number | string; y?: number | string };
  * Evolução mensal (dataviz: linha/área até 13 meses): "Recebido" em linha e "Gasto" em área,
  * rótulo direto no último ponto em vez de legenda. Valores em centavos vindos da API.
  */
-export function EvolutionChart({ data }: { data: readonly EvolutionPoint[] }) {
+export function EvolutionChart({
+  data,
+  tickEvery,
+}: {
+  data: readonly EvolutionPoint[];
+  /** Mostra 1 mês a cada N no eixo (bloco Pequeno); padrão: todos que couberem. */
+  tickEvery?: number;
+}) {
   const animate = useChartAnimation();
   const lastIndex = data.length - 1;
   // Passos redondos (R$ 5 mil, R$ 10 mil…) a partir do maior valor exibido.
@@ -84,7 +91,7 @@ export function EvolutionChart({ data }: { data: readonly EvolutionPoint[] }) {
             dataKey="month"
             tickFormatter={formatMonthAxis}
             {...xAxisProps}
-            interval="preserveStartEnd"
+            interval={tickEvery ? tickEvery - 1 : 'preserveStartEnd'}
           />
           <YAxis
             tickFormatter={moneyTick}

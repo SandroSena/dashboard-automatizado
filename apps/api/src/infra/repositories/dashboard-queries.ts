@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, lte, sql } from 'drizzle-orm';
 import type { AccessScope } from '../../application/access-scope.js';
 import type {
   BalanceTotals,
@@ -9,7 +9,7 @@ import type {
   MemberSpendingRow,
   MonthTotals,
 } from '../../application/ports/repositories.js';
-import type { Period } from '../../domain/civil-date.js';
+import type { CivilDate, Period } from '../../domain/civil-date.js';
 import type { FinancialContext } from '../../domain/context.js';
 import { Money } from '../../domain/money.js';
 import type { Transaction } from '../../domain/transaction.js';
@@ -26,6 +26,15 @@ const n = (value: unknown): number => {
   if (!Number.isSafeInteger(num)) throw new Error('Soma fora do intervalo seguro');
   return num;
 };
+
+/** Parcelas (despesas parceladas) do contexto com data depois de `after`. */
+const upcomingWhere = (scope: AccessScope, context: FinancialContext, after: CivilDate) =>
+  and(
+    contextWhere(scope, context),
+    eq(t.type, 'expense'),
+    isNotNull(t.installmentGroupId),
+    gt(t.occurredOn, after.toString()),
+  );
 
 function assertHousehold(scope: AccessScope, householdId: string): void {
   if (!scope.householdIds.includes(householdId)) throw new Error('Casal fora do scope');
@@ -111,6 +120,36 @@ export class DrizzleDashboardQueries implements DashboardQueries {
       .from(t)
       .where(and(contextWhere(scope, context), eq(t.type, 'expense'), inPeriod(period)))
       .orderBy(desc(t.amountCents), desc(t.occurredOn), desc(t.id))
+      .limit(limit);
+    return rows.map(toTransaction);
+  }
+
+  async upcomingInstallmentsByMonth(
+    scope: AccessScope,
+    context: FinancialContext,
+    after: CivilDate,
+  ): Promise<{ month: string; totalCents: number }[]> {
+    const month = sql<string>`to_char(${t.occurredOn}, 'YYYY-MM')`;
+    const rows = await this.tx
+      .select({ month, total: sql<string>`sum(${t.amountCents})` })
+      .from(t)
+      .where(upcomingWhere(scope, context, after))
+      .groupBy(month)
+      .orderBy(month);
+    return rows.map((r) => ({ month: r.month, totalCents: n(r.total) }));
+  }
+
+  async upcomingInstallments(
+    scope: AccessScope,
+    context: FinancialContext,
+    after: CivilDate,
+    limit: number,
+  ): Promise<Transaction[]> {
+    const rows = await this.tx
+      .select()
+      .from(t)
+      .where(upcomingWhere(scope, context, after))
+      .orderBy(asc(t.occurredOn), asc(t.installmentNumber), asc(t.id))
       .limit(limit);
     return rows.map(toTransaction);
   }
