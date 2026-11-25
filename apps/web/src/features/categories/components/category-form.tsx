@@ -1,22 +1,24 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   aliasesSchema,
+  categoryColorIndexSchema,
   categoryNameSchema,
-  colorIndexSchema,
+  type CategoryColorIndex,
   type CategoryDto,
 } from '@repo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { chartDotClass } from '@/components/ui/data-table';
+import { categoryBarClass, chartDotClass, type ChartColorIndex } from '@/components/ui/data-table';
 import { FormAlert } from '@/components/ui/form-alert';
 import { TextField } from '@/components/ui/text-field';
 import { errorMessage, fieldErrorsFromProblem, isApiError } from '@/lib/api-client';
 import { fieldErrorMap } from '@/lib/form';
-import { toChartColor } from '@/lib/labels';
+import { isPaletteColor } from '@/lib/category-marks';
 import { cn } from '@/lib/utils';
 
+/** Nome de cada cor da paleta (o rótulo do botão — nunca só a cor). */
 const COLOR_NAMES = [
   'Azul',
   'Ocre',
@@ -27,6 +29,14 @@ const COLOR_NAMES = [
   'Cinza',
   'Marrom',
 ] as const;
+
+/** Rótulo da opção neutra (`colorIndex: null`). */
+export const NO_COLOR_LABEL = 'Sem cor';
+
+const COLOR_OPTIONS: readonly { value: CategoryColorIndex; label: string }[] = [
+  ...COLOR_NAMES.map((label, i) => ({ value: (i + 1) as ChartColorIndex, label })),
+  { value: null, label: NO_COLOR_LABEL },
+];
 
 /** "iFood, delivery" → ["iFood", "delivery"] (sem vazios nem repetidos). */
 export function parseAliases(text: string): string[] {
@@ -43,7 +53,7 @@ export function parseAliases(text: string): string[] {
 }
 
 const formSchema = z
-  .object({ name: categoryNameSchema, colorIndex: colorIndexSchema, aliases: z.string() })
+  .object({ name: categoryNameSchema, colorIndex: categoryColorIndexSchema, aliases: z.string() })
   .superRefine((v, ctx) => {
     if (!aliasesSchema.safeParse(parseAliases(v.aliases)).success) {
       ctx.addIssue({
@@ -64,7 +74,8 @@ const messages = fieldErrorMap<keyof Values>({
 
 export interface CategoryFormValues {
   name: string;
-  colorIndex: number;
+  /** `null` = "Sem cor" (neutra). */
+  colorIndex: CategoryColorIndex;
   aliases: string[];
 }
 
@@ -89,7 +100,8 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
     resolver: zodResolver(formSchema, { error: messages }),
     defaultValues: {
       name: initial?.name ?? '',
-      colorIndex: initial ? toChartColor(initial.colorIndex) : 1,
+      // Nova categoria nasce neutra: as 8 cores já são das principais (Fase 5, opção 3).
+      colorIndex: initial && isPaletteColor(initial.colorIndex) ? initial.colorIndex : null,
       aliases: initial?.aliases.join(', ') ?? '',
     },
   });
@@ -144,8 +156,8 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-label text-text">Cor nos gráficos</legend>
             <div className="flex flex-wrap gap-1">
-              {COLOR_NAMES.map((label, i) => {
-                const index = toChartColor(i + 1);
+              {COLOR_OPTIONS.map(({ value, label }) => {
+                const checked = field.value === value;
                 return (
                   <label
                     key={label}
@@ -157,10 +169,10 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
                     <input
                       type="radio"
                       name="cor"
-                      value={index}
-                      checked={field.value === index}
+                      value={value ?? 'sem-cor'}
+                      checked={checked}
                       onChange={() => {
-                        field.onChange(index);
+                        field.onChange(value);
                       }}
                       aria-label={label}
                       className="sr-only"
@@ -169,15 +181,17 @@ export function CategoryForm({ initial, submitLabel, onSubmit, onCancel }: Categ
                       aria-hidden="true"
                       className={cn(
                         'block size-6 rounded-full',
-                        chartDotClass[index],
-                        field.value === index &&
-                          'ring-2 ring-text ring-offset-2 ring-offset-surface-overlay',
+                        isPaletteColor(value) ? chartDotClass[value] : categoryBarClass('other'),
+                        checked && 'ring-2 ring-text ring-offset-2 ring-offset-surface-overlay',
                       )}
                     />
                   </label>
                 );
               })}
             </div>
+            <p className="text-body-sm text-text-subtle">
+              “{NO_COLOR_LABEL}” aparece vazada nos gráficos e listas.
+            </p>
           </fieldset>
         )}
       />

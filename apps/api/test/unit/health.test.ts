@@ -66,6 +66,18 @@ describe('HTTP sem banco', () => {
     expect(Object.keys(doc.paths).some((p) => p.startsWith('/api/auth'))).toBe(false);
   });
 
+  it('OpenAPI: colorIndex de categoria é 1..8 ou null (criar, alterar e resposta)', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/openapi.json' });
+    const { paths } = res.json<{ paths: Record<string, Record<string, unknown>> }>();
+    const nullableColor =
+      /"colorIndex":\{"anyOf":\[\{"type":"integer","minimum":1,"maximum":8\},\{"type":"null"\}\]/;
+    for (const op of [paths['/api/categories']?.post, paths['/api/categories/{id}']?.patch]) {
+      const text = JSON.stringify(op);
+      // corpo (requestBody) e resposta (categorySchema)
+      expect(text.match(new RegExp(nullableColor, 'g'))?.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
   it('GET /api/me sem sessão e sem cookie → 401 sem consultar o banco', async () => {
     // getSession sem cookie não toca no banco.
     const res = await server.inject({ method: 'GET', url: '/api/me' });

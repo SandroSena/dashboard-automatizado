@@ -6,7 +6,8 @@ import type { UnitOfWork } from '../../ports/repositories.js';
 
 export interface UpdateCategoryInput {
   readonly name?: string | undefined;
-  readonly colorIndex?: number | undefined;
+  /** `null` tira a cor ("Sem cor"); `undefined` mantém. */
+  readonly colorIndex?: number | null | undefined;
   readonly aliases?: readonly string[] | undefined;
 }
 

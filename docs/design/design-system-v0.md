@@ -226,7 +226,7 @@ Fora da Fase 1: grade de widgets arrastáveis (dnd-kit), Sankey de fluxo, compar
 ## 13. Pendências
 
 - `display_name` editável em Preferências (backend).
-- Revisar o croma do preset **Petróleo** (limitado pelo sRGB a 0,075 no claro) quando houver tela real.
+- ~~Revisar o croma do preset **Petróleo**~~ — resolvido na Fase 5 (escolha 3-2): "Petróleo profundo" (L 36% / 86%), afastado do `member-a` pela luminosidade (ΔE ≥ 0,12, inclusive com daltonismo). Detalhes em `tokens.md`. Referência: Material 3 (tom por luminosidade) + GOV.UK (contraste primeiro).
 - Destaque não altera o foco (decisão consciente — reavaliar com o usuário se pedir).
 
 ## 14. Decisões da revisão da Fase 1 (24/11/2026)

@@ -471,9 +471,13 @@ function BalanceBlock({
               ) : (
                 <>
                   {sentence.before}{' '}
-                  <span className="font-sans font-semibold text-accent tabular-nums">
+                  {/* Cor do texto, em negrito: a cor de destaque podia parecer a de um membro. */}
+                  <strong
+                    className="font-sans font-semibold text-text tabular-nums"
+                    data-testid="balance-amount"
+                  >
                     {formatMoney(sentence.amountCents ?? 0)}
-                  </span>{' '}
+                  </strong>{' '}
                   {sentence.after}
                 </>
               )}

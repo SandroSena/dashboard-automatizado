@@ -52,7 +52,7 @@ export const categories = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    colorIndex: smallint('color_index').notNull(),
+    colorIndex: smallint('color_index'),
     archivedAt: timestamp('archived_at', { withTimezone: true, mode: 'date' }),
     ...timestamps,
   },
@@ -61,7 +61,7 @@ export const categories = pgTable(
     check('categories_kind_chk', sql`kind in ('expense', 'income')`),
     check('categories_household_expense_only_chk', sql`household_id is null or kind = 'expense'`),
     check('categories_name_len_chk', sql`char_length(btrim(name)) between 1 and 40`),
-    check('categories_color_index_chk', sql`color_index between 1 and 8`),
+    check('categories_color_index_chk', sql`color_index is null or color_index between 1 and 8`),
     check('categories_system_key_chk', sql`system_key is null or system_key ~ '^[a-z_]{2,40}$'`),
     foreignKey({
       name: 'categories_owner_id_fk',

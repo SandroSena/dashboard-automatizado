@@ -7,7 +7,7 @@ import {
   defaultAccent,
   deriveAccent,
 } from './accent.js';
-import { contrastRatio, resolveOklch } from './color.js';
+import { contrastRatio, deltaE, resolveOklch } from './color.js';
 import { semanticColor, themes, type SemanticColorName } from './index.js';
 
 const backgrounds: SemanticColorName[] = ['bg', 'surface', 'surface-raised', 'surface-overlay'];
@@ -37,6 +37,16 @@ describe.each(themes)('deriveAccent — tema %s', (theme) => {
     expect(deriveAccent(defaultAccent, theme).accent).toEqual(
       resolveOklch(semanticColor('accent', theme)),
     );
+  });
+
+  it('Petróleo se distingue das cores fixas do casal (ΔE ≥ 0,12, inclusive com daltonismo)', () => {
+    const { accent } = deriveAccent('petroleo', theme);
+    for (const member of ['member-a', 'member-b'] as const) {
+      const color = resolveOklch(semanticColor(member, theme));
+      for (const vision of ['normal', 'deuteranopia', 'protanopia'] as const) {
+        expect(deltaE(accent, color, vision)).toBeGreaterThanOrEqual(0.12);
+      }
+    }
   });
 
   it('é pura (mesma entrada → mesma saída)', () => {

@@ -97,7 +97,8 @@ function category(
   id: string,
   name: string,
   kind: 'expense' | 'income',
-  colorIndex: number,
+  /** `null` = "Sem cor" (neutra) — mapa da Fase 5, opção 3. */
+  colorIndex: number | null,
   systemKey: string | null,
   householdId: string | null = null,
 ): CategoryDto {
@@ -131,6 +132,7 @@ export const CAT = {
   hhLeisure: uuid(13, 'c'),
   hhHome: uuid(14, 'c'),
   custom: uuid(15, 'c'),
+  utilities: uuid(16, 'c'),
 };
 
 export interface SeedOptions {
@@ -156,16 +158,18 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
     category(CAT.health, 'Saúde', 'expense', 5, 'health'),
     category(CAT.leisure, 'Lazer', 'expense', 6, 'leisure'),
     category(CAT.subscriptions, 'Assinaturas', 'expense', 7, 'subscriptions'),
-    category(CAT.other, 'Outros', 'expense', 8, 'other'),
+    // Fase 5, opção 3: "Outros" e as secundárias são neutras; a cor 8 é de "Contas da casa".
+    category(CAT.other, 'Outros', 'expense', null, 'other'),
+    category(CAT.utilities, 'Contas da casa', 'expense', 8, 'utilities'),
     category(CAT.salary, 'Salário', 'income', 1, 'salary'),
-    category(CAT.freelance, 'Freelance', 'income', 3, 'freelance'),
-    { ...category(CAT.custom, 'Pets', 'expense', 6, null), aliases: ['petshop'] },
+    category(CAT.freelance, 'Freelance', 'income', 2, 'freelance'),
+    { ...category(CAT.custom, 'Pets', 'expense', null, null), aliases: ['petshop'] },
     ...(hh
       ? [
           category(CAT.hhGroceries, 'Mercado', 'expense', 2, 'groceries', hh),
           category(CAT.hhHousing, 'Moradia', 'expense', 1, 'housing', hh),
           category(CAT.hhLeisure, 'Lazer', 'expense', 6, 'leisure', hh),
-          category(CAT.hhHome, 'Casa', 'expense', 5, 'home', hh),
+          category(CAT.hhHome, 'Casa', 'expense', null, 'home', hh),
         ]
       : []),
   ];
@@ -655,7 +659,7 @@ export const fakeHandlers: HttpHandler[] = [
     );
     if (taken) return problem(409, 'category_name_taken', 'Já existe uma categoria com esse nome.');
     const c = {
-      ...category(nextId(), b.name, b.kind, b.colorIndex, null, b.householdId ?? null),
+      ...category(nextId(), b.name, b.kind, b.colorIndex ?? null, null, b.householdId ?? null),
       aliases: b.aliases ?? [],
     };
     fake.categories.push(c);

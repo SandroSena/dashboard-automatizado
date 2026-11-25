@@ -1,5 +1,4 @@
 import type { PaymentMethod, TransactionType } from '@repo/shared';
-import type { ChartColorIndex } from '@/components/ui/data-table';
 
 /** Rótulos pt-BR das formas de pagamento (o contrato usa ids em inglês). */
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -18,10 +17,6 @@ export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
   expense: 'Despesa',
   income: 'Receita',
 };
-
-/** `colorIndex` da API → classe da paleta categórica (fora de 1–8 cai na 1). */
-export const toChartColor = (index: number): ChartColorIndex =>
-  (index >= 1 && index <= 8 ? index : 1) as ChartColorIndex;
 
 /**
  * Descrição sem o "(3/10)" que alguns lançamentos parcelados já trazem no texto — a parcela é

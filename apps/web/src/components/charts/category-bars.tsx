@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 export interface CategoryBarItem {
   id: string;
   name: string;
-  /** Marca da categoria: cor fixa (por id estável) ou vazada se repetiria cor (§16). */
+  /** Marca da categoria: cor fixa (por id estável) ou vazada se "Sem cor" ou repetiria cor (§16). */
   color: CategoryColor;
   cents: Cents;
   /** Participação no total, calculada pela API (0.32 = 32,0%). */

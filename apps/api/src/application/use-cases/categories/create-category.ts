@@ -1,4 +1,4 @@
-import { Category, pickCategoryColor, type CategoryKind } from '../../../domain/category.js';
+import { Category, type CategoryKind } from '../../../domain/category.js';
 import type { AccessScope } from '../../access-scope.js';
 import type { UnitOfWork } from '../../ports/repositories.js';
 import type { IdGenerator } from '../../ports/system.js';
@@ -7,8 +7,11 @@ import { requireHousehold, resolveContext, type ContextInput } from '../../suppo
 export interface CreateCategoryInput extends ContextInput {
   readonly kind: CategoryKind;
   readonly name: string;
-  /** Omitida → o servidor escolhe (cor livre da paleta no contexto; senão a menos usada). */
-  readonly colorIndex?: number | undefined;
+  /**
+   * Índice da paleta (1–8). `null`/omitida → "Sem cor" (neutra): na Fase 5 (opção 3) só as 8
+   * principais têm cor; a pessoa dá cor pela tela Categorias.
+   */
+  readonly colorIndex?: number | null | undefined;
   readonly aliases?: readonly string[] | undefined;
 }
 
@@ -27,13 +30,6 @@ export class CreateCategory {
     const context = resolveContext(scope, input);
     return await this.uow.run(scope, async (repos) => {
       if (context.kind === 'household') await requireHousehold(repos, scope, context.householdId);
-      const colorIndex =
-        input.colorIndex ??
-        pickCategoryColor(
-          (await repos.categories.listByContext(scope, context))
-            .filter((c) => !c.isArchived)
-            .map((c) => c.props.colorIndex),
-        );
       const category = Category.create({
         id: this.ids.next(),
         context,
@@ -41,7 +37,7 @@ export class CreateCategory {
         systemKey: null,
         name: input.name,
         aliases: input.aliases ?? [],
-        colorIndex,
+        colorIndex: input.colorIndex ?? null,
       });
       await repos.categories.insert(scope, category);
       return category;

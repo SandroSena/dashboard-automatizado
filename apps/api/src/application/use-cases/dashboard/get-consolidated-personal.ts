@@ -9,7 +9,7 @@ export interface ConsolidatedItem {
   readonly key: string;
   readonly systemKey: string | null;
   readonly name: string;
-  readonly colorIndex: number;
+  readonly colorIndex: number | null;
   readonly origin: 'shared_key' | 'personal' | 'household';
   readonly personalCents: number;
   readonly householdShareCents: number;

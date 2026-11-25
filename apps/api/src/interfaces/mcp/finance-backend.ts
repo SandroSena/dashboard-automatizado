@@ -116,7 +116,7 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Criação pelo MCP: sempre pessoal e sem cor (o caso de uso escolhe). Mesmos primitivos do
+ * Criação pelo MCP: sempre pessoal e sem cor (nasce neutra; a cor se escolhe na tela Categorias). Mesmos primitivos do
  * `createCategoryBodySchema` da rota HTTP.
  */
 const mcpCreateCategorySchema = z.object({

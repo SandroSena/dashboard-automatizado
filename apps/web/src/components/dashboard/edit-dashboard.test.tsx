@@ -322,6 +322,37 @@ describe('Tablet (640–1023 px)', () => {
       .querySelector('li[data-block="upcoming-installments"]');
     expect(editing?.textContent).not.toMatch(/termina em/);
   });
+
+  it('largura que não muda nada no tablet avisa que a diferença aparece no computador', async () => {
+    setMedia(TABLET, true);
+    session.user = meSolo;
+    const h = renderApp('/');
+    await openEditor(h);
+    // Pequeno ocupa metade no tablet: muda algo, sem aviso.
+    expect(
+      h.screen.getByRole('radiogroup', { name: 'Largura de Próximas parcelas' }),
+    ).not.toHaveAccessibleDescription();
+    // Médio e Grande ocupam a linha toda no tablet.
+    expect(
+      h.screen.getByRole('radiogroup', { name: 'Largura de Evolução mensal' }),
+    ).toHaveAccessibleDescription(
+      'Médio e Grande ficam iguais nesta tela; a diferença aparece no computador.',
+    );
+  });
+
+  it('casal no tablet: Metade e Inteira iguais, com o aviso', async () => {
+    setMedia(TABLET, true);
+    session.user = meCouple;
+    const h = renderApp('/?escopo=casal');
+    await h.screen.findByTestId('balance-sentence');
+    await h.user.click(await h.screen.findByRole('button', { name: 'Editar painel' }));
+    await h.screen.findByRole('heading', { level: 1, name: 'Editar painel do casal' });
+    expect(
+      h.screen.getByRole('radiogroup', { name: 'Largura de Acertos' }),
+    ).toHaveAccessibleDescription(
+      'Metade e Inteira ficam iguais nesta tela; a diferença aparece no computador.',
+    );
+  });
 });
 
 describe('Dica de primeiro uso', () => {
@@ -421,6 +452,8 @@ describe('Editar painel do casal', () => {
         .getAllByRole('radio')
         .map((r) => r.closest('label')?.textContent),
     ).toEqual(['Metade', 'Inteira']);
+    // No computador a largura muda a tela: sem o aviso do tablet.
+    expect(sizes).not.toHaveAccessibleDescription();
     // Membros e "Sair do casal" continuam fixos no fim.
     expect(h.screen.getByRole('button', { name: /Sair do casal/ })).toBeInTheDocument();
     // Saldo, Membros e "Sair do casal" ficam inertes na edição (nada de acerto no meio do rascunho).

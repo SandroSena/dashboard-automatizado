@@ -62,7 +62,8 @@ export const cashFlow = [
 
 export const categories: readonly CategoryBarItem[] = [
   { id: 'moradia', name: 'Moradia', color: 1, cents: 285_000, share: 0.32 },
-  { id: 'outros', name: 'Outros', color: 8, cents: 159_574, share: 0.179 },
+  // Fase 5, opção 3: "Outros" é neutra (vazada); a cor 8 é de "Contas da casa".
+  { id: 'outros', name: 'Outros', color: 'other', cents: 159_574, share: 0.179 },
   { id: 'mercado', name: 'Mercado', color: 2, cents: 134_218, share: 0.151 },
   { id: 'restaurantes', name: 'Restaurantes', color: 3, cents: 91_235, share: 0.102 },
   { id: 'transporte', name: 'Transporte', color: 4, cents: 78_490, share: 0.088 },

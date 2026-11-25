@@ -130,7 +130,7 @@ export class FakeBackend implements FinanceBackend {
       name,
       kind,
       systemKey: null,
-      colorIndex: 1,
+      colorIndex: null,
       context: 'personal' as const,
       householdId: null,
       aliases: [...aliases],

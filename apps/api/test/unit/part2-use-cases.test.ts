@@ -31,7 +31,6 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../src/domain/errors.js';
-import { pickCategoryColor } from '../../src/domain/category.js';
 import { Household } from '../../src/domain/household.js';
 import { parsePersonalToken } from '../../src/domain/personal-token.js';
 import { cryptoSecrets } from '../../src/infra/system.js';
@@ -226,27 +225,17 @@ describe('Categorias e orçamentos', () => {
     await expect(del.execute(laura, custom.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('cor escolhida no servidor: primeira livre da paleta; todas usadas → a menos usada', () => {
-    expect(pickCategoryColor([])).toBe(1);
-    expect(pickCategoryColor([1, 2, 4])).toBe(3);
-    expect(pickCategoryColor([1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 4])).toBe(3);
-    expect(pickCategoryColor([1, 2, 3, 4, 5, 6, 7, 8])).toBe(1);
-  });
-
-  it('CreateCategory sem cor escolhe no servidor; por pessoa (Laura e Sandro coexistem)', async () => {
+  it('CreateCategory sem cor nasce neutra (null); por pessoa (Laura e Sandro coexistem)', async () => {
     const { store } = await setup();
     const { CreateCategory } =
       await import('../../src/application/use-cases/categories/create-category.js');
     const create = new CreateCategory(store, { next: store.nextId });
-    const used = store.categories
-      .filter((c) => c.context.kind === 'personal' && c.context.ownerId === 'laura')
-      .map((c) => c.props.colorIndex);
     const a = await create.execute(laura, {
       context: 'personal',
       kind: 'expense',
       name: 'Card Games',
     });
-    expect(a.props.colorIndex).toBe(pickCategoryColor(used));
+    expect(a.props.colorIndex).toBeNull();
     const b = await create.execute(sandro, {
       context: 'personal',
       kind: 'expense',

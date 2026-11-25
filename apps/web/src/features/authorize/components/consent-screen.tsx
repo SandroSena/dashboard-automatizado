@@ -108,15 +108,6 @@ function Ready({ view }: { view: Extract<ConsentView, { kind: 'ready' }> }) {
                 {s.label}
               </li>
             ))}
-          {view.partnerName ? (
-            <li className="flex items-start gap-2 text-body text-text">
-              <X aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-negative" />
-              <span>
-                <span className="sr-only">Não poderá: </span>Não vê os lançamentos pessoais de{' '}
-                {view.partnerName}
-              </span>
-            </li>
-          ) : null}
         </ul>
         <p aria-live="polite" className="text-body-sm text-text-subtle">
           Permissão escolhida:{' '}
@@ -157,6 +148,22 @@ function Ready({ view }: { view: Extract<ConsentView, { kind: 'ready' }> }) {
             </div>
           ))}
       </section>
+
+      {view.partnerName ? (
+        <section aria-labelledby={`${writeId}-protected`} className="flex flex-col gap-3">
+          <h2 id={`${writeId}-protected`} className="text-overline text-text-subtle uppercase">
+            O que fica protegido
+          </h2>
+          <ul className="flex flex-col gap-2">
+            <li className="flex items-start gap-2 text-body text-text">
+              <X aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-negative" />
+              <span>
+                Os lançamentos pessoais de {view.partnerName}: só {view.partnerName} vê
+              </span>
+            </li>
+          </ul>
+        </section>
+      ) : null}
 
       <p className="flex items-start gap-2 text-body-sm text-text-subtle">
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

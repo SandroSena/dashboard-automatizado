@@ -3,7 +3,16 @@ import { contextKindSchema, contextShape, refineContext } from './context.js';
 import { transactionTypeSchema } from './primitives.js';
 
 export const categoryNameSchema = z.string().trim().min(1).max(40);
+/** Índice da paleta categórica (`chart-1` … `chart-8`). */
 export const colorIndexSchema = z.number().int().min(1).max(8);
+/**
+ * Cor de uma categoria: `1..8` (paleta categórica) ou `null` = "Sem cor" (neutra). Fase 5,
+ * opção 3: só as 8 principais têm cor por padrão; "Outros" e as demais nascem neutras.
+ */
+export const categoryColorIndexSchema = colorIndexSchema
+  .nullable()
+  .meta({ description: 'Índice da paleta categórica (1–8) ou `null` = "Sem cor" (neutra).' });
+export type CategoryColorIndex = z.infer<typeof categoryColorIndexSchema>;
 export const aliasesSchema = z.array(z.string().trim().min(1).max(40)).max(20);
 
 /** Categoria resumida (embutida em transações e agregações). */
@@ -13,8 +22,8 @@ export const categoryRefSchema = z.object({
   kind: transactionTypeSchema,
   /** Chave estável das categorias padrão (ADR 0012); `null` nas criadas pelo usuário. */
   systemKey: z.string().nullable(),
-  /** Índice da paleta categórica (`chart-1` … `chart-8`). */
-  colorIndex: z.number().int(),
+  /** Índice da paleta categórica (`chart-1` … `chart-8`) ou `null` = "Sem cor" (neutra). */
+  colorIndex: categoryColorIndexSchema,
 });
 export type CategoryRefDto = z.infer<typeof categoryRefSchema>;
 
@@ -43,7 +52,8 @@ export const createCategoryBodySchema = z
     ...contextShape,
     kind: transactionTypeSchema,
     name: categoryNameSchema,
-    colorIndex: colorIndexSchema,
+    /** `null` ou omitida → "Sem cor" (neutra). */
+    colorIndex: categoryColorIndexSchema.optional(),
     aliases: aliasesSchema.optional(),
   })
   .superRefine(refineContext);
@@ -52,7 +62,8 @@ export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;
 export const updateCategoryBodySchema = z
   .object({
     name: categoryNameSchema.optional(),
-    colorIndex: colorIndexSchema.optional(),
+    /** `null` tira a cor (neutra). */
+    colorIndex: categoryColorIndexSchema.optional(),
     aliases: aliasesSchema.optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nada para alterar');

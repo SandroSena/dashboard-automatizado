@@ -14,7 +14,8 @@ export interface CategoryProps {
   readonly systemKey: string | null;
   readonly name: string;
   readonly aliases: readonly string[];
-  readonly colorIndex: number;
+  /** Índice da paleta (1–8) ou `null` = "Sem cor" (neutra). */
+  readonly colorIndex: number | null;
   readonly archivedAt: Date | null;
 }
 
@@ -26,29 +27,12 @@ function validateName(name: string): string {
   return trimmed;
 }
 
-function validateColor(colorIndex: number): number {
+function validateColor(colorIndex: number | null): number | null {
+  if (colorIndex === null) return null;
   if (!Number.isInteger(colorIndex) || colorIndex < 1 || colorIndex > CATEGORY_COLOR_COUNT) {
     throw ValidationError.field('colorIndex', `Cor deve ser de 1 a ${CATEGORY_COLOR_COUNT}`);
   }
   return colorIndex;
-}
-
-/**
- * Cor de uma categoria nova escolhida pelo servidor: o primeiro índice da paleta que nenhuma
- * categoria ativa do contexto usa; se todos estiverem em uso, o menos usado (empate → menor
- * índice). Recebe os `colorIndex` das categorias ativas do mesmo contexto.
- */
-export function pickCategoryColor(usedColorIndexes: readonly number[]): number {
-  const counts = new Array<number>(CATEGORY_COLOR_COUNT + 1).fill(0);
-  for (const c of usedColorIndexes) {
-    if (Number.isInteger(c) && c >= 1 && c <= CATEGORY_COLOR_COUNT)
-      counts[c] = (counts[c] ?? 0) + 1;
-  }
-  let best = 1;
-  for (let i = 2; i <= CATEGORY_COLOR_COUNT; i++) {
-    if ((counts[i] ?? 0) < (counts[best] ?? 0)) best = i;
-  }
-  return best;
 }
 
 function normalizeAliases(aliases: readonly string[]): string[] {
@@ -100,7 +84,11 @@ export class Category {
   }
 
   /** Edita nome/cor/apelidos. Nunca altera `system_key` (ADR 0012) nem o tipo. */
-  update(changes: { name?: string; colorIndex?: number; aliases?: readonly string[] }): Category {
+  update(changes: {
+    name?: string;
+    colorIndex?: number | null;
+    aliases?: readonly string[];
+  }): Category {
     return new Category({
       ...this.props,
       ...(changes.name !== undefined ? { name: validateName(changes.name) } : {}),

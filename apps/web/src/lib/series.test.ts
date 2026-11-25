@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryMarks } from './category-marks';
+import { categoryMarks, ownMark } from './category-marks';
 import { niceTicks, trimLeadingMonths } from './series';
 
 describe('trimLeadingMonths', () => {
@@ -43,7 +43,8 @@ describe('categoryMarks (§16: sem cor repetida no mesmo gráfico)', () => {
       { id: 'contas', colorIndex: 1 },
       { id: 'mercado', colorIndex: 2 },
       { id: 'salario', colorIndex: 1, kind: 'income' },
-      { id: 'sem-cor', colorIndex: 0 },
+      { id: 'sem-cor', colorIndex: null },
+      { id: 'fora-da-paleta', colorIndex: 0 },
       { id: 'moradia', colorIndex: 1 },
     ]);
     expect(Object.fromEntries(marks)).toEqual({
@@ -52,6 +53,25 @@ describe('categoryMarks (§16: sem cor repetida no mesmo gráfico)', () => {
       mercado: 2,
       salario: 'income',
       'sem-cor': 'other',
+      'fora-da-paleta': 'other',
     });
+  });
+
+  it('a mesma categoria padrão no pessoal e no casal (mesma systemKey) mantém a cor', () => {
+    const marks = categoryMarks([
+      { id: 'mercado-pessoal', colorIndex: 2, systemKey: 'groceries' },
+      { id: 'mercado-casal', colorIndex: 2, systemKey: 'groceries' },
+      { id: 'feira', colorIndex: 2, systemKey: null },
+    ]);
+    expect(Object.fromEntries(marks)).toEqual({
+      'mercado-pessoal': 2,
+      'mercado-casal': 2,
+      feira: 'other',
+    });
+  });
+
+  it('ownMark: cor própria ou neutra ("Sem cor")', () => {
+    expect(ownMark({ colorIndex: 8 })).toBe(8);
+    expect(ownMark({ colorIndex: null })).toBe('other');
   });
 });

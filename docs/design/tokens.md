@@ -112,14 +112,28 @@ presets e para qualquer matiz (passo de 15°) nos dois temas.
 | Preset     | id           | Claro                          | Escuro                         |
 | ---------- | ------------ | ------------------------------ | ------------------------------ |
 | Azul-tinta | `azul-tinta` | #1e5099 · oklch(44% 0.13 258)  | #85b4f0 · oklch(76% 0.1 255)   |
-| Petróleo   | `petroleo`   | #005e66 · oklch(44% 0.075 205) | #70c0c9 · oklch(76% 0.08 205)  |
+| Petróleo   | `petroleo`   | #01464c · oklch(36% 0.061 205) | #90e1ea · oklch(86% 0.08 205)  |
 | Musgo      | `musgo`      | #325f27 · oklch(44% 0.1 140)   | #96be8e · oklch(76% 0.08 140)  |
 | Ameixa     | `ameixa`     | #6b3a7f · oklch(44% 0.12 315)  | #c89fdb · oklch(76% 0.096 315) |
 | Vinho      | `vinho`      | #862c56 · oklch(44% 0.13 355)  | #e695b4 · oklch(76% 0.104 355) |
 | Grafite    | `grafite`    | #4d535e · oklch(44% 0.02 262)  | #acb1bc · oklch(76% 0.016 262) |
 
-Petróleo fica com croma menor que o pedido (0,075) porque o sRGB não comporta mais nessa
-luminosidade; o valor exibido é o real.
+**Petróleo profundo** (Fase 5, escolha 3-2, 25/11/2026): o nome exibido continua "Petróleo", mas
+o tom saiu de L 44% / 76% para **36% no claro e 86% no escuro**. O motivo: o Petróleo antigo
+(#005e66 / #70c0c9) ficava a ΔE OKLab 0,07 / 0,04 do `member-a` (#036e8b / #5cb8da), e no casal
+botões e links pareciam "a cor do 1º membro". Agora a distância é 0,146 no claro e 0,126 no escuro
+(deuteranopia 0,142 / 0,129 · protanopia 0,153 / 0,122), testada (≥ 0,12 contra `member-a` e
+`member-b`, normal e com daltonismo simulado). A separação vem da luminosidade, que se mantém
+para daltônicos. Contraste também melhora: texto sobre o destaque 10,3:1 (claro) / 12,6:1
+(escuro); destaque sobre a superfície menos favorável 9,8:1 / 9,5:1. O anel de foco não muda
+(`--color-focus` com offset de 2px, desenhado sobre a superfície). No claro o croma fica em 0,061
+(pedido 0,075) porque o sRGB não comporta mais nessa luminosidade; o valor exibido é o real.
+Junto com essa troca, o valor do saldo do casal passa a usar a cor do texto em negrito, não a
+cor de destaque.
+
+Ainda ficam perto do `member-a` (ΔE < 0,10): **Azul-tinta no escuro** (0,055) e, com daltonismo
+simulado, Ameixa e Grafite no escuro. Por isso nenhuma tela do casal usa o destaque para
+identificar pessoa (sempre `member-a/b` + rótulo), e o saldo vai na cor do texto.
 
 ## Paleta categórica
 

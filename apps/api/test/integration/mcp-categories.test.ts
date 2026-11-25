@@ -42,7 +42,7 @@ interface Row {
   household_id: string | null;
   name: string;
   kind: string;
-  color_index: number;
+  color_index: number | null;
   aliases: string[];
 }
 
@@ -55,7 +55,7 @@ async function customCategories(): Promise<Row[]> {
 }
 
 const created = (r: { data: Record<string, unknown> }) =>
-  (r.data as { category: { id: string; colorIndex: number } }).category;
+  (r.data as { category: { id: string; colorIndex: number | null } }).category;
 
 describe('create_category / rename_category / delete_category via MCP', () => {
   it('Laura e Sandro criam "Card Games": as duas coexistem, cada uma do seu dono', async () => {
@@ -63,7 +63,9 @@ describe('create_category / rename_category / delete_category via MCP', () => {
     const sandro = await asUser(w.sandro);
     const a = await callTool(laura, 'create_category', { name: 'Card Games' });
     expect(a.isError, a.text).toBe(false);
-    expect(a.text).toBe('Categoria criada: Card Games · despesa · Pessoal · sem apelidos');
+    expect(a.text).toBe(
+      'Categoria criada: Card Games · despesa · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.',
+    );
     const b = await callTool(sandro, 'create_category', { name: 'Card Games' });
     expect(b.isError, b.text).toBe(false);
     const rows = await customCategories();
@@ -74,10 +76,9 @@ describe('create_category / rename_category / delete_category via MCP', () => {
         ['Card Games', w.sandro.id, null, 'expense'],
       ]),
     );
-    // Cor escolhida no servidor, dentro da paleta.
-    for (const r of rows) expect(r.color_index).toBeGreaterThanOrEqual(1);
-    for (const r of rows) expect(r.color_index).toBeLessThanOrEqual(8);
-    expect(created(a).colorIndex).toBe(rows.find((r) => r.owner_id === w.laura.id)?.color_index);
+    // Criada pelo Claude nasce sem cor (neutra; Fase 5, opção 3).
+    for (const r of rows) expect(r.color_index).toBeNull();
+    expect(created(a).colorIndex).toBeNull();
 
     // Nome repetido (sem diferenciar maiúsculas) → "já existe", nada criado.
     const dup = await callTool(laura, 'create_category', { name: 'card games' });
@@ -93,7 +94,7 @@ describe('create_category / rename_category / delete_category via MCP', () => {
       aliases: ['Bico', 'freela extra'],
     });
     expect(income.text).toBe(
-      'Categoria criada: Freelas · receita · Pessoal · apelidos: bico, freela extra',
+      'Categoria criada: Freelas · receita · Pessoal · apelidos: bico, freela extra. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.',
     );
   });
 

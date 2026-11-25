@@ -35,7 +35,7 @@ export interface FinanceBackend {
     kind?: TransactionType;
   }): Promise<readonly CategoryDto[]>;
   /**
-   * Cria categoria **pessoal** do usuário (cor escolhida no servidor). Nome repetido (mesma regra
+   * Cria categoria **pessoal** do usuário, sem cor (neutra; a cor se escolhe na tela Categorias). Nome repetido (mesma regra
    * da API) → `{ created: false, existing }`, sem criar.
    */
   createCategory(input: {

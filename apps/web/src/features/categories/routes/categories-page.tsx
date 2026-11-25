@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChoiceGroup } from '@/components/ui/choice-group';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { chartDotClass } from '@/components/ui/data-table';
+import { CategoryDot } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormAlert } from '@/components/ui/form-alert';
 import { IconButton } from '@/components/ui/icon-button';
@@ -30,10 +30,10 @@ import {
 import { queryRoots } from '@/lib/api/keys';
 import { errorMessage, isApiError } from '@/lib/api-client';
 import { contextBody, contextFor } from '@/lib/finance-context';
-import { toChartColor } from '@/lib/labels';
+import { ownMark } from '@/lib/category-marks';
 import { meQueryOptions } from '@/lib/session';
 import { cn } from '@/lib/utils';
-import { CategoryForm } from '../components/category-form';
+import { CategoryForm, type CategoryFormValues } from '../components/category-form';
 
 const route = getRouteApi('/_autenticado/categorias');
 
@@ -108,7 +108,7 @@ export function CategoriesPage() {
     onSettled: invalidate,
   });
 
-  const save = async (values: { name: string; colorIndex: number; aliases: string[] }) => {
+  const save = async (values: CategoryFormValues) => {
     if (editing?.mode === 'edit') {
       const c = editing.category;
       patchCached(c.id, values);
@@ -131,10 +131,7 @@ export function CategoriesPage() {
 
   const row = (c: CategoryDto) => (
     <li key={c.id} className="flex items-center gap-3 py-2.5 hairline-b">
-      <span
-        aria-hidden="true"
-        className={cn('size-3 shrink-0 rounded-full', chartDotClass[toChartColor(c.colorIndex)])}
-      />
+      <CategoryDot color={ownMark(c)} className="size-3" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn('truncate text-body', c.archived ? 'text-text-subtle' : 'text-text')}>

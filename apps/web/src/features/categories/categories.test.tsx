@@ -29,6 +29,41 @@ describe('Categorias', () => {
     expect(await h.screen.findByText('Educação')).toBeVisible();
   });
 
+  it('"Sem cor": nova categoria nasce neutra; dá para tirar a cor de uma existente', async () => {
+    session.user = meSolo;
+    const h = renderApp('/categorias');
+    // Na lista, categoria sem cor (null) tem a bolinha neutra; com cor, a da paleta.
+    const pets = await h.screen.findByText('Pets');
+    expect(pets.closest('li')?.querySelector('[data-mark]')).toHaveAttribute('data-mark', 'other');
+    const contas = h.screen.getByText('Contas da casa');
+    expect(contas.closest('li')?.querySelector('[data-mark]')).toHaveAttribute(
+      'data-mark',
+      'chart-8',
+    );
+
+    await h.user.click(h.screen.getByRole('button', { name: 'Nova categoria' }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Nova categoria' });
+    const group = within(dialog).getByRole('group', { name: 'Cor nos gráficos' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(9);
+    expect(within(group).getByRole('radio', { name: 'Sem cor' })).toBeChecked();
+    await h.user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Doações');
+    await h.user.click(within(dialog).getByRole('button', { name: 'Criar categoria' }));
+    await waitFor(() => {
+      expect(fake.categories.find((c) => c.name === 'Doações')).toMatchObject({
+        colorIndex: null,
+      });
+    });
+
+    await h.user.click(await h.screen.findByRole('button', { name: 'Editar Moradia' }));
+    const edit = await h.screen.findByRole('dialog', { name: 'Editar categoria' });
+    expect(within(edit).getByRole('radio', { name: 'Azul' })).toBeChecked();
+    await h.user.click(within(edit).getByRole('radio', { name: 'Sem cor' }));
+    await h.user.click(within(edit).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(fake.categories.find((c) => c.id === CAT.housing)?.colorIndex).toBeNull();
+    });
+  });
+
   it('renomeia (otimista) e arquiva/desarquiva', async () => {
     session.user = meSolo;
     const h = renderApp('/categorias');
