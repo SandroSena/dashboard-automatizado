@@ -73,7 +73,9 @@ export const oauthClients = pgTable(
     grantTypes: text('grant_types').array(),
     responseTypes: text('response_types').array(),
     requirePKCE: boolean('require_pkce'),
-    dpopBoundAccessTokens: boolean('dpop_bound_access_tokens').notNull().default(false),
+    // Sem NOT NULL: ao revalidar um documento CIMD o plugin grava null nos campos que o
+    // documento omite (o do Claude não traz `dpop_bound_access_tokens`) — migração 0007.
+    dpopBoundAccessTokens: boolean('dpop_bound_access_tokens').default(false),
     referenceId: text('reference_id'),
     metadata: jsonb('metadata'),
   },
