@@ -1,4 +1,6 @@
 import {
+  aliasesSchema,
+  categoryNameSchema,
   descriptionSchema,
   isoDateSchema,
   paymentMethodSchema,
@@ -172,6 +174,56 @@ export const searchTransactionsInput = z.object({
 });
 export type SearchTransactionsInput = z.infer<typeof searchTransactionsInput>;
 
+const categoryAliases = aliasesSchema.describe(
+  'Apelidos (outras palavras que o usuário usa para a categoria), ex.: "cachorro e ração" → ["cachorro", "ração"]. Usados para achar a categoria ao lançar.',
+);
+
+const ownCategoryRef = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .describe(
+    'Categoria PESSOAL do usuário: id, nome exato ou apelido (ex.: "Card Games"). Na dúvida, chame list_categories.',
+  );
+
+const categoryKindFilter = transactionTypeSchema
+  .optional()
+  .describe('Só para desempatar quando houver categoria de despesa e de receita com o mesmo nome.');
+
+export const createCategoryInput = z.object({
+  name: categoryNameSchema.describe(
+    'Nome da nova categoria, como o usuário disse (ex.: "Card Games"; até 40 caracteres).',
+  ),
+  kind: transactionTypeSchema
+    .default('expense')
+    .describe(
+      '"expense" (padrão, categoria de gastos) ou "income" (categoria de receitas: "categoria de receita", "de entrada").',
+    ),
+  aliases: categoryAliases.optional(),
+});
+export type CreateCategoryInput = z.infer<typeof createCategoryInput>;
+
+export const renameCategoryInput = z.object({
+  category: ownCategoryRef,
+  new_name: categoryNameSchema
+    .optional()
+    .describe('Novo nome (até 40 caracteres). Omita se for só trocar os apelidos.'),
+  aliases: categoryAliases
+    .optional()
+    .describe(
+      'Lista COMPLETA de apelidos (substitui a atual; [] remove todos). Para acrescentar, inclua os apelidos atuais (veja list_categories). Omita para manter.',
+    ),
+  kind: categoryKindFilter,
+});
+export type RenameCategoryInput = z.infer<typeof renameCategoryInput>;
+
+export const deleteCategoryInput = z.object({
+  category: ownCategoryRef,
+  kind: categoryKindFilter,
+});
+export type DeleteCategoryInput = z.infer<typeof deleteCategoryInput>;
+
 /** Schemas por nome de tool (corpus de frases e testes). */
 export const TOOL_INPUT_SCHEMAS = {
   add_transaction: addTransactionInput,
@@ -185,5 +237,8 @@ export const TOOL_INPUT_SCHEMAS = {
   get_household_balance: householdOnlyInput,
   register_settlement: registerSettlementInput,
   search_transactions: searchTransactionsInput,
+  create_category: createCategoryInput,
+  rename_category: renameCategoryInput,
+  delete_category: deleteCategoryInput,
 } as const;
 export type ToolName = keyof typeof TOOL_INPUT_SCHEMAS;

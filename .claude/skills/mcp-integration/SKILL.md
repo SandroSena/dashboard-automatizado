@@ -48,6 +48,9 @@ Escopos OAuth: `mcp:read` → `read`, `mcp:write` → `write` (mesmos do token p
 | `list_households`       | GetMe                                     | membros por nome; ex-membros separados                                                                                                                                                                                  |
 | `get_household_balance` | GetHouseholdBalance                       | frase do ponto de vista de quem pergunta                                                                                                                                                                                |
 | `register_settlement`   | RegisterSettlement                        | `from`/`to` por nome ou "eu"; acerto não é gasto                                                                                                                                                                        |
+| `create_category`       | CreateCategory                            | sempre **pessoal** de quem fala; `name`, `kind` (padrão expense), `aliases?`; cor escolhida no servidor; nome repetido → "já existe" (`created: false`), nada criado                                                    |
+| `rename_category`       | UpdateCategory (`personalOnly`)           | `category` (id/nome exato/apelido — sem parcial), `new_name?`, `aliases?` (lista completa); casal → recusa ("tela Categorias"); id de outra pessoa → não encontrada                                                     |
+| `delete_category`       | DeleteCategory (`personalOnly`)           | destructiveHint, confirmar antes; só criada pelo usuário e sem lançamentos (orçamentos vão junto); padrão/com lançamentos → orientar arquivar pela tela                                                                 |
 
 Regras para descrições/respostas:
 

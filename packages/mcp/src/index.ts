@@ -1,7 +1,14 @@
 export * from './ports.js';
 export * from './schemas.js';
 export * from './format.js';
-export { normalize, resolveCategory, resolveHousehold, resolveMember } from './resolve.js';
+export {
+  findCategory,
+  normalize,
+  resolveCategory,
+  resolveHousehold,
+  resolveMember,
+  type CategoryMatch,
+} from './resolve.js';
 export { balanceSentence, READ_ONLY_MESSAGE } from './tools.js';
 export {
   createMcpHttpHandler,

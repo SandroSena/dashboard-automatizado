@@ -102,7 +102,8 @@ scope="mcp:read mcp:write"`; token inválido → 401 `invalid_token`; sem `mcp:r
    20/10 min por usuário; endpoints OAuth com regras do Better Auth por IP.
 8. **Tools** (`@repo/mcp`): `createMcpServer(ctx)` com 11 tools (add/list/update/delete/search de
    lançamentos, get_summary, list_categories, set_budget, list_households,
-   get_household_balance, register_settlement), descrições pt-BR com "hoje" (São Paulo) no
+   get_household_balance, register_settlement — 14 desde a Fase 5, com
+   create/rename/delete_category só para categorias pessoais), descrições pt-BR com "hoje" (São Paulo) no
    texto, schemas com primitivos de `@repo/shared`. A API injeta um `FinanceBackend` que chama os
    **mesmos casos de uso** das rotas com o scope do token, valida com os schemas do contrato e
    converte erros de domínio em mensagens acionáveis (`McpUserError`). Nome de categoria/membro/

@@ -10,7 +10,12 @@ interface Frase {
   args?: Record<string, unknown>;
   ask?: boolean;
   pergunta?: string;
+  /** Estado inicial do backend falso (ex.: categoria pessoal que a frase renomeia). */
+  setup?: { categories?: { name: string; kind?: 'expense' | 'income'; aliases?: string[] }[] };
   expect?: {
+    /** Tools sem lançamento (categorias): confere o `structuredContent` (parcial). */
+    structured?: Record<string, unknown>;
+    textContains?: string;
     systemKey?: string;
     context?: 'personal' | 'household';
     paidBy?: 'self' | 'Laura';
@@ -44,13 +49,19 @@ describe('corpus de frases (frases.json)', () => {
   });
 
   it.each(calls.map((f) => [f.frase, f] as const))('executa pela tool: %s', async (_, f) => {
-    const backend = new FakeBackend();
+    const backend = new FakeBackend({ extraCategories: f.setup?.categories ?? [] });
     const { client, close } = await connect({ backend, canWrite: true, today: corpus.today });
     try {
       const result = await client.callTool({ name: f.tool as string, arguments: f.args ?? {} });
       expect(result.isError, textOf(result)).toBeFalsy();
       const e = f.expect;
       if (!e) return;
+      if (e.textContains) expect(textOf(result)).toContain(e.textContains);
+      if (e.structured) {
+        expect(result.structuredContent).toMatchObject(e.structured);
+        if (e.text) expect(textOf(result)).toBe(e.text);
+        return;
+      }
       const created = backend.transactions;
       expect(created.length).toBeGreaterThan(0);
       const first = created[0];

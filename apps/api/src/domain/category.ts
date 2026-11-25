@@ -33,6 +33,24 @@ function validateColor(colorIndex: number): number {
   return colorIndex;
 }
 
+/**
+ * Cor de uma categoria nova escolhida pelo servidor: o primeiro índice da paleta que nenhuma
+ * categoria ativa do contexto usa; se todos estiverem em uso, o menos usado (empate → menor
+ * índice). Recebe os `colorIndex` das categorias ativas do mesmo contexto.
+ */
+export function pickCategoryColor(usedColorIndexes: readonly number[]): number {
+  const counts = new Array<number>(CATEGORY_COLOR_COUNT + 1).fill(0);
+  for (const c of usedColorIndexes) {
+    if (Number.isInteger(c) && c >= 1 && c <= CATEGORY_COLOR_COUNT)
+      counts[c] = (counts[c] ?? 0) + 1;
+  }
+  let best = 1;
+  for (let i = 2; i <= CATEGORY_COLOR_COUNT; i++) {
+    if ((counts[i] ?? 0) < (counts[best] ?? 0)) best = i;
+  }
+  return best;
+}
+
 function normalizeAliases(aliases: readonly string[]): string[] {
   return [...new Set(aliases.map((a) => a.trim().toLowerCase()).filter((a) => a.length > 0))];
 }

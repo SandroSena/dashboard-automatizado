@@ -365,7 +365,9 @@ export class InMemoryStore implements UnitOfWork {
               c.kind === category.kind &&
               c.name.toLowerCase() === category.name.toLowerCase(),
           );
-          if (dup) return Promise.reject(new ConflictError('Já existe'));
+          if (dup) {
+            return Promise.reject(new ConflictError('Já existe', undefined, 'category_name_taken'));
+          }
           this.categories.push(category);
           return Promise.resolve();
         },

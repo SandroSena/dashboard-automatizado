@@ -232,7 +232,7 @@ da allowlist.
    - os dois `/.well-known/…` acima → 200 JSON;
    - com token pessoal (Configurações → Tokens):
      `curl -s https://financas-familia-sena.vercel.app/mcp -H 'authorization: Bearer fin_pat_…' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
-     → 11 tools.
+     → 14 tools.
 4. Conectar no claude.ai (skill `mcp-integration`) e conferir a conexão em Configurações →
    "Conexões do Claude" (ou `select client_id, scopes from oauth_consents` no Neon).
 

@@ -34,6 +34,22 @@ export interface FinanceBackend {
     householdId?: string;
     kind?: TransactionType;
   }): Promise<readonly CategoryDto[]>;
+  /**
+   * Cria categoria **pessoal** do usuário (cor escolhida no servidor). Nome repetido (mesma regra
+   * da API) → `{ created: false, existing }`, sem criar.
+   */
+  createCategory(input: {
+    kind: TransactionType;
+    name: string;
+    aliases?: readonly string[];
+  }): Promise<{ created: true; category: CategoryDto } | { created: false; existing: CategoryDto }>;
+  /** Renomeia/troca apelidos de uma categoria **pessoal** do usuário (casal → erro). */
+  updateCategory(
+    id: string,
+    body: { name?: string; aliases?: readonly string[] },
+  ): Promise<CategoryDto>;
+  /** Exclui categoria **pessoal** criada pelo usuário e sem lançamentos; devolve o nome. */
+  deleteCategory(id: string): Promise<{ name: string }>;
   createTransaction(body: CreateTransactionBody): Promise<readonly TransactionDto[]>;
   getTransaction(id: string): Promise<TransactionDto>;
   updateTransaction(id: string, body: UpdateTransactionBody): Promise<TransactionDto>;

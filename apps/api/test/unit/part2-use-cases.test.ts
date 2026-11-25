@@ -31,6 +31,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../src/domain/errors.js';
+import { pickCategoryColor } from '../../src/domain/category.js';
 import { Household } from '../../src/domain/household.js';
 import { parsePersonalToken } from '../../src/domain/personal-token.js';
 import { cryptoSecrets } from '../../src/infra/system.js';
@@ -223,6 +224,52 @@ describe('Categorias e orçamentos', () => {
     await create.execute(sandro, expense(custom.id, 1));
     await expect(del.execute(sandro, custom.id)).rejects.toBeInstanceOf(ConflictError);
     await expect(del.execute(laura, custom.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('cor escolhida no servidor: primeira livre da paleta; todas usadas → a menos usada', () => {
+    expect(pickCategoryColor([])).toBe(1);
+    expect(pickCategoryColor([1, 2, 4])).toBe(3);
+    expect(pickCategoryColor([1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 4])).toBe(3);
+    expect(pickCategoryColor([1, 2, 3, 4, 5, 6, 7, 8])).toBe(1);
+  });
+
+  it('CreateCategory sem cor escolhe no servidor; por pessoa (Laura e Sandro coexistem)', async () => {
+    const { store } = await setup();
+    const { CreateCategory } =
+      await import('../../src/application/use-cases/categories/create-category.js');
+    const create = new CreateCategory(store, { next: store.nextId });
+    const used = store.categories
+      .filter((c) => c.context.kind === 'personal' && c.context.ownerId === 'laura')
+      .map((c) => c.props.colorIndex);
+    const a = await create.execute(laura, {
+      context: 'personal',
+      kind: 'expense',
+      name: 'Card Games',
+    });
+    expect(a.props.colorIndex).toBe(pickCategoryColor(used));
+    const b = await create.execute(sandro, {
+      context: 'personal',
+      kind: 'expense',
+      name: 'Card Games',
+    });
+    expect(b.context).toEqual({ kind: 'personal', ownerId: 'sandro' });
+    await expect(
+      create.execute(laura, { context: 'personal', kind: 'expense', name: 'card games' }),
+    ).rejects.toMatchObject({ problemCode: 'category_name_taken' });
+  });
+
+  it('personalOnly: categoria do casal é recusada em renomear/apagar (canal MCP)', async () => {
+    const { store, cat } = await setup();
+    const casaMercado = cat('casa', 'groceries');
+    await expect(
+      new UpdateCategory(store).execute(sandro, casaMercado, { name: 'X' }, { personalOnly: true }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      new DeleteCategory(store).execute(sandro, casaMercado, { personalOnly: true }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    // Sem a opção (tela Categorias), o membro continua podendo renomear a do casal.
+    const renamed = await new UpdateCategory(store).execute(sandro, casaMercado, { name: 'Feira' });
+    expect(renamed.name).toBe('Feira');
   });
 
   it('orçamento: upsert mantém o id; categoria de receita → 422', async () => {

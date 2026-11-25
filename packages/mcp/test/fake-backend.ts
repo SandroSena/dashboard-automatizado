@@ -61,6 +61,8 @@ export interface FakeOptions {
   userId?: string;
   /** Com casal (Sandro + Laura; Ana ex-membro). Padrão true. */
   withHousehold?: boolean;
+  /** Categorias pessoais extras criadas pelo usuário (sem system_key). */
+  extraCategories?: readonly { name: string; kind?: 'expense' | 'income'; aliases?: string[] }[];
 }
 
 function addMonths(iso: string, months: number): string {
@@ -78,6 +80,9 @@ export class FakeBackend implements FinanceBackend {
   readonly transactions: TransactionDto[] = [];
   readonly calls: { method: string; args: unknown[] }[] = [];
   private readonly households: HouseholdSummaryDto[];
+  /** Categorias pessoais (mutáveis: create/rename/delete_category) e do casal. */
+  readonly personalCategories: CategoryDto[];
+  readonly householdCategories: CategoryDto[];
 
   constructor(options: FakeOptions = {}) {
     this.userId = options.userId ?? SANDRO;
@@ -91,6 +96,13 @@ export class FakeBackend implements FinanceBackend {
       former,
       leftAt: former ? '2026-02-01T12:00:00.000Z' : null,
     });
+    this.personalCategories = categoriesFor('personal', null);
+    this.householdCategories = categoriesFor('household', HOUSEHOLD);
+    for (const extra of options.extraCategories ?? []) {
+      this.personalCategories.push(
+        this.newCategory(extra.name, extra.kind ?? 'expense', extra.aliases ?? []),
+      );
+    }
     this.households =
       options.withHousehold === false
         ? []
@@ -112,6 +124,65 @@ export class FakeBackend implements FinanceBackend {
     this.calls.push({ method, args });
   }
 
+  private newCategory(name: string, kind: 'expense' | 'income', aliases: readonly string[]) {
+    return {
+      id: randomUUID(),
+      name,
+      kind,
+      systemKey: null,
+      colorIndex: 1,
+      context: 'personal' as const,
+      householdId: null,
+      aliases: [...aliases],
+      archived: false,
+      archivedAt: null,
+    } satisfies CategoryDto;
+  }
+
+  private categoriesOf(context: 'personal' | 'household', householdId: string | null) {
+    if (context === 'personal') return this.personalCategories;
+    return householdId === HOUSEHOLD ? this.householdCategories : [];
+  }
+
+  createCategory(input: Parameters<FinanceBackend['createCategory']>[0]) {
+    this.log('createCategory', input);
+    const existing = this.personalCategories.find(
+      (c) =>
+        !c.archived &&
+        c.kind === input.kind &&
+        c.name.toLowerCase() === input.name.trim().toLowerCase(),
+    );
+    if (existing) return Promise.resolve({ created: false as const, existing });
+    const category = this.newCategory(input.name.trim(), input.kind, input.aliases ?? []);
+    this.personalCategories.push(category);
+    return Promise.resolve({ created: true as const, category });
+  }
+
+  updateCategory(id: string, body: Parameters<FinanceBackend['updateCategory']>[1]) {
+    this.log('updateCategory', id, body);
+    if (this.householdCategories.some((c) => c.id === id)) {
+      return Promise.reject(new McpUserError('Esta é uma categoria do casal.'));
+    }
+    const c = this.personalCategories.find((x) => x.id === id);
+    if (!c) return Promise.reject(new McpUserError('Categoria não encontrada.'));
+    if (body.name !== undefined) c.name = body.name;
+    if (body.aliases !== undefined) c.aliases = [...body.aliases];
+    return Promise.resolve(c);
+  }
+
+  deleteCategory(id: string) {
+    this.log('deleteCategory', id);
+    const i = this.personalCategories.findIndex((x) => x.id === id);
+    const c = this.personalCategories[i];
+    if (!c) return Promise.reject(new McpUserError('Categoria não encontrada.'));
+    if (c.systemKey) return Promise.reject(new McpUserError('Categoria padrão.'));
+    if (this.transactions.some((t) => t.category.id === id)) {
+      return Promise.reject(new McpUserError('Categoria com lançamentos.'));
+    }
+    this.personalCategories.splice(i, 1);
+    return Promise.resolve({ name: c.name });
+  }
+
   me() {
     this.log('me');
     const self = this.userId === SANDRO ? 'Sandro' : 'Laura Sena';
@@ -124,13 +195,13 @@ export class FakeBackend implements FinanceBackend {
     kind?: 'expense' | 'income';
   }) {
     this.log('listCategories', input);
-    const all = categoriesFor(input.context, input.householdId ?? null);
+    const all = this.categoriesOf(input.context, input.householdId ?? null);
     return Promise.resolve(input.kind ? all.filter((c) => c.kind === input.kind) : all);
   }
 
   createTransaction(body: CreateTransactionBody) {
     this.log('createTransaction', body);
-    const category = categoriesFor(body.context, body.householdId ?? null).find(
+    const category = this.categoriesOf(body.context, body.householdId ?? null).find(
       (c) => c.id === body.categoryId,
     );
     if (!category) throw new McpUserError('Categoria não encontrada');
@@ -181,7 +252,7 @@ export class FakeBackend implements FinanceBackend {
     if (typeof body.occurredOn === 'string') t.occurredOn = body.occurredOn;
     if (typeof body.paidByUserId === 'string') t.paidByUserId = body.paidByUserId;
     if (typeof body.categoryId === 'string') {
-      const c = categoriesFor(t.context, t.householdId).find((x) => x.id === body.categoryId);
+      const c = this.categoriesOf(t.context, t.householdId).find((x) => x.id === body.categoryId);
       if (c)
         t.category = {
           id: c.id,
@@ -294,7 +365,7 @@ export class FakeBackend implements FinanceBackend {
 
   setBudget(input: Parameters<FinanceBackend['setBudget']>[0]) {
     this.log('setBudget', input);
-    const c = categoriesFor(input.context, input.householdId ?? null).find(
+    const c = this.categoriesOf(input.context, input.householdId ?? null).find(
       (x) => x.id === input.categoryId,
     );
     if (!c) return Promise.reject(new McpUserError('Categoria não encontrada'));

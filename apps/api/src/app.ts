@@ -196,14 +196,18 @@ export function buildApp(deps: AppDeps): App {
     }),
     api,
   );
+  // Mesmas instâncias nas rotas HTTP e nas tools MCP (create/rename/delete_category).
+  const createCategory = new CreateCategory(uow, ids);
+  const updateCategory = new UpdateCategory(uow);
+  const deleteCategory = new DeleteCategory(uow);
   void server.register(
     categoryRoutes({
       listCategories,
-      createCategory: new CreateCategory(uow, ids),
-      updateCategory: new UpdateCategory(uow),
+      createCategory,
+      updateCategory,
       archiveCategory: new ArchiveCategory(uow, clock),
       unarchiveCategory: new UnarchiveCategory(uow),
-      deleteCategory: new DeleteCategory(uow),
+      deleteCategory,
     }),
     api,
   );
@@ -283,6 +287,9 @@ export function buildApp(deps: AppDeps): App {
       useCases: {
         getMe,
         listCategories,
+        createCategory,
+        updateCategory,
+        deleteCategory,
         createTransaction,
         getTransaction,
         updateTransaction,
