@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PERSONAL_LAYOUT,
   widgetAllowedSizes,
   type BudgetVsActualDto,
   type ConsolidatedDto,
@@ -8,14 +9,16 @@ import {
   type WidgetSize,
 } from '@repo/shared';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useId, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Plus, RotateCw } from 'lucide-react';
+import { Plus, RotateCw, Sparkles } from 'lucide-react';
 import { CashFlowChart } from '@/components/charts/cash-flow-chart';
 import { CategoryBars, type CategoryBarItem } from '@/components/charts/category-bars';
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { seriesColor } from '@/components/charts/chart-theme';
 import { EvolutionChart } from '@/components/charts/evolution-chart';
 import { futureSummary, isFuture, monthCell } from '@/components/charts/future-months';
+import { IncomeExpenseWeeksBlock } from '@/components/dashboard/month-blocks';
 import { BudgetProgress } from '@/components/ui/budget-progress';
 import { Button } from '@/components/ui/button';
 import { DataTable, DescriptionCell, type DataTableColumn } from '@/components/ui/data-table';
@@ -30,9 +33,11 @@ import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
 import type { BlockMeta } from '@/lib/dashboard-layout/layout';
 import { PERSONAL_CONTEXT } from '@/lib/finance-context';
 import {
+  addMonths,
   formatDateShort,
   formatMoney,
   formatMonthAxis,
+  formatMonthName,
   formatMonthTitle,
   formatPercent,
 } from '@/lib/format';
@@ -49,62 +54,52 @@ import {
 
 const ctx = PERSONAL_CONTEXT;
 
-/**
- * Catálogo dos blocos do painel pessoal (ordem = padrão; Fase 5). O padrão é a tela de antes
- * com "Próximas parcelas" no fim: Resumo G · Evolução M + Categorias P · Fluxo, Maiores gastos
- * e Orçamento P (4/4/4) · Próximas parcelas P (estica, único na linha).
- */
-export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = [
-  {
-    id: 'summary',
-    title: 'Resumo do mês',
-    description: 'Saldo, gasto, recebido e taxa de poupança',
-    sizes: widgetAllowedSizes.summary,
-    defaultSize: 'lg',
+const PERSONAL_BLOCK_TEXT: Readonly<
+  Record<PersonalWidgetId, { title: string; description: string }>
+> = {
+  summary: { title: 'Resumo do mês', description: 'Saldo, gasto, recebido e taxa de poupança' },
+  'month-pace': {
+    title: 'Ritmo do mês',
+    description: 'Gasto somado dia a dia e a estimativa do fim do mês',
   },
-  {
-    id: 'evolution',
-    title: 'Evolução mensal',
-    description: 'Recebido e gasto mês a mês',
-    sizes: widgetAllowedSizes.evolution,
-    defaultSize: 'md',
+  'spending-by-category': { title: 'Para onde foi o dinheiro', description: 'Gasto por categoria' },
+  'month-days': { title: 'Dias do mês', description: 'Calendário com quanto saiu em cada dia' },
+  highlights: {
+    title: 'Destaques',
+    description: 'Estimativa, média por dia, maior gasto e categoria que mais pesou',
   },
-  {
-    id: 'spending-by-category',
-    title: 'Para onde foi o dinheiro',
-    description: 'Gasto por categoria',
-    sizes: widgetAllowedSizes['spending-by-category'],
-    defaultSize: 'sm',
+  'recent-transactions': {
+    title: 'Lançamentos recentes',
+    description: 'Os últimos lançamentos do mês',
   },
-  {
-    id: 'cash-flow',
-    title: 'Fluxo de caixa',
-    description: 'Entrou, saiu e sobrou mês a mês',
-    sizes: widgetAllowedSizes['cash-flow'],
-    defaultSize: 'sm',
-  },
-  {
-    id: 'top-expenses',
-    title: 'Maiores gastos',
-    description: 'Os 5 maiores lançamentos do mês',
-    sizes: widgetAllowedSizes['top-expenses'],
-    defaultSize: 'sm',
-  },
-  {
-    id: 'budget-vs-actual',
+  evolution: { title: 'Evolução mensal', description: 'Recebido e gasto mês a mês' },
+  'budget-vs-actual': {
     title: 'Orçamento x realizado',
     description: 'Quanto já usou de cada orçamento',
-    sizes: widgetAllowedSizes['budget-vs-actual'],
-    defaultSize: 'sm',
   },
-  {
-    id: 'upcoming-installments',
+  'upcoming-installments': {
     title: 'Próximas parcelas',
     description: 'O que já está comprometido nos próximos meses',
-    sizes: widgetAllowedSizes['upcoming-installments'],
-    defaultSize: 'sm',
   },
-];
+  'cash-flow': { title: 'Fluxo de caixa', description: 'Entrou, saiu e sobrou mês a mês' },
+  'top-expenses': { title: 'Maiores gastos', description: 'Os 5 maiores lançamentos do mês' },
+};
+
+/**
+ * Catálogo dos blocos do painel pessoal na ordem, largura e visibilidade do padrão do contrato
+ * (`DEFAULT_PERSONAL_LAYOUT`, opção A "Mês em foco", Fase 7): Resumo G · Ritmo M + Para onde foi
+ * P · Dias, Destaques e Recentes P · Evolução M + Orçamento P · Próximas parcelas P; Fluxo de
+ * caixa e Maiores gastos ficam ocultos (no catálogo de "Editar painel").
+ */
+export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = DEFAULT_PERSONAL_LAYOUT.map(
+  (d) => ({
+    id: d.id,
+    ...PERSONAL_BLOCK_TEXT[d.id],
+    sizes: widgetAllowedSizes[d.id],
+    defaultSize: d.size,
+    defaultVisible: d.visible,
+  }),
+);
 
 export const PERSONAL_SIZE_LABELS: Readonly<Record<WidgetSize, string>> = {
   sm: 'Pequeno',
@@ -146,6 +141,36 @@ export function BlockError({ message, onRetry }: { message: string; onRetry: () 
   );
 }
 
+/**
+ * Bloco vazio compacto (Fase 7, opção A): título, uma frase e um botão numa linha só — para
+ * Orçamentos e Próximas parcelas quando não há nada, sem ocupar um bloco inteiro.
+ */
+export function CompactEmpty({
+  title,
+  text,
+  action,
+}: {
+  title: string;
+  text: string;
+  action: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex items-center justify-between gap-3 rule-t pt-3 pb-1 dark:bg-surface dark:px-6 dark:pb-4"
+    >
+      <div className="min-w-0">
+        <h2 id={titleId} className="font-display text-body font-semibold text-text opsz-section">
+          {title}
+        </h2>
+        <p className="text-body-sm text-text-subtle">{text}</p>
+      </div>
+      <div className="shrink-0">{action}</div>
+    </section>
+  );
+}
+
 // ─── KPIs ──────────────────────────────────────────────────────────────────────────────
 
 export type SummaryQuery = UseQueryResult<MonthlySummaryDto>;
@@ -155,9 +180,15 @@ export type BudgetQuery = UseQueryResult<BudgetVsActualDto>;
 export function Kpis({
   summary,
   consolidated,
+  firstMonth,
+  averageDailyCents,
 }: {
   summary: SummaryQuery;
   consolidated: ConsolidatedQuery | undefined;
+  /** Primeiro mês com lançamento (`month-range`): diz se é o "1º mês no app". */
+  firstMonth?: string | null | undefined;
+  /** Gasto médio por dia (`daily`), para "25 lançamentos · R$ 271,00 por dia". */
+  averageDailyCents?: number | null | undefined;
 }) {
   const active = consolidated ?? summary;
   if (active.isError) {
@@ -206,6 +237,10 @@ export function Kpis({
   }
 
   const s = summary.data;
+  // Sem lançamento no mês anterior (1º mês de uso): nada de "+R$ X vs out" — contexto no lugar.
+  if (s && !s.previous.hasTransactions) {
+    return <FirstMonthKpis s={s} firstMonth={firstMonth} averageDailyCents={averageDailyCents} />;
+  }
   const comparison = s ? `vs ${formatMonthAxis(s.previous.month)}` : '';
   const savingsDelta =
     s && s.savingsRate !== null && s.previous.savingsRate !== null
@@ -241,6 +276,72 @@ export function Kpis({
           : {})}
       />
     </KpiStrip>
+  );
+}
+
+const countText = (n: number) => (n === 1 ? '1 lançamento' : `${String(n)} lançamentos`);
+
+/**
+ * KPIs sem mês anterior para comparar (Fase 7, opção A): sem seta nem "vs out/26"; a linha de
+ * baixo dá contexto (nº de lançamentos, gasto por dia) e uma nota diz quando a comparação
+ * começa. Os números vêm da API (`summary` e `daily`).
+ */
+function FirstMonthKpis({
+  s,
+  firstMonth,
+  averageDailyCents,
+}: {
+  s: MonthlySummaryDto;
+  firstMonth: string | null | undefined;
+  averageDailyCents: number | null | undefined;
+}) {
+  const open = s.isPartialMonth;
+  const firstInApp = firstMonth === s.month;
+  const nextMonth = monthOnly(addMonths(s.month, 1));
+  const prevMonth = monthOnly(s.previous.month);
+  return (
+    <div className="flex flex-col gap-3">
+      <KpiStrip aria-label="Resumo do mês">
+        <KpiStat
+          label="Saldo do mês"
+          value={{ kind: 'money', cents: s.balanceCents }}
+          hint={`${open ? 'até hoje' : 'no mês'} · ${firstInApp ? '1º mês no app' : `sem lançamentos em ${prevMonth}`}`}
+        />
+        <KpiStat
+          label="Gasto"
+          value={{ kind: 'money', cents: s.expenseCents }}
+          hint={`${countText(s.expenseCount)}${
+            averageDailyCents != null && s.expenseCount > 0
+              ? ` · ${formatMoney(averageDailyCents)} por dia`
+              : ''
+          }`}
+        />
+        <KpiStat
+          label="Recebido"
+          value={{ kind: 'money', cents: s.incomeCents }}
+          hint={countText(s.incomeCount)}
+        />
+        <KpiStat
+          label="Taxa de poupança"
+          value={{ kind: 'percent', ratio: s.savingsRate }}
+          hint={
+            s.savingsRate === null
+              ? 'Sem receitas lançadas'
+              : open
+                ? 'do que entrou até agora'
+                : 'do que entrou no mês'
+          }
+        />
+      </KpiStrip>
+      <p className="flex items-start gap-2 text-body-sm text-text-subtle">
+        <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        {firstInApp
+          ? open
+            ? `Primeiro mês no app: a comparação com o mês anterior começa em ${nextMonth}. Até lá, o painel mostra o mês dia a dia.`
+            : 'Primeiro mês no app: não há mês anterior para comparar.'
+          : `Sem lançamentos em ${prevMonth}: por isso não há comparação com o mês anterior.`}
+      </p>
+    </div>
   );
 }
 
@@ -331,6 +432,17 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
   const lastPresent = [...months].reverse().find((m) => !isFuture(m));
   const reachesFuture = months.some(isFuture);
   const small = size === 'sm';
+  // 1º mês (só o mês escolhido tem lançamento): as semanas do mês em vez de um vazio (p. 11).
+  if (q.isSuccess && months.length === 1) {
+    return (
+      <IncomeExpenseWeeksBlock
+        ctx={ctx}
+        month={month}
+        title={`Semanas de ${formatMonthName(month)}`}
+        subtitle="Enquanto não há um mês anterior, a evolução mostra as semanas"
+      />
+    );
+  }
   const state = q.isPending
     ? 'loading'
     : q.isError
@@ -558,6 +670,16 @@ export function CashFlowBlock({ month, size }: { month: string; size: WidgetSize
   const twelve = useQuery({ ...evolutionQueryOptions(ctx, month), enabled: wide });
   const q = wide ? twelve : six;
   const months = trimLeadingMonths(q.data?.months ?? [], hasMoney).slice(-CASH_FLOW_MONTHS[size]);
+  if (q.isSuccess && months.length === 1) {
+    return (
+      <IncomeExpenseWeeksBlock
+        ctx={ctx}
+        month={month}
+        title="Fluxo de caixa"
+        subtitle={`Semanas de ${formatMonthName(month)}, enquanto não há um mês anterior`}
+      />
+    );
+  }
   const state = q.isPending
     ? 'loading'
     : q.isError
@@ -799,6 +921,22 @@ export function BudgetBlock({
   const items = budgets.data?.items ?? [];
   const attention = items.filter((i) => i.status !== 'ok').length;
   const future = budgets.data?.monthStatus === 'future';
+  // Sem orçamento no mês: uma linha com botão, sem ocupar um bloco inteiro (opção A).
+  if (budgets.isSuccess && items.length === 0) {
+    return (
+      <CompactEmpty
+        title="Orçamentos"
+        text={`Nenhum limite em ${monthName.replace(/ de \d{4}$/, '')}.`}
+        action={
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/orcamentos" search={{ mes: month }} aria-label="Definir orçamentos">
+              Definir
+            </Link>
+          </Button>
+        }
+      />
+    );
+  }
   return (
     <SectionBlock
       title="Orçamento x realizado"

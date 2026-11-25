@@ -69,4 +69,44 @@ export const mixedColors = {
     light: 'color-mix(in oklch, var(--color-text) 45%, transparent)',
     dark: 'color-mix(in oklch, var(--color-bg) 70%, transparent)',
   },
+  /**
+   * Escala sequencial (Fase 7, "Dias do mês"): 4 faixas derivadas da cor de destaque — mudam
+   * junto com a escolha da pessoa. Texto: `text` sobre 1–2 e `accent-contrast` sobre 3–4
+   * (≥ 4,5:1 para qualquer destaque, testado em tokens.test.ts). Mistura em OKLab: em OKLCH a
+   * matiz giraria do azul ao papel passando pelo verde. A 4ª passa do destaque em
+   * direção ao texto (mais escura no claro, mais clara no escuro) para separar da 3ª.
+   * Aprovado pelo designer (parecer da Fase 7, docs/design/review/fase-7/parecer.md).
+   */
+  'seq-1': {
+    light: 'color-mix(in oklab, var(--color-accent) 20%, var(--color-surface))',
+    dark: 'color-mix(in oklab, var(--color-accent) 25%, var(--color-surface))',
+  },
+  'seq-2': {
+    light: 'color-mix(in oklab, var(--color-accent) 42%, var(--color-surface))',
+    dark: 'color-mix(in oklab, var(--color-accent) 45%, var(--color-surface))',
+  },
+  'seq-3': {
+    light: 'color-mix(in oklab, var(--color-accent) 85%, var(--color-surface))',
+    dark: 'color-mix(in oklab, var(--color-accent) 85%, var(--color-surface))',
+  },
+  'seq-4': {
+    light: 'color-mix(in oklab, var(--color-accent) 75%, var(--color-text))',
+    dark: 'color-mix(in oklab, var(--color-accent) 75%, var(--color-text))',
+  },
 } as const satisfies Record<string, Record<Theme, string>>;
+
+/** Mistura de cada faixa da escala sequencial (fração do destaque e com o que mistura). */
+export const sequentialMix = {
+  light: [
+    { accent: 0.2, with: 'surface' },
+    { accent: 0.42, with: 'surface' },
+    { accent: 0.85, with: 'surface' },
+    { accent: 0.75, with: 'text' },
+  ],
+  dark: [
+    { accent: 0.25, with: 'surface' },
+    { accent: 0.45, with: 'surface' },
+    { accent: 0.85, with: 'surface' },
+    { accent: 0.75, with: 'text' },
+  ],
+} as const satisfies Record<Theme, readonly { accent: number; with: 'surface' | 'text' }[]>;

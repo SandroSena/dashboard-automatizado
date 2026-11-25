@@ -57,6 +57,7 @@ describe('HTTP sem banco', () => {
         '/api/health',
         '/api/dashboard/upcoming-installments',
         '/api/dashboard/month-range',
+        '/api/dashboard/daily',
         '/api/transactions/installments/{groupId}',
         '/api/transactions/installment-purchases',
         '/api/oauth/connections',
@@ -71,6 +72,12 @@ describe('HTTP sem banco', () => {
     expect(text).toContain('"enum":["only"]');
     expect(text).toContain('"remainingCentsTotal"');
     expect(text).toContain('"resultTotal"');
+    // Fase 7: daily (estimativa), pace/count no resumo e blocos novos do layout.
+    expect(text).toContain('"cumulativeExpenseCents"');
+    expect(text).toContain('"enum":["daily-average"]');
+    expect(text).toContain('"hasTransactions"');
+    expect(text).toContain('"enum":["ok","ahead","none"]');
+    expect(text).toContain('"newWidgetIds"');
     expect(Object.keys(doc.paths)).not.toContain('/mcp');
     expect(Object.keys(doc.paths).some((p) => p.startsWith('/api/auth'))).toBe(false);
   });

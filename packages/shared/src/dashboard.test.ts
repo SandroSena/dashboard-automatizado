@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_HOUSEHOLD_LAYOUT,
+  DEFAULT_PERSONAL_LAYOUT,
   householdWidgetIdSchema,
+  newWidgetIds,
   personalWidgetIdSchema,
   saveDashboardLayoutBodySchema,
   upcomingInstallmentsResponseSchema,
@@ -64,6 +67,67 @@ describe('layout do painel', () => {
     expect(
       body('personal', [{ id: 'upcoming-installments', visible: true, size: 'lg' }]).success,
     ).toBe(false);
+  });
+
+  it('layouts padrão (Fase 7): todos os blocos do contexto, válidos, na ordem do enum', () => {
+    for (const [context, layout, ids] of [
+      ['personal', DEFAULT_PERSONAL_LAYOUT, personalWidgetIdSchema.options],
+      ['household', DEFAULT_HOUSEHOLD_LAYOUT, householdWidgetIdSchema.options],
+    ] as const) {
+      expect(layout.map((w) => w.id)).toEqual(ids);
+      expect(
+        body(
+          context,
+          layout.map((w) => ({ ...w })),
+        ).success,
+      ).toBe(true);
+    }
+    expect(DEFAULT_PERSONAL_LAYOUT.filter((w) => !w.visible).map((w) => w.id)).toEqual([
+      'cash-flow',
+      'top-expenses',
+    ]);
+  });
+
+  it('newWidgetIds: blocos do catálogo fora do layout salvo; nunca salvo → nenhum', () => {
+    expect(newWidgetIds('personal', null)).toEqual([]);
+    const fase5 = {
+      version: 1 as const,
+      widgets: [
+        'summary',
+        'evolution',
+        'spending-by-category',
+        'cash-flow',
+        'top-expenses',
+        'budget-vs-actual',
+        'upcoming-installments',
+      ].map((id) => ({ id, visible: true })),
+    };
+    expect(newWidgetIds('personal', fase5)).toEqual([
+      'month-pace',
+      'month-days',
+      'highlights',
+      'recent-transactions',
+    ]);
+    expect(
+      newWidgetIds('household', {
+        version: 1,
+        widgets: [{ id: 'household-summary', visible: true }],
+      }),
+    ).toEqual([
+      'household-pace',
+      'paid-by-month',
+      'household-days',
+      'household-highlights',
+      'recent-household-expenses',
+      'household-by-category',
+      'settlements',
+    ]);
+    expect(
+      newWidgetIds('personal', {
+        version: 1,
+        widgets: DEFAULT_PERSONAL_LAYOUT.map((w) => ({ ...w })),
+      }),
+    ).toEqual([]);
   });
 
   it('continua exigindo householdId no casal', () => {

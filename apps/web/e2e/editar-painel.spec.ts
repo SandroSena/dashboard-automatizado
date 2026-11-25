@@ -18,6 +18,11 @@ async function restoreDefault(page: Page) {
   await expect(page.getByTestId('dashboard-grid')).toBeVisible();
 }
 
+// Antes também: um layout salvo numa fase anterior traria os blocos novos com o selo "Novo".
+test.beforeEach(async ({ page }) => {
+  await restoreDefault(page);
+});
+
 test.afterEach(async ({ page }) => {
   await restoreDefault(page);
 });
@@ -27,15 +32,18 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
 }) => {
   await page.goto('/');
   await expect(page.getByTestId('dashboard-grid')).toBeVisible();
-  // Padrão: Próximas parcelas no fim (com as parcelas do seed: "Seguro do carro").
+  // Padrão da Fase 7 (opção A): Próximas parcelas no fim (com o "Seguro do carro" do seed);
+  // Fluxo de caixa e Maiores gastos começam ocultos.
   await expect
     .poll(() => blockOrder(page))
     .toEqual([
       'summary',
-      'evolution',
+      'month-pace',
       'spending-by-category',
-      'cash-flow',
-      'top-expenses',
+      'month-days',
+      'highlights',
+      'recent-transactions',
+      'evolution',
       'budget-vs-actual',
       'upcoming-installments',
     ]);
@@ -53,16 +61,18 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
     await expect(page.getByRole('heading', { level: 1, name: 'Editar painel' })).toBeFocused();
   }
 
-  await scope.getByRole('button', { name: 'Ocultar Fluxo de caixa' }).click();
+  await scope.getByRole('button', { name: 'Ocultar Lançamentos recentes' }).click();
   await scope.getByRole('button', { name: 'Subir Próximas parcelas' }).click();
   await scope.getByRole('button', { name: 'Salvar painel' }).click();
   await expect(page.getByText('Painel salvo.').first()).toBeVisible();
 
   const expected = [
     'summary',
-    'evolution',
+    'month-pace',
     'spending-by-category',
-    'top-expenses',
+    'month-days',
+    'highlights',
+    'evolution',
     'upcoming-installments',
     'budget-vs-actual',
   ];

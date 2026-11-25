@@ -113,6 +113,29 @@ designer. As capturas antigas não foram refeitas, com duas exceções: `filtro-
 | `casal-saldo-ate-hoje-1440-claro.png`  | `recortes/casal-saldo-ate-hoje.png` + destaque   | "Acumulado até hoje (25 nov)… Parcelas futuras…".            |
 | `sair-casal-futuras-1440-claro.png`    | `recortes/sair-casal-futuras.png` + destaques    | 409 de despesas futuras, só "Entendi".                       |
 
+## Fase 7: painel "Mês em foco" (25/11/2026)
+
+Feitas pelo `apps/web/e2e/manual.desktop-only.spec.ts`, que agora roda em portas próprias
+(API :3108, web :5188) e em duas rodadas:
+
+- `pnpm --filter @repo/web capture:manual`: seed com histórico;
+- `MANUAL_MODE=primeiro-mes pnpm --filter @repo/web capture:manual`: banco só com o mês corrente,
+  como em `fase7-db.ts`.
+
+**Novas:** `visao-geral-1440-claro`/`-escuro`, `visao-geral-petroleo-1440-claro`, `casal-1440-claro`,
+`dia-aberto`, `regua-na-frente` (resposta do resumo simulada com 92%), `editar-painel-1440`/`-360`,
+`primeiro-mes-1440`/`-360`, `primeiro-mes-casal` e `selo-novo` (layout salvo antes da Fase 7).
+Os recortes `painel-topo`, `painel-ritmo`, `painel-dias-destaques`, `dia-aberto`,
+`primeiro-mes-topo`, `primeiro-mes-semanas`, `casal-blocos`, `selo-aviso` e `selo-blocos` estão em
+`tools/recortes.json`.
+
+**Refeitas, porque o painel mudou:** `filtro-mes`, `ver-tabela`, `visao-geral-consolidado`,
+`visao-geral-360`, `casal-laura-360`, `painel-mes-futuro` e `proximas-parcelas`. As outras capturas
+antigas foram mantidas.
+
+As capturas do painel, do casal, do Editar painel, do tema escuro e do Petróleo deixaram de vir
+de `docs/design/review/fase-5-*` (a tabela abaixo vale para o que sobrou).
+
 ## Capturas aprovadas antes, ainda em uso (15, de `docs/design/review/`)
 
 Entram pelo `data-fallback` e são trocadas sozinhas se um arquivo de mesmo nome for salvo em

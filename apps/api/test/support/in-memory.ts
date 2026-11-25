@@ -241,7 +241,44 @@ export class InMemoryStore implements UnitOfWork {
         );
         const sum = (type: string) =>
           rows.filter((t) => t.props.type === type).reduce((s, t) => s + t.amount.cents, 0);
-        return Promise.resolve({ incomeCents: sum('income'), expenseCents: sum('expense') });
+        const count = (type: string) => rows.filter((t) => t.props.type === type).length;
+        return Promise.resolve({
+          incomeCents: sum('income'),
+          expenseCents: sum('expense'),
+          incomeCount: count('income'),
+          expenseCount: count('expense'),
+        });
+      },
+      dailyTotals: (_s, context, period) => {
+        assertCtx(context);
+        const map = new Map<
+          string,
+          {
+            date: string;
+            paidByUserId: string | null;
+            incomeCents: number;
+            expenseCents: number;
+            count: number;
+          }
+        >();
+        for (const t of visibleTx()) {
+          if (!sameContext(t.context, context) || !inPeriod(t, period)) continue;
+          const date = t.props.occurredOn.toString();
+          const payer = t.props.paidByUserId;
+          const key = `${date}|${payer ?? ''}`;
+          const g = map.get(key) ?? {
+            date,
+            paidByUserId: payer,
+            incomeCents: 0,
+            expenseCents: 0,
+            count: 0,
+          };
+          if (t.props.type === 'income') g.incomeCents += t.amount.cents;
+          else g.expenseCents += t.amount.cents;
+          g.count += 1;
+          map.set(key, g);
+        }
+        return Promise.resolve([...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1)));
       },
       spendingByCategory: (_s, context, period) => {
         assertCtx(context);

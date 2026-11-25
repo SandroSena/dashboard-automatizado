@@ -29,3 +29,4 @@ Para mudar uma decisão, crie um novo ADR que substitua o anterior — não rees
 | 0022 | [Editar painel: lista ordenada e dnd-kit](0022-editar-painel-dnd-kit.md)                           | Aceito |
 | 0023 | [Limpeza diária de dados vencidos (Vercel Schedules)](0023-limpeza-agendada.md)                    | Aceito |
 | 0024 | [Parcelas e meses futuros; saldo do acerto até hoje](0024-parcelas-meses-futuros.md)               | Aceito |
+| 0025 | [Painel "Mês em foco": série diária, ritmo do mês e blocos novos](0025-painel-mes-em-foco.md)      | Aceito |

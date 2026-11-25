@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MonthSelect } from './month-select';
+import { MonthSelect, MonthStepper } from './month-select';
 
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('combobox', { name: 'Mês' }));
@@ -80,5 +80,51 @@ describe('MonthSelect (Fase 6, opção A)', () => {
     const list = await open(user);
     expect(within(list).queryAllByRole('group')).toHaveLength(0);
     expect(within(list).getAllByRole('option')).toHaveLength(13);
+  });
+});
+
+describe('MonthStepper (Fase 7): setas ‹ › com o mês de destino no nome', () => {
+  it('a da frente para no último mês oferecido; a de trás, no 1º mês com lançamento', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <MonthStepper
+        value="2026-11"
+        currentMonth="2026-11"
+        maxMonth="2026-11"
+        minMonth="2026-10"
+        onValueChange={onChange}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Próximo mês: dezembro de 2026' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Mês anterior: outubro de 2026' }));
+    expect(onChange).toHaveBeenCalledWith('2026-10');
+
+    rerender(
+      <MonthStepper
+        value="2026-10"
+        currentMonth="2026-11"
+        maxMonth="2027-02"
+        minMonth="2026-10"
+        onValueChange={onChange}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Mês anterior: setembro de 2026' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Próximo mês: novembro de 2026' }));
+    expect(onChange).toHaveBeenLastCalledWith('2026-11');
+  });
+
+  it('com meses futuros, a seta da frente passa do mês corrente até o último lançado', () => {
+    render(
+      <MonthStepper
+        value="2027-02"
+        currentMonth="2026-11"
+        maxMonth="2027-02"
+        minMonth={null}
+        onValueChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Próximo mês: março de 2027' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mês anterior: janeiro de 2027' })).toBeEnabled();
   });
 });

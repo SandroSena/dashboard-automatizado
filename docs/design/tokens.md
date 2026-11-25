@@ -167,6 +167,31 @@ e do leitor de tela).
 - **16 cores**: claro 0,088 · 0,055 · 0,058; escuro 0,089 · 0,052 · 0,055. Testes exigem ≥ 0,08
   típica e ≥ 0,05 com daltonismo. Por isso o nome da categoria acompanha sempre a cor.
 
+## Escala sequencial (`--color-seq-1..4`, Fase 7)
+
+Intensidade do calendário "Dias do mês" (e "Dias do casal"). São 4 faixas derivadas da **cor de
+destaque**, que mudam junto com a escolha da pessoa. A mistura é feita em **OKLab** (em OKLCH a
+matiz giraria do azul ao papel passando pelo verde). Aprovado no parecer da Fase 7.
+
+| Token           | Claro                    | Escuro                   | Número em cima            |
+| --------------- | ------------------------ | ------------------------ | ------------------------- |
+| `--color-seq-1` | 20% destaque + `surface` | 25% destaque + `surface` | `--color-text`            |
+| `--color-seq-2` | 42% destaque + `surface` | 45% destaque + `surface` | `--color-text`            |
+| `--color-seq-3` | 85% destaque + `surface` | 85% destaque + `surface` | `--color-accent-contrast` |
+| `--color-seq-4` | 75% destaque + `text`    | 75% destaque + `text`    | `--color-accent-contrast` |
+
+- "Sem gasto" usa `--color-surface-sunken`. Dia que ainda não chegou (ou mês futuro sem nada
+  lançado) fica **tracejado** com `--color-border-input`, sem preenchimento.
+- Testado em `tokens.test.ts` para os 6 destaques prontos e uma volta inteira de matizes
+  (36 passos), nos dois temas: o número tem contraste ≥ 4,5:1 em cada faixa, e as faixas
+  vizinhas (incluindo "sem gasto" × 1ª) ficam a ΔE OKLab ≥ 0,05.
+- A cor **nunca anda sozinha**. Com o bloco a partir de 21rem, cada dia mostra o valor
+  ("R$ 749"; de R$ 1 mil para cima, "2,4 mil", porque o "R$" não cabe na célula). A legenda
+  é escrita em reais, e o nome acessível de cada dia traz a data e o valor completo. No
+  celular a célula mostra só o dia: o valor fica na lista que abre ao tocar e em "ver tabela".
+- Uso só como fundo de célula e na amostra da legenda (`bg-seq-1..4`). Para categoria, use a
+  paleta categórica; para membro do casal, `member-a/b`.
+
 ## Cor livre de categoria ("Personalizada")
 
 API em `packages/tokens/src/category-colors.ts` (assinaturas estáveis, usadas pelo backend e

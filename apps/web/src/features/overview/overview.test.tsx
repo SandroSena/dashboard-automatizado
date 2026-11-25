@@ -20,6 +20,9 @@ const summary = (o: Partial<MonthlySummaryDto>): MonthlySummaryDto => ({
   expenseCents: 891_347,
   balanceCents: 356_653,
   savingsRate: 0.2858,
+  count: 30,
+  incomeCount: 2,
+  expenseCount: 28,
   previous: {
     month: '2026-10',
     period: { from: '2026-10-01', to: '2026-10-24' },
@@ -27,7 +30,12 @@ const summary = (o: Partial<MonthlySummaryDto>): MonthlySummaryDto => ({
     expenseCents: 0,
     balanceCents: 0,
     savingsRate: null,
+    count: 0,
+    incomeCount: 0,
+    expenseCount: 0,
+    hasTransactions: false,
   },
+  pace: { spentShare: 0.7142, monthShare: 0.8, elapsedDays: 24, daysInMonth: 30, status: 'ok' },
   change: {
     incomeCents: 0,
     expenseCents: 0,
@@ -70,10 +78,21 @@ const lead = (node: ReturnType<typeof headlineLead>) => {
 };
 
 describe('frase-resposta da manchete', () => {
-  it('guardou + taxa + orçamento estourado', () => {
+  it('sobram até agora + entrou e saiu + orçamento estourado', () => {
     expect(lead(headlineLead(summary({}), budgets(['over', 'ok'])))).toBe(
-      'Você guardou R$ 3.566,53 — 28,6% do que recebeu. Restaurantes passou do orçamento.',
+      'Sobram R$ 3.566,53 até agora: entrou R$ 12.480,00 e saiu R$ 8.913,47 em novembro. Restaurantes passou do orçamento.',
     );
+  });
+
+  it('mês fechado: "Sobraram … em outubro"', () => {
+    expect(
+      lead(
+        headlineLead(
+          summary({ month: '2026-10', isPartialMonth: false, monthStatus: 'past' }),
+          undefined,
+        ),
+      ),
+    ).toBe('Sobraram R$ 3.566,53 em outubro: entrou R$ 12.480,00 e saiu R$ 8.913,47.');
   });
 
   it('gastou mais do que recebeu', () => {
@@ -84,7 +103,7 @@ describe('frase-resposta da manchete', () => {
           undefined,
         ),
       ),
-    ).toBe('Você gastou R$ 2,00 a mais do que recebeu.');
+    ).toBe('Saiu R$ 2,00 a mais do que entrou até agora: entrou R$ 1,00 e saiu R$ 3,00.');
   });
 
   it('sem receita no mês em andamento', () => {
@@ -95,7 +114,7 @@ describe('frase-resposta da manchete', () => {
           undefined,
         ),
       ),
-    ).toBe('Você gastou R$ 45,90 até agora.');
+    ).toBe('Saiu R$ 45,90 até agora em novembro, sem receita lançada.');
   });
 
   it('mês vazio', () => {
@@ -148,13 +167,14 @@ describe('Visão geral pessoal (dados reais)', () => {
     const headline = h.screen.getByRole('heading', { level: 1, name: /, Sandro$/ }).parentElement;
     await waitFor(() => {
       expect(plain(headline?.textContent ?? '')).toMatch(
-        /Você guardou R\$ .* do que recebeu\. Restaurantes passou do orçamento\./,
+        /Sobram R\$ [\d.,]+ até agora: entrou R\$ [\d.,]+ e saiu R\$ [\d.,]+ em \S+\. Restaurantes passou do orçamento\./,
       );
     });
     const categories = h.screen.getByRole('figure', { name: 'Para onde foi o dinheiro' });
     expect(await within(categories).findByText('Moradia')).toBeVisible();
-    const top = h.screen.getByRole('region', { name: 'Maiores gastos' });
-    expect(await within(top).findAllByText('Aluguel')).not.toHaveLength(0);
+    const highlights = h.screen.getByRole('region', { name: 'Destaques' });
+    expect(await within(highlights).findByText('Maior gasto')).toBeVisible();
+    expect(plain(highlights.textContent)).toContain('Aluguel');
     const budget = h.screen.getByRole('region', { name: 'Orçamento x realizado' });
     expect(
       await within(budget).findByRole('progressbar', { name: 'Restaurantes' }),
@@ -210,9 +230,9 @@ describe('Visão geral pessoal (dados reais)', () => {
 
   it('erro num bloco mostra "Tentar de novo" e recupera', async () => {
     session.user = meSolo;
-    fake.failures.set('/api/dashboard/cash-flow', 500);
+    fake.failures.set('/api/dashboard/daily', 500);
     const h = renderApp('/');
-    const block = await h.screen.findByRole('figure', { name: 'Fluxo de caixa' });
+    const block = await h.screen.findByRole('figure', { name: 'Ritmo do mês' });
     const retry = await within(block).findByRole(
       'button',
       { name: 'Tentar de novo' },
@@ -220,7 +240,7 @@ describe('Visão geral pessoal (dados reais)', () => {
     );
     fake.failures.clear();
     await h.user.click(retry);
-    expect(await within(block).findByTestId('cash-flow-chart')).toBeInTheDocument();
+    expect(await within(block).findByTestId('month-pace-chart')).toBeInTheDocument();
   }, 30_000);
 });
 

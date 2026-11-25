@@ -7,12 +7,15 @@ import {
   dashboardLayoutSchema,
   dashboardQuerySchema,
   contextQuerySchema,
+  dailyBreakdownSchema,
+  dailyQuerySchema,
   evolutionQuerySchema,
   idParamSchema,
   listBudgetsQuerySchema,
   listBudgetsResponseSchema,
   monthRangeQuerySchema,
   monthRangeResponseSchema,
+  newWidgetIds,
   monthlySeriesSchema,
   monthlySummarySchema,
   saveDashboardLayoutBodySchema,
@@ -33,6 +36,7 @@ import type { SetBudget } from '../../application/use-cases/budgets/set-budget.j
 import type { GetBudgetVsActual } from '../../application/use-cases/dashboard/get-budget-vs-actual.js';
 import type { GetCashFlow } from '../../application/use-cases/dashboard/get-cash-flow.js';
 import type { GetConsolidatedPersonal } from '../../application/use-cases/dashboard/get-consolidated-personal.js';
+import type { GetDailyBreakdown } from '../../application/use-cases/dashboard/get-daily-breakdown.js';
 import type { GetMonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
 import type {
   GetMonthlyEvolution,
@@ -46,6 +50,7 @@ import {
   budgetDto,
   categoryRefDto,
   contextDto,
+  dailyBreakdownDto,
   isoOrNull,
   monthRangeDto,
   monthlySummaryDto,
@@ -67,6 +72,7 @@ export interface DashboardRoutesDeps {
   readonly getBudgetVsActual: GetBudgetVsActual;
   readonly getConsolidatedPersonal: GetConsolidatedPersonal;
   readonly getUpcomingInstallments: GetUpcomingInstallments;
+  readonly getDailyBreakdown: GetDailyBreakdown;
   readonly getMonthRange: GetMonthRange;
   readonly listBudgets: ListBudgets;
   readonly setBudget: SetBudget;
@@ -103,7 +109,11 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
             'Recebido, gasto, saldo e taxa de poupança (`null` sem receita), com variação vs ' +
             'mês anterior (mesmo intervalo de dias quando o mês está em andamento). O casal ' +
             'não tem receitas. Mês futuro (`monthStatus = future`): totais = lançamentos já ' +
-            'registrados nele (parcelas); o anterior segue a regra dele (o corrente até hoje).',
+            'registrados nele (parcelas); o anterior segue a regra dele (o corrente até hoje). ' +
+            '`count`/`incomeCount`/`expenseCount`: nº de lançamentos. `previous.hasTransactions ' +
+            '= false`: o mês anterior não tem lançamento (1º mês) — não mostrar variação. ' +
+            '`pace`: régua do mês (`ahead` quando gasto/receita passa dias decorridos/dias do ' +
+            'mês + 5 p.p.; `none` fora do mês corrente ou sem receita).',
           security: anyAuth,
           querystring: dashboardQuerySchema,
           response: { 200: monthlySummarySchema, ...errorResponses },
@@ -114,6 +124,30 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           await deps.getMonthlySummary.execute(requireScope(request), request.query),
         );
       },
+    );
+
+    app.get(
+      '/dashboard/daily',
+      {
+        schema: {
+          tags,
+          summary: 'O mês dia a dia',
+          description:
+            'Série diária (entrou, saiu, acumulado), semanas do calendário dentro do mês ' +
+            '(domingo a sábado), dia que mais pesou, dias sem gasto, média por dia decorrido e ' +
+            '**estimativa** do fim do mês (média simples por dia × dias do mês; só no mês ' +
+            'corrente, nunca entra em totais). Corrente até hoje; passado inteiro; futuro só o ' +
+            'já lançado. Casal: só despesas do casal + quanto cada membro pagou por semana ' +
+            '(`members`).',
+          security: anyAuth,
+          querystring: dailyQuerySchema,
+          response: { 200: dailyBreakdownSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        dailyBreakdownDto(
+          await deps.getDailyBreakdown.execute(requireScope(request), request.query),
+        ),
     );
 
     app.get(
@@ -346,6 +380,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         schema: {
           tags: ['Preferências'],
           summary: 'Layout do dashboard (por contexto)',
+          description:
+            '`newWidgetIds`: blocos do catálogo ausentes do layout salvo (selo "Novo"; o front ' +
+            'os põe no fim, visíveis). Somem quando o layout é salvo com eles.',
           security: anyAuth,
           querystring: contextQuerySchema,
           response: { 200: dashboardLayoutResponseSchema, ...errorResponses },
@@ -354,10 +391,13 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
       async (request) => {
         const r = await deps.getDashboardLayout.execute(requireScope(request), request.query);
         const parsed = r.stored ? dashboardLayoutSchema.safeParse(r.stored.layout) : null;
+        const layout = parsed?.success ? parsed.data : null;
+        const dto = contextDto(r.context);
         return {
-          ...contextDto(r.context),
-          layout: parsed?.success ? parsed.data : null,
+          ...dto,
+          layout,
           updatedAt: isoOrNull(r.stored?.updatedAt),
+          newWidgetIds: newWidgetIds(dto.context, layout),
         };
       },
     );
@@ -375,10 +415,13 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
       },
       async (request) => {
         const r = await deps.saveDashboardLayout.execute(requireScope(request), request.body);
+        const layout = dashboardLayoutSchema.parse(r.stored.layout);
+        const dto = contextDto(r.context);
         return {
-          ...contextDto(r.context),
-          layout: dashboardLayoutSchema.parse(r.stored.layout),
+          ...dto,
+          layout,
           updatedAt: isoOrNull(r.stored.updatedAt),
+          newWidgetIds: newWidgetIds(dto.context, layout),
         };
       },
     );

@@ -1,10 +1,12 @@
 import {
+  DEFAULT_HOUSEHOLD_LAYOUT,
   widgetAllowedSizes,
   type HouseholdBalanceDto,
   type HouseholdSummaryDto,
   type HouseholdWidgetId,
   type MeResponse,
   type SettlementDto,
+  type TransactionDto,
   type WidgetSize,
 } from '@repo/shared';
 import {
@@ -26,9 +28,15 @@ import {
 } from '@/components/charts/member-charts';
 import { DashboardBoard } from '@/components/dashboard/dashboard-board';
 import { EditPanelButton } from '@/components/dashboard/edit-panel-button';
+import {
+  MonthDaysBlock,
+  MonthHighlightsBlock,
+  MonthPaceBlock,
+  PaidByWeekBlock,
+} from '@/components/dashboard/month-blocks';
 import { useDashboardEditor } from '@/components/dashboard/use-dashboard-editor';
 import { FutureMonthNotice } from '@/components/layout/future-month-notice';
-import { MonthSelect } from '@/components/layout/month-select';
+import { MonthStepper } from '@/components/layout/month-select';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
@@ -43,7 +51,8 @@ import { blockActionClass, textLinkClass } from '@/components/ui/text-link';
 import { toast } from '@/components/ui/toast';
 import { categoriesOfKind, categoriesQueryOptions } from '@/lib/api/categories';
 import { queryRoots } from '@/lib/api/keys';
-import { useMaxSelectableMonth } from '@/lib/api/month-range';
+import { dailyQueryOptions } from '@/lib/api/dashboard-month';
+import { useMonthRange } from '@/lib/api/month-range';
 import { transactionsInfiniteOptions } from '@/lib/api/transactions';
 import { errorMessage } from '@/lib/api-client';
 import { HOUSEHOLD_COLUMNS, type BlockMeta } from '@/lib/dashboard-layout/layout';
@@ -101,43 +110,48 @@ const ALL = 'todas';
  * Blocos do painel do casal (ordem = padrão; Fase 5). "Saldo do acerto" fica fixo no topo e
  * Membros/"Sair do casal" fixos no fim — não entram no layout. Só Metade ou Inteira.
  */
-export const coupleCatalog: readonly BlockMeta<HouseholdWidgetId>[] = [
-  {
-    id: 'household-summary',
-    title: 'Resumo do casal',
-    description: 'Total e quanto cada um pagou',
-    sizes: widgetAllowedSizes['household-summary'],
-    defaultSize: 'lg',
+const COUPLE_BLOCK_TEXT: Readonly<
+  Record<HouseholdWidgetId, { title: string; description: string }>
+> = {
+  'household-summary': { title: 'Resumo do casal', description: 'Total e quanto cada um pagou' },
+  'household-pace': {
+    title: 'Ritmo do casal',
+    description: 'Gasto do casal somado dia a dia e a estimativa do fim do mês',
   },
-  {
-    id: 'paid-by-month',
+  'paid-by-month': {
     title: 'Quem pagou, mês a mês',
-    description: 'Quanto cada pessoa pagou em cada mês',
-    sizes: widgetAllowedSizes['paid-by-month'],
-    defaultSize: 'md',
+    description: 'Quanto cada pessoa pagou em cada mês (no 1º mês, por semana)',
   },
-  {
-    id: 'household-by-category',
-    title: 'Por categoria',
-    description: 'Total do casal por categoria',
-    sizes: widgetAllowedSizes['household-by-category'],
-    defaultSize: 'md',
+  'household-days': {
+    title: 'Dias do casal',
+    description: 'Calendário com quanto o casal gastou em cada dia',
   },
-  {
-    id: 'recent-household-expenses',
+  'household-highlights': {
+    title: 'Destaques do casal',
+    description: 'Estimativa, maior despesa e categoria que mais pesou',
+  },
+  'recent-household-expenses': {
     title: 'Últimas despesas do casal',
     description: 'Quem pagou cada uma',
-    sizes: widgetAllowedSizes['recent-household-expenses'],
-    defaultSize: 'md',
   },
-  {
-    id: 'settlements',
-    title: 'Acertos',
-    description: 'Transferências entre vocês',
-    sizes: widgetAllowedSizes.settlements,
-    defaultSize: 'md',
-  },
-];
+  'household-by-category': { title: 'Por categoria', description: 'Total do casal por categoria' },
+  settlements: { title: 'Acertos', description: 'Transferências entre vocês' },
+};
+
+/**
+ * Catálogo do painel do casal na ordem e largura do padrão do contrato
+ * (`DEFAULT_HOUSEHOLD_LAYOUT`, Fase 7: Resumo · Ritmo + Quem pagou · Dias + Destaques · Últimas
+ * despesas + Por categoria · Acertos). Só Metade ou Inteira.
+ */
+export const coupleCatalog: readonly BlockMeta<HouseholdWidgetId>[] = DEFAULT_HOUSEHOLD_LAYOUT.map(
+  (d) => ({
+    id: d.id,
+    ...COUPLE_BLOCK_TEXT[d.id],
+    sizes: widgetAllowedSizes[d.id],
+    defaultSize: d.size,
+    defaultVisible: d.visible,
+  }),
+);
 
 export const COUPLE_SIZE_LABELS: Readonly<Record<WidgetSize, string>> = {
   sm: 'Pequeno',
@@ -220,7 +234,8 @@ export function CoupleSpace(props: CoupleSpaceProps) {
   const balance = useQuery(balanceQueryOptions(hid));
   const categories = useQuery(categoriesQueryOptions(ctx));
   // Meses futuros do seletor: só das despesas do casal (nada pessoal de ninguém — ADR 0024).
-  const maxMonth = useMaxSelectableMonth({ context: 'household', householdId: hid });
+  const monthBounds = useMonthRange({ context: 'household', householdId: hid });
+  const maxMonth = monthBounds?.maxSelectableMonth;
   // Mesma query do resumo (cache compartilhado): o último mês diz se o escolhido é futuro.
   const selected = useQuery(
     spendingByMemberQueryOptions(hid, {
@@ -270,6 +285,16 @@ export function CoupleSpace(props: CoupleSpaceProps) {
     });
   };
 
+  // "você pagou" / "Laura pagou" nas listas dos blocos do mês (do ponto de vista de quem vê).
+  const payerText = (t: TransactionDto) =>
+    paidByText(findMember(household.members, t.paidByUserId));
+  const memberSeries = members.map((m) => ({
+    userId: m.userId,
+    label: memberName(m),
+    order: memberOrder(m),
+    former: m.former,
+  }));
+
   const spendingProps: SpendingProps = {
     householdId: hid,
     month,
@@ -285,7 +310,15 @@ export function CoupleSpace(props: CoupleSpaceProps) {
       case 'household-summary':
         return <HouseholdSummaryBlock {...spendingProps} onPerson={setPerson} />;
       case 'paid-by-month':
-        return <PaidByMonthBlock {...spendingProps} />;
+        return <PaidByMonthBlock {...spendingProps} memberSeries={memberSeries} />;
+      case 'household-pace':
+        return <MonthPaceBlock ctx={ctx} month={month} variant="household" size="md" compare />;
+      case 'household-days':
+        return <MonthDaysBlock ctx={ctx} month={month} variant="household" payerText={payerText} />;
+      case 'household-highlights':
+        return (
+          <MonthHighlightsBlock ctx={ctx} month={month} variant="household" payerText={payerText} />
+        );
       case 'household-by-category':
         return <ByCategoryBlock {...spendingProps} />;
       case 'recent-household-expenses':
@@ -354,12 +387,14 @@ export function CoupleSpace(props: CoupleSpaceProps) {
               aria-label="Filtros do casal"
               className="order-3 grid grid-cols-[minmax(0,1fr)_auto] gap-3 tablet:flex tablet:flex-wrap tablet:items-end desktop:order-none desktop:justify-end"
             >
-              <MonthSelect
+              <MonthStepper
                 value={month}
                 currentMonth={currentMonth}
                 maxMonth={maxMonth}
+                minMonth={monthBounds?.firstMonth}
                 onValueChange={onMonthChange}
-                className="min-w-0 tablet:w-52"
+                className="min-w-0"
+                selectClassName="tablet:w-52 tablet:flex-none"
               />
               <EditPanelButton
                 onClick={editor.start}
@@ -597,6 +632,11 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
   const { periodLabel, onPerson, future, month, fromMonth } = props;
   const single = month === fromMonth;
   const spending = useSpending(props);
+  const daily = useQuery({
+    ...dailyQueryOptions({ kind: 'household', householdId: props.householdId }, month),
+    enabled: single && !props.categoryId,
+  });
+  const perDay = single && !props.categoryId ? daily.data?.averageDailyExpenseCents : null;
   const data = spending.data;
   const empty = data?.count === 0;
   return (
@@ -621,6 +661,7 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
               </dd>
               <dd className="text-body-sm text-text-subtle">
                 {data.count === 1 ? '1 despesa' : `${String(data.count)} despesas`}
+                {perDay != null && data.count > 0 ? ` · ${formatMoney(perDay)} por dia` : ''}
               </dd>
             </dl>
           ) : (
@@ -690,7 +731,10 @@ function PaidByMonthBlock({
   fromMonth,
   categoryId,
   createdMonth,
-}: SpendingProps) {
+  memberSeries,
+}: SpendingProps & {
+  memberSeries: readonly { userId: string; label: string; order: 1 | 2; former: boolean }[];
+}) {
   const chartFrom = addMonths(month, -5) < fromMonth ? addMonths(month, -5) : fromMonth;
   const monthly = useQuery(
     spendingByMemberQueryOptions(householdId, {
@@ -711,6 +755,16 @@ function PaidByMonthBlock({
     paid: Object.fromEntries(m.members.map((x) => [x.userId, x.paidCents])),
   }));
   const reachesFuture = months.some(isFuture);
+  // 1º mês (só o mês escolhido tem despesa): "Quem pagou, semana a semana" (Fase 7).
+  if (monthly.isSuccess && months.length === 1 && months[0]?.month === month) {
+    return (
+      <PaidByWeekBlock
+        ctx={{ kind: 'household', householdId }}
+        month={month}
+        members={memberSeries}
+      />
+    );
+  }
   return (
     <ChartFrame
       title="Quem pagou, mês a mês"

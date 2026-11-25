@@ -75,6 +75,11 @@ export class CivilDate {
     return YearMonth.of(this.year, this.month);
   }
 
+  /** Dia da semana: 0 = domingo … 6 = sábado. */
+  get dayOfWeek(): number {
+    return new Date(Date.UTC(this.year, this.month - 1, this.day)).getUTCDay();
+  }
+
   compare(other: CivilDate): -1 | 0 | 1 {
     const a = this.toString();
     const b = other.toString();

@@ -1,13 +1,13 @@
 /* eslint-disable -- gerado por tools/paginas.py a partir do PDF; não edite à mão */
 window.PAGINAS = {
   arquitetura: 4,
-  dados: 12,
-  deploy: 18,
-  design: 16,
+  dados: 13,
+  deploy: 20,
+  design: 17,
   estrutura: 3,
-  evoluir: 20,
-  historia: 21,
-  seguranca: 14,
+  evoluir: 22,
+  historia: 23,
+  seguranca: 15,
   'tec-adrs': 11,
   'tec-api': 7,
   'tec-auth': 8,
@@ -18,5 +18,5 @@ window.PAGINAS = {
   'tec-mcp': 9,
   'tec-qualidade': 10,
   tecnologias: 6,
-  testes: 17,
+  testes: 19,
 };

@@ -456,6 +456,20 @@ describe('índices: agregações usam os índices parciais', () => {
         [w.sandro.id],
       ),
     ).toMatch(/transactions_owner_\w+_idx/);
+    // Fase 7: série diária (GET /dashboard/daily) — por dia e pagador, nos dois contextos.
+    for (const [column, id] of [
+      ['owner_id', w.sandro.id],
+      ['household_id', w.casa],
+    ] as const) {
+      expect(
+        await plan(
+          `select occurred_on, paid_by_user_id, sum(amount_cents) from transactions
+           where ${column} = $1 and occurred_on between '2026-11-01' and '2026-11-24'
+           group by occurred_on, paid_by_user_id order by occurred_on`,
+          [id],
+        ),
+      ).toMatch(/transactions_(owner|household)_\w+_idx/);
+    }
     expect(await plan(`select id from transactions where description ilike '%ifood%'`, [])).toMatch(
       /transactions_description_trgm_idx/,
     );

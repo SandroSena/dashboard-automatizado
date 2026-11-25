@@ -56,8 +56,27 @@ describe('Painel num mês futuro (Fase 6, opção A)', () => {
     expect(
       await h.screen.findByRole('figure', { name: 'Para onde vai o dinheiro' }),
     ).toHaveTextContent(/Já lançado: R\$\s602,81 em 2 categorias/);
-    expect(h.screen.getByRole('region', { name: 'Maiores gastos' })).toHaveTextContent(
-      'já lançados',
+    // Fase 7: sem régua (o mês não começou) e o mês dia a dia só com o já lançado, sem estimativa.
+    expect(h.screen.queryByTestId('month-ruler')).toBeNull();
+    const pace = h.screen.getByRole('figure', { name: 'Ritmo do mês' });
+    await waitFor(() => {
+      expect(pace).toHaveTextContent(/Já lançado em \S+, somado dia a dia/);
+    });
+    expect(pace).not.toHaveAccessibleDescription(/Estimativa/);
+    expect(within(pace).queryByTestId('pace-estimate')).toBeNull();
+    // P1 (parecer): só o já lançado → tracejado, com a mesma legenda da Evolução.
+    expect(within(pace).getAllByText('Gasto já lançado (mês futuro)').length).toBeGreaterThan(0);
+    // P2: legenda do calendário com "nada lançado" (tracejado) e sem "sem gasto".
+    const days = h.screen.getByRole('figure', { name: 'Dias do mês' });
+    const legend = await within(days).findByRole('list', { name: 'Legenda das cores' });
+    expect(within(legend).getByText('nada lançado')).toBeInTheDocument();
+    expect(within(legend).queryByText('sem gasto')).toBeNull();
+    const highlights = h.screen.getByRole('region', { name: 'Destaques' });
+    expect(await within(highlights).findByText('Maior gasto')).toBeVisible();
+    expect(within(highlights).queryByText('Fim do mês, se seguir assim')).toBeNull();
+    expect(within(highlights).queryByText('Média por dia')).toBeNull();
+    expect(h.screen.getByRole('region', { name: 'Lançamentos recentes' })).toHaveTextContent(
+      /Já lançados em/,
     );
   });
 
@@ -85,6 +104,17 @@ describe('Painel num mês futuro (Fase 6, opção A)', () => {
   it('gráficos G1: resumo acessível e "ver tabela" marcam os meses futuros', async () => {
     session.user = meSolo;
     seedPersonalPurchases();
+    // Fluxo de caixa começa oculto no padrão da Fase 7: um painel salvo com ele à vista.
+    fake.layouts.set('personal', {
+      updatedAt: '2026-11-20T12:00:00.000Z',
+      layout: {
+        version: 1,
+        widgets: [
+          { id: 'evolution', visible: true },
+          { id: 'cash-flow', visible: true },
+        ],
+      },
+    });
     const h = renderApp(`/?mes=${future()}`);
     const evolution = await h.screen.findByRole('figure', { name: 'Evolução mensal' });
     await waitFor(() => {

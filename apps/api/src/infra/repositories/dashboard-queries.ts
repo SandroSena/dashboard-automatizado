@@ -4,6 +4,7 @@ import type {
   BalanceTotals,
   CategoryTotal,
   ContextTotals,
+  DailyTotalsRow,
   DashboardQueries,
   DateRange,
   FutureHouseholdExpense,
@@ -89,10 +90,45 @@ export class DrizzleDashboardQueries implements DashboardQueries {
       .select({
         income: sql<string>`coalesce(sum(${t.amountCents}) filter (where ${t.type} = 'income'), 0)`,
         expense: sql<string>`coalesce(sum(${t.amountCents}) filter (where ${t.type} = 'expense'), 0)`,
+        incomeCount: sql<number>`(count(*) filter (where ${t.type} = 'income'))::int`,
+        expenseCount: sql<number>`(count(*) filter (where ${t.type} = 'expense'))::int`,
       })
       .from(t)
       .where(and(contextWhere(scope, context), inPeriod(period)));
-    return { incomeCents: n(row?.income), expenseCents: n(row?.expense) };
+    return {
+      incomeCents: n(row?.income),
+      expenseCents: n(row?.expense),
+      incomeCount: row?.incomeCount ?? 0,
+      expenseCount: row?.expenseCount ?? 0,
+    };
+  }
+
+  async dailyTotals(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<DailyTotalsRow[]> {
+    // Usa o índice parcial (contexto, occurred_on desc): no máximo 31 dias × pagadores.
+    const day = sql<string>`${t.occurredOn}::text`;
+    const rows = await this.tx
+      .select({
+        date: day,
+        payer: t.paidByUserId,
+        income: sql<string>`coalesce(sum(${t.amountCents}) filter (where ${t.type} = 'income'), 0)`,
+        expense: sql<string>`coalesce(sum(${t.amountCents}) filter (where ${t.type} = 'expense'), 0)`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(t)
+      .where(and(contextWhere(scope, context), inPeriod(period)))
+      .groupBy(t.occurredOn, t.paidByUserId)
+      .orderBy(t.occurredOn);
+    return rows.map((r) => ({
+      date: r.date,
+      paidByUserId: r.payer,
+      incomeCents: n(r.income),
+      expenseCents: n(r.expense),
+      count: r.count,
+    }));
   }
 
   async spendingByCategory(

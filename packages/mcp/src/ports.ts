@@ -2,6 +2,7 @@ import type {
   BudgetDto,
   CategoryDto,
   CreateTransactionBody,
+  DailyBreakdownDto,
   HouseholdBalanceDto,
   HouseholdSummaryDto,
   InstallmentPurchaseDto,
@@ -61,6 +62,8 @@ export interface FinanceBackend {
   getInstallmentPurchase(groupId: string): Promise<InstallmentPurchaseDto>;
   getMonthlySummary(input: ContextMonthInput): Promise<MonthlySummaryDto>;
   getSpendingByCategory(input: ContextMonthInput): Promise<SpendingByCategoryDto>;
+  /** O mês dia a dia (`GET /api/dashboard/daily`): média por dia e estimativa do fim do mês. */
+  getDailyBreakdown(input: ContextMonthInput): Promise<DailyBreakdownDto>;
   setBudget(input: {
     context: 'personal' | 'household';
     householdId?: string;

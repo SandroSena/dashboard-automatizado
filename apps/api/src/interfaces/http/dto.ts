@@ -3,6 +3,7 @@ import type {
   BudgetDto,
   CategoryDto,
   CategoryRefDto,
+  DailyBreakdownDto,
   HouseholdBalanceDto,
   HouseholdMemberDto,
   InstallmentItemDto,
@@ -21,6 +22,7 @@ import type {
   UpcomingInstallmentsDto,
 } from '@repo/shared';
 import type { BudgetView } from '../../application/use-cases/budgets/list-budgets.js';
+import type { DailyBreakdown } from '../../application/use-cases/dashboard/get-daily-breakdown.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { MonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
@@ -179,6 +181,9 @@ export function monthlySummaryDto(s: SummaryView): MonthlySummaryDto {
     expenseCents: s.expenseCents,
     balanceCents: s.balanceCents,
     savingsRate: s.savingsRate,
+    count: s.count,
+    incomeCount: s.incomeCount,
+    expenseCount: s.expenseCount,
     previous: {
       month: s.previous.month.toString(),
       period: periodDto(s.previous.period),
@@ -186,8 +191,52 @@ export function monthlySummaryDto(s: SummaryView): MonthlySummaryDto {
       expenseCents: s.previous.expenseCents,
       balanceCents: s.previous.balanceCents,
       savingsRate: s.previous.savingsRate,
+      count: s.previous.count,
+      incomeCount: s.previous.incomeCount,
+      expenseCount: s.previous.expenseCount,
+      hasTransactions: s.previous.hasTransactions,
     },
+    pace: { ...s.pace },
     change: s.change,
+  };
+}
+
+export function dailyBreakdownDto(d: DailyBreakdown): DailyBreakdownDto {
+  return {
+    ...contextDto(d.context),
+    ...monthWindowDto(d),
+    today: d.today.toString(),
+    daysInMonth: d.daysInMonth,
+    elapsedDays: d.elapsedDays,
+    incomeCents: d.incomeCents,
+    expenseCents: d.expenseCents,
+    days: d.days.map((p) => ({
+      date: p.date.toString(),
+      incomeCents: p.incomeCents,
+      expenseCents: p.expenseCents,
+      cumulativeExpenseCents: p.cumulativeExpenseCents,
+      count: p.count,
+    })),
+    weeks: d.weeks.map((w) => ({
+      index: w.index,
+      from: w.from.toString(),
+      to: w.to.toString(),
+      status: w.status,
+      incomeCents: w.incomeCents,
+      expenseCents: w.expenseCents,
+    })),
+    topDay: d.topDay
+      ? {
+          date: d.topDay.date.toString(),
+          expenseCents: d.topDay.expenseCents,
+          largestExpense: d.topDay.largestExpense ? { ...d.topDay.largestExpense } : null,
+        }
+      : null,
+    zeroExpenseDays: d.zeroExpenseDays,
+    averageDailyExpenseCents: d.averageDailyExpenseCents,
+    projection: d.projection ? { ...d.projection } : null,
+    projectionAvailableFrom: d.projectionAvailableFrom?.toString() ?? null,
+    ...(d.members ? { members: d.members } : {}),
   };
 }
 

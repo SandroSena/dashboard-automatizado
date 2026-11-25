@@ -21,6 +21,7 @@ import {
   type CategoryRefDto,
   type DashboardLayout,
   type ConsolidatedDto,
+  type DailyBreakdownDto,
   type HouseholdBalanceDto,
   type HouseholdMemberDto,
   type InstallmentPurchaseDto,
@@ -38,6 +39,7 @@ import {
   type SpendingByMemberDto,
   type TransactionDto,
   type UpcomingInstallmentsDto,
+  newWidgetIds,
 } from '@repo/shared';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
@@ -570,11 +572,15 @@ function totals(ctx: Ctx, r: { from: string; to: string }) {
   const incomeCents = sum(items.filter((t) => t.type === 'income'));
   const expenseCents = sum(items.filter((t) => t.type === 'expense'));
   const balanceCents = incomeCents - expenseCents;
+  const incomeCount = items.filter((t) => t.type === 'income').length;
   return {
     incomeCents,
     expenseCents,
     balanceCents,
     savingsRate: incomeCents ? balanceCents / incomeCents : null,
+    count: items.length,
+    incomeCount,
+    expenseCount: items.length - incomeCount,
   };
 }
 
@@ -747,6 +753,130 @@ function balanceOf(householdId: string): HouseholdBalanceDto {
             : 'none',
     since: null,
     members: rows,
+  };
+}
+
+/** Todos os dias civis de `from` a `to` (inclusive). */
+function daysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${from}T12:00:00Z`);
+  for (let iso = from; iso <= to;) {
+    out.push(iso);
+    d.setUTCDate(d.getUTCDate() + 1);
+    iso = d.toISOString().slice(0, 10);
+  }
+  return out;
+}
+
+/**
+ * `GET /api/dashboard/daily` (ADR 0025) — mesma regra da API: corrente até hoje, passado
+ * inteiro, futuro só o já lançado; semanas de domingo a sábado cortadas no mês; estimativa só no
+ * mês corrente a partir do dia 5 (média simples × dias do mês). Aqui só para os testes.
+ */
+export function dailyOf(ctx: Ctx, month: string): DailyBreakdownDto {
+  const w = window(month);
+  const status = monthStatusOf(month);
+  const range = monthRange(month);
+  const daysInMonth = Number(range.to.slice(8));
+  const items = fake.transactions.filter((t) => inCtx(t, ctx) && inRange(t.occurredOn, w));
+  let cumulative = 0;
+  const days = daysBetween(w.from, w.to).map((date) => {
+    const mine = items.filter((t) => t.occurredOn === date);
+    const expenseCents = sum(mine.filter((t) => t.type === 'expense'));
+    cumulative += expenseCents;
+    return {
+      date,
+      incomeCents: sum(mine.filter((t) => t.type === 'income')),
+      expenseCents,
+      cumulativeExpenseCents: cumulative,
+      count: mine.length,
+    };
+  });
+  const incomeCents = days.reduce((a, d) => a + d.incomeCents, 0);
+  const expenseCents = cumulative;
+  const weeks: DailyBreakdownDto['weeks'] = [];
+  let from = range.from;
+  while (from <= range.to) {
+    const weekday = new Date(`${from}T12:00:00Z`).getUTCDay();
+    const sat = daysBetween(from, range.to)[6 - weekday] ?? range.to;
+    const to = sat > range.to ? range.to : sat;
+    const mine = days.filter((d) => d.date >= from && d.date <= to);
+    weeks.push({
+      index: weeks.length + 1,
+      from,
+      to,
+      status: to < today() ? 'past' : from > today() ? 'future' : 'current',
+      incomeCents: mine.reduce((a, d) => a + d.incomeCents, 0),
+      expenseCents: mine.reduce((a, d) => a + d.expenseCents, 0),
+    });
+    from = daysBetween(to, range.to)[1] ?? `${range.to}~`;
+  }
+  let top: (typeof days)[number] | undefined;
+  for (const d of days) if (d.expenseCents > (top?.expenseCents ?? 0)) top = d;
+  const topDate = top?.date;
+  const largest = top
+    ? items
+        .filter((t) => t.type === 'expense' && t.occurredOn === topDate)
+        .sort((a, b) => b.amountCents - a.amountCents)[0]
+    : undefined;
+  const elapsed =
+    status === 'current' ? Number(today().slice(8)) : status === 'past' ? daysInMonth : 0;
+  const projection =
+    status === 'current' && elapsed >= 5
+      ? {
+          expenseCents: Math.round((expenseCents * daysInMonth) / elapsed),
+          method: 'daily-average' as const,
+          basedOnDays: elapsed,
+          exceedsIncome:
+            ctx.context === 'household'
+              ? null
+              : Math.round((expenseCents * daysInMonth) / elapsed) > incomeCents,
+        }
+      : null;
+  const h = ctx.context === 'household' ? householdOf(ctx.householdId) : undefined;
+  return {
+    ...ctxFields(ctx, month),
+    today: today(),
+    daysInMonth,
+    elapsedDays: elapsed,
+    incomeCents,
+    expenseCents,
+    days,
+    weeks,
+    topDay: top
+      ? {
+          date: top.date,
+          expenseCents: top.expenseCents,
+          largestExpense: largest
+            ? {
+                transactionId: largest.id,
+                description: largest.description,
+                amountCents: largest.amountCents,
+                categoryId: largest.category.id,
+              }
+            : null,
+        }
+      : null,
+    zeroExpenseDays: days.filter((d) => d.expenseCents === 0).length,
+    averageDailyExpenseCents: elapsed > 0 ? Math.round(expenseCents / elapsed) : null,
+    projectionAvailableFrom: status === 'current' ? `${month}-05` : null,
+    projection,
+    ...(h
+      ? {
+          members: h.members.map((m) => ({
+            userId: m.userId,
+            weeks: weeks.map((wk) => ({
+              index: wk.index,
+              paidCents: sum(
+                items.filter(
+                  (t) =>
+                    t.paidByUserId === m.userId && t.occurredOn >= wk.from && t.occurredOn <= wk.to,
+                ),
+              ),
+            })),
+          })),
+        }
+      : {}),
   };
 }
 
@@ -1055,6 +1185,7 @@ export const fakeHandlers: HttpHandler[] = [
       householdId: ctx.context === 'household' ? ctx.householdId : null,
       layout: stored?.layout ?? null,
       updatedAt: stored?.updatedAt ?? null,
+      newWidgetIds: newWidgetIds(ctx.context, stored?.layout ?? null),
     });
   }),
   http.put('*/api/dashboard/layout', async ({ request }) => {
@@ -1071,6 +1202,7 @@ export const fakeHandlers: HttpHandler[] = [
       householdId: context === 'household' ? (householdId ?? null) : null,
       layout,
       updatedAt,
+      newWidgetIds: newWidgetIds(context, layout),
     });
   }),
   http.get('*/api/dashboard/upcoming-installments', async ({ request }) => {
@@ -1193,7 +1325,30 @@ export const fakeHandlers: HttpHandler[] = [
         const body: MonthlySummaryDto = {
           ...ctxFields(ctx, month),
           ...cur,
-          previous: { ...prev, month: pw.month, period: { from: pw.from, to: pw.to } },
+          previous: {
+            ...prev,
+            month: pw.month,
+            period: { from: pw.from, to: pw.to },
+            hasTransactions: totals(ctx, { ...monthRange(pw.month) }).count > 0,
+          },
+          // Régua do mês: regra real na API (5 p.p.); aqui só o formato.
+          pace: (() => {
+            const days = Number(monthRange(month).to.slice(8));
+            const elapsed = w.partial ? Number(w.to.slice(8)) : days;
+            const spentShare = cur.incomeCents ? cur.expenseCents / cur.incomeCents : null;
+            return {
+              spentShare,
+              monthShare: elapsed / days,
+              elapsedDays: elapsed,
+              daysInMonth: days,
+              status:
+                !w.partial || spentShare === null
+                  ? ('none' as const)
+                  : spentShare > elapsed / days + 0.05
+                    ? ('ahead' as const)
+                    : ('ok' as const),
+            };
+          })(),
           change: {
             incomeCents: cur.incomeCents - prev.incomeCents,
             expenseCents: cur.expenseCents - prev.expenseCents,
@@ -1211,6 +1366,8 @@ export const fakeHandlers: HttpHandler[] = [
         const body: SpendingByCategoryDto = { ...ctxFields(ctx, month), ...byCategory(items) };
         return json(body);
       }
+      case 'daily':
+        return json(dailyOf(ctx, month));
       case 'evolution':
         return json(series(ctx, month, 12));
       case 'cash-flow':

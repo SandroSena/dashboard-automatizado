@@ -46,7 +46,7 @@
     {
       "origem": "ver-tabela-1440-claro.png",
       "saida": "ver-tabela.png",
-      "recorte": [1915, 864, 2880, 1814]
+      "recorte": [1915, 1060, 2880, 2000]
     },
     {
       "origem": "menu-conta-1440-claro.png",
@@ -111,12 +111,12 @@
     {
       "origem": "painel-mes-futuro-1440-claro.png",
       "saida": "painel-mes-futuro.png",
-      "recorte": [0, 0, 2880, 1810]
+      "recorte": [0, 0, 2880, 1840]
     },
     {
       "origem": "proximas-parcelas-1440-claro.png",
       "saida": "proximas-parcelas.png",
-      "recorte": [0, 2380, 2880, 3290]
+      "recorte": [0, 3940, 2880, 4800]
     },
     {
       "origem": "compra-parcelada-1440-claro.png",
@@ -152,6 +152,51 @@
       "origem": "sair-casal-futuras-1440-claro.png",
       "saida": "sair-casal-futuras.png",
       "recorte": [980, 580, 1900, 1420]
+    },
+    {
+      "origem": "visao-geral-1440-claro.png",
+      "saida": "painel-topo.png",
+      "recorte": [0, 180, 2880, 1110]
+    },
+    {
+      "origem": "visao-geral-1440-claro.png",
+      "saida": "painel-ritmo.png",
+      "recorte": [60, 1160, 1880, 1960]
+    },
+    {
+      "origem": "visao-geral-1440-claro.png",
+      "saida": "painel-dias-destaques.png",
+      "recorte": [0, 1990, 2880, 3110]
+    },
+    {
+      "origem": "dia-aberto-1440-claro.png",
+      "saida": "dia-aberto.png",
+      "recorte": [60, 540, 1980, 1530]
+    },
+    {
+      "origem": "primeiro-mes-1440-claro.png",
+      "saida": "primeiro-mes-topo.png",
+      "recorte": [0, 180, 2880, 1200]
+    },
+    {
+      "origem": "primeiro-mes-1440-claro.png",
+      "saida": "primeiro-mes-semanas.png",
+      "recorte": [0, 3200, 2880, 4160]
+    },
+    {
+      "origem": "primeiro-mes-casal-1440-claro.png",
+      "saida": "casal-blocos.png",
+      "recorte": [0, 1150, 2880, 2880]
+    },
+    {
+      "origem": "selo-novo-1440-claro.png",
+      "saida": "selo-aviso.png",
+      "recorte": [0, 470, 2880, 730]
+    },
+    {
+      "origem": "selo-novo-1440-claro.png",
+      "saida": "selo-blocos.png",
+      "recorte": [0, 3880, 2880, 4060]
     }
   ]
 }

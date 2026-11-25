@@ -419,17 +419,22 @@ export class FakeBackend implements FinanceBackend {
     const expense = inMonth
       .filter((t) => t.type === 'expense')
       .reduce((s, t) => s + t.amountCents, 0);
+    const incomeCount = inMonth.filter((t) => t.type === 'income').length;
     const totals = {
       incomeCents: income,
       expenseCents: expense,
       balanceCents: income - expense,
       savingsRate: income > 0 ? (income - expense) / income : null,
+      count: inMonth.length,
+      incomeCount,
+      expenseCount: inMonth.length - incomeCount,
     };
+    const window = fakeWindow(month);
     return Promise.resolve({
       context: input.context,
       householdId: input.householdId ?? null,
       month,
-      ...fakeWindow(month),
+      ...window,
       ...totals,
       previous: {
         month: '2026-10',
@@ -438,6 +443,18 @@ export class FakeBackend implements FinanceBackend {
         expenseCents: 0,
         balanceCents: 0,
         savingsRate: null,
+        count: 0,
+        incomeCount: 0,
+        expenseCount: 0,
+        hasTransactions: false,
+      },
+      pace: {
+        spentShare: income > 0 ? expense / income : null,
+        monthShare:
+          window.monthStatus === 'current' ? 24 / 30 : window.monthStatus === 'past' ? 1 : 0,
+        elapsedDays: window.monthStatus === 'current' ? 24 : window.monthStatus === 'past' ? 30 : 0,
+        daysInMonth: 30,
+        status: 'none' as const,
       },
       change: {
         incomeCents: income,
@@ -446,6 +463,44 @@ export class FakeBackend implements FinanceBackend {
         incomeRatio: null,
         expenseRatio: null,
       },
+    });
+  }
+
+  getDailyBreakdown(input: Parameters<FinanceBackend['getDailyBreakdown']>[0]) {
+    this.log('getDailyBreakdown', input);
+    const month = input.month ?? '2026-11';
+    const window = fakeWindow(month);
+    const expense = this.transactions
+      .filter(
+        (t) =>
+          t.context === input.context && t.type === 'expense' && t.occurredOn.startsWith(month),
+      )
+      .reduce((s, t) => s + t.amountCents, 0);
+    const current = window.monthStatus === 'current';
+    return Promise.resolve({
+      context: input.context,
+      householdId: input.householdId ?? null,
+      month,
+      ...window,
+      today: '2026-11-24',
+      daysInMonth: 30,
+      elapsedDays: current ? 24 : window.monthStatus === 'past' ? 30 : 0,
+      incomeCents: 0,
+      expenseCents: expense,
+      days: [],
+      weeks: [],
+      topDay: null,
+      zeroExpenseDays: 0,
+      averageDailyExpenseCents: current ? Math.round(expense / 24) : null,
+      projectionAvailableFrom: current ? '2026-11-05' : null,
+      projection: current
+        ? {
+            expenseCents: Math.round((expense * 30) / 24),
+            method: 'daily-average' as const,
+            basedOnDays: 24,
+            exceedsIncome: null,
+          }
+        : null,
     });
   }
 

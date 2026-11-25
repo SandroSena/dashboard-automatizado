@@ -339,6 +339,48 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     expect(textOf(r)).toContain('poupança —');
   });
 
+  it('mês corrente com gasto: estimativa do fim do mês rotulada; sem variação no 1º mês', async () => {
+    const { client, backend } = await open();
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 24_000,
+      categoryId: backend.personalCategories[0]?.id ?? '',
+      occurredOn: '2026-11-10',
+      description: 'Mercado',
+    });
+    const r = await client.callTool({ name: 'get_summary', arguments: {} });
+    // 24.000 / 24 dias = R$ 10,00 por dia × 30 = R$ 300,00.
+    expect(textOf(r)).toContain(
+      'Estimativa (não é total): se seguir a média de R$ 10,00 por dia, o gasto chega a R$ 300,00 no fim do mês.',
+    );
+    expect(textOf(r)).not.toContain('Gastos vs.');
+    expect(r.structuredContent).toMatchObject({
+      estimate: { label: 'estimativa', expense_cents: 30_000, based_on_days: 24 },
+    });
+    expect(backend.calls.map((c) => c.method)).toContain('getDailyBreakdown');
+  });
+
+  it('antes do dia 5 (projection null): get_summary não mostra estimativa', async () => {
+    class EarlyBackend extends FakeBackend {
+      override async getDailyBreakdown(input: Parameters<FakeBackend['getDailyBreakdown']>[0]) {
+        return { ...(await super.getDailyBreakdown(input)), projection: null };
+      }
+    }
+    const { client, backend } = await open({ backend: new EarlyBackend() });
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 24_000,
+      categoryId: backend.personalCategories[0]?.id ?? '',
+      occurredOn: '2026-11-03',
+      description: 'Mercado',
+    });
+    const r = await client.callTool({ name: 'get_summary', arguments: {} });
+    expect(textOf(r)).not.toContain('Estimativa');
+    expect(r.structuredContent).not.toHaveProperty('estimate');
+  });
+
   it('resumo de mês futuro: rotulado, sem poupança nem variação', async () => {
     const { client } = await open();
     const r = await client.callTool({ name: 'get_summary', arguments: { month: '2027-01' } });

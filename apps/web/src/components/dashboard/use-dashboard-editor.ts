@@ -59,6 +59,12 @@ export function useDashboardEditor<Id extends string>({
     () => new Map<string, BlockMeta<Id>>(catalog.map((b) => [b.id, b])),
     [catalog],
   );
+  // Blocos que entraram depois do último salvamento (Fase 7, ADR 0025): selo "Novo" até salvar
+  // o painel ou dispensar o aviso. Só ids do catálogo deste contexto.
+  const newIds = useMemo(() => {
+    const ids = query.isError ? [] : (query.data?.newWidgetIds ?? []);
+    return new Set<Id>(catalog.filter((b) => ids.includes(b.id)).map((b) => b.id));
+  }, [query.data, query.isError, catalog]);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<LayoutItem<Id>[]>(saved);
@@ -113,6 +119,17 @@ export function useDashboardEditor<Id extends string>({
     },
   });
 
+  /** "Entendi": grava o layout como está (com os blocos novos) — o selo some, nada muda. */
+  const dismiss = useMutation({
+    mutationFn: () => saveDashboardLayout(ctx, toDashboardLayout(saved)),
+    onSuccess: (response) => {
+      queryClient.setQueryData(dashboardLayoutQueryOptions(ctx).queryKey, response);
+    },
+    onError: () => {
+      toast({ tone: 'error', title: 'Não deu para guardar agora. Tente de novo.' });
+    },
+  });
+
   // Foco depois das ações (o React pode recriar/mover o nó; procura pelo atributo).
   useEffect(() => {
     const focusTarget = pendingFocus.current;
@@ -159,6 +176,13 @@ export function useDashboardEditor<Id extends string>({
     status: query.isPending ? ('loading' as const) : ('ready' as const),
     saved,
     items,
+    newIds,
+    dismissingNew: dismiss.isPending,
+    /** Dispensa o selo "Novo" (salva o layout atual, já com os blocos novos no fim). */
+    dismissNew: () => {
+      if (dismiss.isPending || newIds.size === 0) return;
+      dismiss.mutate();
+    },
     editing,
     dirty,
     saving: save.isPending,
@@ -195,10 +219,13 @@ export function useDashboardEditor<Id extends string>({
       });
     },
 
-    /** Sem mudanças, "Salvar" só fecha a edição (sem chamar o servidor). */
+    /**
+     * Sem mudanças, "Salvar" só fecha a edição (sem chamar o servidor) — a não ser que haja
+     * blocos novos: salvar grava-os no layout e o selo "Novo" some (ADR 0025).
+     */
     save: () => {
       if (save.isPending) return;
-      if (!dirty) {
+      if (!dirty && newIds.size === 0) {
         exit();
         return;
       }

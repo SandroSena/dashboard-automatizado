@@ -1,6 +1,8 @@
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { IconButton } from '@/components/ui/icon-button';
 import { Select, type SelectOption, type SelectOptionGroup } from '@/components/ui/select';
 import { addMonths, formatMonthTitle, recentMonths, type YearMonth } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 export const ALL_MONTHS = 'todos';
 
@@ -83,5 +85,70 @@ export function MonthSelect({
       icon={<CalendarDays className="size-4" />}
       className={className ?? 'w-52'}
     />
+  );
+}
+
+export interface MonthStepperProps extends Omit<MonthSelectProps, 'allowAll' | 'className'> {
+  /**
+   * Primeiro mês com lançamento no contexto (`firstMonth` de `month-range`): a seta ‹ para nele
+   * (antes disso não há nada). Sem ele, para no mais antigo da lista do seletor.
+   */
+  minMonth?: YearMonth | null | undefined;
+  className?: string;
+  selectClassName?: string;
+}
+
+/**
+ * Seletor de mês com setas ‹ › (Fase 7, opção A): a seta da frente para no último mês que o
+ * seletor oferece (o corrente ou o último mês futuro com lançamento, ADR 0024); a de trás, no
+ * primeiro mês com lançamento. As setas têm nome com o mês de destino.
+ */
+export function MonthStepper({
+  value,
+  onValueChange,
+  currentMonth,
+  maxMonth,
+  minMonth,
+  count = 13,
+  className,
+  selectClassName,
+  ...rest
+}: MonthStepperProps) {
+  const oldestListed = addMonths(currentMonth, -(count - 1));
+  // A seta de trás nunca passa do que a lista oferece; com o 1º mês conhecido, para nele.
+  const floor = minMonth && minMonth > oldestListed ? minMonth : oldestListed;
+  const ceiling = maxMonth && maxMonth > currentMonth ? maxMonth : currentMonth;
+  const prev = addMonths(value, -1);
+  const next = addMonths(value, 1);
+  return (
+    <div className={cn('flex min-w-0 items-center gap-1', className)}>
+      <IconButton
+        variant="secondary"
+        label={`Mês anterior: ${formatMonthTitle(prev)}`}
+        icon={<ChevronLeft />}
+        disabled={value <= floor}
+        onClick={() => {
+          onValueChange(prev);
+        }}
+      />
+      <MonthSelect
+        value={value}
+        onValueChange={onValueChange}
+        currentMonth={currentMonth}
+        maxMonth={maxMonth}
+        count={count}
+        className={cn('min-w-0 flex-1', selectClassName)}
+        {...rest}
+      />
+      <IconButton
+        variant="secondary"
+        label={`Próximo mês: ${formatMonthTitle(next)}`}
+        icon={<ChevronRight />}
+        disabled={value >= ceiling}
+        onClick={() => {
+          onValueChange(next);
+        }}
+      />
+    </div>
   );
 }

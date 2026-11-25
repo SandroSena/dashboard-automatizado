@@ -22,6 +22,7 @@ export {
 export {
   mixedColors,
   semanticColors,
+  sequentialMix,
   type SemanticColorName,
   type Theme,
 } from './tokens/semantic.js';
