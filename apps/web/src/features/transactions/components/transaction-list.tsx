@@ -82,8 +82,8 @@ function Row({ t, members, showContext, onOpen, marks }: RowProps & { t: Transac
           <MoneyText
             cents={cents}
             sign={cents > 0 ? 'always' : 'auto'}
-            tone={t.type === 'income' ? 'semantic' : 'neutral'}
-            className="text-body font-medium text-text"
+            tone="semantic"
+            className="text-body font-medium"
           />
           <span className="sr-only">
             , {t.type === 'income' ? 'receita' : 'despesa'} de {formatDateShort(t.occurredOn)}
