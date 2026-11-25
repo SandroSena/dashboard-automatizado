@@ -361,6 +361,84 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     expect(backend.calls.map((c) => c.method)).toContain('getDailyBreakdown');
   });
 
+  it('com despesa no mês anterior: variação da média por dia vs. o mês anterior inteiro', async () => {
+    const { client, backend } = await open();
+    const categoryId = backend.personalCategories[0]?.id ?? '';
+    // Uso antes de outubro: outubro não é o 1º mês, então compara.
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 500,
+      categoryId,
+      occurredOn: '2026-09-20',
+      description: 'Padaria',
+    });
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 31_000,
+      categoryId,
+      occurredOn: '2026-10-15',
+      description: 'Mercado',
+    });
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 21_600,
+      categoryId,
+      occurredOn: '2026-11-10',
+      description: 'Mercado',
+    });
+    const r = await client.callTool({ name: 'get_summary', arguments: {} });
+    // out: 31.000 / 31 = R$ 10,00 por dia; nov: 21.600 / 24 = R$ 9,00 → −10,0%.
+    expect(textOf(r)).toContain(
+      'Média por dia: R$ 9,00 · em outubro/2026 (mês inteiro) foi R$ 10,00: -10,0%.',
+    );
+    expect(r.structuredContent).toMatchObject({
+      average_change: {
+        month: '2026-10',
+        previous_average_daily_expense_cents: 1_000,
+        change_ratio: -0.1,
+      },
+    });
+  });
+
+  it('outubro como 1º mês de uso: get_summary não compara a média (mês possivelmente incompleto)', async () => {
+    const { client, backend } = await open();
+    const categoryId = backend.personalCategories[0]?.id ?? '';
+    for (const [amountCents, occurredOn] of [
+      [31_000, '2026-10-15'],
+      [21_600, '2026-11-10'],
+    ] as const) {
+      await backend.createTransaction({
+        context: 'personal',
+        type: 'expense',
+        amountCents,
+        categoryId,
+        occurredOn,
+        description: 'Mercado',
+      });
+    }
+    const r = await client.callTool({ name: 'get_summary', arguments: {} });
+    expect(textOf(r)).not.toContain('Média por dia');
+    expect(r.structuredContent).not.toHaveProperty('average_change');
+  });
+
+  it('sem despesa no mês anterior: get_summary não mostra variação da média', async () => {
+    const { client, backend } = await open();
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 24_000,
+      categoryId: backend.personalCategories[0]?.id ?? '',
+      occurredOn: '2026-11-10',
+      description: 'Mercado',
+    });
+    const r = await client.callTool({ name: 'get_summary', arguments: {} });
+    expect(textOf(r)).not.toContain('Média por dia');
+    expect(r.structuredContent).not.toHaveProperty('average_change');
+  });
+
   it('antes do dia 5 (projection null): get_summary não mostra estimativa', async () => {
     class EarlyBackend extends FakeBackend {
       override async getDailyBreakdown(input: Parameters<FakeBackend['getDailyBreakdown']>[0]) {

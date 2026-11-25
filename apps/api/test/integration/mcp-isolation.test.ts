@@ -195,6 +195,7 @@ describe('isolamento via MCP', () => {
   });
 
   it('estimativa do get_summary = a do GET /dashboard/daily de quem pergunta (pessoal e casal)', async () => {
+    let compared = 0;
     for (const person of [w.sandro, w.laura]) {
       const client = await asUser(person);
       for (const args of [{ month: '2026-11' }, { month: '2026-11', context: 'household' }]) {
@@ -211,8 +212,29 @@ describe('isolamento via MCP', () => {
         );
         expect(estimate?.expense_cents).toBe(http.projection?.expenseCents);
         expect(mcp.text).toContain('Estimativa (não é total)');
+        // Variação da média por dia (P4): a mesma do HTTP de quem pergunta.
+        const change = (
+          mcp.data as {
+            average_change?: { month: string; change_ratio: number };
+          }
+        ).average_change;
+        // Mês anterior = 1º mês de uso (Laura e casal no seed) → sem comparação.
+        if (http.previousAverage) {
+          expect(change).toMatchObject({
+            month: http.previousAverage.month,
+            change_ratio: http.previousAverage.changeRatio,
+          });
+          expect(mcp.text).toContain('Média por dia:');
+        } else {
+          expect(change).toBeUndefined();
+          expect(mcp.text).not.toContain('Média por dia:');
+        }
+        compared += http.previousAverage ? 1 : 0;
       }
     }
+    // Seed: só o pessoal do Sandro compara (começa em set); Laura e o casal começam em out (1º
+    // mês de uso → não compara com mês possivelmente incompleto).
+    expect(compared).toBe(1);
     // Mês fechado: sem estimativa.
     const oct = await callTool(await asUser(w.sandro), 'get_summary', { month: '2026-10' });
     expect(oct.text).not.toContain('Estimativa');

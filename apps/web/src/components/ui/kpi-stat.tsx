@@ -1,6 +1,14 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { formatMoney, formatPercent, formatPoints, type Cents } from '@/lib/format';
+import {
+  formatChangeAsTimes,
+  formatMoney,
+  formatMonthAxis,
+  formatMonthName,
+  formatPercent,
+  formatPoints,
+  type Cents,
+} from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MoneyText } from './money-text';
 import { SkeletonKpi } from './skeleton';
@@ -22,6 +30,12 @@ export interface KpiDelta {
   unit: 'percent' | 'points' | 'money';
   /** Rótulo da comparação: "vs out/26". */
   comparison: string;
+  /**
+   * Mês comparado (`YYYY-MM`). Com ele, variação `percent` de +100% para cima vira
+   * "3,5 vezes o valor de out/26" (leitor de tela: "3,5 vezes o valor de outubro") — o mesmo
+   * `formatChangeAsTimes` dos Destaques.
+   */
+  month?: string;
 }
 
 export interface KpiStatProps extends Omit<ComponentProps<'dl'>, 'children'> {
@@ -58,27 +72,50 @@ function renderValue(value: KpiValue): ReactNode {
 }
 
 /** Arredonda como o formatador, para que "0,0%" seja tratado como estável. */
-function direction(delta: KpiDelta): -1 | 0 | 1 {
+export function deltaDirection(delta: KpiDelta): -1 | 0 | 1 {
   if (delta.unit === 'money') return delta.value > 0 ? 1 : delta.value < 0 ? -1 : 0;
   const scaled = delta.unit === 'percent' ? delta.value * 100 : delta.value;
   const r = Math.round(scaled * 10) / 10;
   return r > 0 ? 1 : r < 0 ? -1 : 0;
 }
 
-function Delta({ delta, goodWhen }: { delta: KpiDelta; goodWhen: 'up' | 'down' }) {
-  const dir = direction(delta);
+export interface DeltaTextProps {
+  delta: KpiDelta;
+  /** Define a cor da variação: em gasto, subir é ruim (`down`). */
+  goodWhen?: 'up' | 'down';
+  /**
+   * Frase para o leitor de tela no lugar de "−4,8% vs out/26" (ex.: "4,8% a menos que a média
+   * de outubro, R$ 275,81 por dia"). O "(favorável)/(desfavorável)" é acrescentado aqui.
+   */
+  srText?: string;
+  /**
+   * Texto visível no lugar do percentual (ex.: "9,6 vezes" quando a variação passa de +100%);
+   * a direção, a seta e a cor continuam vindo de `delta.value`.
+   */
+  label?: string;
+}
+
+/**
+ * Variação vs mês anterior (seta + sinal + cor semântica + sentido para o leitor de tela) — a
+ * mesma dos KPIs, reutilizável em outras linhas (ex.: "Média por dia" dos Destaques).
+ */
+export function DeltaText({ delta, goodWhen = 'up', srText, label }: DeltaTextProps) {
+  const dir = deltaDirection(delta);
   const good = dir === 0 ? null : (dir === 1) === (goodWhen === 'up');
   const Icon = dir === 1 ? ArrowUpRight : dir === -1 ? ArrowDownRight : ArrowRight;
   const text =
-    delta.unit === 'percent'
+    label ??
+    (delta.unit === 'percent'
       ? formatPercent(delta.value, { signed: true })
       : delta.unit === 'money'
         ? formatMoney(delta.value, { sign: 'always' })
-        : formatPoints(delta.value);
+        : formatPoints(delta.value));
+  const verdict = good === null ? '' : good ? '(favorável)' : '(desfavorável)';
   return (
     <span className="inline-flex items-baseline gap-1.5 text-body-sm">
       <span
         data-tone={good === null ? 'neutral' : good ? 'positive' : 'negative'}
+        aria-hidden={srText ? 'true' : undefined}
         className={cn(
           'inline-flex items-center gap-0.5 font-semibold tabular-nums',
           good === null ? 'text-text-subtle' : good ? 'text-positive' : 'text-negative',
@@ -87,11 +124,29 @@ function Delta({ delta, goodWhen }: { delta: KpiDelta; goodWhen: 'up' | 'down' }
         <Icon aria-hidden="true" className="size-3.5 self-center" />
         {text}
       </span>
-      <span className="text-text-subtle">{delta.comparison}</span>
-      {good === null ? null : (
-        <span className="sr-only">{good ? '(favorável)' : '(desfavorável)'}</span>
-      )}
+      <span className="text-text-subtle" aria-hidden={srText ? 'true' : undefined}>
+        {delta.comparison}
+      </span>
+      {srText ? (
+        <span className="sr-only">{verdict ? `${srText} ${verdict}` : srText}</span>
+      ) : verdict ? (
+        <span className="sr-only">{verdict}</span>
+      ) : null}
     </span>
+  );
+}
+
+/** Variação do KPI: percentual, ou "N vezes o valor de out/26" de +100% para cima. */
+function KpiDeltaText({ delta, goodWhen }: { delta: KpiDelta; goodWhen: 'up' | 'down' }) {
+  const times = delta.unit === 'percent' && delta.month ? formatChangeAsTimes(delta.value) : null;
+  if (!times || !delta.month) return <DeltaText delta={delta} goodWhen={goodWhen} />;
+  return (
+    <DeltaText
+      delta={{ ...delta, comparison: `o valor de ${formatMonthAxis(delta.month)}` }}
+      goodWhen={goodWhen}
+      label={times}
+      srText={`${times} o valor de ${formatMonthName(delta.month)}`}
+    />
   );
 }
 
@@ -157,7 +212,7 @@ export function KpiStat({
       </dd>
       {delta ? (
         <dd>
-          <Delta delta={delta} goodWhen={goodWhen} />
+          <KpiDeltaText delta={delta} goodWhen={goodWhen} />
         </dd>
       ) : null}
       {hint ? <dd className="text-body-sm text-text-subtle">{hint}</dd> : null}

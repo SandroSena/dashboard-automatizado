@@ -180,6 +180,20 @@ export const dailyBreakdownSchema = z.object({
   /** Gasto ÷ dias decorridos (centavos, arredondado); `null` num mês futuro. */
   averageDailyExpenseCents: centsSchema.nullable(),
   /**
+   * Comparação da média por dia com o **mês anterior inteiro** (P4): média dele = total de
+   * despesas do mês anterior ÷ dias daquele mês (centavos, arredondado), não o mesmo período.
+   * `changeRatio` = variação relativa da média atual sobre ela (0.1 = +10%; 3 casas = 0,1 p.p.;
+   * mesma convenção de `change.expenseRatio` do resumo). `null` num mês futuro (sem média
+   * atual) ou quando o mês anterior não tem despesa no contexto (1º mês / média zero).
+   */
+  previousAverage: z
+    .object({
+      month: yearMonthSchema,
+      averageDailyExpenseCents: positiveCentsSchema,
+      changeRatio: z.number(),
+    })
+    .nullable(),
+  /**
    * **Estimativa** do gasto no fim do mês — só no mês corrente **a partir do dia 5** (`null`
    * antes disso e nos outros meses): média simples por dia × dias do mês (gasto até hoje ÷ `basedOnDays` × `daysInMonth`). Nunca entra
    * em totais, KPIs ou manchete. `exceedsIncome`: a estimativa passa do que entrou até hoje
@@ -305,6 +319,11 @@ export const consolidatedSchema = z.object({
       share: z.number(),
     }),
   ),
+  /**
+   * Régua do mês **com a parte do casal** (só do dono): mesma regra do `pace` do resumo, com
+   * `spentShare` = (pessoais + parte do casal) ÷ receitas pessoais.
+   */
+  pace: monthPaceSchema,
 });
 export type ConsolidatedDto = z.infer<typeof consolidatedSchema>;
 

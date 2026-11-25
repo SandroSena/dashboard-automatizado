@@ -175,9 +175,22 @@ export function PersonalOverview({
             }}
           />
         ) : // Régua do mês: logo abaixo da manchete, antes dos KPIs (não é bloco). Com a parte do
-        // casal ligada ela some — a régua é só do pessoal e os KPIs passam a ser o consolidado.
-        summary.data && !showConsolidated ? (
-          <MonthRuler summary={summary.data} />
+        // casal ligada ela usa o `pace` do consolidado (P4), na mesma base dos KPIs.
+        showConsolidated ? (
+          consolidated.data ? (
+            <MonthRuler
+              month={consolidated.data.month}
+              monthStatus={consolidated.data.monthStatus}
+              pace={consolidated.data.pace}
+              withHouseholdShare
+            />
+          ) : null
+        ) : summary.data ? (
+          <MonthRuler
+            month={summary.data.month}
+            monthStatus={summary.data.monthStatus}
+            pace={summary.data.pace}
+          />
         ) : null
       }
       edit={{

@@ -10,6 +10,9 @@ import { fase7DbEnv } from './fase7-db.ts';
  *   FASE7_MODE=primeiro-mes pnpm --filter @repo/web exec playwright test -c e2e/fase7.config.ts
  *   FASE7_MODE=historico    pnpm --filter @repo/web exec playwright test -c e2e/fase7.config.ts
  *
+ * Com `FASE7_P4=1`, só as capturas da P4 (Destaques e régua com a parte do casal), em
+ * `docs/design/review/p4/`.
+ *
  * Os servidores são encerrados pelo Playwright no fim; o banco é apagado (`globalTeardown`).
  */
 process.env.FASE7_CAPTURE ??= '1';

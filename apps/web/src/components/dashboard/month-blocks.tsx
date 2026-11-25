@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
+import { DeltaText, deltaDirection } from '@/components/ui/kpi-stat';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,6 +30,7 @@ import {
   addMonths,
   formatDateShort,
   formatDayRange,
+  formatChangeAsTimes,
   formatMoney,
   formatMonthAxis,
   formatMonthName,
@@ -454,6 +456,51 @@ interface Highlight {
   actionLabel?: string;
 }
 
+/**
+ * Variação da média por dia vs o **mês anterior inteiro** (P4, `daily.previousAverage`): o
+ * mesmo `DeltaText` dos KPIs (gastar menos é bom), "· em N dias" e a média de lá. A fração e a
+ * média vêm prontas da API; aqui só formata.
+ */
+function AverageChange({
+  previous,
+  days,
+}: {
+  previous: NonNullable<DailyBreakdownDto['previousAverage']>;
+  days: string;
+}) {
+  const prevName = formatMonthName(previous.month);
+  const prevAxis = formatMonthAxis(previous.month);
+  const prevAvg = formatMoney(previous.averageDailyExpenseCents);
+  // De +100% para cima (base pequena, ex.: "+860,7%"), "9,6 vezes a média de out/26" lê melhor
+  // que o percentual (GOV.UK/Spectrum: número que a pessoa entende). Só formatação: a razão
+  // vem pronta da API.
+  const times = formatChangeAsTimes(previous.changeRatio);
+  const delta = {
+    value: previous.changeRatio,
+    unit: 'percent' as const,
+    comparison: times ? `a média de ${prevAxis}` : `vs ${prevAxis}`,
+  };
+  const dir = deltaDirection(delta);
+  const srText = times
+    ? `${times} a média de ${prevName}, ${prevAvg} por dia`
+    : dir === 0
+      ? `igual à média de ${prevName}, ${prevAvg} por dia`
+      : `${formatPercent(Math.abs(previous.changeRatio))} ${dir === -1 ? 'a menos' : 'a mais'} que a média de ${prevName}, ${prevAvg} por dia`;
+  return (
+    <>
+      <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+        <DeltaText delta={delta} goodWhen="down" srText={srText} label={times ?? undefined} />
+        <span>
+          <span aria-hidden="true">· </span>em {days}
+        </span>
+      </span>
+      <span aria-hidden="true" className="block">
+        {cap(prevName)} inteiro: {prevAvg} por dia
+      </span>
+    </>
+  );
+}
+
 /** Destaques / do casal: estimativa, média por dia, maior gasto e categoria que mais pesou. */
 export function MonthHighlightsBlock({
   ctx,
@@ -508,12 +555,18 @@ export function MonthHighlightsBlock({
         });
       }
     }
-    if (!household && avg !== null) {
+    // Casal: a linha só entra com a variação (P4) — sem ela, a média já está na estimativa.
+    const pa = d.previousAverage;
+    if (avg !== null && (!household || pa)) {
       items.push({
         key: 'average',
         label: 'Média por dia',
         value: <MoneyText cents={avg} />,
-        note: `Em ${plural(d.elapsedDays, 'dia', 'dias')} de ${name}.`,
+        note: pa ? (
+          <AverageChange previous={pa} days={plural(d.elapsedDays, 'dia', 'dias')} />
+        ) : (
+          `Em ${plural(d.elapsedDays, 'dia', 'dias')} de ${name}.`
+        ),
       });
     }
   }

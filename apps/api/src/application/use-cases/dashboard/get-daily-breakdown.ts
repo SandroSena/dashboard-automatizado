@@ -1,14 +1,21 @@
-import { Period, type CivilDate, type MonthStatus } from '../../../domain/civil-date.js';
+import {
+  Period,
+  type CivilDate,
+  type MonthStatus,
+  type YearMonth,
+} from '../../../domain/civil-date.js';
 import type { FinancialContext } from '../../../domain/context.js';
 import { NotFoundError } from '../../../domain/errors.js';
 import {
   calendarWeeks,
+  compareDailyAverage,
   daysBetween,
   elapsedDays,
   projectMonthExpense,
   projectionAvailableFrom,
   roundDiv,
   weekStatus,
+  type DailyAverageChange,
   type ExpenseProjection,
 } from '../../../domain/month-pace.js';
 import type { AccessScope } from '../../access-scope.js';
@@ -58,6 +65,11 @@ export interface DailyBreakdown extends MonthWindow {
   } | null;
   readonly zeroExpenseDays: number;
   readonly averageDailyExpenseCents: number | null;
+  /**
+   * Média por dia do mês anterior **inteiro** (total ÷ dias dele) e a variação da média atual
+   * sobre ela (P4). `null` no mês futuro, sem despesa no mês anterior (1º mês) ou média zero.
+   */
+  readonly previousAverage: (DailyAverageChange & { readonly month: YearMonth }) | null;
   readonly projection: (ExpenseProjection & { exceedsIncome: boolean | null }) | null;
   /** Dia (do mês corrente) a partir do qual há estimativa; `null` fora do mês corrente. */
   readonly projectionAvailableFrom: CivilDate | null;
@@ -161,6 +173,25 @@ export class GetDailyBreakdown {
       }
 
       const elapsed = elapsedDays(month, today);
+      // Comparação com o mês anterior inteiro (sempre passado quando há média atual). Se o mês
+      // anterior foi o 1º mês de uso no contexto (nada lançado antes do dia 1 dele), ele pode
+      // estar incompleto: não compara (decisão do usuário, 2026-11-25 — só a partir do 3º mês).
+      let previousAverage: DailyBreakdown['previousAverage'] = null;
+      const previousMonth = month.previous();
+      const usedBefore =
+        elapsed > 0 &&
+        ((await repos.queries.dateRange(scope, context)).first?.isBefore(previousMonth.firstDay) ??
+          false);
+      if (usedBefore) {
+        const prev = await repos.queries.totals(scope, context, Period.month(previousMonth));
+        const change = compareDailyAverage({
+          expenseCents,
+          elapsedDays: elapsed,
+          previousExpenseCents: prev.expenseCents,
+          previousDays: previousMonth.daysInMonth,
+        });
+        previousAverage = change ? { ...change, month: previousMonth } : null;
+      }
       const projection = projectMonthExpense({ month, today, expenseCents });
 
       return {
@@ -176,6 +207,7 @@ export class GetDailyBreakdown {
         topDay,
         zeroExpenseDays: days.filter((d) => d.expenseCents === 0).length,
         averageDailyExpenseCents: elapsed > 0 ? roundDiv(expenseCents, elapsed) : null,
+        previousAverage,
         projectionAvailableFrom: projectionAvailableFrom(month, today),
         projection: projection
           ? {

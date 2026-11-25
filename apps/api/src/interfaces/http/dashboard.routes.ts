@@ -138,7 +138,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
             '**estimativa** do fim do mês (média simples por dia × dias do mês; só no mês ' +
             'corrente, nunca entra em totais). Corrente até hoje; passado inteiro; futuro só o ' +
             'já lançado. Casal: só despesas do casal + quanto cada membro pagou por semana ' +
-            '(`members`).',
+            '(`members`). `previousAverage`: média por dia do mês anterior **inteiro** (total ÷ ' +
+            'dias dele) e a variação da média atual (`changeRatio`, 0.1 = +10%); `null` no mês ' +
+            'futuro ou quando o mês anterior não tem despesa no contexto.',
           security: anyAuth,
           querystring: dailyQuerySchema,
           response: { 200: dailyBreakdownSchema, ...errorResponses },
@@ -281,7 +283,10 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           summary: 'Consolidado pessoal',
           description:
             'Só do usuário da sessão: gastos pessoais + a parte dele (50%) das despesas do ' +
-            'casal, agrupados por `system_key`. Mês futuro: o que já está lançado (parcelas).',
+            'casal, agrupados por `system_key`. Mês futuro: o que já está lançado (parcelas). ' +
+            '`pace`: régua do mês com a parte do casal (mesma regra do resumo: gasto = ' +
+            'pessoais + parte do casal, receita = pessoais; `none` fora do mês corrente ou sem ' +
+            'receita).',
           security: anyAuth,
           querystring: consolidatedQuerySchema,
           response: { 200: consolidatedSchema, ...errorResponses },
@@ -298,6 +303,7 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           balanceCents: r.balanceCents,
           households: r.households,
           items: r.items,
+          pace: r.pace,
         };
       },
     );

@@ -865,7 +865,8 @@
           <span class="ref">5</span
           ><span
             ><b>Resumo do mês:</b> saldo, gasto, recebido e taxa de poupança (quanto do que entrou
-            ainda sobra), com a diferença para o mês anterior.</span
+            ainda sobra), com a diferença para o mês anterior. Quando um valor passa do dobro, em
+            vez de um percentual grande aparece, por exemplo, "2,5 vezes o valor de out/26".</span
           >
         </li>
       </ol>
@@ -948,7 +949,11 @@
           <span class="ref">2</span
           ><span
             ><b>Destaques:</b> onde o mês deve terminar se seguir assim, a média por dia, o maior
-            gasto e a categoria que mais pesou.</span
+            gasto e a categoria que mais pesou. A média por dia vem comparada com a do mês anterior
+            inteiro (por exemplo, "↘ −4,8% vs out/26": verde quando você gasta menos, vermelho
+            quando gasta mais). Essa comparação aparece a partir do 3º mês de uso, quando já existe
+            um mês completo para comparar. Quando a média passa do dobro, aparece, por exemplo, "2,5
+            vezes a média de out/26".</span
           >
         </li>
         <li>
@@ -1137,12 +1142,13 @@
           class="shot frame"
           data-cap="recortes/visao-geral-consolidado.png"
           data-src="app"
-          data-ratio="2880/797"
+          data-ratio="2880/1096"
           data-alt="Visão geral com a minha parte do casal"
         ></div>
         <figcaption>
           Com "Com a minha parte do casal" ligado: o saldo, o gasto total e a sua parte do casal
-          mudam juntos. A régua do mês some, porque ela mede só o pessoal.
+          mudam juntos. A régua do mês passa a dizer "com a sua parte do casal": conta os seus
+          gastos mais a metade das despesas do casal, contra o que você recebeu.
         </figcaption>
       </figure>
     </section>
@@ -1757,7 +1763,8 @@
           <span class="ref">4</span
           ><span
             ><b>Destaques do casal:</b> estimativa, maior despesa (com quem pagou) e a categoria que
-            mais pesou.</span
+            mais pesou. A partir do 3º mês do casal, quando já existe um mês completo para comparar,
+            entra também a média por dia comparada com a do mês anterior inteiro.</span
           >
         </li>
       </ol>

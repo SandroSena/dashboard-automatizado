@@ -598,6 +598,26 @@ const ctxFields = (ctx: Ctx, month: string) => {
 
 const ratio = (a: number, b: number) => (b === 0 ? null : (a - b) / b);
 
+/** Régua do mês (mesma regra da API: margem de 5 p.p.; `none` fora do corrente ou sem receita). */
+function paceOf(month: string, incomeCents: number, expenseCents: number) {
+  const status = monthStatusOf(month);
+  const days = Number(monthRange(month).to.slice(8));
+  const elapsed = status === 'current' ? Number(today().slice(8)) : status === 'past' ? days : 0;
+  const spentShare = incomeCents ? expenseCents / incomeCents : null;
+  return {
+    spentShare,
+    monthShare: elapsed / days,
+    elapsedDays: elapsed,
+    daysInMonth: days,
+    status:
+      status !== 'current' || spentShare === null
+        ? ('none' as const)
+        : spentShare > elapsed / days + 0.05
+          ? ('ahead' as const)
+          : ('ok' as const),
+  };
+}
+
 function series(ctx: Ctx, end: string, count: number): MonthlySeriesDto {
   const months = Array.from({ length: count }, (_, i) => addMonths(end, i - count + 1)).map(
     (month) => {
@@ -769,6 +789,40 @@ function daysBetween(from: string, to: string): string[] {
 }
 
 /**
+ * Média por dia do mês anterior **inteiro** (total ÷ dias dele) e a variação da média atual
+ * (P4): `null` no futuro (sem média atual), quando o mês anterior foi o 1º mês de uso no
+ * contexto (nada lançado antes do dia 1 dele) ou sem despesa nele.
+ */
+function previousAverageOf(
+  ctx: Ctx,
+  month: string,
+  expenseCents: number,
+  elapsed: number,
+): DailyBreakdownDto['previousAverage'] {
+  if (elapsed === 0) return null;
+  const prev = addMonths(month, -1);
+  const range = monthRange(prev);
+  // Mês anterior = 1º mês de uso no contexto (nada antes do dia 1 dele): não compara.
+  if (!fake.transactions.some((t) => inCtx(t, ctx) && t.occurredOn < range.from)) return null;
+  const prevDays = Number(range.to.slice(8));
+  const prevExpense = sum(
+    fake.transactions.filter(
+      (t) => inCtx(t, ctx) && t.type === 'expense' && inRange(t.occurredOn, range),
+    ),
+  );
+  const average = Math.round(prevExpense / prevDays);
+  if (average === 0) return null;
+  const change = Math.round(
+    ((expenseCents * prevDays - prevExpense * elapsed) / (prevExpense * elapsed)) * 1000,
+  );
+  return {
+    month: prev,
+    averageDailyExpenseCents: average,
+    changeRatio: change === 0 ? 0 : change / 1000,
+  };
+}
+
+/**
  * `GET /api/dashboard/daily` (ADR 0025) — mesma regra da API: corrente até hoje, passado
  * inteiro, futuro só o já lançado; semanas de domingo a sábado cortadas no mês; estimativa só no
  * mês corrente a partir do dia 5 (média simples × dias do mês). Aqui só para os testes.
@@ -859,6 +913,7 @@ export function dailyOf(ctx: Ctx, month: string): DailyBreakdownDto {
       : null,
     zeroExpenseDays: days.filter((d) => d.expenseCents === 0).length,
     averageDailyExpenseCents: elapsed > 0 ? Math.round(expenseCents / elapsed) : null,
+    previousAverage: previousAverageOf(ctx, month, expenseCents, elapsed),
     projectionAvailableFrom: status === 'current' ? `${month}-05` : null,
     projection,
     ...(h
@@ -1311,6 +1366,8 @@ export const fakeHandlers: HttpHandler[] = [
         items: [...map.values()]
           .sort((a, b) => b.totalCents - a.totalCents)
           .map((e) => ({ ...e, share: total ? e.totalCents / total : 0 })),
+        // Régua com a minha parte do casal: gasto = pessoais + parte do casal; receita = pessoais.
+        pace: paceOf(month, income, total),
       };
       return json(body);
     }
@@ -1332,23 +1389,7 @@ export const fakeHandlers: HttpHandler[] = [
             hasTransactions: totals(ctx, { ...monthRange(pw.month) }).count > 0,
           },
           // Régua do mês: regra real na API (5 p.p.); aqui só o formato.
-          pace: (() => {
-            const days = Number(monthRange(month).to.slice(8));
-            const elapsed = w.partial ? Number(w.to.slice(8)) : days;
-            const spentShare = cur.incomeCents ? cur.expenseCents / cur.incomeCents : null;
-            return {
-              spentShare,
-              monthShare: elapsed / days,
-              elapsedDays: elapsed,
-              daysInMonth: days,
-              status:
-                !w.partial || spentShare === null
-                  ? ('none' as const)
-                  : spentShare > elapsed / days + 0.05
-                    ? ('ahead' as const)
-                    : ('ok' as const),
-            };
-          })(),
+          pace: paceOf(month, cur.incomeCents, cur.expenseCents),
           change: {
             incomeCents: cur.incomeCents - prev.incomeCents,
             expenseCents: cur.expenseCents - prev.expenseCents,
