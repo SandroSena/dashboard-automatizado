@@ -56,12 +56,21 @@ describe('HTTP sem banco', () => {
         '/api/me',
         '/api/health',
         '/api/dashboard/upcoming-installments',
+        '/api/dashboard/month-range',
+        '/api/transactions/installments/{groupId}',
+        '/api/transactions/installment-purchases',
         '/api/oauth/connections',
         '/api/oauth/connections/{id}',
         '/api/oauth/requests/{id}',
         '/api/oauth/requests/{id}/decision',
       ]),
     );
+    // Fase 6: monthStatus nos resumos e filtro de parcelados documentados.
+    const text = JSON.stringify(doc.paths);
+    expect(text).toContain('"monthStatus":{"type":"string","enum":["past","current","future"]}');
+    expect(text).toContain('"enum":["only"]');
+    expect(text).toContain('"remainingCentsTotal"');
+    expect(text).toContain('"resultTotal"');
     expect(Object.keys(doc.paths)).not.toContain('/mcp');
     expect(Object.keys(doc.paths).some((p) => p.startsWith('/api/auth'))).toBe(false);
   });

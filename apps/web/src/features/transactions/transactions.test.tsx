@@ -112,6 +112,19 @@ describe('Lançamentos (lista)', () => {
     });
   });
 
+  it('valor da receita em verde com "+" e da despesa em vermelho com "−"', async () => {
+    session.user = meSolo;
+    const h = renderApp('/lancamentos');
+    const [income] = await h.screen.findAllByRole('button', { name: /Salário/ });
+    const [expense] = h.screen.getAllByRole('button', { name: /Aluguel/ });
+    const incomeValue = income?.querySelector('[data-cents]');
+    const expenseValue = expense?.querySelector('[data-cents]');
+    expect(incomeValue).toHaveClass('text-positive');
+    expect(incomeValue?.textContent).toMatch(/^\+R\$/);
+    expect(expenseValue).toHaveClass('text-negative');
+    expect(expenseValue?.textContent).toMatch(/^−R\$/);
+  });
+
   it('parcelas futuras ficam em "Próximas parcelas", recolhida, com contagem e soma', async () => {
     session.user = meSolo;
     const base = fake.transactions.find((t) => t.installment?.number === 3);

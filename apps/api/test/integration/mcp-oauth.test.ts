@@ -194,7 +194,7 @@ describe('fluxo completo', () => {
     // 8. Cliente MCP real do SDK no /mcp com o access token.
     const client = await mcpClient(h.server, tokens.access_token);
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(15);
     const added = await callTool(client, 'add_transaction', {
       type: 'expense',
       amount_cents: 4500,
@@ -525,7 +525,7 @@ describe('compatibilidade', () => {
     });
     expect(res.statusCode, res.body).toBe(200);
     const client = await mcpClient(h.server, res.json<{ access_token: string }>().access_token);
-    expect((await client.listTools()).tools).toHaveLength(14);
+    expect((await client.listTools()).tools).toHaveLength(15);
     await client.close();
   });
 });

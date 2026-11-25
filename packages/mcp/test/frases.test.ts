@@ -11,7 +11,16 @@ interface Frase {
   ask?: boolean;
   pergunta?: string;
   /** Estado inicial do backend falso (ex.: categoria pessoal que a frase renomeia). */
-  setup?: { categories?: { name: string; kind?: 'expense' | 'income'; aliases?: string[] }[] };
+  setup?: {
+    categories?: { name: string; kind?: 'expense' | 'income'; aliases?: string[] }[];
+    /** Compras parceladas pessoais já lançadas (consultas de parcelas). */
+    purchases?: {
+      description: string;
+      amount_cents: number;
+      installments: number;
+      occurred_on: string;
+    }[];
+  };
   expect?: {
     /** Tools sem lançamento (categorias): confere o `structuredContent` (parcial). */
     structured?: Record<string, unknown>;
@@ -50,6 +59,17 @@ describe('corpus de frases (frases.json)', () => {
 
   it.each(calls.map((f) => [f.frase, f] as const))('executa pela tool: %s', async (_, f) => {
     const backend = new FakeBackend({ extraCategories: f.setup?.categories ?? [] });
+    for (const p of f.setup?.purchases ?? []) {
+      await backend.createTransaction({
+        context: 'personal',
+        type: 'expense',
+        amountCents: p.amount_cents,
+        categoryId: backend.personalCategories[0]?.id ?? '',
+        occurredOn: p.occurred_on,
+        description: p.description,
+        installments: p.installments,
+      });
+    }
     const { client, close } = await connect({ backend, canWrite: true, today: corpus.today });
     try {
       const result = await client.callTool({ name: f.tool as string, arguments: f.args ?? {} });

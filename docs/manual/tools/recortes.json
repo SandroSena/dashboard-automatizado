@@ -26,7 +26,7 @@
     {
       "origem": "editar-lancamento-1440-claro.png",
       "saida": "editar-lancamento.png",
-      "recorte": [763, 490, 2117, 1512]
+      "recorte": [763, 440, 2117, 1560]
     },
     {
       "origem": "excluir-parcela-1440-claro.png",
@@ -41,7 +41,7 @@
     {
       "origem": "filtro-mes-1440-claro.png",
       "saida": "filtro-mes.png",
-      "recorte": [1440, 130, 2880, 1267]
+      "recorte": [1440, 130, 2880, 1940]
     },
     {
       "origem": "ver-tabela-1440-claro.png",
@@ -107,6 +107,51 @@
       "origem": "entrar-1440-claro.png",
       "saida": "entrar.png",
       "recorte": [1560, 560, 2600, 1460]
+    },
+    {
+      "origem": "painel-mes-futuro-1440-claro.png",
+      "saida": "painel-mes-futuro.png",
+      "recorte": [0, 0, 2880, 1810]
+    },
+    {
+      "origem": "proximas-parcelas-1440-claro.png",
+      "saida": "proximas-parcelas.png",
+      "recorte": [0, 2380, 2880, 3290]
+    },
+    {
+      "origem": "compra-parcelada-1440-claro.png",
+      "saida": "compra-parcelada.png",
+      "recorte": [1760, 0, 2880, 1530]
+    },
+    {
+      "origem": "so-parcelados-1440-claro.png",
+      "saida": "so-parcelados.png",
+      "recorte": [0, 620, 2880, 1300]
+    },
+    {
+      "origem": "busca-compra-1440-claro.png",
+      "saida": "busca-compra.png",
+      "recorte": [1240, 0, 2140, 500]
+    },
+    {
+      "origem": "lancamentos-1440-claro.png",
+      "saida": "lancamentos-cores.png",
+      "recorte": [0, 1960, 2880, 2680]
+    },
+    {
+      "origem": "lancamentos-1440-claro.png",
+      "saida": "lancamentos-topo.png",
+      "recorte": [0, 0, 2880, 2000]
+    },
+    {
+      "origem": "casal-saldo-ate-hoje-1440-claro.png",
+      "saida": "casal-saldo-ate-hoje.png",
+      "recorte": [0, 460, 2880, 740]
+    },
+    {
+      "origem": "sair-casal-futuras-1440-claro.png",
+      "saida": "sair-casal-futuras.png",
+      "recorte": [980, 580, 1900, 1420]
     }
   ]
 }

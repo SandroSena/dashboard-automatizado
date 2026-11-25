@@ -102,6 +102,12 @@ export class CivilDate {
   }
 }
 
+/**
+ * Posição de um mês em relação a "hoje": `past` (fechado), `current` (em andamento, contado
+ * até hoje) ou `future` (conta só o que já está lançado — ex.: parcelas).
+ */
+export type MonthStatus = 'past' | 'current' | 'future';
+
 /** Mês civil `YYYY-MM`. */
 export class YearMonth {
   private constructor(
@@ -161,6 +167,22 @@ export class YearMonth {
     return this.year === other.year && this.month === other.month;
   }
 
+  compare(other: YearMonth): -1 | 0 | 1 {
+    const a = this.year * 12 + this.month;
+    const b = other.year * 12 + other.month;
+    return a === b ? 0 : a < b ? -1 : 1;
+  }
+
+  /** Meses de `this` até `other` (inclusive dos dois lados: mesmo mês = 1). */
+  spanTo(other: YearMonth): number {
+    return (other.year - this.year) * 12 + (other.month - this.month) + 1;
+  }
+
+  statusAt(today: CivilDate): MonthStatus {
+    const c = this.compare(today.yearMonth);
+    return c < 0 ? 'past' : c === 0 ? 'current' : 'future';
+  }
+
   toString(): string {
     return `${pad(this.year, 4)}-${pad(this.month)}`;
   }
@@ -203,6 +225,25 @@ export class Period {
     if (!month.contains(today)) return Period.month(prev);
     const endDay = Math.min(today.day, prev.daysInMonth);
     return new Period(prev.firstDay, CivilDate.of(prev.year, prev.month, endDay));
+  }
+
+  /**
+   * Dias contados de `first` a `last` (meses inteiros), com o mês corrente **só até hoje**:
+   * quando o intervalo atravessa o mês em andamento e chega a meses futuros, os dias depois de
+   * hoje no mês corrente ficam de fora (mesma regra de quando ele é o mês selecionado). Volta 1
+   * ou 2 períodos disjuntos, em ordem.
+   */
+  static counted(first: YearMonth, last: YearMonth, today: CivilDate): Period[] {
+    if (first.compare(last) > 0)
+      throw ValidationError.field('period', 'Início deve ser antes do fim');
+    const current = today.yearMonth;
+    if (current.compare(first) < 0 || current.compare(last) > 0) {
+      return [new Period(first.firstDay, last.lastDay)];
+    }
+    const upToToday = new Period(first.firstDay, today);
+    return current.equals(last)
+      ? [upToToday]
+      : [upToToday, new Period(current.next().firstDay, last.lastDay)];
   }
 
   contains(date: CivilDate): boolean {

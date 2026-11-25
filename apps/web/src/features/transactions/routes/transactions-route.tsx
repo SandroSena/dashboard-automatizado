@@ -5,8 +5,10 @@ import { authenticatedRoute } from '@/app/routes/authenticated-route';
 
 /**
  * Filtros da lista na URL (pt-BR): `mes`, `categoria`, `tipo`, `pagamento`, `contexto=todos`
- * (pessoal + casal; sem ele, segue o escopo Pessoal/Casal do cabeçalho), `q` (busca) e
- * `lancamento` (abre a edição — usado pela busca do cabeçalho). Inválidos são ignorados.
+ * (pessoal + casal; sem ele, segue o escopo Pessoal/Casal do cabeçalho), `q` (busca),
+ * `parcelados` (só compras parceladas — Fase 6) e `ver=dia` (com `parcelados`, a lista por dia
+ * em vez de por compra). Inválidos são ignorados. `lancamento`/`compra` (abrir edição e
+ * compra parcelada) valem em qualquer tela logada (`scopeSearchSchema`).
  */
 export const transactionsSearchSchema = z.object({
   mes: yearMonthSchema.optional().catch(undefined),
@@ -15,7 +17,8 @@ export const transactionsSearchSchema = z.object({
   pagamento: paymentMethodSchema.optional().catch(undefined),
   contexto: z.enum(['todos']).optional().catch(undefined),
   q: z.string().trim().min(1).max(100).optional().catch(undefined),
-  lancamento: z.uuid().optional().catch(undefined),
+  parcelados: z.boolean().optional().catch(undefined),
+  ver: z.enum(['dia']).optional().catch(undefined),
 });
 export type TransactionsSearch = z.output<typeof transactionsSearchSchema>;
 

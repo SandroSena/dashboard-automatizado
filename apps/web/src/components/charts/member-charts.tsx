@@ -1,8 +1,11 @@
+import type { MonthStatus } from '@repo/shared';
+import { useId } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { MoneyText } from '@/components/ui/money-text';
-import { formatMoney, formatMonthAxis } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { gridProps, seriesColor, xAxisProps, yAxisProps } from './chart-theme';
+import { hatchedBarShape, HatchPattern, isFuture, monthAxisTick, svgId } from './future-months';
 import { makeMoneyTooltip, moneyTick } from './money-tooltip';
 
 /** Membro numa série do casal: chave estável, rótulo do ponto de vista de quem vê e cor fixa. */
@@ -20,9 +23,14 @@ export interface MemberMonthPoint {
   month: string;
   /** Centavos pagos por `userId`. */
   paid: Record<string, number>;
+  /** Da API (Fase 6): meses futuros (só o já lançado) saem hachurados. */
+  monthStatus?: MonthStatus;
 }
 
-/** "Quem pagou, mês a mês": barras agrupadas por pessoa (cores member-a/b + legenda com nome). */
+/**
+ * "Quem pagou, mês a mês": barras agrupadas por pessoa (cores member-a/b + legenda com nome).
+ * Meses futuros com barras hachuradas (Fase 6, G1), na cor de cada pessoa.
+ */
 export function MemberMonthlyBars({
   data,
   members,
@@ -30,8 +38,11 @@ export function MemberMonthlyBars({
   data: readonly MemberMonthPoint[];
   members: readonly MemberSeries[];
 }) {
+  const id = useId();
+  const hatch = (order: 1 | 2) => svgId(id, `hachura-membro-${String(order)}`);
   const rows = data.map((d) => ({
     month: d.month,
+    monthStatus: d.monthStatus,
     ...Object.fromEntries(members.map((m) => [m.userId, d.paid[m.userId] ?? 0])),
   }));
   const Tip = makeMoneyTooltip(
@@ -43,8 +54,16 @@ export function MemberMonthlyBars({
     <div className="h-56 w-full" data-testid="member-monthly-chart">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barGap={2}>
+          <defs>
+            <HatchPattern id={hatch(1)} color={memberColor(1)} />
+            <HatchPattern id={hatch(2)} color={memberColor(2)} />
+          </defs>
           <CartesianGrid {...gridProps} />
-          <XAxis dataKey="month" tickFormatter={formatMonthAxis} {...xAxisProps} />
+          <XAxis
+            dataKey="month"
+            {...xAxisProps}
+            tick={monthAxisTick(new Set(data.filter(isFuture).map((d) => d.month)))}
+          />
           <YAxis tickFormatter={moneyTick} tickCount={4} {...yAxisProps} />
           <Tooltip content={Tip} cursor={{ fill: 'var(--color-interaction-hover)' }} />
           {members.map((m) => (
@@ -57,6 +76,7 @@ export function MemberMonthlyBars({
               // Sem animação: ao re-medir (rotação, folha, captura de página inteira) a animação
               // recomeçava do zero e as barras sumiam no 360 (parecer Fase 3, bloqueante 1).
               isAnimationActive={false}
+              shape={hatchedBarShape(memberColor(m.order), hatch(m.order))}
             />
           ))}
         </BarChart>

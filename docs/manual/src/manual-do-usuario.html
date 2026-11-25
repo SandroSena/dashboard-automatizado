@@ -102,6 +102,10 @@
               ><span class="pg" data-for="lancamentos"></span>
             </li>
             <li>
+              <a href="#parcelas">Parcelas e meses futuros</a
+              ><span class="pg" data-for="parcelas"></span>
+            </li>
+            <li>
               <a href="#categorias">Categorias</a><span class="pg" data-for="categorias"></span>
             </li>
             <li>
@@ -569,9 +573,10 @@
         Em <span class="ui">Lançamentos</span>, toque no lançamento para abrir
         <span class="ui">Editar lançamento</span>. Mude o que quiser e toque em
         <span class="ui">Salvar alterações</span>. Numa compra parcelada, editar muda
-        <b>só aquela parcela</b>. Para excluir, toque em <span class="ui">Excluir</span>: numa
-        parcela, o app pergunta se apaga <span class="ui">Só esta parcela</span> ou
-        <span class="ui">Esta e as próximas</span>.
+        <b>só aquela parcela</b>, e o quadro embaixo do formulário mostra de qual compra ela é, com
+        o botão <span class="ui">Ver a compra inteira</span>. Para excluir, toque em
+        <span class="ui">Excluir</span>: numa parcela, o app pergunta se apaga
+        <span class="ui">Só esta parcela</span> ou <span class="ui">Esta e as próximas</span>.
       </p>
       <div class="cols-2">
         <figure class="fig">
@@ -579,17 +584,18 @@
             class="shot frame"
             data-cap="recortes/editar-lancamento.png"
             data-src="app"
-            data-ratio="1354/1022"
+            data-ratio="1354/1120"
             data-alt="Editar uma parcela"
           >
-            <span class="hl" style="--x: 3.4%; --y: 77.3%; --w: 54%; --h: 7.2%"></span
-            ><span class="mark" style="--x: 62.8%; --y: 80.7%">1</span
-            ><span class="hl" style="--x: 6.4%; --y: 87.6%; --w: 11.7%; --h: 6.8%"></span
-            ><span class="mark" style="--x: 25%; --y: 91%">2</span>
+            <span class="hl" style="--x: 3.6%; --y: 72%; --w: 92.8%; --h: 12.2%"></span
+            ><span class="mark" style="--x: 3.6%; --y: 71%">1</span
+            ><span class="hl" style="--x: 5.8%; --y: 88.2%; --w: 12.5%; --h: 7%"></span
+            ><span class="mark" style="--x: 24%; --y: 91.6%">2</span>
           </div>
           <figcaption>
-            Editar a parcela 3 de 10: o aviso <span class="ref">1</span> diz que a mudança vale só
-            para ela; <span class="ui">Excluir</span> <span class="ref">2</span> fica à esquerda.
+            Editar a parcela 3 de 10: o quadro <span class="ref">1</span> diz que a mudança vale só
+            para ela e abre a compra inteira; <span class="ui">Excluir</span>
+            <span class="ref">2</span> fica à esquerda.
           </figcaption>
         </figure>
         <figure class="fig">
@@ -880,16 +886,30 @@
       </p>
 
       <h3>Trocar o mês</h3>
-      <p>No alto, à direita, o seletor de mês. Os números do mês em andamento contam até hoje.</p>
-      <figure class="fig narrow-lg center">
+      <p>
+        No alto, à direita, o seletor de mês. Os números do mês em andamento contam até hoje. Se
+        você tem compras parceladas, a lista ganha no topo os
+        <span class="ui">Próximos meses</span>, até o mês da última parcela; depois vêm
+        <span class="ui">Este mês</span> e os <span class="ui">Meses anteriores</span>.
+      </p>
+      <figure class="fig narrow center">
         <div
           class="shot frame"
           data-cap="recortes/filtro-mes.png"
           data-src="app"
-          data-ratio="1440/1137"
-          data-alt="Seletor de mês aberto"
-        ></div>
-        <figcaption>O seletor de mês, aberto, com os meses anteriores.</figcaption>
+          data-ratio="1440/1810"
+          data-alt="Seletor de mês aberto, com Próximos meses, Este mês e Meses anteriores"
+        >
+          <span class="hl" style="--x: 61.2%; --y: 9.3%; --w: 37.8%; --h: 32.5%"></span
+          ><span class="mark" style="--x: 54.5%; --y: 12%">1</span
+          ><span class="hl" style="--x: 61.2%; --y: 43.3%; --w: 37.8%; --h: 4.4%"></span
+          ><span class="mark" style="--x: 54.5%; --y: 45.5%">2</span>
+        </div>
+        <figcaption>
+          O seletor aberto: <span class="ref">1</span> Próximos meses (com parcelas lançadas) e
+          <span class="ref">2</span> o mês atual, marcado com ✓. Mais sobre os meses futuros em
+          "Parcelas e meses futuros".
+        </figcaption>
       </figure>
 
       <h3>Ver os números de um gráfico</h3>
@@ -940,12 +960,34 @@
         <div
           class="shot frame crop"
           style="aspect-ratio: 1440/1000"
-          data-cap="lancamentos-1440-claro.png"
-          data-fallback="../../design/review/fase-5-final/lancamentos-1440-claro.png"
+          data-cap="recortes/lancamentos-topo.png"
           data-src="app"
           data-alt="Lista de lançamentos com filtros"
         ></div>
         <figcaption>Lançamentos de novembro. Os filtros ficam no alto da lista.</figcaption>
+      </figure>
+      <h3>Verde é o que entrou, vermelho é o que saiu</h3>
+      <p>
+        Cada valor tem cor <b>e</b> sinal: receita em verde com <b>+</b>, despesa em vermelho com
+        <b>−</b>. Assim dá para ler a lista mesmo sem distinguir as cores.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/lancamentos-cores.png"
+          data-src="app"
+          data-ratio="2880/720"
+          data-alt="Receita em verde com mais e despesas em vermelho com menos"
+        >
+          <span class="hl" style="--x: 87%; --y: 57.5%; --w: 8%; --h: 10%"></span
+          ><span class="mark" style="--x: 84.5%; --y: 62.5%">1</span
+          ><span class="hl" style="--x: 88.5%; --y: 41%; --w: 6.5%; --h: 9.5%"></span
+          ><span class="mark" style="--x: 85.5%; --y: 45.5%">2</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Receita: <span class="num">+R$ 1.480,00</span> em verde.
+          <span class="ref">2</span> Despesa: <span class="num">−R$ 38,00</span> em vermelho.
+        </figcaption>
       </figure>
       <h3>Filtros</h3>
       <table class="simple">
@@ -980,6 +1022,13 @@
             <td>Buscar na descrição</td>
             <td>Uma palavra da descrição, como "mercado".</td>
           </tr>
+          <tr>
+            <td>Só parcelados</td>
+            <td>
+              Mostra só as compras parceladas, uma linha por compra (veja "Parcelas e meses
+              futuros").
+            </td>
+          </tr>
         </tbody>
       </table>
       <p class="subtle mt-2">
@@ -990,25 +1039,30 @@
       <p>
         Toque na busca (ou aperte <kbd>/</kbd> ou <kbd>Ctrl</kbd> + <kbd>K</kbd>) e digite parte da
         descrição, a categoria ou o valor. Os resultados aparecem enquanto você digita; toque num
-        deles para abrir.
+        deles para abrir. As parcelas de uma compra aparecem juntas num resultado só, com o total, o
+        período e a próxima parcela; tocar nele abre a compra inteira.
       </p>
       <div class="split" style="grid-template-columns: 1fr 52mm">
         <figure class="fig">
           <div
-            class="shot frame crop"
-            style="aspect-ratio: 1440/700"
-            data-cap="busca-1440-claro.png"
-            data-fallback="../../design/review/fase-5-final/busca-1440-claro.png"
+            class="shot frame"
+            data-cap="recortes/busca-compra.png"
             data-src="app"
-            data-alt="Busca com resultados"
-          ></div>
-          <figcaption>Busca por "Seguro" no computador.</figcaption>
+            data-ratio="900/500"
+            data-alt="Busca por seguro: a compra parcelada num resultado só"
+          >
+            <span class="hl" style="--x: 5.5%; --y: 39%; --w: 89%; --h: 28%"></span
+            ><span class="mark" style="--x: 3.2%; --y: 53%">1</span>
+          </div>
+          <figcaption>
+            Busca por "seguro": <span class="ref">1</span> o "Seguro do carro" em 10 parcelas vira
+            um resultado só, com a próxima parcela embaixo.
+          </figcaption>
         </figure>
         <figure class="fig">
           <div
             class="shot frame phone"
-            data-cap="busca-360-claro.png"
-            data-fallback="../../design/review/fase-5-final/busca-360-claro.png"
+            data-cap="busca-compra-360-claro.png"
             data-src="app"
             data-alt="Busca no celular"
           ></div>
@@ -1022,6 +1076,194 @@
           seus e os do casal). Para anotar um gasto novo, use o botão Lançar ou o Claude.
         </div>
       </div>
+    </section>
+
+    <!-- ══════════════════════════════ 7b. PARCELAS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="parcelas">Parcelas e meses futuros</h2>
+        <p>
+          Quando você lança uma compra em várias vezes, as parcelas dos próximos meses já ficam
+          guardadas. Aqui está onde elas aparecem e como ver a compra inteira.
+        </p>
+      </div>
+
+      <h3>Ver um mês que ainda não chegou</h3>
+      <p>
+        No seletor de mês, escolha um dos <span class="ui">Próximos meses</span>. O painel é o
+        mesmo, mas mostra só o que já foi lançado para aquele mês (em geral, parcelas).
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/painel-mes-futuro.png"
+          data-src="app"
+          data-ratio="2880/1810"
+          data-alt="Painel de fevereiro de 2027, um mês futuro"
+        >
+          <span class="hl" style="--x: 1.8%; --y: 29.5%; --w: 96.2%; --h: 7.8%"></span
+          ><span class="mark" style="--x: 92%; --y: 33.4%">1</span
+          ><span class="hl" style="--x: 1.8%; --y: 41%; --w: 96.2%; --h: 14.3%"></span
+          ><span class="mark" style="--x: 92%; --y: 48%">2</span
+          ><span class="hl" style="--x: 28.5%; --y: 68.6%; --w: 29.9%; --h: 24.3%"></span
+          ><span class="mark" style="--x: 31%; --y: 66.5%">3</span>
+        </div>
+        <figcaption>Fevereiro de 2027, visto em novembro de 2026.</figcaption>
+      </figure>
+      <ol class="actions">
+        <li>
+          <span class="ref">1</span
+          ><span><b>Aviso de mês futuro</b>, com o atalho para voltar ao mês de hoje.</span>
+        </li>
+        <li>
+          <span class="ref">2</span
+          ><span
+            ><b>Números:</b> "Já lançado" soma o que está lançado para o mês. Saldo e taxa de
+            poupança aparecem como "—" até o mês começar, porque o salário daquele mês ainda não foi
+            lançado.</span
+          >
+        </li>
+        <li>
+          <span class="ref">3</span
+          ><span
+            ><b>Gráficos:</b> os meses futuros têm fundo diferente, linha tracejada e barras
+            listradas. A linha "hoje" mostra onde estamos.</span
+          >
+        </li>
+      </ol>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Não é previsão</span>O app não adivinha salário nem contas do
+          futuro. Ele mostra só o que você já lançou.
+        </div>
+      </div>
+
+      <h3>Próximas parcelas</h3>
+      <p>
+        Na Visão geral, o bloco <span class="ui">Próximas parcelas</span> lista as parcelas que
+        ainda vão vencer, a partir de hoje.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/proximas-parcelas.png"
+          data-src="app"
+          data-ratio="2880/910"
+          data-alt="Bloco Próximas parcelas"
+        >
+          <span class="hl" style="--x: 2%; --y: 20%; --w: 96%; --h: 10.5%"></span
+          ><span class="mark" style="--x: 50%; --y: 25%">1</span
+          ><span class="hl" style="--x: 91.5%; --y: 4.5%; --w: 7%; --h: 7%"></span
+          ><span class="mark" style="--x: 88.5%; --y: 8%">2</span
+          ><span class="hl" style="--x: 2.5%; --y: 89%; --w: 23.5%; --h: 7%"></span
+          ><span class="mark" style="--x: 28%; --y: 92.5%">3</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Toque numa parcela para ver a compra inteira.
+          <span class="ref">2</span> <span class="ui">ver todas</span> abre Lançamentos com "Só
+          parcelados". <span class="ref">3</span> Quanto ainda falta pagar em parcelas.
+        </figcaption>
+      </figure>
+
+      <h3>Ver a compra inteira</h3>
+      <p>
+        O painel <span class="ui">Compra parcelada</span> mostra o total, quanto falta pagar,
+        quantas parcelas já passaram e a lista de todas. Ele abre por três caminhos: no editor de
+        uma parcela (<span class="ui">Ver a compra inteira</span>), num resultado da busca e numa
+        linha de <span class="ui">Próximas parcelas</span>. Toque numa parcela da lista para editar
+        só ela.
+      </p>
+      <div class="split" style="grid-template-columns: 1fr 52mm">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/compra-parcelada.png"
+            data-src="app"
+            data-ratio="1120/1530"
+            data-alt="Painel Compra parcelada do Seguro do carro"
+          >
+            <span class="hl" style="--x: 4%; --y: 20%; --w: 33%; --h: 11.5%"></span
+            ><span class="mark" style="--x: 40%; --y: 25%">1</span
+            ><span class="hl" style="--x: 60.5%; --y: 20%; --w: 36%; --h: 11.5%"></span
+            ><span class="mark" style="--x: 56.5%; --y: 25%">2</span
+            ><span class="hl" style="--x: 3.5%; --y: 60.3%; --w: 93%; --h: 6%"></span
+            ><span class="mark" style="--x: 60%; --y: 63.3%">3</span>
+          </div>
+          <figcaption>
+            <span class="ref">1</span> Total da compra. <span class="ref">2</span> Quanto falta e
+            quando termina. <span class="ref">3</span> A próxima parcela a vencer.
+          </figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="compra-parcelada-360-claro.png"
+            data-src="app"
+            data-alt="Compra parcelada no celular"
+          ></div>
+          <figcaption>No celular, o painel abre de baixo para cima.</figcaption>
+        </figure>
+      </div>
+      <table class="simple mt-2">
+        <thead>
+          <tr>
+            <th style="width: 30%">Na lista</th>
+            <th>Quer dizer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>passou</td>
+            <td>A data da parcela já chegou.</td>
+          </tr>
+          <tr>
+            <td>hoje</td>
+            <td>A parcela é de hoje.</td>
+          </tr>
+          <tr>
+            <td>próxima</td>
+            <td>A primeira que ainda vai vencer.</td>
+          </tr>
+          <tr>
+            <td>a vencer</td>
+            <td>As outras que ainda vão chegar.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="subtle mt-2">
+        "Passou" não quer dizer "paga": o app não controla a fatura do cartão.
+      </p>
+
+      <h3>Só parcelados: por compra ou por dia</h3>
+      <p>
+        Em Lançamentos, toque em <span class="ui">Só parcelados</span>.
+        <span class="ui">Por compra</span> mostra uma linha por compra, com o total, a parcela do
+        período e quanto falta. No alto, <span class="ui">Falta pagar, ao todo</span> soma o que
+        falta de todas essas compras. <span class="ui">Por dia</span> volta à lista de sempre, só
+        com as parcelas. <span class="ui">Limpar filtros</span> desliga tudo.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/so-parcelados.png"
+          data-src="app"
+          data-ratio="2880/680"
+          data-alt="Lançamentos com Só parcelados, por compra"
+        >
+          <span class="hl" style="--x: 3.3%; --y: 22.5%; --w: 9.1%; --h: 9.1%"></span
+          ><span class="mark" style="--x: 9%; --y: 38%">1</span
+          ><span class="hl" style="--x: 81.1%; --y: 20.9%; --w: 15.6%; --h: 12.2%"></span
+          ><span class="mark" style="--x: 78.8%; --y: 27%">2</span
+          ><span class="hl" style="--x: 80%; --y: 44%; --w: 18.5%; --h: 12%"></span
+          ><span class="mark" style="--x: 77.5%; --y: 50.5%">3</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Só parcelados ligado. <span class="ref">2</span> Por compra ou
+          por dia. <span class="ref">3</span> Falta pagar, ao todo.
+        </figcaption>
+      </figure>
     </section>
 
     <!-- ══════════════════════════════ 8. CATEGORIAS ══════════════════════════════ -->
@@ -1254,8 +1496,8 @@
           <span class="ref">2</span
           ><span
             ><b>Saldo do acerto:</b> quem deve quanto, escrito do seu ponto de vista: "Laura deve R$
-            612,35 para você" ou "Você deve R$ … para Sandro". Conta desde o começo, já descontados
-            os acertos.</span
+            612,35 para você" ou "Você deve R$ … para Sandro". Conta desde o começo até hoje, já
+            descontados os acertos.</span
           >
         </li>
         <li>
@@ -1275,6 +1517,28 @@
         cada um pagou), as <b>Últimas despesas do casal</b> e os <b>Acertos</b>. Cada pessoa tem uma
         cor fixa, a mesma para os dois, e o nome sempre aparece junto da cor.
       </p>
+      <h3>Parcelas do casal no saldo</h3>
+      <p>
+        Uma compra do casal em várias vezes entra no saldo do acerto <b>uma parcela por vez</b>, no
+        dia de cada uma. O saldo conta só as despesas até hoje; as parcelas futuras entram quando
+        chegar a data delas.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/casal-saldo-ate-hoje.png"
+          data-src="app"
+          data-ratio="2880/280"
+          data-alt="Saldo do acerto acumulado até hoje"
+        >
+          <span class="hl" style="--x: 2.5%; --y: 64%; --w: 50.5%; --h: 21%"></span
+          ><span class="mark" style="--x: 55.5%; --y: 74.5%">1</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> "Acumulado até hoje (25 nov)… Parcelas futuras entram no dia de
+          cada uma."
+        </figcaption>
+      </figure>
 
       <h3>Visto pela Laura</h3>
       <div class="split" style="grid-template-columns: 1fr 52mm">
@@ -1502,6 +1766,30 @@
         ></div>
         <figcaption>
           Com o saldo zerado, "Sair do casal" pede confirmação e explica o que acontece.
+        </figcaption>
+      </figure>
+      <p>
+        Também não dá para sair enquanto o casal tiver <b>despesas com data futura</b>, como
+        parcelas que ainda vão vencer. O app mostra quais são, com
+        <span class="ui">Ver a compra inteira</span>. Espere as datas passarem ou exclua esses
+        lançamentos; <span class="ui">Entendi</span> fecha o aviso.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/sair-casal-futuras.png"
+          data-src="app"
+          data-ratio="920/840"
+          data-alt="Ainda não dá para sair do casal: despesas com data futura"
+        >
+          <span class="hl" style="--x: 59%; --y: 57%; --w: 32.5%; --h: 9.5%"></span
+          ><span class="mark" style="--x: 55.5%; --y: 61.5%">1</span
+          ><span class="hl" style="--x: 75.5%; --y: 83.5%; --w: 18.5%; --h: 10%"></span
+          ><span class="mark" style="--x: 71.5%; --y: 88.5%">2</span>
+        </div>
+        <figcaption>
+          Despesas futuras no casal: <span class="ref">1</span> abre a compra;
+          <span class="ref">2</span> <span class="ui">Entendi</span> fecha o aviso.
         </figcaption>
       </figure>
       <ul class="mt-4">

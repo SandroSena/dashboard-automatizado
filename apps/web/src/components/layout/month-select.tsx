@@ -1,6 +1,6 @@
 import { CalendarDays } from 'lucide-react';
-import { Select } from '@/components/ui/select';
-import { formatMonthTitle, recentMonths, type YearMonth } from '@/lib/format';
+import { Select, type SelectOption, type SelectOptionGroup } from '@/components/ui/select';
+import { addMonths, formatMonthTitle, recentMonths, type YearMonth } from '@/lib/format';
 
 export const ALL_MONTHS = 'todos';
 
@@ -10,7 +10,12 @@ export interface MonthSelectProps {
   onValueChange: (value: string) => void;
   /** Mês corrente em São Paulo: a lista vai dele para trás. */
   currentMonth: YearMonth;
-  /** Quantos meses oferecer (padrão: 13, o ano + o mesmo mês do ano anterior). */
+  /**
+   * Último mês oferecido (`maxSelectableMonth` de `GET /api/dashboard/month-range`, já limitado
+   * pela API). Depois do corrente, os meses futuros entram no grupo "Próximos meses".
+   */
+  maxMonth?: YearMonth | undefined;
+  /** Quantos meses oferecer do corrente para trás (padrão: 13, o ano + o mesmo mês de antes). */
   count?: number;
   /** Inclui "Todo o período" (lista de lançamentos). */
   allowAll?: boolean;
@@ -19,26 +24,55 @@ export interface MonthSelectProps {
   className?: string;
 }
 
-/** Seletor de mês ("novembro de 2026"); o valor vive na URL (`?mes=`). */
+const option = (m: YearMonth): SelectOption => ({ value: m, label: formatMonthTitle(m) });
+
+/** Meses depois do corrente até `max` (o mais distante primeiro). */
+function futureMonths(current: YearMonth, max: YearMonth | undefined): YearMonth[] {
+  const months: YearMonth[] = [];
+  if (!max) return months;
+  for (let m = max; m > current; m = addMonths(m, -1)) months.push(m);
+  return months;
+}
+
+/**
+ * Seletor de mês ("novembro de 2026"); o valor vive na URL (`?mes=`). Com meses futuros (Fase 6,
+ * opção A), a lista ganha três grupos com título — "Próximos meses", "Este mês" e "Meses
+ * anteriores" —, do mais novo para o mais antigo; sem nenhum, fica como antes (sem grupo vazio).
+ * O botão mostra só o mês: quem avisa que é futuro é a faixa do painel.
+ */
 export function MonthSelect({
   value,
   onValueChange,
   currentMonth,
+  maxMonth,
   count = 13,
   allowAll = false,
   label = 'Mês',
   labelHidden = true,
   className,
 }: MonthSelectProps) {
-  const months = recentMonths(currentMonth, count);
-  // Um mês fora da janela (link antigo) continua aparecendo como opção.
-  if (value !== ALL_MONTHS && !months.includes(value) && /^\d{4}-\d{2}$/.test(value)) {
-    months.push(value);
+  const future = futureMonths(currentMonth, maxMonth);
+  const past = recentMonths(currentMonth, count).slice(1);
+  // Um mês fora da janela (link antigo ou além do que a API oferece) continua aparecendo.
+  const known = [...future, currentMonth, ...past];
+  if (value !== ALL_MONTHS && !known.includes(value) && /^\d{4}-\d{2}$/.test(value)) {
+    if (value > currentMonth) {
+      future.push(value);
+      future.sort((a, b) => b.localeCompare(a));
+    } else {
+      past.push(value);
+    }
   }
-  const options = [
-    ...(allowAll ? [{ value: ALL_MONTHS, label: 'Todo o período' }] : []),
-    ...months.map((m) => ({ value: m, label: formatMonthTitle(m) })),
-  ];
+  const all: SelectOption[] = allowAll ? [{ value: ALL_MONTHS, label: 'Todo o período' }] : [];
+  const options: (SelectOption | SelectOptionGroup)[] =
+    future.length === 0
+      ? [...all, option(currentMonth), ...past.map(option)]
+      : [
+          ...all,
+          { group: 'Próximos meses', hint: 'com parcelas lançadas', options: future.map(option) },
+          { group: 'Este mês', options: [option(currentMonth)] },
+          { group: 'Meses anteriores', options: past.map(option) },
+        ];
   return (
     <Select
       label={label}

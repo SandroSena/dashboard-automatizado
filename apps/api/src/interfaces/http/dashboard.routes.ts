@@ -11,6 +11,8 @@ import {
   idParamSchema,
   listBudgetsQuerySchema,
   listBudgetsResponseSchema,
+  monthRangeQuerySchema,
+  monthRangeResponseSchema,
   monthlySeriesSchema,
   monthlySummarySchema,
   saveDashboardLayoutBodySchema,
@@ -31,6 +33,7 @@ import type { SetBudget } from '../../application/use-cases/budgets/set-budget.j
 import type { GetBudgetVsActual } from '../../application/use-cases/dashboard/get-budget-vs-actual.js';
 import type { GetCashFlow } from '../../application/use-cases/dashboard/get-cash-flow.js';
 import type { GetConsolidatedPersonal } from '../../application/use-cases/dashboard/get-consolidated-personal.js';
+import type { GetMonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
 import type {
   GetMonthlyEvolution,
   MonthlySeries,
@@ -44,6 +47,7 @@ import {
   categoryRefDto,
   contextDto,
   isoOrNull,
+  monthRangeDto,
   monthlySummaryDto,
   monthWindowDto,
   periodDto,
@@ -63,6 +67,7 @@ export interface DashboardRoutesDeps {
   readonly getBudgetVsActual: GetBudgetVsActual;
   readonly getConsolidatedPersonal: GetConsolidatedPersonal;
   readonly getUpcomingInstallments: GetUpcomingInstallments;
+  readonly getMonthRange: GetMonthRange;
   readonly listBudgets: ListBudgets;
   readonly setBudget: SetBudget;
   readonly deleteBudget: DeleteBudget;
@@ -77,6 +82,7 @@ const seriesDto = (s: MonthlySeries) => ({
   months: s.months.map((m) => ({
     month: m.month.toString(),
     period: periodDto(m.period),
+    monthStatus: m.monthStatus,
     incomeCents: m.incomeCents,
     expenseCents: m.expenseCents,
     balanceCents: m.balanceCents,
@@ -96,7 +102,8 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           description:
             'Recebido, gasto, saldo e taxa de poupança (`null` sem receita), com variação vs ' +
             'mês anterior (mesmo intervalo de dias quando o mês está em andamento). O casal ' +
-            'não tem receitas.',
+            'não tem receitas. Mês futuro (`monthStatus = future`): totais = lançamentos já ' +
+            'registrados nele (parcelas); o anterior segue a regra dele (o corrente até hoje).',
           security: anyAuth,
           querystring: dashboardQuerySchema,
           response: { 200: monthlySummarySchema, ...errorResponses },
@@ -115,6 +122,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         schema: {
           tags,
           summary: 'Gastos por categoria',
+          description:
+            'Mês futuro (`monthStatus = future`): conta os lançamentos já registrados nele ' +
+            '(parcelas).',
           security: anyAuth,
           querystring: dashboardQuerySchema,
           response: { 200: spendingByCategorySchema, ...errorResponses },
@@ -133,6 +143,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         schema: {
           tags,
           summary: 'Evolução mensal (12 meses)',
+          description:
+            'Termina em `month`. Cada ponto traz `monthStatus`; o mês corrente conta até hoje ' +
+            'e os futuros só o já lançado (parcelas).',
           security: anyAuth,
           querystring: evolutionQuerySchema,
           response: { 200: monthlySeriesSchema, ...errorResponses },
@@ -148,6 +161,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         schema: {
           tags,
           summary: 'Fluxo de caixa (6 meses)',
+          description:
+            'Termina em `month`. Cada ponto traz `monthStatus`; o mês corrente conta até hoje ' +
+            'e os futuros só o já lançado (parcelas).',
           security: anyAuth,
           querystring: dashboardQuerySchema,
           response: { 200: monthlySeriesSchema, ...errorResponses },
@@ -163,6 +179,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         schema: {
           tags,
           summary: 'Maiores despesas do mês',
+          description:
+            'Mês futuro (`monthStatus = future`): conta os lançamentos já registrados nele ' +
+            '(parcelas).',
           security: anyAuth,
           querystring: topExpensesQuerySchema,
           response: { 200: topExpensesSchema, ...errorResponses },
@@ -180,7 +199,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         schema: {
           tags,
           summary: 'Orçado × realizado',
-          description: 'Faixas: ok (< 80%), warning (80–100%), over (> 100%).',
+          description:
+            'Faixas: ok (< 80%), warning (80–100%), over (> 100%). Mês futuro: realizado = ' +
+            'lançamentos já registrados (parcelas).',
           security: anyAuth,
           querystring: dashboardQuerySchema,
           response: { 200: budgetVsActualSchema, ...errorResponses },
@@ -226,7 +247,7 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           summary: 'Consolidado pessoal',
           description:
             'Só do usuário da sessão: gastos pessoais + a parte dele (50%) das despesas do ' +
-            'casal, agrupados por `system_key`.',
+            'casal, agrupados por `system_key`. Mês futuro: o que já está lançado (parcelas).',
           security: anyAuth,
           querystring: consolidatedQuerySchema,
           response: { 200: consolidatedSchema, ...errorResponses },
@@ -245,6 +266,26 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           items: r.items,
         };
       },
+    );
+
+    app.get(
+      '/dashboard/month-range',
+      {
+        schema: {
+          tags,
+          summary: 'Até onde vai o seletor de mês',
+          description:
+            'Primeiro e último mês com lançamento visível ao usuário no contexto (`all` = ' +
+            'pessoais + casais ativos; `null` sem lançamentos) e o mês corrente (São Paulo). ' +
+            'O seletor vai até `maxSelectableMonth` (o último mês com lançamento, no máximo 24 ' +
+            'meses à frente do corrente).',
+          security: anyAuth,
+          querystring: monthRangeQuerySchema,
+          response: { 200: monthRangeResponseSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        monthRangeDto(await deps.getMonthRange.execute(requireScope(request), request.query)),
     );
 
     // ─── Orçamentos ────────────────────────────────────────────────────────────────────

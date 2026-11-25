@@ -1,6 +1,7 @@
 import type { WidgetSize } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { CategoryDot } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MoneyText } from '@/components/ui/money-text';
@@ -28,10 +29,12 @@ const monthName = (ym: string) =>
 /**
  * Próximas parcelas (Fase 5): o que já está comprometido nos próximos meses. Somas e itens vêm
  * prontos da API; aqui só formata. Pequeno: data, nome, "parcela 4 de 10" e valor; Médio/Grande:
- * + barra de andamento e "termina em jun/27".
+ * + barra de andamento e "termina em jun/27". Fase 6: cada linha abre a compra inteira (já
+ * marcando a parcela) e "ver todas" abre Lançamentos com "Só parcelados".
  */
 export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
   const q = useQuery(upcomingInstallmentsQueryOptions(ctx));
+  const navigate = useNavigate();
   const categories = useQuery(categoriesQueryOptions(ctx, true));
   const data = q.data;
   const items = data?.items ?? [];
@@ -58,11 +61,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
       }
       actions={
         first ? (
-          <Link
-            to="/lancamentos"
-            search={{ mes: first.month, tipo: 'despesa' }}
-            className={blockActionClass}
-          >
+          <Link to="/lancamentos" search={{ parcelados: true }} className={blockActionClass}>
             ver todas
           </Link>
         ) : null
@@ -96,45 +95,59 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
               // "Seguro do carro (4/10)" → "Seguro do carro": a parcela já aparece embaixo.
               const name = baseDescription(i);
               return (
-                <li
-                  key={`${i.transactionId}-${String(number)}`}
-                  className={cn(
-                    'grid items-center gap-x-3 py-1.5 hairline-b',
-                    // No celular (< 640 px) o bloco ocupa a tela toda mas mede ~330 px: a coluna
-                    // da barra espremia o nome ("Seg…") e sobrepunha "parcela 4 de 10" a
-                    // "termina em". Ali a barra sai; "parcela N de M" já diz quanto falta.
-                    detailed
-                      ? 'grid-cols-[3.5rem_minmax(0,1fr)_auto] tablet:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]'
-                      : 'grid-cols-[3.5rem_minmax(0,1fr)_auto]',
-                  )}
-                >
-                  <span className="text-body-sm text-text-subtle tabular-nums">
-                    {formatDateShort(i.date)}
-                  </span>
-                  <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-body text-text" title={i.description}>
-                      {name}
+                <li key={`${i.transactionId}-${String(number)}`} className="hairline-b">
+                  <button
+                    type="button"
+                    aria-label={`${formatDateShort(i.date)}, ${name}, parcela ${String(number)} de ${String(total)}, ${formatMoney(-i.amountCents)}. Ver a compra inteira`}
+                    onClick={() => {
+                      void navigate({
+                        to: '.',
+                        search: (prev) => ({
+                          ...prev,
+                          compra: i.groupId,
+                          parcela: i.transactionId,
+                        }),
+                      });
+                    }}
+                    className={cn(
+                      'focus-ring transition-fast grid w-full cursor-pointer items-center gap-x-3 py-1.5 text-left hover:bg-interaction-hover',
+                      // No celular (< 640 px) o bloco ocupa a tela toda mas mede ~330 px: a coluna
+                      // da barra espremia o nome ("Seg…") e sobrepunha "parcela 4 de 10" a
+                      // "termina em". Ali a barra sai; "parcela N de M" já diz quanto falta.
+                      detailed
+                        ? 'grid-cols-[3.5rem_minmax(0,1fr)_auto_auto] tablet:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto_auto]'
+                        : 'grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]',
+                    )}
+                  >
+                    <span className="text-body-sm text-text-subtle tabular-nums">
+                      {formatDateShort(i.date)}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-body-sm text-text-subtle">
-                      {c ? <CategoryDot color={markOf(marks, c.id)} /> : null}
-                      parcela {number} de {total}
-                    </span>
-                  </span>
-                  {detailed ? (
-                    <span className="hidden w-32 flex-col gap-1 tablet:flex">
-                      <span
-                        aria-hidden="true"
-                        className="h-1.5 rounded-sm bg-surface-sunken dark:bg-surface-raised"
-                      >
-                        <span
-                          className="block h-full rounded-sm bg-text-subtle"
-                          style={{ width: `${String(Math.min(1, number / total) * 100)}%` }}
-                        />
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <span className="truncate text-body text-text" title={i.description}>
+                        {name}
                       </span>
-                      <span className="text-label text-text-subtle">termina em {ends}</span>
+                      <span className="inline-flex items-center gap-1.5 text-body-sm text-text-subtle">
+                        {c ? <CategoryDot color={markOf(marks, c.id)} /> : null}
+                        parcela {number} de {total}
+                      </span>
                     </span>
-                  ) : null}
-                  <MoneyText cents={-i.amountCents} className="text-body text-text" />
+                    {detailed ? (
+                      <span className="hidden w-32 flex-col gap-1 tablet:flex">
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 rounded-sm bg-surface-sunken dark:bg-surface-raised"
+                        >
+                          <span
+                            className="block h-full rounded-sm bg-text-subtle"
+                            style={{ width: `${String(Math.min(1, number / total) * 100)}%` }}
+                          />
+                        </span>
+                        <span className="text-label text-text-subtle">termina em {ends}</span>
+                      </span>
+                    ) : null}
+                    <MoneyText cents={-i.amountCents} tone="semantic" className="text-body" />
+                    <ChevronRight aria-hidden="true" className="size-4 text-text-subtle" />
+                  </button>
                 </li>
               );
             })}

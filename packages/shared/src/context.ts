@@ -43,3 +43,12 @@ export const idParamSchema = z.object({ id: z.uuid() });
 /** Período fechado de dias civis. */
 export const periodSchema = z.object({ from: z.iso.date(), to: z.iso.date() });
 export type PeriodDto = z.infer<typeof periodSchema>;
+
+/**
+ * Posição do mês em relação a hoje (São Paulo): `past` = fechado (mês inteiro); `current` = em
+ * andamento (contado **até hoje**, `isPartialMonth`); `future` = conta **todos os lançamentos já
+ * registrados** do mês (na prática, parcelas). No futuro, taxa de poupança e variação vs mês
+ * anterior não têm significado de "resultado": o front esconde ou rotula.
+ */
+export const monthStatusSchema = z.enum(['past', 'current', 'future']);
+export type MonthStatus = z.infer<typeof monthStatusSchema>;

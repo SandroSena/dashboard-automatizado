@@ -42,6 +42,7 @@ const relative = (current: number, previous: number): number | null =>
 /**
  * Recebido, gasto, saldo e taxa de poupança do mês + variação vs mês anterior (mesmo
  * intervalo de dias quando o mês está em andamento). O casal não tem receitas: só gastos.
+ * Mês futuro: totais = lançamentos já registrados nele (parcelas); `monthStatus = 'future'`.
  */
 export class GetMonthlySummary {
   constructor(
@@ -56,7 +57,11 @@ export class GetMonthlySummary {
     const context = resolveContext(scope, input);
     const today = todayIn(this.clock);
     const window = monthWindow(resolveMonth(input.month, this.clock), today);
-    const previousPeriod = Period.previousComparable(window.month, today);
+    // Mês futuro: o anterior segue a regra dele (até hoje se for o corrente; inteiro se futuro).
+    const previousPeriod =
+      window.monthStatus === 'future'
+        ? Period.monthToDate(window.month.previous(), today)
+        : Period.previousComparable(window.month, today);
 
     return await this.uow.run(scope, async ({ queries }) => {
       const current = toTotals(await queries.totals(scope, context, window.period));

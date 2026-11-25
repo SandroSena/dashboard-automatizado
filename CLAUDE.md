@@ -77,18 +77,22 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   Rotas de conta/tokens/sair do casal/aceitar convite são só com sessão (`config.sessionOnly`).
 - Grupos: `me` (GET/PATCH/DELETE), `tokens`, `transactions` (+ `search`), `categories`,
   `budgets`, `dashboard/*` (summary, spending-by-category, evolution, cash-flow, top-expenses,
-  budget-vs-actual, consolidated, layout), `households/*` (members, invites, balance,
-  spending-by-member, settlements, leave), `invites/preview|accept`.
+  budget-vs-actual, consolidated, upcoming-installments, month-range, layout), `households/*`
+  (members, invites, balance, spending-by-member, settlements, leave), `invites/preview|accept`.
 - Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
-- "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje.
+- "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje; mês futuro conta o já
+  lançado (`monthStatus`); seletor até `month-range.maxSelectableMonth` (≤ 24 meses à frente).
+- Parcelas: `GET /api/transactions/installments/:groupId` (compra inteira) e
+  `GET /api/transactions?installments=only` — ADR 0024.
 - Convite: link `<origem>/convite#<token>` (token só no fragmento/corpo, nunca em URL da API).
 - OAuth/consentimento/conexões: `/api/oauth/*` (contrato do front em `docs/mcp-oauth-contract.md`).
 
 ## MCP + OAuth do Claude (Fase 4, ADR 0021 — skill `mcp-integration`)
 
 - `/mcp` (fora de `/api`): Streamable HTTP stateless (SDK `@modelcontextprotocol/server@2.4.0`),
-  14 tools em `packages/mcp` que chamam os **mesmos casos de uso** via
-  `apps/api/src/interfaces/mcp/finance-backend.ts` com o scope do token. Auth:
+  15 tools em `packages/mcp` (inclui `get_installment_purchase`, só leitura — ADR 0024) que
+  chamam os **mesmos casos de uso** via `apps/api/src/interfaces/mcp/finance-backend.ts` com o
+  scope do token. Auth:
   `Bearer fin_pat_…` (token pessoal) ou `Bearer fin_oat_…` (OAuth); sem token → 401 com
   `WWW-Authenticate … resource_metadata=` (`/.well-known/oauth-protected-resource/mcp`).
 - OAuth 2.1: `@better-auth/oauth-provider@1.7.28` em `/api/auth/oauth2/{authorize,token,register,revoke}`
@@ -146,6 +150,8 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 - Cada despesa do casal registra **quem pagou** (`paid_by`), que pode ser qualquer membro.
 - Saldo = (o que cada um pagou − metade do total) − acertos registrados, **acumulado** desde o
   início (não fecha por mês). Centavo ímpar fica com quem pagou.
+- **Saldo conta só despesas com data até hoje** (São Paulo; decidido em 2026-11-25, ADR 0024):
+  parcela ou despesa avulsa do casal com data futura só entra no saldo quando a data chegar.
 - Acerto (`settlement`) é transferência entre membros: abate o saldo, **não** é gasto e não
   entra em totais/gráficos.
 - Consolidado pessoal (visível só ao dono) = gastos pessoais + 50% dos gastos do casal.
@@ -166,6 +172,8 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 - **Sair do casal** (decidido em 2026-11-24): sair **arquiva** a participação, nunca apaga.
   - Só é permitido com saldo do acerto **zerado**; antes, a UI mostra o pendente ("Você deve
     R$ X para Laura") e oferece registrar o acerto.
+  - Também exige **não haver despesas do casal com data futura** (ex.: parcelas; decidido em
+    2026-11-25, ADR 0024) → 409 `household_has_future_expenses` com as compras pendentes.
   - Quem sai perde todo acesso ao casal (RLS considera só membros ativos). O histórico
     (despesas e acertos) continua para quem ficou, com a pessoa exibida como **"ex-membro"**
     (nome original entre parênteses é aceitável) e a cor dela preservada nos gráficos antigos.

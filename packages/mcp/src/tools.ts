@@ -3,6 +3,7 @@ import type {
   CreateTransactionBody,
   HouseholdBalanceDto,
   HouseholdSummaryDto,
+  InstallmentPurchaseDto,
   ListTransactionsQuery,
   TransactionDto,
   UpdateTransactionBody,
@@ -30,6 +31,7 @@ import {
   createCategoryInput,
   deleteCategoryInput,
   deleteTransactionInput,
+  getInstallmentPurchaseInput,
   getSummaryInput,
   householdOnlyInput,
   listCategoriesInput,
@@ -42,6 +44,7 @@ import {
   type AddTransactionInput,
   type CreateCategoryInput,
   type DeleteCategoryInput,
+  type GetInstallmentPurchaseInput,
   type GetSummaryInput,
   type ListTransactionsInput,
   type RegisterSettlementInput,
@@ -280,6 +283,7 @@ export async function listTransactions(ctx: McpContext, input: ListTransactionsI
     ...(categoryId ? { categoryId } : {}),
     ...(input.type ? { type: input.type } : {}),
     ...(input.search ? { q: input.search } : {}),
+    ...(input.installments_only ? { installments: 'only' as const } : {}),
     ...(input.cursor ? { cursor: input.cursor } : {}),
     limit: input.limit,
   };
@@ -347,11 +351,24 @@ export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
     ctx.backend.getSpendingByCategory(query),
   ]);
   const label = household ? `Casal (${household.name})` : 'Pessoal';
-  const period = `${formatMonth(summary.month)}${summary.isPartialMonth ? ` (até ${formatDay(summary.period.to)})` : ''}`;
-  const head = household
-    ? `${label} · ${period}: gasto ${formatCents(summary.expenseCents)}.`
-    : `${label} · ${period}: recebido ${formatCents(summary.incomeCents)} · gasto ${formatCents(summary.expenseCents)} · saldo ${formatCents(summary.balanceCents)} · poupança ${formatPercent(summary.savingsRate)}.`;
-  const ratio = summary.change.expenseRatio;
+  const future = summary.monthStatus === 'future';
+  const period = `${formatMonth(summary.month)}${
+    summary.isPartialMonth
+      ? ` (até ${formatDay(summary.period.to)})`
+      : future
+        ? ' (mês futuro: só o que já está lançado, como parcelas)'
+        : ''
+  }`;
+  // Mês futuro: sem poupança nem variação (não há "resultado" ainda).
+  const head =
+    household || future
+      ? `${label} · ${period}: ${future ? 'previsto' : 'gasto'} ${formatCents(summary.expenseCents)}${
+          !household && summary.incomeCents > 0
+            ? ` · receitas previstas ${formatCents(summary.incomeCents)}`
+            : ''
+        }.`
+      : `${label} · ${period}: recebido ${formatCents(summary.incomeCents)} · gasto ${formatCents(summary.expenseCents)} · saldo ${formatCents(summary.balanceCents)} · poupança ${formatPercent(summary.savingsRate)}.`;
+  const ratio = future ? null : summary.change.expenseRatio;
   const compare =
     ratio === null
       ? null
@@ -510,6 +527,67 @@ export async function searchTransactions(ctx: McpContext, input: { query: string
     );
   }
   return ok(blocks.join('\n'), { result: r });
+}
+
+function purchaseText(me: Me, p: InstallmentPurchaseDto, today: string): string {
+  const passed = p.items.filter((i) => i.status !== 'upcoming').length;
+  const next = p.items.find((i) => i.status === 'upcoming');
+  const last = p.items.at(-1);
+  const head = [`${p.description} · ${p.installmentTotal}x`, p.category.name, contextLabel(me, p)];
+  if (p.context === 'household' && p.paidByUserId) {
+    head.push(`pago por ${memberLabel(me, p.householdId, p.paidByUserId)}`);
+  }
+  const lines = [
+    head.join(' · '),
+    `Total ${formatCents(p.totalCents)} · já ${passed === 1 ? 'passou' : 'passaram'} ${passed} de ${p.items.length} (${formatCents(p.paidCents)}) · falta ${formatCents(p.remainingCents)}.`,
+    next
+      ? `Próxima: ${formatDay(next.occurredOn, today)} · ${next.number}/${p.installmentTotal} · ${formatCents(next.amountCents)}${last ? ` · termina em ${formatDay(last.occurredOn, today)}` : ''}.`
+      : 'Nenhuma parcela a vencer.',
+  ];
+  if (p.missingNumbers.length > 0) {
+    lines.push(`Parcelas excluídas: ${p.missingNumbers.join(', ')}.`);
+  }
+  return lines.join('\n');
+}
+
+export async function getInstallmentPurchase(ctx: McpContext, input: GetInstallmentPurchaseInput) {
+  const given = [input.id, input.group_id, input.search].filter((v) => v !== undefined);
+  if (given.length !== 1) {
+    throw new McpUserError('Informe só um: id (de uma parcela), group_id ou search.');
+  }
+  const me = await ctx.backend.me();
+  let groupId = input.group_id;
+  if (input.id) {
+    const t = await ctx.backend.getTransaction(input.id);
+    if (!t.installment) {
+      throw new McpUserError(
+        'Esse lançamento não é parcelado (não faz parte de uma compra em parcelas).',
+      );
+    }
+    groupId = t.installment.groupId;
+  } else if (input.search) {
+    const r = await ctx.backend.searchTransactions({ q: input.search, limit: 20 });
+    const found = new Map<string, string>();
+    for (const g of [r.personal, ...r.households]) {
+      for (const hit of g.results) {
+        if (hit.purchase) found.set(hit.purchase.groupId, hit.purchase.description);
+      }
+    }
+    if (found.size === 0) {
+      throw new McpUserError(`Nenhuma compra parcelada encontrada para "${input.search}".`);
+    }
+    if (found.size > 1) {
+      throw new McpUserError(
+        `Há ${found.size} compras parceladas para "${input.search}": ${[...found]
+          .map(([id, d]) => `${d} (group_id: ${id})`)
+          .join('; ')}. Pergunte ao usuário qual e repita com group_id.`,
+      );
+    }
+    groupId = [...found.keys()][0];
+  }
+  if (!groupId) throw new McpUserError('Compra parcelada não encontrada.');
+  const purchase = await ctx.backend.getInstallmentPurchase(groupId);
+  return ok(purchaseText(me, purchase, ctx.today), { purchase });
 }
 
 export async function deleteTransaction(
@@ -684,7 +762,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     'list_transactions',
     {
       title: 'Listar lançamentos',
-      description: `Lista lançamentos visíveis ao usuário (pessoais dele e do casal), mais recentes primeiro, com ids para update_transaction/delete_transaction. Filtros: mês ou período, contexto, categoria (exige context personal ou household), tipo e texto. ${today}`,
+      description: `Lista lançamentos visíveis ao usuário (pessoais dele e do casal), mais recentes primeiro, com ids para update_transaction/delete_transaction. Filtros: mês ou período, contexto, categoria (exige context personal ou household), tipo, texto e installments_only (só parcelas). ${today}`,
       inputSchema: listTransactionsInput,
       annotations: readOnly,
     },
@@ -701,6 +779,21 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
       annotations: readOnly,
     },
     async (args) => run(ctx, 'search_transactions', () => searchTransactions(ctx, args)),
+  );
+
+  server.registerTool(
+    'get_installment_purchase',
+    {
+      title: 'Ver compra parcelada',
+      description: [
+        'Mostra uma compra parcelada inteira: total, quantas parcelas já passaram (a de hoje conta como paga), quanto falta pagar, a próxima parcela e quando termina.',
+        'Use para "quanto falta pagar da geladeira?", "quantas parcelas faltam da TV?". Informe só um: id de qualquer parcela (de list_transactions/search_transactions), group_id ou search (texto da descrição).',
+        `Com search e mais de uma compra encontrada, pergunte ao usuário qual. Só mostra compras pessoais de quem fala ou do casal. ${today}`,
+      ].join('\n'),
+      inputSchema: getInstallmentPurchaseInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'get_installment_purchase', () => getInstallmentPurchase(ctx, args)),
   );
 
   server.registerTool(

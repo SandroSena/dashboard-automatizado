@@ -34,7 +34,7 @@ describe('formatação', () => {
 });
 
 describe('servidor MCP (cliente real do SDK, in-process)', () => {
-  it('lista as 14 tools com descrições em pt-BR e "hoje" no texto', async () => {
+  it('lista as 15 tools com descrições em pt-BR e "hoje" no texto', async () => {
     const { client } = await open();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
@@ -43,6 +43,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       'delete_category',
       'delete_transaction',
       'get_household_balance',
+      'get_installment_purchase',
       'get_summary',
       'list_categories',
       'list_households',
@@ -77,7 +78,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
   it('também conecta pela era 2026-07-28 (negociação automática)', async () => {
     conn = await connect({ backend: new FakeBackend(), canWrite: true, today: TODAY }, 'auto');
     const { tools } = await conn.client.listTools();
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(15);
   });
 
   it('add_transaction devolve confirmação curta + structuredContent', async () => {
@@ -336,6 +337,98 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     const r = await client.callTool({ name: 'get_summary', arguments: {} });
     expect(textOf(r)).toContain('Pessoal · novembro/2026 (até 24/11): recebido R$ 0,00');
     expect(textOf(r)).toContain('poupança —');
+  });
+
+  it('resumo de mês futuro: rotulado, sem poupança nem variação', async () => {
+    const { client } = await open();
+    const r = await client.callTool({ name: 'get_summary', arguments: { month: '2027-01' } });
+    expect(textOf(r)).toContain(
+      'Pessoal · janeiro/2027 (mês futuro: só o que já está lançado, como parcelas): previsto R$ 0,00.',
+    );
+    expect(textOf(r)).not.toContain('poupança');
+    expect(textOf(r)).not.toContain('Gastos vs.');
+  });
+});
+
+describe('parcelas (get_installment_purchase, list_transactions.installments_only)', () => {
+  /** TV de R$ 3.000,00 em 10x a partir de 24/10 (24/10 passou, 24/11 = hoje). */
+  async function tv(backend: FakeBackend, description = 'TV') {
+    await backend.createTransaction({
+      context: 'personal',
+      type: 'expense',
+      amountCents: 300_000,
+      categoryId: backend.personalCategories[0]?.id ?? '',
+      occurredOn: '2026-10-24',
+      description,
+      paymentMethod: 'credit',
+      installments: 10,
+    });
+    const first = backend.transactions.find((t) => t.description === description);
+    if (!first?.installment) throw new Error('sem parcela');
+    return first;
+  }
+
+  it('por id de parcela, group_id ou texto: total, já passou (hoje conta), falta e próxima', async () => {
+    // Só leitura basta: é consulta.
+    const backend = new FakeBackend();
+    const { client } = await open({ backend, canWrite: false });
+    const first = await tv(backend);
+    const groupId = first.installment?.groupId ?? '';
+    const third = backend.transactions.find((t) => t.installment?.number === 3);
+    for (const args of [{ id: third?.id }, { group_id: groupId }, { search: 'tv' }]) {
+      const r = await client.callTool({ name: 'get_installment_purchase', arguments: args });
+      expect(r.isError, textOf(r)).toBeFalsy();
+      expect(textOf(r)).toContain('TV · 10x');
+      expect(textOf(r)).toContain(
+        'Total R$ 3.000,00 · já passaram 2 de 10 (R$ 600,00) · falta R$ 2.400,00.',
+      );
+      expect(textOf(r)).toContain('Próxima: 24/12 · 3/10 · R$ 300,00 · termina em 24/07/2027.');
+      expect(r.structuredContent).toMatchObject({ purchase: { groupId, remainingCents: 240_000 } });
+    }
+    expect(backend.calls.filter((c) => c.method === 'getInstallmentPurchase')).toHaveLength(3);
+  });
+
+  it('erros acionáveis: nenhum/dois identificadores, avulso, nada achado, texto ambíguo', async () => {
+    const { client, backend } = await open();
+    await tv(backend, 'TV da sala');
+    await tv(backend, 'TV do quarto');
+    await client.callTool({
+      name: 'add_transaction',
+      arguments: { type: 'expense', amount_cents: 4500, category: 'ifood', description: 'iFood' },
+    });
+    const avulso = backend.transactions.find((t) => t.description === 'iFood');
+    const cases: [Record<string, unknown>, string][] = [
+      [{}, 'Informe só um'],
+      [{ id: avulso?.id, search: 'tv' }, 'Informe só um'],
+      [{ id: avulso?.id }, 'não é parcelado'],
+      [{ search: 'geladeira' }, 'Nenhuma compra parcelada encontrada para "geladeira"'],
+      [{ search: 'tv' }, 'Há 2 compras parceladas para "tv"'],
+    ];
+    for (const [args, message] of cases) {
+      const r = await client.callTool({ name: 'get_installment_purchase', arguments: args });
+      expect(r.isError).toBe(true);
+      expect(textOf(r)).toContain(message);
+    }
+  });
+
+  it('list_transactions com installments_only repassa installments=only', async () => {
+    const { client, backend } = await open();
+    await tv(backend);
+    await client.callTool({
+      name: 'add_transaction',
+      arguments: { type: 'expense', amount_cents: 4500, category: 'ifood', description: 'iFood' },
+    });
+    const r = await client.callTool({
+      name: 'list_transactions',
+      arguments: { month: '2026-12', installments_only: true },
+    });
+    expect(textOf(r)).toContain('parcela 3/10');
+    expect(textOf(r)).not.toContain('iFood');
+    expect(backend.calls.find((c) => c.method === 'listTransactions')?.args[0]).toMatchObject({
+      installments: 'only',
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
   });
 });
 

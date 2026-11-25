@@ -223,7 +223,9 @@ export function householdRoutes(deps: HouseholdRoutesDeps): FastifyPluginAsyncZo
           tags,
           summary: 'Gastos por pessoa',
           description:
-            'Só despesas do casal, por quem pagou: KPIs, % do total, por categoria e mês a mês.',
+            'Só despesas do casal, por quem pagou: KPIs, % do total, por categoria e mês a mês. ' +
+            'Mês corrente contado até hoje; meses futuros com o que já está lançado (parcelas), ' +
+            'marcados em `byMonth[].monthStatus`.',
           security: anyAuth,
           params: householdParamSchema,
           querystring: spendingByMemberQuerySchema,
@@ -260,6 +262,7 @@ export function householdRoutes(deps: HouseholdRoutesDeps): FastifyPluginAsyncZo
           })),
           byMonth: r.byMonth.map((m) => ({
             month: m.month.toString(),
+            monthStatus: m.monthStatus,
             totalCents: m.totalCents,
             members: m.members,
           })),

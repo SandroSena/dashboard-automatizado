@@ -101,6 +101,12 @@ export const listTransactionsInput = z.object({
   category: categoryRef.optional(),
   type: transactionTypeSchema.optional(),
   search: z.string().trim().min(1).max(100).optional().describe('Texto na descrição.'),
+  installments_only: z
+    .boolean()
+    .optional()
+    .describe(
+      'true = só parcelas de compras parceladas (inclusive as futuras). Com month: as parcelas daquele mês ("quais parcelas tenho em dezembro?").',
+    ),
   limit: z.number().int().min(1).max(50).default(20),
   cursor: z
     .string()
@@ -133,7 +139,11 @@ export const deleteTransactionInput = z.object({
 export type DeleteTransactionInput = z.infer<typeof deleteTransactionInput>;
 
 export const getSummaryInput = z.object({
-  month: yearMonthSchema.optional().describe('Mês AAAA-MM. Omitido = mês atual (até hoje).'),
+  month: yearMonthSchema
+    .optional()
+    .describe(
+      'Mês AAAA-MM. Omitido = mês atual (até hoje). Mês futuro = só o que já está lançado (parcelas).',
+    ),
   context: contextSchema.default('personal'),
   household: householdRef.optional(),
 });
@@ -173,6 +183,22 @@ export const searchTransactionsInput = z.object({
   limit: z.number().int().min(1).max(20).default(5).describe('Máximo por grupo (pessoal/casal).'),
 });
 export type SearchTransactionsInput = z.infer<typeof searchTransactionsInput>;
+
+export const getInstallmentPurchaseInput = z.object({
+  id: z
+    .uuid()
+    .optional()
+    .describe('Id de qualquer parcela da compra (de list_transactions/search_transactions).'),
+  group_id: z.uuid().optional().describe('installment.groupId da compra, se já souber.'),
+  search: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .optional()
+    .describe('Texto da descrição da compra ("geladeira", "TV"), quando não houver id.'),
+});
+export type GetInstallmentPurchaseInput = z.infer<typeof getInstallmentPurchaseInput>;
 
 const categoryAliases = aliasesSchema.describe(
   'Apelidos (outras palavras que o usuário usa para a categoria), ex.: "cachorro e ração" → ["cachorro", "ração"]. Usados para achar a categoria ao lançar.',
@@ -237,6 +263,7 @@ export const TOOL_INPUT_SCHEMAS = {
   get_household_balance: householdOnlyInput,
   register_settlement: registerSettlementInput,
   search_transactions: searchTransactionsInput,
+  get_installment_purchase: getInstallmentPurchaseInput,
   create_category: createCategoryInput,
   rename_category: renameCategoryInput,
   delete_category: deleteCategoryInput,

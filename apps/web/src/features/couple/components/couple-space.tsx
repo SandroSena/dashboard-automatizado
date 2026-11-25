@@ -14,10 +14,11 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeftRight, Plus, RotateCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { ChartFrame } from '@/components/charts/chart-frame';
+import { futureSummary, isFuture, monthCell } from '@/components/charts/future-months';
 import {
   MemberCategoryBars,
   MemberMonthlyBars,
@@ -26,6 +27,7 @@ import {
 import { DashboardBoard } from '@/components/dashboard/dashboard-board';
 import { EditPanelButton } from '@/components/dashboard/edit-panel-button';
 import { useDashboardEditor } from '@/components/dashboard/use-dashboard-editor';
+import { FutureMonthNotice } from '@/components/layout/future-month-notice';
 import { MonthSelect } from '@/components/layout/month-select';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -41,6 +43,7 @@ import { blockActionClass, textLinkClass } from '@/components/ui/text-link';
 import { toast } from '@/components/ui/toast';
 import { categoriesOfKind, categoriesQueryOptions } from '@/lib/api/categories';
 import { queryRoots } from '@/lib/api/keys';
+import { useMaxSelectableMonth } from '@/lib/api/month-range';
 import { transactionsInfiniteOptions } from '@/lib/api/transactions';
 import { errorMessage } from '@/lib/api-client';
 import { HOUSEHOLD_COLUMNS, type BlockMeta } from '@/lib/dashboard-layout/layout';
@@ -216,12 +219,24 @@ export function CoupleSpace(props: CoupleSpaceProps) {
 
   const balance = useQuery(balanceQueryOptions(hid));
   const categories = useQuery(categoriesQueryOptions(ctx));
+  // Meses futuros do seletor: só das despesas do casal (nada pessoal de ninguém — ADR 0024).
+  const maxMonth = useMaxSelectableMonth({ context: 'household', householdId: hid });
+  // Mesma query do resumo (cache compartilhado): o último mês diz se o escolhido é futuro.
+  const selected = useQuery(
+    spendingByMemberQueryOptions(hid, {
+      from: fromMonth,
+      to: month,
+      ...(categoryId ? { categoryId } : {}),
+    }),
+  );
+  const isFutureMonth = selected.data?.byMonth.at(-1)?.monthStatus === 'future';
   const { editor, headingRef, editButtonRef } = useDashboardEditor({
     ctx,
     catalog: coupleCatalog,
     scopeLabel: 'do casal',
   });
   const partner = partnerNameOf(me);
+  const navigate = useNavigate();
 
   // Saldo pendente de quem vê (dados da API): bloqueia "Sair do casal" antes de tentar.
   const b0 = balance.data;
@@ -262,6 +277,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
     periodLabel,
     categoryId,
     createdMonth,
+    future: isFutureMonth,
   };
 
   const renderBlock = (id: HouseholdWidgetId): ReactNode => {
@@ -273,7 +289,15 @@ export function CoupleSpace(props: CoupleSpaceProps) {
       case 'household-by-category':
         return <ByCategoryBlock {...spendingProps} />;
       case 'recent-household-expenses':
-        return <LatestExpenses householdId={hid} members={household.members} />;
+        return (
+          <LatestExpenses
+            householdId={hid}
+            members={household.members}
+            month={month}
+            today={today}
+            future={isFutureMonth}
+          />
+        );
       case 'settlements':
         return <SettlementsBlock householdId={hid} members={members} />;
     }
@@ -333,6 +357,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
               <MonthSelect
                 value={month}
                 currentMonth={currentMonth}
+                maxMonth={maxMonth}
                 onValueChange={onMonthChange}
                 className="min-w-0 tablet:w-52"
               />
@@ -373,20 +398,32 @@ export function CoupleSpace(props: CoupleSpaceProps) {
           </div>
         }
         before={
-          activeMembers.length < 2 ? (
-            <SectionBlock
-              title="Convide quem vai dividir com você"
-              subtitle="O casal ainda tem só você"
-            >
-              <InvitePanel householdId={hid} prominent />
-            </SectionBlock>
-          ) : null
+          <>
+            {isFutureMonth ? (
+              <FutureMonthNotice
+                currentMonth={currentMonth}
+                onGoToCurrent={() => {
+                  onMonthChange(currentMonth);
+                }}
+              />
+            ) : null}
+            {activeMembers.length < 2 ? (
+              <SectionBlock
+                title="Convide quem vai dividir com você"
+                subtitle="O casal ainda tem só você"
+              >
+                <InvitePanel householdId={hid} prominent />
+              </SectionBlock>
+            ) : null}
+          </>
         }
         pinnedTop={{
           title: 'Saldo do acerto',
           content: (
             <BalanceBlock
               balance={balance}
+              today={today}
+              otherMonth={month !== currentMonth}
               canSettle={activeMembers.length >= 2}
               onSettle={() => {
                 openSettle();
@@ -398,6 +435,15 @@ export function CoupleSpace(props: CoupleSpaceProps) {
           <MembersPanel
             household={household}
             onSettle={openSettle}
+            onOpenPurchase={(p) => {
+              void navigate({
+                to: '.',
+                search: (prev) =>
+                  p.installmentGroupId
+                    ? { ...prev, compra: p.installmentGroupId, parcela: undefined }
+                    : { ...prev, lancamento: p.transactionId },
+              });
+            }}
             {...(viewerPending ? { pendingBalance: viewerPending } : {})}
           />
         }
@@ -431,10 +477,16 @@ export function CoupleSpace(props: CoupleSpaceProps) {
 
 function BalanceBlock({
   balance,
+  today,
+  otherMonth,
   canSettle,
   onSettle,
 }: {
   balance: UseQueryResult<HouseholdBalanceDto>;
+  /** Hoje (dia civil): o saldo conta só despesas até hoje (ADR 0024). */
+  today: string;
+  /** Outro mês escolhido no seletor: o saldo não muda com ele. */
+  otherMonth: boolean;
   canSettle: boolean;
   onSettle: () => void;
 }) {
@@ -484,8 +536,11 @@ function BalanceBlock({
             </p>
             <p className="mt-1 text-body-sm text-text-subtle">
               {b?.since
-                ? `Desde ${formatDateShort(civilDateOf(new Date(b.since)))}, já descontados os acertos registrados.`
-                : 'Acumulado desde o início, já descontados os acertos registrados.'}
+                ? `Desde ${formatDateShort(civilDateOf(new Date(b.since)))} até hoje (${formatDateShort(today)}), já descontados os acertos registrados.`
+                : `Acumulado até hoje (${formatDateShort(today)}), já descontados os acertos registrados.`}{' '}
+              {otherMonth
+                ? 'Não muda com o mês escolhido.'
+                : 'Parcelas futuras entram no dia de cada uma.'}
             </p>
           </div>
           {canSettle ? (
@@ -515,6 +570,8 @@ interface SpendingProps {
   fromMonth: string;
   periodLabel: string;
   categoryId: string | undefined;
+  /** O mês escolhido é futuro (`monthStatus` da API): só o que já foi lançado. */
+  future: boolean;
 }
 
 const legendOf = (s: readonly MemberSeries[]) =>
@@ -537,7 +594,8 @@ function useSpending({ householdId, month, fromMonth, categoryId }: SpendingProp
 
 /** Resumo do casal: total do período e quanto cada um pagou (cor fixa + nome). */
 function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike) => void }) {
-  const { periodLabel, onPerson } = props;
+  const { periodLabel, onPerson, future, month, fromMonth } = props;
+  const single = month === fromMonth;
   const spending = useSpending(props);
   const data = spending.data;
   const empty = data?.count === 0;
@@ -555,7 +613,8 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
           {data ? (
             <dl className="flex min-w-0 flex-col gap-1">
               <dt className="text-overline text-text-subtle uppercase">
-                Gastos do casal · {periodLabel}
+                Gastos do casal · {future && single ? 'já lançados' : periodLabel}
+                {future && !single ? ' · já lançados' : ''}
               </dt>
               <dd className="font-sans text-kpi text-text tabular-nums opsz-kpi">
                 <MoneyText cents={data.totalCents} />
@@ -648,8 +707,10 @@ function PaidByMonthBlock({
     createdMonth,
   ).map((m) => ({
     month: m.month,
+    monthStatus: m.monthStatus,
     paid: Object.fromEntries(m.members.map((x) => [x.userId, x.paidCents])),
   }));
+  const reachesFuture = months.some(isFuture);
   return (
     <ChartFrame
       title="Quem pagou, mês a mês"
@@ -660,12 +721,23 @@ function PaidByMonthBlock({
       }
       summary={
         months.length
-          ? `Despesas do casal pagas por cada pessoa em ${String(months.length)} meses.`
+          ? `Despesas do casal pagas por cada pessoa em ${String(months.length)} meses.${reachesFuture ? ` ${futureSummary(months)} Barras hachuradas nos meses futuros.` : ''}`
           : 'Quem pagou as despesas do casal a cada mês.'
       }
       skeleton="bars"
       legendPlacement="bottom"
-      legend={legendOf(monthlySeries)}
+      legend={[
+        ...legendOf(monthlySeries),
+        ...(reachesFuture
+          ? [
+              {
+                label: 'Já lançado (mês futuro)',
+                color: 'var(--color-text-subtle)',
+                shape: 'hatch' as const,
+              },
+            ]
+          : []),
+      ]}
       state={
         monthly.isPending
           ? 'loading'
@@ -698,7 +770,7 @@ function PaidByMonthBlock({
             {
               id: 'month',
               header: 'Mês',
-              cell: (m) => formatMonthAxis(m.month),
+              cell: monthCell,
               mobile: 'primary',
             },
             ...monthlySeries.map((s, i) => ({
@@ -895,18 +967,37 @@ function SettlementsBlock({
   );
 }
 
+/**
+ * Últimas despesas do casal até o fim do mês escolhido (no mês atual, até hoje: parcelas
+ * futuras não passam na frente). Num mês futuro, as já lançadas daquele mês.
+ */
 function LatestExpenses({
   householdId,
   members,
+  month,
+  today,
+  future,
 }: {
   householdId: string;
   members: HouseholdSummaryDto['members'];
+  month: string;
+  today: string;
+  future: boolean;
 }) {
-  const q = useInfiniteQuery(transactionsInfiniteOptions({ context: 'household', householdId }, 5));
+  const range = monthRange(month);
+  const to = range.to > today && !future ? today : range.to;
+  const q = useInfiniteQuery(
+    transactionsInfiniteOptions(
+      { context: 'household', householdId, ...(future ? { from: range.from } : {}), to },
+      5,
+    ),
+  );
   const items = q.data?.pages[0]?.items ?? [];
+  const monthLabel = capitalize(formatMonthTitle(month).replace(/ de \d{4}$/, ''));
   return (
     <SectionBlock
       title="Últimas despesas do casal"
+      subtitle={future ? `${monthLabel} · já lançadas` : `Até ${formatDateShort(to)}`}
       actions={
         items.length > 0 ? (
           <Link to="/lancamentos" search={{ escopo: 'casal' }} className={blockActionClass}>
@@ -927,7 +1018,11 @@ function LatestExpenses({
           onRetry={() => void q.refetch()}
         />
       ) : items.length === 0 ? (
-        <p className="py-2 text-body text-text-subtle">Nenhuma despesa do casal ainda.</p>
+        <p className="py-2 text-body text-text-subtle">
+          {future
+            ? `Nada lançado no casal em ${formatMonthTitle(month)} ainda.`
+            : 'Nenhuma despesa do casal ainda.'}
+        </p>
       ) : (
         <ul className="flex flex-col">
           {items.map((t) => {
@@ -963,7 +1058,7 @@ function LatestExpenses({
                     <span>{t.category.name}</span>
                   </span>
                 </span>
-                <MoneyText cents={-t.amountCents} className="text-body text-text" />
+                <MoneyText cents={-t.amountCents} tone="semantic" className="text-body" />
               </li>
             );
           })}

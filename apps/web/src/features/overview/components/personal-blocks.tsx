@@ -15,11 +15,12 @@ import { CategoryBars, type CategoryBarItem } from '@/components/charts/category
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { seriesColor } from '@/components/charts/chart-theme';
 import { EvolutionChart } from '@/components/charts/evolution-chart';
+import { futureSummary, isFuture, monthCell } from '@/components/charts/future-months';
 import { BudgetProgress } from '@/components/ui/budget-progress';
 import { Button } from '@/components/ui/button';
 import { DataTable, DescriptionCell, type DataTableColumn } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
-import { KpiStat, KpiStrip } from '@/components/ui/kpi-stat';
+import { KpiStat, KpiStrip, type KpiValue } from '@/components/ui/kpi-stat';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -170,6 +171,13 @@ export function Kpis({
     );
   }
 
+  if (consolidated?.data?.monthStatus === 'future') {
+    return <FutureConsolidatedKpis c={consolidated.data} />;
+  }
+  if (!consolidated && summary.data?.monthStatus === 'future') {
+    return <FutureKpis s={summary.data} />;
+  }
+
   if (consolidated) {
     const c = consolidated.data;
     return (
@@ -236,6 +244,62 @@ export function Kpis({
   );
 }
 
+/** "fevereiro" (sem o ano), para "sem comparação com fevereiro". */
+const monthOnly = (ym: string) => formatMonthTitle(ym).replace(/ de \d{4}$/, '');
+
+const DASH: KpiValue = { kind: 'empty' };
+
+/**
+ * Num mês futuro (Fase 6, opção A): mesmo painel, com "—" e o motivo onde não há o que medir.
+ * Saldo e taxa de poupança só fazem sentido quando o mês começar; "Gasto" vira "Já lançado"
+ * e não tem variação (comparar com o mês anterior não diz nada). Valores vêm da API.
+ */
+function FutureKpis({ s }: { s: MonthlySummaryDto }) {
+  return (
+    <KpiStrip aria-label="Resumo do mês (mês futuro)">
+      <KpiStat label="Saldo do mês" value={DASH} hint="Aparece quando o mês começar" />
+      <KpiStat
+        label="Já lançado"
+        value={{ kind: 'money', cents: s.expenseCents }}
+        hint={`Sem comparação com ${monthOnly(s.previous.month)}`}
+      />
+      <KpiStat
+        label="Recebido"
+        value={s.incomeCents > 0 ? { kind: 'money', cents: s.incomeCents } : DASH}
+        hint={s.incomeCents > 0 ? 'Já lançado' : 'Nada lançado ainda'}
+      />
+      <KpiStat
+        label="Taxa de poupança"
+        value={DASH}
+        hint={s.incomeCents > 0 ? 'Aparece quando o mês começar' : 'Sem receitas lançadas'}
+      />
+    </KpiStrip>
+  );
+}
+
+function FutureConsolidatedKpis({ c }: { c: ConsolidatedDto }) {
+  return (
+    <KpiStrip aria-label="Resumo do mês com a sua parte do casal (mês futuro)">
+      <KpiStat label="Saldo com o casal" value={DASH} hint="Aparece quando o mês começar" />
+      <KpiStat
+        label="Já lançado"
+        value={{ kind: 'money', cents: c.totalExpenseCents }}
+        hint={`${formatMoney(c.personalExpenseCents)} pessoais + ${formatMoney(c.householdShareCents)} do casal`}
+      />
+      <KpiStat
+        label="Recebido"
+        value={c.incomeCents > 0 ? { kind: 'money', cents: c.incomeCents } : DASH}
+        hint={c.incomeCents > 0 ? 'Já lançado' : 'Nada lançado ainda'}
+      />
+      <KpiStat
+        label="Sua parte do casal"
+        value={{ kind: 'money', cents: c.householdShareCents }}
+        hint="Metade das despesas do casal já lançadas"
+      />
+    </KpiStrip>
+  );
+}
+
 // ─── Blocos ────────────────────────────────────────────────────────────────────────────
 
 const hasMoney = (m: { incomeCents: number; expenseCents: number }) =>
@@ -264,6 +328,8 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
   // Meses antes do primeiro lançamento não existem — não são zero (§16).
   const months = trimLeadingMonths(q.data?.months ?? [], hasMoney);
   const last = months[months.length - 1];
+  const lastPresent = [...months].reverse().find((m) => !isFuture(m));
+  const reachesFuture = months.some(isFuture);
   const small = size === 'sm';
   const state = q.isPending
     ? 'loading'
@@ -276,13 +342,17 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
     <ChartFrame
       title="Evolução mensal"
       subtitle={
-        months.length >= MIN_MONTHS_FOR_SERIES
-          ? `Recebido e gasto nos últimos ${String(months.length)} meses`
+        months.length >= MIN_MONTHS_FOR_SERIES && months[0] && last
+          ? reachesFuture
+            ? `Recebido e gasto de ${formatMonthAxis(months[0].month)} a ${formatMonthAxis(last.month)}`
+            : `Recebido e gasto nos últimos ${String(months.length)} meses`
           : 'Recebido e gasto mês a mês'
       }
       summary={
         last
-          ? `Em ${formatMonthTitle(last.month)}: recebido ${formatMoney(last.incomeCents)}, gasto ${formatMoney(last.expenseCents)}.`
+          ? reachesFuture
+            ? `${futureSummary(months)} Em ${formatMonthTitle(last.month)}: gasto já lançado ${formatMoney(last.expenseCents)}.${lastPresent ? ` Em ${formatMonthTitle(lastPresent.month)}: recebido ${formatMoney(lastPresent.incomeCents)}, gasto ${formatMoney(lastPresent.expenseCents)}.` : ''}`
+            : `Em ${formatMonthTitle(last.month)}: recebido ${formatMoney(last.incomeCents)}, gasto ${formatMoney(last.expenseCents)}.`
           : 'Evolução de recebido e gasto mês a mês.'
       }
       state={state}
@@ -298,6 +368,15 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
             legend: [
               { label: 'Recebido', color: seriesColor.income, shape: 'line' as const },
               { label: 'Gasto', color: seriesColor.expense, shape: 'line' as const },
+              ...(reachesFuture
+                ? [
+                    {
+                      label: 'Gasto lançado (mês futuro)',
+                      color: seriesColor.expense,
+                      shape: 'dashed' as const,
+                    },
+                  ]
+                : []),
             ],
           })}
       table={
@@ -310,14 +389,15 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
             {
               id: 'month',
               header: 'Mês',
-              cell: (m) => formatMonthAxis(m.month),
+              cell: monthCell,
               mobile: 'primary',
             },
             {
               id: 'in',
               header: 'Recebido',
               align: 'right',
-              cell: (m) => <MoneyText cents={m.incomeCents} />,
+              // Recebido para em hoje: mês futuro sem receita lançada não é zero.
+              cell: (m) => (isFuture(m) ? '—' : <MoneyText cents={m.incomeCents} />),
               mobile: 'secondary',
             },
             {
@@ -332,6 +412,11 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
       }
     >
       <EvolutionChart data={months} {...(small ? { tickEvery: 3 } : {})} />
+      {reachesFuture ? (
+        <p className="mt-2 text-body-sm text-text-subtle">
+          Tracejado: meses futuros, só com o que já foi lançado.
+        </p>
+      ) : null}
     </ChartFrame>
   );
 }
@@ -401,6 +486,7 @@ export function CategoriesBlock({
   const small = size === 'sm';
   const shown = small ? groupOthers(items, SMALL_TOP_CATEGORIES) : items;
   const total = consolidated ? consolidated.data?.totalExpenseCents : personal.data?.totalCents;
+  const future = (consolidated ? consolidated.data : personal.data)?.monthStatus === 'future';
   const state = source.isPending
     ? 'loading'
     : source.isError
@@ -411,10 +497,10 @@ export function CategoriesBlock({
   const [top, second] = items;
   return (
     <ChartFrame
-      title="Para onde foi o dinheiro"
+      title={future ? 'Para onde vai o dinheiro' : 'Para onde foi o dinheiro'}
       subtitle={
         total !== undefined && items.length > 0
-          ? `${formatMoney(total)} em ${String(items.length)} ${items.length === 1 ? 'categoria' : 'categorias'}${consolidated ? ', com a sua parte do casal' : ''}`
+          ? `${future ? 'Já lançado: ' : ''}${formatMoney(total)} em ${String(items.length)} ${items.length === 1 ? 'categoria' : 'categorias'}${consolidated ? ', com a sua parte do casal' : ''}`
           : monthName
       }
       summary={
@@ -426,9 +512,10 @@ export function CategoriesBlock({
       state={state}
       onRetry={() => void source.refetch()}
       empty={{
-        title: `Nenhum gasto em ${monthName}`,
-        description:
-          'Assim que houver lançamentos, você vai ver seus gastos por categoria neste espaço.',
+        title: future ? `Nada lançado em ${monthName} ainda` : `Nenhum gasto em ${monthName}`,
+        description: future
+          ? 'Parcelas e lançamentos com data neste mês aparecem aqui.'
+          : 'Assim que houver lançamentos, você vai ver seus gastos por categoria neste espaço.',
         action: <LaunchFirst />,
       }}
       table={
@@ -478,20 +565,34 @@ export function CashFlowBlock({ month, size }: { month: string; size: WidgetSize
       : months.length < MIN_MONTHS_FOR_SERIES
         ? 'empty'
         : 'ready';
-  const negatives = months.filter((m) => m.balanceCents < 0).length;
+  // Saldo para em hoje: só os meses que já começaram contam como positivo/negativo.
+  const present = months.filter((m) => !isFuture(m));
+  const reachesFuture = present.length < months.length;
+  const negatives = present.filter((m) => m.balanceCents < 0).length;
+  const first = months[0];
+  const last = months[months.length - 1];
+  const balanceText = present.length
+    ? negatives === 0
+      ? `Saldo positivo em todos os ${String(present.length)} meses que já começaram.`
+      : `Saldo negativo em ${String(negatives)} de ${String(present.length)} meses que já começaram.`
+    : '';
   return (
     <ChartFrame
       title="Fluxo de caixa"
       subtitle={
-        months.length >= MIN_MONTHS_FOR_SERIES
-          ? `Últimos ${String(months.length)} meses`
+        months.length >= MIN_MONTHS_FOR_SERIES && first && last
+          ? reachesFuture
+            ? `${formatMonthAxis(first.month)} a ${formatMonthAxis(last.month)}`
+            : `Últimos ${String(months.length)} meses`
           : 'Entradas e saídas por mês'
       }
       summary={
         months.length
-          ? negatives === 0
-            ? `Saldo positivo em todos os ${String(months.length)} meses.`
-            : `Saldo negativo em ${String(negatives)} de ${String(months.length)} meses.`
+          ? reachesFuture
+            ? `${balanceText} ${futureSummary(months)} Barras hachuradas nos meses futuros.`
+            : negatives === 0
+              ? `Saldo positivo em todos os ${String(months.length)} meses.`
+              : `Saldo negativo em ${String(negatives)} de ${String(months.length)} meses.`
           : 'Recebido, gasto e saldo por mês.'
       }
       skeleton="bars"
@@ -503,6 +604,15 @@ export function CashFlowBlock({ month, size }: { month: string; size: WidgetSize
         { label: 'Recebido', color: seriesColor.income, shape: 'square' },
         { label: 'Gasto', color: seriesColor.expense, shape: 'square' },
         { label: 'Saldo', color: seriesColor.balance, shape: 'line' },
+        ...(reachesFuture
+          ? [
+              {
+                label: 'Já lançado (mês futuro)',
+                color: seriesColor.expense,
+                shape: 'hatch' as const,
+              },
+            ]
+          : []),
       ]}
       table={
         <DataTable
@@ -514,7 +624,7 @@ export function CashFlowBlock({ month, size }: { month: string; size: WidgetSize
             {
               id: 'month',
               header: 'Mês',
-              cell: (m) => formatMonthAxis(m.month),
+              cell: monthCell,
               mobile: 'primary',
             },
             {
@@ -535,7 +645,7 @@ export function CashFlowBlock({ month, size }: { month: string; size: WidgetSize
               id: 'bal',
               header: 'Saldo',
               align: 'right',
-              cell: (m) => <MoneyText cents={m.balanceCents} />,
+              cell: (m) => (isFuture(m) ? '—' : <MoneyText cents={m.balanceCents} />),
               mobile: 'value',
             },
           ]}
@@ -594,7 +704,7 @@ const topColumns = (
     id: 'value',
     header: 'Valor',
     align: 'right',
-    cell: (t) => <MoneyText cents={-t.amountCents} />,
+    cell: (t) => <MoneyText cents={-t.amountCents} tone="semantic" />,
     mobile: 'value',
   },
 ];
@@ -611,10 +721,11 @@ export function TopExpensesBlock({
 }) {
   const q = useQuery(topExpensesQueryOptions(ctx, month));
   const items = q.data?.items ?? [];
+  const future = q.data?.monthStatus === 'future';
   return (
     <SectionBlock
       title="Maiores gastos"
-      subtitle={capitalize(monthName.replace(/ de \d{4}$/, ''))}
+      subtitle={`${capitalize(monthName.replace(/ de \d{4}$/, ''))}${future ? ' · já lançados' : ''}`}
       actions={
         items.length > 0 ? (
           <Link
@@ -658,8 +769,12 @@ export function TopExpensesBlock({
           getRowId={(t) => t.id}
           empty={
             <EmptyState
-              title={`Nenhum gasto em ${monthName}`}
-              description="Os cinco maiores gastos do mês aparecem aqui."
+              title={future ? `Nada lançado em ${monthName} ainda` : `Nenhum gasto em ${monthName}`}
+              description={
+                future
+                  ? 'Parcelas e lançamentos com data neste mês aparecem aqui.'
+                  : 'Os cinco maiores gastos do mês aparecem aqui.'
+              }
               action={<LaunchFirst />}
             />
           }
@@ -683,17 +798,20 @@ export function BudgetBlock({
 }) {
   const items = budgets.data?.items ?? [];
   const attention = items.filter((i) => i.status !== 'ok').length;
+  const future = budgets.data?.monthStatus === 'future';
   return (
     <SectionBlock
       title="Orçamento x realizado"
       subtitle={
         items.length === 0
           ? monthName
-          : attention === 0
-            ? 'Tudo dentro do orçamento'
-            : attention === 1
-              ? '1 categoria pede atenção'
-              : `${String(attention)} categorias pedem atenção`
+          : future
+            ? 'Só o que já foi lançado'
+            : attention === 0
+              ? 'Tudo dentro do orçamento'
+              : attention === 1
+                ? '1 categoria pede atenção'
+                : `${String(attention)} categorias pedem atenção`
       }
       actions={
         items.length > 0 ? (

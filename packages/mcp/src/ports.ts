@@ -4,6 +4,7 @@ import type {
   CreateTransactionBody,
   HouseholdBalanceDto,
   HouseholdSummaryDto,
+  InstallmentPurchaseDto,
   IsoDate,
   ListTransactionsQuery,
   ListTransactionsResponse,
@@ -56,6 +57,8 @@ export interface FinanceBackend {
   deleteTransaction(id: string, scope: 'this' | 'following'): Promise<readonly string[]>;
   listTransactions(query: ListTransactionsQuery): Promise<ListTransactionsResponse>;
   searchTransactions(input: { q: string; limit: number }): Promise<SearchResponse>;
+  /** Compra parcelada inteira pelo `installment.groupId` (fora do escopo → não encontrada). */
+  getInstallmentPurchase(groupId: string): Promise<InstallmentPurchaseDto>;
   getMonthlySummary(input: ContextMonthInput): Promise<MonthlySummaryDto>;
   getSpendingByCategory(input: ContextMonthInput): Promise<SpendingByCategoryDto>;
   setBudget(input: {

@@ -3,6 +3,7 @@ import type {
   BalanceTotals,
   DashboardQueries,
   HouseholdWithNames,
+  InstallmentPurchaseFilter,
   InviteFlowRepositories,
   ScopedRepositories,
   StoredLayout,
@@ -133,12 +134,70 @@ export class InMemoryStore implements UnitOfWork {
         .filter(
           (t) => !f.search || t.props.description.toLowerCase().includes(f.search.toLowerCase()),
         )
+        .filter((t) => !f.installmentsOnly || t.props.installment !== null)
         .sort((a, b) => b.props.occurredOn.compare(a.props.occurredOn) || (a.id < b.id ? 1 : -1))
         .filter((t) => {
           if (!f.cursor) return true;
           const c = t.props.occurredOn.compare(f.cursor.occurredOn);
           return c < 0 || (c === 0 && t.id < f.cursor.id);
         });
+    /** Compras (grupos) que batem com o filtro, como a consulta agrupada do Postgres. */
+    const purchaseGroups = (f: InstallmentPurchaseFilter) => {
+      const groups = new Map<string, Transaction[]>();
+      for (const t of visibleTx()) {
+        const g = t.props.installment?.groupId;
+        if (!g || (f.context && !sameContext(t.context, f.context))) continue;
+        groups.set(g, [...(groups.get(g) ?? []), t]);
+      }
+      const within = (t: Transaction) =>
+        (!f.from || !t.props.occurredOn.isBefore(f.from)) &&
+        (!f.to || !t.props.occurredOn.isAfter(f.to));
+      const hasPeriod = Boolean(f.from ?? f.to);
+      return [...groups]
+        .map(([groupId, list]) => {
+          const sorted = [...list].sort(
+            (a, b) => (a.props.installment?.number ?? 0) - (b.props.installment?.number ?? 0),
+          );
+          const ref = sorted[0] as Transaction;
+          const inPeriodList = sorted.filter(within);
+          const sortDate = hasPeriod
+            ? inPeriodList.reduce(
+                (m, t) => (t.props.occurredOn.isAfter(m) ? t.props.occurredOn : m),
+                inPeriodList[0]?.props.occurredOn ?? ref.props.occurredOn,
+              )
+            : ref.props.occurredOn;
+          return { groupId, list: sorted, ref, inPeriodList, sortDate };
+        })
+        .filter((g) => !hasPeriod || g.inPeriodList.length > 0)
+        .filter((g) => !f.categoryId || g.ref.categoryId === f.categoryId)
+        .filter((g) => !f.type || g.ref.props.type === f.type)
+        .filter((g) => !f.paymentMethod || g.ref.props.paymentMethod === f.paymentMethod)
+        .filter(
+          (g) =>
+            !f.search || g.ref.props.description.toLowerCase().includes(f.search.toLowerCase()),
+        )
+        .sort((a, b) => b.sortDate.compare(a.sortDate) || (a.groupId < b.groupId ? 1 : -1));
+    };
+    /** Busca agrupada: uma entrada por compra (ou lançamento avulso). */
+    const searchHits = (context: FinancialContext, search: string, today?: CivilDate) => {
+      const groups = new Map<string, Transaction[]>();
+      for (const t of filterTx({ context, search })) {
+        const key = t.props.installment?.groupId ?? t.id;
+        groups.set(key, [...(groups.get(key) ?? []), t]);
+      }
+      return [...groups.values()]
+        .flatMap((list) => {
+          // list já vem por data desc, id desc.
+          const past = today ? list.find((t) => !t.props.occurredOn.isAfter(today)) : undefined;
+          const rep = past ?? list.at(-1);
+          return rep ? [{ transaction: rep, matchedCount: list.length }] : [];
+        })
+        .sort(
+          (a, b) =>
+            b.transaction.props.occurredOn.compare(a.transaction.props.occurredOn) ||
+            (a.transaction.id < b.transaction.id ? 1 : -1),
+        );
+    };
     const entry = (h: Household): HouseholdWithNames => ({
       household: h,
       displayNames: new Map(
@@ -167,6 +226,14 @@ export class InMemoryStore implements UnitOfWork {
         );
 
     const queries: DashboardQueries = {
+      dateRange: (_s, context) => {
+        if (context) assertCtx(context);
+        const dates = visibleTx()
+          .filter((t) => !context || sameContext(t.context, context))
+          .map((t) => t.props.occurredOn)
+          .sort((a, b) => a.compare(b));
+        return Promise.resolve({ first: dates[0] ?? null, last: dates.at(-1) ?? null });
+      },
       totals: (_s, context, period) => {
         assertCtx(context);
         const rows = visibleTx().filter(
@@ -239,7 +306,7 @@ export class InMemoryStore implements UnitOfWork {
           }),
         );
       },
-      balanceTotals: (_s, householdId, since): Promise<BalanceTotals> => {
+      balanceTotals: (_s, householdId, since, until): Promise<BalanceTotals> => {
         const after = (id: string): boolean =>
           !since || (this.createdAt.get(id)?.getTime() ?? 0) > since.getTime();
         const paidByPayer = new Map<string, Money>();
@@ -247,6 +314,7 @@ export class InMemoryStore implements UnitOfWork {
         for (const t of visibleTx()) {
           if (t.context.kind !== 'household' || t.context.householdId !== householdId) continue;
           if (!after(t.id) || !t.props.paidByUserId) continue;
+          if (t.props.occurredOn.isAfter(until)) continue;
           const p = t.props.paidByUserId;
           paidByPayer.set(p, (paidByPayer.get(p) ?? Money.ZERO).add(t.amount));
           advancedByPayer.set(
@@ -262,6 +330,36 @@ export class InMemoryStore implements UnitOfWork {
             amount: s.amount,
           }));
         return Promise.resolve({ paidByPayer, advancedByPayer, settlements });
+      },
+      futureHouseholdExpenses: (_s, householdId, after) => {
+        const groups = new Map<string, Transaction[]>();
+        for (const t of visibleTx()) {
+          if (t.context.kind !== 'household' || t.context.householdId !== householdId) continue;
+          if (!t.props.occurredOn.isAfter(after)) continue;
+          const key = t.props.installment?.groupId ?? t.id;
+          groups.set(key, [...(groups.get(key) ?? []), t]);
+        }
+        return Promise.resolve(
+          [...groups.values()]
+            .map((list) => {
+              const sorted = [...list].sort((a, b) =>
+                a.props.occurredOn.compare(b.props.occurredOn),
+              );
+              const first = sorted[0] as Transaction;
+              const last = sorted.at(-1) as Transaction;
+              return {
+                installmentGroupId: first.props.installment?.groupId ?? null,
+                transactionId: first.id,
+                description: first.props.description,
+                paidByUserId: first.props.paidByUserId ?? '',
+                count: sorted.length,
+                totalCents: sorted.reduce((s, t) => s + t.amount.cents, 0),
+                nextDate: first.props.occurredOn,
+                lastDate: last.props.occurredOn,
+              };
+            })
+            .sort((a, b) => a.nextDate.compare(b.nextDate)),
+        );
       },
       spendingByMember: (_s, householdId, period, categoryId) => {
         const map = new Map<string, { totalCents: number; count: number }>();
@@ -414,6 +512,39 @@ export class InMemoryStore implements UnitOfWork {
           ),
         list: (_s, f) => Promise.resolve(filterTx(f).slice(0, f.limit)),
         count: (_s, f) => Promise.resolve(filterTx(f).length),
+        listByInstallmentGroups: (_s, ids) =>
+          Promise.resolve(
+            visibleTx()
+              .filter((t) => t.props.installment && ids.includes(t.props.installment.groupId))
+              .sort(
+                (a, b) => (a.props.installment?.number ?? 0) - (b.props.installment?.number ?? 0),
+              ),
+          ),
+        listInstallmentPurchaseKeys: (_s, f) => {
+          const c = f.cursor;
+          return Promise.resolve(
+            purchaseGroups(f)
+              .filter((g) => {
+                if (!c) return true;
+                const cmp = g.sortDate.compare(c.sortDate);
+                return cmp < 0 || (cmp === 0 && g.groupId < c.groupId);
+              })
+              .slice(0, f.limit)
+              .map((g) => ({ groupId: g.groupId, sortDate: g.sortDate })),
+          );
+        },
+        installmentPurchaseTotals: (_s, f, today) => {
+          const groups = purchaseGroups(f);
+          const remainingExpenseCents = groups
+            .filter((g) => g.ref.props.type === 'expense')
+            .flatMap((g) => g.list)
+            .filter((t) => t.props.occurredOn.isAfter(today))
+            .reduce((sum, t) => sum + t.amount.cents, 0);
+          return Promise.resolve({ count: groups.length, remainingExpenseCents });
+        },
+        searchGrouped: (_s, i) =>
+          Promise.resolve(searchHits(i.context, i.search, i.today).slice(0, i.limit)),
+        countSearchGrouped: (_s, i) => Promise.resolve(searchHits(i.context, i.search).length),
       },
       budgets: {
         upsert: (_s, b) => {

@@ -10,7 +10,8 @@ export interface ChartLegendItem {
   label: string;
   /** `var(--color-*)` da série. */
   color: string;
-  shape?: 'line' | 'square' | 'dot';
+  /** `hatch`: quadrado hachurado (meses futuros, Fase 6); `dashed`: linha tracejada. */
+  shape?: 'line' | 'square' | 'dot' | 'hatch' | 'dashed';
 }
 
 export type ChartFrameState = 'ready' | 'loading' | 'empty' | 'error';
@@ -40,6 +41,27 @@ export interface ChartFrameProps {
 }
 
 function LegendSwatch({ color, shape = 'line' }: Pick<ChartLegendItem, 'color' | 'shape'>) {
+  if (shape === 'hatch' || shape === 'dashed') {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-block shrink-0',
+          shape === 'hatch' ? 'size-2.5 rounded-xs border' : 'h-0.5 w-4',
+        )}
+        style={
+          shape === 'hatch'
+            ? {
+                borderColor: color,
+                backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 1px, transparent 1px 3px)`,
+              }
+            : {
+                backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)`,
+              }
+        }
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"

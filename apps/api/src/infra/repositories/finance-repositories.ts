@@ -11,10 +11,14 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { AccessScope } from '../../application/access-scope.js';
 import type {
   AccountRepository,
   BudgetRepository,
+  InstallmentPurchaseFilter,
+  InstallmentPurchaseKey,
+  SearchHit,
   SettlementRepository,
   TransactionFilter,
   TransactionRepository,
@@ -92,6 +96,7 @@ export function transactionConditions(
   if (filter.search) {
     where.push(ilike(transactions.description, `%${likeEscape(filter.search)}%`));
   }
+  if (filter.installmentsOnly) where.push(isNotNull(transactions.installmentGroupId));
   if (filter.cursor) {
     where.push(
       sql`(${transactions.occurredOn}, ${transactions.id}) < (${filter.cursor.occurredOn.toString()}::date, ${filter.cursor.id}::uuid)`,
@@ -183,6 +188,170 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .where(and(...transactionConditions(scope, filter)));
     return row?.n ?? 0;
   }
+
+  async listByInstallmentGroups(
+    scope: AccessScope,
+    groupIds: readonly string[],
+  ): Promise<Transaction[]> {
+    if (groupIds.length === 0) return [];
+    const rows = await this.tx
+      .select()
+      .from(transactions)
+      .where(and(inArray(transactions.installmentGroupId, [...groupIds]), scopeWhere(scope)))
+      .orderBy(asc(transactions.installmentGroupId), asc(transactions.installmentNumber));
+    return rows.map(toTransaction);
+  }
+
+  async listInstallmentPurchaseKeys(
+    scope: AccessScope,
+    filter: InstallmentPurchaseFilter & {
+      readonly limit: number;
+      readonly cursor?: InstallmentPurchaseKey;
+    },
+  ): Promise<InstallmentPurchaseKey[]> {
+    const q = purchaseGroupParts(scope, filter);
+    const p = this.tx
+      .select({
+        groupId: sql<string>`${transactions.installmentGroupId}`.as('group_id'),
+        sortDate: sql<string>`${q.sortDate}`.as('sort_date'),
+      })
+      .from(transactions)
+      .where(q.where)
+      .groupBy(transactions.installmentGroupId)
+      .having(q.having)
+      .as('p');
+    const c = filter.cursor;
+    const rows = await this.tx
+      .select({ groupId: p.groupId, sortDate: sql<string>`${p.sortDate}::text` })
+      .from(p)
+      .where(
+        c
+          ? sql`(${p.sortDate}, ${p.groupId}) < (${c.sortDate.toString()}::date, ${c.groupId}::uuid)`
+          : undefined,
+      )
+      .orderBy(sql`${p.sortDate} desc`, sql`${p.groupId} desc`)
+      .limit(filter.limit);
+    return rows.map((r) => ({ groupId: r.groupId, sortDate: CivilDate.parse(r.sortDate) }));
+  }
+
+  async installmentPurchaseTotals(
+    scope: AccessScope,
+    filter: InstallmentPurchaseFilter,
+    today: CivilDate,
+  ): Promise<{ count: number; remainingExpenseCents: number }> {
+    const q = purchaseGroupParts(scope, filter);
+    const t = transactions;
+    const p = this.tx
+      .select({
+        refType: sql<string>`${refOf(t.type)}`.as('ref_type'),
+        remaining:
+          sql<string>`coalesce(sum(${t.amountCents}) filter (where ${t.occurredOn} > ${today.toString()}::date), 0)`.as(
+            'remaining',
+          ),
+      })
+      .from(t)
+      .where(q.where)
+      .groupBy(t.installmentGroupId)
+      .having(q.having)
+      .as('p');
+    const [row] = await this.tx
+      .select({
+        count: sql<number>`count(*)::int`,
+        remaining: sql<string>`coalesce(sum(${p.remaining}) filter (where ${p.refType} = 'expense'), 0)`,
+      })
+      .from(p);
+    return { count: row?.count ?? 0, remainingExpenseCents: Number(row?.remaining ?? 0) };
+  }
+
+  async searchGrouped(
+    scope: AccessScope,
+    input: { context: FinancialContext; search: string; today: CivilDate; limit: number },
+  ): Promise<SearchHit[]> {
+    const t = transactions;
+    const today = input.today.toString();
+    // Representante: a parcela encontrada mais recente até hoje; se todas futuras, a próxima.
+    const h = this.tx
+      .select({
+        repId: sql<string>`coalesce(
+          (array_agg(${t.id} order by ${t.occurredOn} desc, ${t.id} desc)
+            filter (where ${t.occurredOn} <= ${today}::date))[1],
+          (array_agg(${t.id} order by ${t.occurredOn}, ${t.id}))[1])`.as('rep_id'),
+        repDate: sql<string>`coalesce(
+          max(${t.occurredOn}) filter (where ${t.occurredOn} <= ${today}::date),
+          min(${t.occurredOn}))`.as('rep_date'),
+        matched: sql<number>`count(*)::int`.as('matched'),
+      })
+      .from(t)
+      .where(and(...searchGroupedWhere(scope, input)))
+      .groupBy(sql`coalesce(${t.installmentGroupId}, ${t.id})`)
+      .as('h');
+    const rows = await this.tx
+      .select({ row: transactions, matched: h.matched })
+      .from(transactions)
+      .innerJoin(h, eq(transactions.id, h.repId))
+      .where(scopeWhere(scope))
+      .orderBy(sql`${h.repDate} desc`, desc(transactions.id))
+      .limit(input.limit);
+    return rows.map((r) => ({ transaction: toTransaction(r.row), matchedCount: r.matched }));
+  }
+
+  async countSearchGrouped(
+    scope: AccessScope,
+    input: { context: FinancialContext; search: string },
+  ): Promise<number> {
+    const t = transactions;
+    const [row] = await this.tx
+      .select({ n: sql<number>`count(distinct coalesce(${t.installmentGroupId}, ${t.id}))::int` })
+      .from(t)
+      .where(and(...searchGroupedWhere(scope, input)));
+    return row?.n ?? 0;
+  }
+}
+
+/** Valor da parcela de referência (menor número existente) numa agregação por grupo. */
+const refOf = (col: SQL | AnyPgColumn): SQL =>
+  sql`(array_agg(${col} order by ${transactions.installmentNumber}))[1]`;
+
+/** WHERE/HAVING e data de ordenação das compras agregadas (agrupadas por grupo). */
+function purchaseGroupParts(
+  scope: AccessScope,
+  filter: InstallmentPurchaseFilter,
+): { where: SQL | undefined; having: SQL | undefined; sortDate: SQL } {
+  const t = transactions;
+  const where = and(
+    filter.context ? contextWhere(scope, filter.context) : scopeWhere(scope),
+    isNotNull(t.installmentGroupId),
+  );
+  const bounds: SQL[] = [];
+  if (filter.from) bounds.push(sql`${t.occurredOn} >= ${filter.from.toString()}::date`);
+  if (filter.to) bounds.push(sql`${t.occurredOn} <= ${filter.to.toString()}::date`);
+  const inPeriod = bounds.length > 0 ? sql.join(bounds, sql` and `) : null;
+  const having: SQL[] = [];
+  if (inPeriod) having.push(sql`bool_or(${inPeriod})`);
+  if (filter.categoryId) having.push(sql`${refOf(t.categoryId)} = ${filter.categoryId}::uuid`);
+  if (filter.type) having.push(sql`${refOf(t.type)} = ${filter.type}`);
+  if (filter.paymentMethod) {
+    having.push(sql`${refOf(t.paymentMethod)} = ${filter.paymentMethod}`);
+  }
+  if (filter.search) {
+    having.push(sql`${refOf(t.description)} ilike ${`%${likeEscape(filter.search)}%`}`);
+  }
+  return {
+    where,
+    having: having.length > 0 ? and(...having) : undefined,
+    // Com período: a (última) parcela do período; sem: a parcela de referência (≈ compra).
+    sortDate: inPeriod ? sql`max(${t.occurredOn}) filter (where ${inPeriod})` : refOf(t.occurredOn),
+  };
+}
+
+function searchGroupedWhere(
+  scope: AccessScope,
+  input: { context: FinancialContext; search: string },
+): SQL[] {
+  return [
+    contextWhere(scope, input.context),
+    ilike(transactions.description, `%${likeEscape(input.search)}%`),
+  ];
 }
 
 type BudgetRow = typeof budgets.$inferSelect;

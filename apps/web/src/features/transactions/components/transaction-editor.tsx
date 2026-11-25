@@ -1,5 +1,6 @@
 import type { MeResponse, TransactionDto } from '@repo/shared';
-import { Trash2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Layers, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChoiceGroup } from '@/components/ui/choice-group';
@@ -8,6 +9,7 @@ import { FormAlert } from '@/components/ui/form-alert';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
+import { installmentPurchaseQueryOptions } from '@/lib/api/installments';
 import type { DeleteScope } from '@/lib/api/transactions';
 import { civilDateOf, formatDateShort, formatMoney } from '@/lib/format';
 import { useDeleteTransaction, useUpdateTransaction } from '../api/mutations';
@@ -84,6 +86,49 @@ export function DeleteTransactionDialog({
   );
 }
 
+/**
+ * Resumo da compra no editor de uma parcela (Fase 6, opção B): "Parcela 3 de 10 de uma compra
+ * de R$ 3.129,00 · As alterações valem só para esta parcela." + "Ver a compra inteira".
+ */
+export function InstallmentSummary({
+  transaction,
+  onOpenPurchase,
+}: {
+  transaction: TransactionDto;
+  onOpenPurchase: () => void;
+}) {
+  const inst = transaction.installment;
+  const purchase = useQuery({
+    ...installmentPurchaseQueryOptions(inst?.groupId ?? ''),
+    enabled: Boolean(inst),
+  });
+  if (!inst) return null;
+  return (
+    <div className="flex flex-col gap-3 rounded-control border border-border p-3 tablet:flex-row tablet:items-center">
+      <Layers
+        aria-hidden="true"
+        className="hidden size-(--size-icon-md) shrink-0 text-text-subtle tablet:block"
+      />
+      <p className="min-w-0 flex-1 text-body-sm text-text-subtle">
+        <span className="font-semibold text-text">
+          Parcela {inst.number} de {inst.total}
+          {purchase.data ? <> de uma compra de {formatMoney(purchase.data.totalCents)}</> : null}
+        </span>
+        <br />
+        As alterações valem só para esta parcela.
+      </p>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={onOpenPurchase}
+        className="self-start tablet:self-auto"
+      >
+        Ver a compra inteira
+      </Button>
+    </div>
+  );
+}
+
 export interface TransactionEditorProps {
   me: MeResponse;
   open: boolean;
@@ -94,6 +139,8 @@ export interface TransactionEditorProps {
   errorText?: string;
   onRetry?: () => void;
   layout?: 'auto' | 'dialog' | 'sheet';
+  /** Parcela: abre o painel "Compra parcelada" (Fase 6). */
+  onOpenPurchase?: (transaction: TransactionDto) => void;
 }
 
 /** Editar (e excluir) um lançamento — aberto pela lista ou por um resultado da busca. */
@@ -106,6 +153,7 @@ export function TransactionEditor({
   errorText,
   onRetry,
   layout,
+  onOpenPurchase,
 }: TransactionEditorProps) {
   const update = useUpdateTransaction();
   const [deleting, setDeleting] = useState<TransactionDto | null>(null);
@@ -138,6 +186,18 @@ export function TransactionEditor({
             me={me}
             today={civilDateOf(new Date())}
             initial={transaction}
+            {...(onOpenPurchase && transaction.installment
+              ? {
+                  installmentNote: (
+                    <InstallmentSummary
+                      transaction={transaction}
+                      onOpenPurchase={() => {
+                        onOpenPurchase(transaction);
+                      }}
+                    />
+                  ),
+                }
+              : {})}
             onCancel={() => {
               onOpenChange(false);
             }}

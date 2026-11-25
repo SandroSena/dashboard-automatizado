@@ -23,11 +23,14 @@ import {
   type ConsolidatedDto,
   type HouseholdBalanceDto,
   type HouseholdMemberDto,
+  type InstallmentPurchaseDto,
   type MeResponse,
+  type MonthRangeDto,
   type MonthlySeriesDto,
   type OAuthConnectionDto,
   type OAuthDecisionBody,
   type OAuthRequestDto,
+  type MonthStatus,
   type MonthlySummaryDto,
   type PersonalTokenDto,
   type SettlementDto,
@@ -85,6 +88,9 @@ const nextId = () => uuid(fake.seq++, 'f');
 
 export const today = () => civilDateOf(new Date());
 export const thisMonth = () => monthOf(today());
+/** Posição do mês em relação a hoje (contrato `monthStatus`). */
+const monthStatusOf = (month: string): MonthStatus =>
+  month < thisMonth() ? 'past' : month === thisMonth() ? 'current' : 'future';
 
 /** Dia `d` do mês `ym`, sem passar de hoje (mês corrente é contado até hoje). */
 function dayOf(ym: string, d: number): string {
@@ -365,6 +371,90 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
   }
 }
 
+export interface PurchaseOptions {
+  description: string;
+  /** Valor de cada parcela (a 1ª pode ter `firstCents` diferente). */
+  installmentCents: number;
+  firstCents?: number;
+  count: number;
+  /** Data da 1ª parcela (as outras, no mesmo dia dos meses seguintes). */
+  firstDate: string;
+  categoryId: string;
+  /** No casal: quem pagou. */
+  paidByUserId?: string;
+  /** Números de parcela que não existem (excluídas). */
+  skip?: readonly number[];
+}
+
+/**
+ * Compra parcelada completa (todas as parcelas, inclusive as futuras), como a API cria ao
+ * lançar "em N vezes". Devolve o `groupId`.
+ */
+export function addPurchase(o: PurchaseOptions): string {
+  const c = fake.categories.find((x) => x.id === o.categoryId);
+  if (!c) throw new Error(`categoria ${o.categoryId}`);
+  const groupId = nextId();
+  for (let i = 0; i < o.count; i += 1) {
+    const number = i + 1;
+    if (o.skip?.includes(number)) continue;
+    fake.transactions.push({
+      id: nextId(),
+      context: c.context,
+      householdId: c.householdId,
+      type: 'expense',
+      amountCents: i === 0 && o.firstCents !== undefined ? o.firstCents : o.installmentCents,
+      occurredOn:
+        i === 0 ? o.firstDate : `${addMonths(monthOf(o.firstDate), i)}-${o.firstDate.slice(8)}`,
+      description: o.description,
+      paymentMethod: 'credit',
+      category: categoryRef(c),
+      paidByUserId: o.paidByUserId ?? null,
+      createdByUserId: fake.user?.id ?? '',
+      installment: { groupId, number, total: o.count },
+    });
+  }
+  return groupId;
+}
+
+/** A compra inteira, como `GET /api/transactions/installments/:groupId` (só para o teste). */
+function purchaseOf(groupId: string): InstallmentPurchaseDto | undefined {
+  const items = fake.transactions
+    .filter((t) => t.installment?.groupId === groupId && visible(t))
+    .sort((a, b) => (a.installment?.number ?? 0) - (b.installment?.number ?? 0));
+  const [first] = items;
+  if (!first?.installment) return undefined;
+  const total = first.installment.total;
+  const numbers = new Set(items.map((t) => t.installment?.number));
+  const t0 = today();
+  const status = (d: string): 'past' | 'today' | 'upcoming' =>
+    d < t0 ? 'past' : d === t0 ? 'today' : 'upcoming';
+  const totalCents = sum(items);
+  const paidCents = sum(items.filter((t) => t.occurredOn <= t0));
+  return {
+    groupId,
+    context: first.context,
+    householdId: first.householdId,
+    type: first.type,
+    description: first.description.replace(/\s*\(\d+\/\d+\)\s*$/, ''),
+    category: first.category,
+    paymentMethod: first.paymentMethod,
+    paidByUserId: first.paidByUserId,
+    installmentTotal: total,
+    missingNumbers: Array.from({ length: total }, (_, i) => i + 1).filter((n) => !numbers.has(n)),
+    totalCents,
+    paidCents,
+    remainingCents: totalCents - paidCents,
+    items: items.map((t) => ({
+      id: t.id,
+      number: t.installment?.number ?? 1,
+      occurredOn: t.occurredOn,
+      amountCents: t.amountCents,
+      status: status(t.occurredOn),
+      paidByUserId: t.paidByUserId,
+    })),
+  };
+}
+
 export const OAUTH_REQUEST_ID = 'pedido-claude-0123456789';
 export const OAUTH_LOOPBACK_ID = 'pedido-local-0123456789';
 
@@ -496,6 +586,7 @@ const ctxFields = (ctx: Ctx, month: string) => {
     month,
     period: { from: w.from, to: w.to },
     isPartialMonth: w.partial,
+    monthStatus: monthStatusOf(month),
   };
 };
 
@@ -509,6 +600,7 @@ function series(ctx: Ctx, end: string, count: number): MonthlySeriesDto {
       return {
         month,
         period: { from: w.from, to: w.to },
+        monthStatus: monthStatusOf(month),
         incomeCents: t.incomeCents,
         expenseCents: t.expenseCents,
         balanceCents: t.balanceCents,
@@ -556,6 +648,22 @@ function upcomingOf(ctx: Ctx): UpcomingInstallmentsDto {
     }
   }
   const all: UpcomingInstallmentsDto['items'] = [];
+  // Parcelas futuras que já existem (compras completas, como a API cria).
+  for (const t of fake.transactions) {
+    if (!t.installment || t.type !== 'expense' || !inCtx(t, ctx) || t.occurredOn <= today()) {
+      continue;
+    }
+    all.push({
+      transactionId: t.id,
+      groupId: t.installment.groupId,
+      description: t.description,
+      categoryId: t.category.id,
+      amountCents: t.amountCents,
+      date: t.occurredOn,
+      installment: { number: t.installment.number, total: t.installment.total },
+    });
+  }
+  // Dados antigos do seed (só algumas parcelas): as que faltam depois da mais recente.
   for (const t of latest.values()) {
     if (!t.installment) continue;
     const { number, total } = t.installment;
@@ -564,6 +672,7 @@ function upcomingOf(ctx: Ctx): UpcomingInstallmentsDto {
       if (date <= today()) continue;
       all.push({
         transactionId: t.id,
+        groupId: t.installment.groupId,
         description: t.description,
         categoryId: t.category.id,
         amountCents: t.amountCents,
@@ -590,8 +699,9 @@ function upcomingOf(ctx: Ctx): UpcomingInstallmentsDto {
 function balanceOf(householdId: string): HouseholdBalanceDto {
   const h = householdOf(householdId);
   const members = h?.members ?? [];
+  // ADR 0024: o saldo conta só despesas com data até hoje.
   const expenses = fake.transactions.filter(
-    (t) => t.context === 'household' && t.householdId === householdId,
+    (t) => t.context === 'household' && t.householdId === householdId && t.occurredOn <= today(),
   );
   const total = sum(expenses);
   const settlements = fake.settlements.filter((s) => s.householdId === householdId);
@@ -765,6 +875,7 @@ export const fakeHandlers: HttpHandler[] = [
       .filter((t) => !sp.get('type') || t.type === sp.get('type'))
       .filter((t) => !sp.get('paymentMethod') || t.paymentMethod === sp.get('paymentMethod'))
       .filter((t) => !sp.get('paidByUserId') || t.paidByUserId === sp.get('paidByUserId'))
+      .filter((t) => sp.get('installments') !== 'only' || t.installment !== null)
       .filter((t) => !q || t.description.toLocaleLowerCase('pt-BR').includes(q))
       .sort((a, b) =>
         a.occurredOn === b.occurredOn
@@ -782,6 +893,82 @@ export const fakeHandlers: HttpHandler[] = [
       items: page,
       nextCursor: offset + limit < items.length ? encodeCursor(offset + limit) : null,
     });
+  }),
+  // Compras parceladas agregadas (lista "Por compra"): uma linha por compra visível.
+  http.get('*/api/transactions/installment-purchases', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const context = sp.get('context') ?? 'all';
+    const householdId = sp.get('householdId');
+    if (context === 'household' && !householdOf(householdId ?? '')) {
+      return problem(404, 'not_found', 'Casal não encontrado');
+    }
+    const from = sp.get('from');
+    const to = sp.get('to');
+    const q = sp.get('q')?.toLocaleLowerCase('pt-BR');
+    const inPeriod = (d: string) => (!from || d >= from) && (!to || d <= to);
+    const groups = [
+      ...new Set(
+        fake.transactions
+          .filter(visible)
+          .filter((t) =>
+            context === 'all'
+              ? true
+              : context === 'personal'
+                ? t.context === 'personal'
+                : t.householdId === householdId,
+          )
+          .flatMap((t) => (t.installment ? [t.installment.groupId] : [])),
+      ),
+    ];
+    const t0 = today();
+    const summaries = groups
+      .flatMap((g) => {
+        const p = purchaseOf(g);
+        return p ? [p] : [];
+      })
+      .filter((p) => !sp.get('categoryId') || p.category.id === sp.get('categoryId'))
+      .filter((p) => !sp.get('paymentMethod') || p.paymentMethod === sp.get('paymentMethod'))
+      .filter((p) => !sp.get('type') || p.type === sp.get('type'))
+      .filter((p) => !sp.get('paymentMethod') || p.paymentMethod === sp.get('paymentMethod'))
+      .filter((p) => !q || p.description.toLocaleLowerCase('pt-BR').includes(q))
+      .map((p) => {
+        const { items, ...rest } = p;
+        const first = items[0];
+        const last = items[items.length - 1];
+        return {
+          ...rest,
+          parcelCount: items.length,
+          paidCount: items.filter((i) => i.occurredOn <= t0).length,
+          firstDate: first?.occurredOn ?? t0,
+          lastDate: last?.occurredOn ?? t0,
+          periodItems: from || to ? items.filter((i) => inPeriod(i.occurredOn)) : [],
+          next: items.find((i) => i.status === 'upcoming') ?? null,
+        };
+      })
+      .filter((p) => (!from && !to) || p.periodItems.length > 0)
+      .sort((a, b) => {
+        const da = a.periodItems.at(-1)?.occurredOn ?? a.firstDate;
+        const db = b.periodItems.at(-1)?.occurredOn ?? b.firstDate;
+        return da === db ? (a.groupId < b.groupId ? 1 : -1) : da < db ? 1 : -1;
+      });
+    const limit = Number(sp.get('limit') ?? '20');
+    const offset = Number((sp.get('cursor') ?? 'o0').slice(1));
+    return json({
+      items: summaries.slice(offset, offset + limit),
+      nextCursor: offset + limit < summaries.length ? encodeCursor(offset + limit) : null,
+      purchaseCount: summaries.length,
+      remainingCentsTotal: summaries
+        .filter((p) => p.type === 'expense')
+        .reduce((a, p) => a + p.remainingCents, 0),
+    });
+  }),
+  http.get('*/api/transactions/installments/:groupId', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const p = purchaseOf(String(params.groupId));
+    return p ? json(p) : problem(404, 'not_found', 'Compra parcelada não encontrada');
   }),
   http.get('*/api/transactions/:id', async ({ request, params }) => {
     const denied = await guard(request);
@@ -894,6 +1081,43 @@ export const fakeHandlers: HttpHandler[] = [
     return json(upcomingOf(ctx));
   }),
 
+  http.get('*/api/dashboard/month-range', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const raw = sp.get('context');
+    const context: MonthRangeDto['context'] =
+      raw === 'personal' || raw === 'household' ? raw : 'all';
+    const householdId = sp.get('householdId');
+    if (context === 'household' && !householdOf(householdId ?? '')) {
+      return problem(404, 'not_found', 'Casal não encontrado');
+    }
+    const months = fake.transactions
+      .filter(visible)
+      .filter((t) =>
+        context === 'all'
+          ? true
+          : context === 'personal'
+            ? t.context === 'personal'
+            : t.householdId === householdId,
+      )
+      .map((t) => monthOf(t.occurredOn))
+      .sort();
+    const current = thisMonth();
+    const last = months[months.length - 1] ?? null;
+    const cap = addMonths(current, 24);
+    const max = last && last > current ? (last > cap ? cap : last) : current;
+    const body: MonthRangeDto = {
+      context,
+      householdId: context === 'household' ? householdId : null,
+      currentMonth: current,
+      firstMonth: months[0] ?? null,
+      lastMonth: last,
+      maxSelectableMonth: max,
+    };
+    return json(body);
+  }),
+
   // Dashboard
   http.get('*/api/dashboard/:kind', async ({ request, params }) => {
     const denied = await guard(request);
@@ -941,6 +1165,7 @@ export const fakeHandlers: HttpHandler[] = [
         month,
         period: { from: w.from, to: w.to },
         isPartialMonth: w.partial,
+        monthStatus: monthStatusOf(month),
         incomeCents: income,
         personalExpenseCents,
         householdShareCents,
@@ -1172,7 +1397,7 @@ export const fakeHandlers: HttpHandler[] = [
       })),
       byMonth: months.map((m) => {
         const xs = items.filter((t) => monthOf(t.occurredOn) === m);
-        return { month: m, totalCents: sum(xs), members: paid(xs) };
+        return { month: m, monthStatus: monthStatusOf(m), totalCents: sum(xs), members: paid(xs) };
       }),
     };
     return json(body);
@@ -1213,6 +1438,48 @@ export const fakeHandlers: HttpHandler[] = [
     const denied = await guard(request);
     if (denied) return denied;
     const id = String(params.id);
+    const future = fake.transactions.filter(
+      (t) => t.context === 'household' && t.householdId === id && t.occurredOn > today(),
+    );
+    if (future.length > 0) {
+      const byPurchase = new Map<string, TransactionDto[]>();
+      for (const t of future) {
+        const key = t.installment?.groupId ?? t.id;
+        byPurchase.set(key, [...(byPurchase.get(key) ?? []), t]);
+      }
+      const purchases = [...byPurchase.values()].map((xs) => {
+        const dates = xs.map((t) => t.occurredOn).sort();
+        const [first] = xs;
+        return {
+          installmentGroupId: first?.installment?.groupId ?? null,
+          transactionId: first?.id ?? '',
+          description: first?.description ?? '',
+          paidByUserId: first?.paidByUserId ?? null,
+          count: xs.length,
+          totalCents: sum(xs),
+          nextDate: dates[0] ?? '',
+          lastDate: dates[dates.length - 1] ?? '',
+        };
+      });
+      return problem(
+        409,
+        'household_has_future_expenses',
+        'Ainda há despesas do casal com data futura (ex.: parcelas). Para sair, espere as datas passarem ou exclua esses lançamentos.',
+        {
+          meta: {
+            reason: 'future_expenses',
+            purchaseCount: purchases.length,
+            expenseCount: future.length,
+            totalCents: sum(future),
+            lastDate: future
+              .map((t) => t.occurredOn)
+              .sort()
+              .at(-1),
+            purchases: purchases.slice(0, 10),
+          },
+        },
+      );
+    }
     const b = balanceOf(id);
     const self = fake.user?.id;
     if (b.status === 'owed' && (b.debtorUserId === self || b.creditorUserId === self)) {

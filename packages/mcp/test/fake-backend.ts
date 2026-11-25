@@ -66,6 +66,16 @@ export interface FakeOptions {
   extraCategories?: readonly { name: string; kind?: 'expense' | 'income'; aliases?: string[] }[];
 }
 
+/** "Hoje" do fake = 24/11/2026: mês corrente até o dia 24; futuro/passado = mês inteiro. */
+function fakeWindow(month: string) {
+  const monthStatus = month < '2026-11' ? 'past' : month === '2026-11' ? 'current' : 'future';
+  return {
+    period: { from: `${month}-01`, to: `${month}-${monthStatus === 'current' ? '24' : '28'}` },
+    isPartialMonth: monthStatus === 'current',
+    monthStatus,
+  } as const;
+}
+
 function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
   const target = new Date(Date.UTC(y, m - 1 + months, 1));
@@ -285,9 +295,57 @@ export class FakeBackend implements FinanceBackend {
         (!query.from || t.occurredOn >= query.from) &&
         (!query.to || t.occurredOn <= query.to) &&
         (!query.categoryId || t.category.id === query.categoryId) &&
-        (!query.q || t.description.toLowerCase().includes(query.q.toLowerCase())),
+        (!query.q || t.description.toLowerCase().includes(query.q.toLowerCase())) &&
+        (query.installments !== 'only' || t.installment !== null),
     );
     return Promise.resolve({ items: items.slice(0, query.limit), nextCursor: null });
+  }
+
+  /** Mesmas regras da API: hoje (2026-11-24) já passou; total = parcelas que existem. */
+  getInstallmentPurchase(groupId: string) {
+    this.log('getInstallmentPurchase', groupId);
+    const parcels = this.transactions
+      .filter((t) => t.installment?.groupId === groupId)
+      .sort((a, b) => (a.installment?.number ?? 0) - (b.installment?.number ?? 0));
+    const ref = parcels[0];
+    if (!ref?.installment) return Promise.reject(new McpUserError('Parcelamento não encontrado'));
+    const today = '2026-11-24';
+    const items = parcels.map((t) => ({
+      id: t.id,
+      number: t.installment?.number ?? 0,
+      occurredOn: t.occurredOn,
+      amountCents: t.amountCents,
+      status:
+        t.occurredOn < today
+          ? ('past' as const)
+          : t.occurredOn === today
+            ? ('today' as const)
+            : ('upcoming' as const),
+      paidByUserId: t.paidByUserId,
+    }));
+    const total = items.reduce((s, i) => s + i.amountCents, 0);
+    const paid = items
+      .filter((i) => i.status !== 'upcoming')
+      .reduce((s, i) => s + i.amountCents, 0);
+    const present = new Set(items.map((i) => i.number));
+    return Promise.resolve({
+      groupId,
+      context: ref.context,
+      householdId: ref.householdId,
+      type: ref.type,
+      description: ref.description,
+      category: ref.category,
+      paymentMethod: ref.paymentMethod,
+      paidByUserId: ref.paidByUserId,
+      installmentTotal: ref.installment.total,
+      missingNumbers: Array.from({ length: ref.installment.total }, (_, i) => i + 1).filter(
+        (n) => !present.has(n),
+      ),
+      totalCents: total,
+      paidCents: paid,
+      remainingCents: total - paid,
+      items,
+    });
   }
 
   searchTransactions(input: { q: string; limit: number }) {
@@ -297,16 +355,55 @@ export class FakeBackend implements FinanceBackend {
     );
     const personal = hits.filter((t) => t.context === 'personal');
     const household = hits.filter((t) => t.context === 'household');
+    // Agrupado por compra (simplificado: sem totais; o representante é a 1ª parcela achada).
+    const grouped = (list: TransactionDto[]) => {
+      const seen = new Map<string, { transaction: TransactionDto; matched: number }>();
+      for (const t of list) {
+        const key = t.installment?.groupId ?? t.id;
+        const g = seen.get(key);
+        if (g) g.matched += 1;
+        else seen.set(key, { transaction: t, matched: 1 });
+      }
+      return [...seen.values()].map(({ transaction: t, matched }) => ({
+        transaction: t,
+        purchase: t.installment
+          ? {
+              groupId: t.installment.groupId,
+              description: t.description,
+              installmentTotal: t.installment.total,
+              parcelCount: t.installment.total,
+              matchedCount: matched,
+              totalCents: 0,
+              paidCents: 0,
+              remainingCents: 0,
+              firstDate: t.occurredOn,
+              lastDate: t.occurredOn,
+              next: null,
+            }
+          : null,
+      }));
+    };
+    const group = (list: TransactionDto[]) => {
+      const results = grouped(list);
+      return {
+        total: list.length,
+        items: list.slice(0, input.limit),
+        results: results.slice(0, input.limit),
+        resultTotal: results.length,
+      };
+    };
+    const p = group(personal);
+    const hh = this.households.map((h) => ({
+      householdId: h.id,
+      householdName: h.name,
+      ...group(household),
+    }));
     return Promise.resolve({
       query: input.q,
       total: hits.length,
-      personal: { total: personal.length, items: personal.slice(0, input.limit) },
-      households: this.households.map((h) => ({
-        householdId: h.id,
-        householdName: h.name,
-        total: household.length,
-        items: household.slice(0, input.limit),
-      })),
+      resultTotal: p.resultTotal + hh.reduce((s, g) => s + g.resultTotal, 0),
+      personal: p,
+      households: hh,
     });
   }
 
@@ -332,8 +429,7 @@ export class FakeBackend implements FinanceBackend {
       context: input.context,
       householdId: input.householdId ?? null,
       month,
-      period: { from: `${month}-01`, to: `${month}-24` },
-      isPartialMonth: true,
+      ...fakeWindow(month),
       ...totals,
       previous: {
         month: '2026-10',
@@ -360,8 +456,7 @@ export class FakeBackend implements FinanceBackend {
       context: input.context,
       householdId: input.householdId ?? null,
       month,
-      period: { from: `${month}-01`, to: `${month}-24` },
-      isPartialMonth: true,
+      ...fakeWindow(month),
       totalCents: 0,
       items: [],
     });

@@ -45,6 +45,10 @@ describe('formatMoney', () => {
     expect(n(formatMoneyCompact(125_000))).toBe('R$ 1,3 mil');
     expect(n(formatMoneyCompact(340_000_000))).toBe('R$ 3,4 mi');
     expect(n(formatMoneyCompact(-750_000))).toBe(`${MINUS}R$ 7,5 mil`);
+    // Abaixo de R$ 1.000: reais inteiros, nunca "R$ 312,9".
+    expect(n(formatMoneyCompact(31_290))).toBe('R$ 313');
+    expect(n(formatMoneyCompact(50_000))).toBe('R$ 500');
+    expect(n(formatMoneyCompact(99_990))).toBe('R$ 1.000');
   });
 });
 

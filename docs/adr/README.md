@@ -28,3 +28,4 @@ Para mudar uma decisão, crie um novo ADR que substitua o anterior — não rees
 | 0021 | [MCP remoto + OAuth 2.1 para o conector do Claude](0021-mcp-oauth-claude.md)                       | Aceito |
 | 0022 | [Editar painel: lista ordenada e dnd-kit](0022-editar-painel-dnd-kit.md)                           | Aceito |
 | 0023 | [Limpeza diária de dados vencidos (Vercel Schedules)](0023-limpeza-agendada.md)                    | Aceito |
+| 0024 | [Parcelas e meses futuros; saldo do acerto até hoje](0024-parcelas-meses-futuros.md)               | Aceito |

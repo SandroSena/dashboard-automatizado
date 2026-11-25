@@ -1,8 +1,8 @@
 import type { Category } from '../../../domain/category.js';
-import { Period, YearMonth } from '../../../domain/civil-date.js';
+import { Period, YearMonth, type MonthStatus } from '../../../domain/civil-date.js';
 import { NotFoundError, ValidationError } from '../../../domain/errors.js';
 import { assertHouseholdInScope, type AccessScope } from '../../access-scope.js';
-import type { UnitOfWork } from '../../ports/repositories.js';
+import type { MemberSpendingRow, UnitOfWork } from '../../ports/repositories.js';
 import type { Clock } from '../../ports/system.js';
 import { ratio, todayIn } from '../../support.js';
 import { memberViews, type MemberView } from './member-view.js';
@@ -23,12 +23,18 @@ export interface SpendingByMember {
   readonly count: number;
   readonly members: (MemberView & { paidCents: number; share: number; count: number })[];
   readonly byCategory: { category: Category; totalCents: number; members: MemberAmount[] }[];
-  readonly byMonth: { month: YearMonth; totalCents: number; members: MemberAmount[] }[];
+  readonly byMonth: {
+    month: YearMonth;
+    monthStatus: MonthStatus;
+    totalCents: number;
+    members: MemberAmount[];
+  }[];
 }
 
 /**
  * "Gastos por pessoa": soma por `paid_by` **só** das despesas do casal (nunca pessoais),
- * no período e opcionalmente numa categoria. Acertos não entram (não são gastos).
+ * no período e opcionalmente numa categoria. Acertos não entram (não são gastos). Cada mês é
+ * contado pela regra dele: o corrente até hoje; os futuros com o que já está lançado.
  */
 export class GetHouseholdSpendingByMember {
   constructor(
@@ -45,16 +51,21 @@ export class GetHouseholdSpendingByMember {
     const today = todayIn(this.clock);
     const to = input.to ? YearMonth.parse(input.to, 'to') : today.yearMonth;
     const from = input.from ? YearMonth.parse(input.from, 'from') : to;
-    const span = (to.year - from.year) * 12 + (to.month - from.month) + 1;
+    const span = from.spanTo(to);
     if (span < 1 || span > MAX_SPENDING_MONTHS) {
       throw ValidationError.field('from', `Período de 1 a ${MAX_SPENDING_MONTHS} meses`);
     }
     const period = Period.between(from.firstDay, Period.monthToDate(to, today).end);
+    const ranges = Period.counted(from, to, today);
 
     return await this.uow.run(scope, async ({ households, queries, categories }) => {
       const entry = await households.findWithNames(scope, householdId);
       if (!entry?.household.isMember(scope.userId)) throw new NotFoundError('Casal');
-      const rows = await queries.spendingByMember(scope, householdId, period, input.categoryId);
+      // Períodos disjuntos por mês: as linhas (agrupadas por mês) só se concatenam.
+      const rows: MemberSpendingRow[] = [];
+      for (const range of ranges) {
+        rows.push(...(await queries.spendingByMember(scope, householdId, range, input.categoryId)));
+      }
       const catById = new Map(
         (await categories.listByContext(scope, { kind: 'household', householdId })).map((c) => [
           c.id,
@@ -95,7 +106,12 @@ export class GetHouseholdSpendingByMember {
       const byMonth = Array.from({ length: span }, (_, i) => {
         const month = from.addMonths(i);
         const ms = amounts((r) => r.month === month.toString());
-        return { month, totalCents: ms.reduce((s, m) => s + m.paidCents, 0), members: ms };
+        return {
+          month,
+          monthStatus: month.statusAt(today),
+          totalCents: ms.reduce((s, m) => s + m.paidCents, 0),
+          members: ms,
+        };
       });
 
       return {

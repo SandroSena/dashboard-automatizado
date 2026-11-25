@@ -11,7 +11,7 @@ import {
   type SpendingByMemberDto,
 } from '@repo/shared';
 import { queryOptions } from '@tanstack/react-query';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { createSettlementBodySchema } from '@repo/shared';
 import { queryRoots } from '@/lib/api/keys';
 import { apiRequest, isApiError } from '@/lib/api-client';
@@ -122,4 +122,36 @@ export function pendingBalanceFrom(error: unknown): PendingBalance | undefined {
     direction,
     counterpartUserId: typeof counterpartUserId === 'string' ? counterpartUserId : null,
   };
+}
+
+/**
+ * 409 `household_has_future_expenses` ao sair (ADR 0024): ainda há despesas do casal com data
+ * futura (ex.: parcelas). `meta` traz as contagens, o total e até 10 compras pendentes.
+ */
+const futureExpensesMetaSchema = z.object({
+  reason: z.literal('future_expenses'),
+  purchaseCount: z.number().int(),
+  expenseCount: z.number().int(),
+  totalCents: z.number().int(),
+  lastDate: z.iso.date(),
+  purchases: z.array(
+    z.object({
+      installmentGroupId: z.string().nullable(),
+      transactionId: z.string(),
+      description: z.string(),
+      paidByUserId: z.string().nullable(),
+      count: z.number().int(),
+      totalCents: z.number().int(),
+      nextDate: z.iso.date(),
+      lastDate: z.iso.date(),
+    }),
+  ),
+});
+export type FutureExpenses = z.infer<typeof futureExpensesMetaSchema>;
+
+export function futureExpensesFrom(error: unknown): FutureExpenses | undefined {
+  if (!isApiError(error) || error.status !== 409) return undefined;
+  if (error.code !== 'household_has_future_expenses') return undefined;
+  const parsed = futureExpensesMetaSchema.safeParse(error.problem.meta);
+  return parsed.success ? parsed.data : undefined;
 }
