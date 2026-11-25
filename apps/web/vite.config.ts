@@ -15,6 +15,12 @@ function themeBootScript(): Plugin {
   };
 }
 
+/**
+ * Para onde o Vite repassa `/api` (padrão: a API de dev em :3000). As capturas isoladas
+ * (`e2e/fase7.config.ts`) sobem uma API própria em outra porta e apontam para ela.
+ */
+const apiOrigin = process.env.FINANCAS_API_ORIGIN ?? 'http://localhost:3000';
+
 export default defineConfig({
   plugins: [themeBootScript(), react(), tailwindcss()],
   resolve: {
@@ -24,9 +30,9 @@ export default defineConfig({
     // Mesma origem em dev e prod (ADR 0016): o front chama /api e o Vite repassa para a API.
     // `/mcp` e `/.well-known` também: o fluxo OAuth do conector do Claude roda local por aqui.
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/mcp': 'http://localhost:3000',
-      '/.well-known': 'http://localhost:3000',
+      '/api': apiOrigin,
+      '/mcp': apiOrigin,
+      '/.well-known': apiOrigin,
     },
   },
   test: {

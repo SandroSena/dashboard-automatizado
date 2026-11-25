@@ -22,6 +22,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Sparkles,
   EyeOff,
   GripVertical,
   LayoutDashboard,
@@ -40,11 +41,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormAlert } from '@/components/ui/form-alert';
 import { IconButton } from '@/components/ui/icon-button';
+import { SectionBadgeContext } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DESKTOP_QUERY, useMediaQuery, usePrefersReducedMotion } from '@/hooks/use-media-query';
 import type { WidgetSize } from '@repo/shared';
@@ -189,6 +192,7 @@ export function DashboardBoard<Id extends string>({
     blocks = (
       <ViewGrid
         items={visible}
+        newIds={editor.newIds}
         columns={columns}
         renderBlock={renderBlock}
         desktop={desktop}
@@ -200,6 +204,9 @@ export function DashboardBoard<Id extends string>({
   return (
     <>
       {inlineEditing ? <EditBar editor={editor} edit={edit} headingRef={headingRef} /> : header}
+      {!editor.editing && editor.status === 'ready' && editor.newIds.size > 0 ? (
+        <NewBlocksNotice editor={editor} />
+      ) : null}
       {inlineEditing ? <HiddenDrawer editor={editor} /> : null}
       {inlineEditing ? <Frozen>{before}</Frozen> : before}
       {pinnedTop ? (
@@ -275,12 +282,14 @@ function Frozen({ children }: { children: ReactNode }) {
 
 function ViewGrid<Id extends string>({
   items,
+  newIds,
   columns,
   renderBlock,
   desktop,
   tabletUp,
 }: {
   items: readonly LayoutItem<Id>[];
+  newIds: ReadonlySet<Id>;
   columns: GridColumns;
   renderBlock: (id: Id, size: WidgetSize) => ReactNode;
   desktop: boolean;
@@ -300,10 +309,66 @@ function ViewGrid<Id extends string>({
             className={cn('flex min-w-0 flex-col', TABLET_SPAN[t], DESKTOP_SPAN[d])}
           >
             {/* O conteúdo segue a largura real (o último da linha estica). */}
-            {renderBlock(item.id, contentSize(d, t, desktop, tabletUp))}
+            <SectionBadgeContext value={newIds.has(item.id) ? <NewBadge /> : null}>
+              {renderBlock(item.id, contentSize(d, t, desktop, tabletUp))}
+            </SectionBadgeContext>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ─── Blocos novos (Fase 7) ─────────────────────────────────────────────────────────────
+
+/** Selo dos blocos que entraram depois do último salvamento do painel (ADR 0025). */
+export function NewBadge() {
+  return <Badge tone="accent">Novo</Badge>;
+}
+
+const joinNames = (names: readonly string[]) =>
+  names.length <= 1
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1] ?? ''}`;
+
+/**
+ * Aviso dos blocos novos para quem já tinha arrumado o painel: eles entraram no fim, visíveis,
+ * com o selo "Novo". "Entendi" grava o painel como está e o selo some; "Arrumar o painel" abre a
+ * edição (salvar também tira o selo).
+ */
+function NewBlocksNotice<Id extends string>({ editor }: { editor: DashboardEditor<Id> }) {
+  const names = [...editor.newIds].map((id) => editor.metaById.get(id)?.title ?? id);
+  return (
+    <div
+      data-testid="new-blocks-notice"
+      className="flex flex-col gap-3 border-l-(length:--size-rule-width) border-accent bg-surface-sunken p-3 tablet:flex-row tablet:items-center tablet:justify-between dark:bg-surface-raised"
+    >
+      <div className="flex min-w-0 gap-3">
+        <Sparkles
+          aria-hidden="true"
+          className="mt-0.5 size-(--size-icon-md) shrink-0 text-accent"
+        />
+        <p className="text-body-sm text-text">
+          <strong className="font-semibold">
+            {names.length === 1 ? 'Bloco novo no seu painel:' : 'Blocos novos no seu painel:'}
+          </strong>{' '}
+          {joinNames(names)}. {names.length === 1 ? 'Ele entrou' : 'Eles entraram'} no fim, com o
+          selo “Novo”. Para mover ou ocultar, use “Editar painel”.
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button variant="secondary" size="sm" onClick={editor.start}>
+          Arrumar o painel
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={editor.dismissingNew}
+          onClick={editor.dismissNew}
+        >
+          Entendi
+        </Button>
+      </div>
     </div>
   );
 }
@@ -436,7 +501,10 @@ function HiddenDrawer<Id extends string>({
               >
                 <EyeOff aria-hidden="true" className="size-4 shrink-0 text-text-subtle" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-body-sm font-semibold text-text">{title}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-body-sm font-semibold text-text">{title}</span>
+                    {editor.newIds.has(item.id) ? <NewBadge /> : null}
+                  </span>
                   {meta ? (
                     <span className="truncate text-label text-text-subtle">{meta.description}</span>
                   ) : null}
@@ -763,6 +831,7 @@ function EditableBlock<Id extends string>({
           >
             {title}
           </span>
+          {editor.newIds.has(item.id) ? <NewBadge /> : null}
           <span className="shrink-0 text-label text-text-subtle tabular-nums">
             {position} de {total}
           </span>
@@ -1035,7 +1104,10 @@ function MobileRow<Id extends string>({
         <GripVertical className="size-4" />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-body-sm leading-tight font-semibold text-text">{title}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-body-sm leading-tight font-semibold text-text">{title}</span>
+          {editor.newIds.has(item.id) ? <NewBadge /> : null}
+        </span>
         <span className="line-clamp-2 text-label text-text-subtle">
           {ordinal(position)}
           {meta ? ` · ${meta.description}` : ''}

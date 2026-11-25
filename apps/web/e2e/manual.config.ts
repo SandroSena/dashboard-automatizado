@@ -14,6 +14,12 @@ import { manualDbEnv } from './manual-db.ts';
 process.env.CAPTURE_MANUAL ??= '1';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+/**
+ * Portas próprias (Fase 7): não disputa a :3000/:5173 com o `pnpm dev` nem com outra API no ar.
+ * `MANUAL_MODE=primeiro-mes` recria o banco só com o mês corrente (ver `manual-db.ts`).
+ */
+export const MANUAL_WEB = 'http://localhost:5188';
+const API_PORT = '3108';
 
 export default defineConfig({
   testDir: '.',
@@ -25,7 +31,7 @@ export default defineConfig({
   reporter: [['list']],
   globalTeardown: './manual-db.ts',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: MANUAL_WEB,
     channel: 'msedge',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
@@ -37,17 +43,18 @@ export default defineConfig({
       command:
         'node apps/web/e2e/manual-db.ts reset && pnpm --filter @repo/api exec tsx src/server.ts',
       cwd: ROOT,
-      url: 'http://localhost:3000/api/health',
+      url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 240_000,
-      env: { ...manualDbEnv, PORT: '3000', BETTER_AUTH_URL: 'http://localhost:5173' },
+      env: { ...manualDbEnv, PORT: API_PORT, BETTER_AUTH_URL: MANUAL_WEB },
     },
     {
-      command: 'pnpm --filter @repo/web dev',
+      command: 'pnpm --filter @repo/web exec vite --port 5188 --strictPort',
       cwd: ROOT,
-      url: 'http://localhost:5173',
+      url: MANUAL_WEB,
       reuseExistingServer: false,
       timeout: 120_000,
+      env: { FINANCAS_API_ORIGIN: `http://localhost:${API_PORT}` },
     },
   ],
 });

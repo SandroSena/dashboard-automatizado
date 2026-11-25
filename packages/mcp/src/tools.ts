@@ -368,22 +368,46 @@ export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
             : ''
         }.`
       : `${label} · ${period}: recebido ${formatCents(summary.incomeCents)} · gasto ${formatCents(summary.expenseCents)} · saldo ${formatCents(summary.balanceCents)} · poupança ${formatPercent(summary.savingsRate)}.`;
-  const ratio = future ? null : summary.change.expenseRatio;
+  // Sem lançamento no mês anterior (1º mês de uso) não há com o que comparar.
+  const ratio = future || !summary.previous.hasTransactions ? null : summary.change.expenseRatio;
   const compare =
     ratio === null
       ? null
       : `Gastos vs. ${formatMonth(summary.previous.month)}${summary.isPartialMonth ? ' (mesmo período)' : ''}: ${ratio >= 0 ? '+' : ''}${(ratio * 100).toFixed(0)}%.`;
+  // Estimativa (só no mês corrente): rotulada, nunca somada aos totais.
+  const daily =
+    summary.isPartialMonth && summary.expenseCents > 0
+      ? await ctx.backend.getDailyBreakdown(query)
+      : null;
+  const estimate =
+    daily?.projection && daily.averageDailyExpenseCents !== null
+      ? `Estimativa (não é total): se seguir a média de ${formatCents(daily.averageDailyExpenseCents)} por dia, o gasto chega a ${formatCents(daily.projection.expenseCents)} no fim do mês.`
+      : null;
   const cats = byCategory.items
     .slice(0, 8)
     .map((i) => `${i.category.name} ${formatCents(i.totalCents)} (${formatPercent(i.share)})`);
   const text = [
     head,
     compare,
+    estimate,
     cats.length > 0 ? `Por categoria: ${cats.join(' · ')}.` : 'Sem gastos no período.',
   ]
     .filter(Boolean)
     .join('\n');
-  return ok(text, { summary, spending_by_category: byCategory });
+  return ok(text, {
+    summary,
+    spending_by_category: byCategory,
+    ...(daily?.projection
+      ? {
+          estimate: {
+            label: 'estimativa',
+            expense_cents: daily.projection.expenseCents,
+            average_daily_expense_cents: daily.averageDailyExpenseCents,
+            based_on_days: daily.projection.basedOnDays,
+          },
+        }
+      : {}),
+  });
 }
 
 export async function listCategories(
@@ -825,7 +849,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     'get_summary',
     {
       title: 'Resumo do mês',
-      description: `Resumo de um mês: recebido, gasto, saldo, taxa de poupança, comparação com o mês anterior e gastos por categoria. Pessoal (padrão) ou do casal (só despesas). Mês em andamento é contado até hoje. ${today}`,
+      description: `Resumo de um mês: recebido, gasto, saldo, taxa de poupança, comparação com o mês anterior, gastos por categoria e, no mês em andamento, uma estimativa do gasto no fim do mês (média por dia × dias do mês; diga sempre que é estimativa). Pessoal (padrão) ou do casal (só despesas). Mês em andamento é contado até hoje. ${today}`,
       inputSchema: getSummaryInput,
       annotations: readOnly,
     },

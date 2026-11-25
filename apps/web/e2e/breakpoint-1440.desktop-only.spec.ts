@@ -3,27 +3,27 @@ import { SANDRO } from './helpers';
 
 test.use({ storageState: SANDRO });
 
-/** Largura do SVG do Fluxo de caixa e da moldura (figure) que o contém. */
+/** Largura do SVG do Ritmo do mês e da moldura (figure) que o contém. */
 async function sizes(page: Page) {
-  const figure = page.getByRole('figure', { name: 'Fluxo de caixa' });
-  const svg = page.getByTestId('cash-flow-chart').locator('svg.recharts-surface');
+  const figure = page.getByRole('figure', { name: 'Ritmo do mês' });
+  const svg = page.getByTestId('month-pace-chart').locator('svg.recharts-surface');
   const [f, s] = await Promise.all([figure.boundingBox(), svg.boundingBox()]);
   if (!f || !s) throw new Error('gráfico não renderizado');
   return { figure: Math.round(f.width), svg: Math.round(s.width) };
 }
 
-// Fase 5 (ADR 0022): o Fluxo de caixa é "Pequeno" (1/3) no padrão em qualquer desktop; a
+// Fase 5 (ADR 0022) + Fase 7: o Ritmo do mês é "Médio" (2/3) no padrão em qualquer desktop; a
 // largura muda com a tela (máx. 1440) e o gráfico precisa re-medir nos dois sentidos.
-test('resize atravessando 1440: o Fluxo de caixa (1/3) re-mede e acompanha a moldura', async ({
+test('resize atravessando 1440: o Ritmo do mês (2/3) re-mede e acompanha a moldura', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1500, height: 1000 });
   await page.goto('/');
-  await expect(page.getByTestId('cash-flow-chart').locator('svg.recharts-surface')).toBeVisible();
+  await expect(page.getByTestId('month-pace-chart').locator('svg.recharts-surface')).toBeVisible();
   const wide = await sizes(page);
   expect(wide.svg).toBeLessThanOrEqual(wide.figure);
 
-  // < 1440: a coluna de 1/3 fica mais estreita — o gráfico encolhe junto.
+  // < 1440: a coluna de 2/3 fica mais estreita — o gráfico encolhe junto.
   await page.setViewportSize({ width: 1100, height: 1000 });
   await expect.poll(async () => (await sizes(page)).svg).toBeLessThan(wide.svg - 40);
   const desktop = await sizes(page);

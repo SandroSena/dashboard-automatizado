@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   civilDateOf,
   formatDateShort,
+  formatDayMonth,
+  formatDayRange,
   formatMoney,
   formatMoneyCompact,
   formatMonthAxis,
+  formatMonthName,
   formatMonthTitle,
   formatPercent,
   formatPoints,
   formatTime,
   MINUS,
   parseCivilDate,
+  weekdayOf,
 } from '.';
 import { plain as n } from '@/test/text';
 
@@ -107,5 +111,16 @@ describe('datas pt-BR', () => {
   it('rejeita datas inválidas', () => {
     expect(() => parseCivilDate('24/11/2026')).toThrow(RangeError);
     expect(() => parseCivilDate('2026-13-01')).toThrow(RangeError);
+  });
+});
+
+describe('datas do mês em foco (Fase 7)', () => {
+  it('dia e mês por extenso, semana do mês e dia da semana', () => {
+    expect(formatDayMonth('2026-11-05')).toBe('5 de novembro');
+    expect(formatMonthName('2026-11')).toBe('novembro');
+    expect(formatDayRange('2026-11-01', '2026-11-07')).toBe('1–7 nov');
+    expect(formatDayRange('2026-11-30', '2026-11-30')).toBe('30 nov');
+    expect(weekdayOf('2026-11-01')).toBe(0);
+    expect(weekdayOf('2026-11-28')).toBe(6);
   });
 });

@@ -487,9 +487,19 @@
             <td>Painel</td>
             <td>
               <code>dashboard/*</code>: summary, spending-by-category, evolution, cash-flow,
-              top-expenses, budget-vs-actual, consolidated, upcoming-installments, layout e
-              <code>month-range</code> (meses do seletor, até 24 à frente). Respostas com mês trazem
+              top-expenses, budget-vs-actual, consolidated, upcoming-installments, layout,
+              <code>month-range</code> (meses do seletor, até 24 à frente) e
+              <code>daily</code> (Fase 7: dias, semanas, dia que mais pesou, média por dia e a
+              estimativa do fim do mês, só no mês corrente a partir do dia 5). Respostas com mês
+              trazem
               <code>monthStatus</code> (<code>past</code>/<code>current</code>/<code>future</code>).
+              O <code>summary</code> ganhou
+              <code>count</code>/<code>incomeCount</code>/<code>expenseCount</code>,
+              <code>previous.hasTransactions</code> (<code>false</code> = 1º mês, sem comparação) e
+              <code>pace</code> (régua do mês: <code>spentShare</code>, <code>monthShare</code>,
+              <code>status</code> <code>ok</code>/<code>ahead</code>/<code>none</code>, margem de 5
+              p.p.). O <code>layout</code> devolve <code>newWidgetIds</code> (blocos do catálogo
+              ausentes do layout salvo, com o selo "Novo").
             </td>
           </tr>
           <tr>
@@ -533,8 +543,10 @@
           <tr>
             <td>Consultas e orçamento</td>
             <td>
-              <code>get_summary</code>, <code>get_installment_purchase</code> (a compra parcelada
-              inteira, só leitura), <code>list_categories</code>, <code>set_budget</code>
+              <code>get_summary</code> (no mês corrente, a partir do dia 5, acrescenta a estimativa
+              do fim do mês, marcada como "não é total"), <code>get_installment_purchase</code> (a
+              compra parcelada inteira, só leitura), <code>list_categories</code>,
+              <code>set_budget</code>
             </td>
           </tr>
           <tr>
@@ -1222,6 +1234,15 @@
               casal bloqueado com despesas futuras, leituras agregadas por compra. Sem migração.
             </td>
           </tr>
+          <tr>
+            <td class="num">0025</td>
+            <td>Painel "Mês em foco"</td>
+            <td>
+              Série diária (<code>dashboard/daily</code>), ritmo do mês (<code>pace</code>),
+              estimativa só a partir do dia 5, blocos novos com selo "Novo" via
+              <code>newWidgetIds</code>. Sem migração.
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -1562,6 +1583,12 @@
         <li>
           <b>Categorias</b>: 16 cores validadas para daltonismo + "Personalizada"; a cor segue a
           categoria em todos os gráficos.
+        </li>
+        <li>
+          <b>Escala sequencial</b> <code>--color-seq-1..4</code> (Fase 7, calendário "Dias do mês"):
+          4 faixas misturadas em OKLab a partir da cor de destaque. O número usa
+          <code>text</code> nas faixas 1–2 e <code>accent-contrast</code> nas 3–4, com ≥ 4,5:1
+          testado para qualquer destaque; o valor sempre vem escrito ao lado da cor.
         </li>
         <li><b>Tipografia</b>: Fraunces (títulos) e Inter (texto), números tabulares.</li>
         <li>
@@ -1978,6 +2005,14 @@
           parcelada", "Só parcelados" por compra com "Falta pagar, ao todo", busca agrupando
           compras, saldo do casal até hoje e bloqueio de saída com despesas futuras (ADR 0024).
           Escolhas do usuário a partir de um PDF de opções.
+        </li>
+        <li>
+          <span class="when">25/11/2026 · Fase 7</span>
+          <h4>O painel no primeiro mês ("Mês em foco")</h4>
+          Régua do mês, Ritmo do mês com estimativa, Dias do mês, Destaques e Lançamentos recentes;
+          semanas no lugar da evolução no 1º mês; o mesmo no casal; selo "Novo" para quem já tinha
+          arrumado o painel; escala <code>--color-seq-1..4</code> (ADR 0025). Opção A escolhida a
+          partir de um PDF com três composições.
         </li>
         <li>
           <span class="when">25/11/2026 · Entrega final</span>

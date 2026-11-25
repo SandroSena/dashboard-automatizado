@@ -366,3 +366,31 @@ Fonte: `docs/design/opcoes/fase6-parcelas.pdf` (aprovado pelo usuário). Parecer
 _Origem: Carbon (elevação por cor no escuro; painel lateral), Fluent 2 (Drawer/Sheet), GOV.UK
 (não informar só por cor; linguagem simples), skill `dataviz-financeiro` (tracejado/hachura para
 valores não realizados, mesma escala para todos os meses)._
+
+## 19. O painel no primeiro mês — Fase 7, opção A "Mês em foco" (25/11/2026)
+
+Fonte: `docs/design/opcoes/fase7-painel-primeiro-mes.pdf`. O usuário escolheu a opção A, o
+casal completo, estimativa só a partir do dia 5, aviso com margem de 5 p.p., e Fluxo e Maiores
+gastos ocultos no padrão. Parecer em `docs/design/review/fase-7/parecer.md`.
+
+- **Régua do mês** (cabeçalho, não é bloco móvel): duas barras na mesma escala ("Já saiu X% do
+  que entrou" e "dia N de M"), com um tracejado onde estaria o ritmo do calendário. "Na frente
+  do calendário" usa o ícone de atenção (`--color-warning`) e texto neutro; nunca vermelho.
+  Some quando "Com a minha parte do casal" está ligado: a régua é do pessoal, e mostrá-la ao
+  lado de KPIs consolidados misturaria bases.
+- **Estimativa nunca parece fato**: tracejado + ponto vazado + a palavra "estimativa". Fica fora
+  de KPIs, totais e manchete, e só aparece no mês em andamento a partir do 5º dia.
+- **Calendário** com `--color-seq-1..4` (ver `tokens.md`), valor escrito, hoje com contorno,
+  dias que não chegaram tracejados. É uma grade ARIA com setas, Home/End, e cada dia anunciado
+  com data e valor.
+- **Barras muito altas** (salário) nas Semanas: cortadas no topo com o valor e "↑" escritos,
+  para não achatar as despesas. O valor exato fica no tooltip e em "ver tabela".
+- **Rótulos de gráfico com halo** (`chart-label-halo`): contorno da cor do fundo sob o texto,
+  para os rótulos não se perderem quando cruzam linhas ("hoje", "Entrou").
+- **Blocos novos** para quem já tinha arrumado o painel: entram no fim, visíveis, com o selo
+  "Novo" (`Badge`), e um aviso com "Arrumar o painel" e "Entendi". O selo some ao dispensar ou ao
+  salvar o painel.
+
+_Origem: GOV.UK (não informar só por cor; linguagem simples), Carbon (escala sequencial e
+elevação por cor no escuro), Material 3 (escala derivada da cor dinâmica), skill
+`dataviz-financeiro` (estimativa marcada, mesma escala, tabela alternativa)._

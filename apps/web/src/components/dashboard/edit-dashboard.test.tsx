@@ -31,7 +31,21 @@ const editOrder = (h: AppHarness) =>
       .querySelectorAll(':scope > li[data-block]'),
   ).map((el) => el.getAttribute('data-block'));
 
+/** Visíveis no padrão (opção A, Fase 7); Fluxo de caixa e Maiores gastos começam ocultos. */
 const PERSONAL_DEFAULT = [
+  'summary',
+  'month-pace',
+  'spending-by-category',
+  'month-days',
+  'highlights',
+  'recent-transactions',
+  'evolution',
+  'budget-vs-actual',
+  'upcoming-installments',
+];
+
+/** Layout salvo antes da Fase 7 (o padrão da Fase 5), sem os blocos novos. */
+const PHASE5_LAYOUT = [
   'summary',
   'evolution',
   'spending-by-category',
@@ -66,14 +80,14 @@ describe('Editar painel (pessoal, desktop)', () => {
     await openEditor(h);
     expect(h.screen.getByRole('heading', { level: 1, name: 'Editar painel' })).toHaveFocus();
 
-    await h.user.click(h.screen.getByRole('button', { name: 'Descer Evolução mensal' }));
-    expect(editOrder(h).slice(0, 3)).toEqual(['summary', 'spending-by-category', 'evolution']);
+    await h.user.click(h.screen.getByRole('button', { name: 'Descer Ritmo do mês' }));
+    expect(editOrder(h).slice(0, 3)).toEqual(['summary', 'spending-by-category', 'month-pace']);
     expect(h.screen.getByText('Mudanças ainda não salvas')).toBeInTheDocument();
     expect(
-      h.screen.getByText('Evolução mensal desceu para a posição 3 de 7.', { exact: false }),
+      h.screen.getByText('Ritmo do mês desceu para a posição 3 de 9.', { exact: false }),
     ).toBeInTheDocument();
     // O foco continua no controle usado.
-    expect(h.screen.getByRole('button', { name: 'Descer Evolução mensal' })).toHaveFocus();
+    expect(h.screen.getByRole('button', { name: 'Descer Ritmo do mês' })).toHaveFocus();
 
     // Nada foi gravado antes de salvar.
     expect(fake.layouts.size).toBe(0);
@@ -84,11 +98,11 @@ describe('Editar painel (pessoal, desktop)', () => {
         .get('personal')
         ?.layout.widgets.slice(0, 3)
         .map((w) => w.id),
-    ).toEqual(['summary', 'spending-by-category', 'evolution']);
+    ).toEqual(['summary', 'spending-by-category', 'month-pace']);
     expect((await viewOrder(h)).slice(0, 3)).toEqual([
       'summary',
       'spending-by-category',
-      'evolution',
+      'month-pace',
     ]);
     await waitFor(() => {
       expect(h.screen.getByRole('button', { name: 'Editar painel' })).toHaveFocus();
@@ -108,9 +122,9 @@ describe('Editar painel (pessoal, desktop)', () => {
       'true',
     );
     await h.user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
-    expect(editOrder(h).indexOf('upcoming-installments')).toBe(2);
+    expect(editOrder(h).indexOf('upcoming-installments')).toBe(4);
     expect(
-      h.screen.getByText(/Próximas parcelas, movido para a posição 3 de 7\. Espaço solta/),
+      h.screen.getByText(/Próximas parcelas, movido para a posição 5 de 9\. Espaço solta/),
     ).toBeInTheDocument();
     expect(h.screen.getByRole('button', { name: 'Mover Próximas parcelas' })).toHaveFocus();
     await h.user.keyboard(' ');
@@ -121,9 +135,9 @@ describe('Editar painel (pessoal, desktop)', () => {
 
     // Pega de novo, move e cancela com Esc: volta para onde estava.
     await h.user.keyboard(' {ArrowDown}{ArrowDown}');
-    expect(editOrder(h).indexOf('upcoming-installments')).toBe(4);
+    expect(editOrder(h).indexOf('upcoming-installments')).toBe(6);
     await h.user.keyboard('{Escape}');
-    expect(editOrder(h).indexOf('upcoming-installments')).toBe(2);
+    expect(editOrder(h).indexOf('upcoming-installments')).toBe(4);
     expect(h.screen.getByText(/Movimento cancelado/)).toBeInTheDocument();
   });
 
@@ -132,31 +146,35 @@ describe('Editar painel (pessoal, desktop)', () => {
     session.user = meSolo;
     const h = renderApp('/');
     await openEditor(h);
-    const drawer = h.screen.getByRole('region', { name: 'Blocos ocultos (0)' });
-    expect(within(drawer).getByText(/Nenhum bloco oculto/)).toBeInTheDocument();
+    // No padrão, Fluxo de caixa e Maiores gastos já começam na gaveta (catálogo).
+    const drawer = h.screen.getByRole('region', { name: 'Blocos ocultos (2)' });
+    expect(within(drawer).getByRole('button', { name: 'Mostrar Fluxo de caixa' })).toBeVisible();
+    expect(within(drawer).getByRole('button', { name: 'Mostrar Maiores gastos' })).toBeVisible();
 
-    await h.user.click(h.screen.getByRole('button', { name: 'Ocultar Fluxo de caixa' }));
-    expect(editOrder(h)).not.toContain('cash-flow');
-    const filled = h.screen.getByRole('region', { name: 'Blocos ocultos (1)' });
+    await h.user.click(h.screen.getByRole('button', { name: 'Ocultar Dias do mês' }));
+    expect(editOrder(h)).not.toContain('month-days');
+    const filled = h.screen.getByRole('region', { name: 'Blocos ocultos (3)' });
     // O foco vai para o bloco seguinte.
-    expect(h.screen.getByRole('button', { name: 'Mover Maiores gastos' })).toHaveFocus();
+    expect(h.screen.getByRole('button', { name: 'Mover Destaques' })).toHaveFocus();
 
-    await h.user.click(within(filled).getByRole('button', { name: 'Mostrar Fluxo de caixa' }));
-    expect(editOrder(h).at(-1)).toBe('cash-flow');
+    await h.user.click(within(filled).getByRole('button', { name: 'Mostrar Dias do mês' }));
+    expect(editOrder(h).at(-1)).toBe('month-days');
 
     // Ocultar o último visível leva o foco para "Mostrar {bloco}" na gaveta.
     for (const name of [
       'Resumo do mês',
-      'Evolução mensal',
+      'Ritmo do mês',
       'Para onde foi o dinheiro',
-      'Maiores gastos',
+      'Destaques',
+      'Lançamentos recentes',
+      'Evolução mensal',
       'Orçamento x realizado',
       'Próximas parcelas',
-      'Fluxo de caixa',
+      'Dias do mês',
     ]) {
       await h.user.click(h.screen.getByRole('button', { name: `Ocultar ${name}` }));
     }
-    expect(h.screen.getByRole('button', { name: 'Mostrar Fluxo de caixa' })).toHaveFocus();
+    expect(h.screen.getByRole('button', { name: 'Mostrar Dias do mês' })).toHaveFocus();
     await h.user.click(h.screen.getByRole('button', { name: 'Restaurar padrão' }));
 
     // Resumo só aceita a linha inteira (sem opções que não funcionam).
@@ -187,7 +205,7 @@ describe('Editar painel (pessoal, desktop)', () => {
     expect(editOrder(h)).toEqual(PERSONAL_DEFAULT);
     await h.user.click(await h.screen.findByRole('button', { name: 'Desfazer' }));
     expect(editOrder(h)).not.toContain('budget-vs-actual');
-    expect(h.screen.getByRole('region', { name: 'Blocos ocultos (1)' })).toBeInTheDocument();
+    expect(h.screen.getByRole('region', { name: 'Blocos ocultos (3)' })).toBeInTheDocument();
   });
 
   it('erro ao salvar mantém as mudanças e oferece "Tentar de novo"', async () => {
@@ -201,19 +219,19 @@ describe('Editar painel (pessoal, desktop)', () => {
     );
     const h = renderApp('/');
     await openEditor(h);
-    await h.user.click(h.screen.getByRole('button', { name: 'Ocultar Maiores gastos' }));
+    await h.user.click(h.screen.getByRole('button', { name: 'Ocultar Lançamentos recentes' }));
     await h.user.click(h.screen.getByRole('button', { name: 'Salvar painel' }));
     const alert = await h.screen.findByRole('alert');
     expect(plain(alert.textContent)).toContain('Não deu para salvar agora.');
-    expect(editOrder(h)).not.toContain('top-expenses');
+    expect(editOrder(h)).not.toContain('recent-transactions');
     expect(h.screen.getByRole('heading', { level: 1, name: 'Editar painel' })).toBeInTheDocument();
 
     fail = false;
     await h.user.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     expect(await h.screen.findByText('Painel salvo.')).toBeInTheDocument();
-    expect(await viewOrder(h)).not.toContain('top-expenses');
+    expect(await viewOrder(h)).not.toContain('recent-transactions');
     expect(fake.layouts.get('personal')?.layout.widgets.at(-1)).toEqual({
-      id: 'top-expenses',
+      id: 'recent-transactions',
       visible: false,
       size: 'sm',
     });
@@ -261,13 +279,18 @@ describe('Editar painel (pessoal, desktop)', () => {
       },
     });
     const h = renderApp('/');
+    // Os que faltam entram no fim, visíveis (inclusive os que o padrão deixa ocultos).
     expect(await viewOrder(h)).toEqual([
       'cash-flow',
-      'evolution',
+      'month-pace',
       'spending-by-category',
-      'top-expenses',
+      'month-days',
+      'highlights',
+      'recent-transactions',
+      'evolution',
       'budget-vs-actual',
       'upcoming-installments',
+      'top-expenses',
     ]);
     expect(h.screen.queryByLabelText('Resumo do mês')).not.toBeInTheDocument();
 
@@ -275,7 +298,10 @@ describe('Editar painel (pessoal, desktop)', () => {
       updatedAt: '2026-11-20T12:00:00.000Z',
       layout: {
         version: 1,
-        widgets: PERSONAL_DEFAULT.map((id) => ({ id, visible: false })),
+        widgets: [...PERSONAL_DEFAULT, 'cash-flow', 'top-expenses'].map((id) => ({
+          id,
+          visible: false,
+        })),
       },
     });
     h.queryClient.clear();
@@ -306,21 +332,21 @@ describe('Tablet (640–1023 px)', () => {
     session.user = meSolo;
     const h = renderApp('/');
     await h.screen.findByTestId('dashboard-grid');
-    // Maiores gastos (metade): sem a coluna de pagamento.
-    const top = h.screen.getByRole('region', { name: 'Maiores gastos' });
-    expect(await within(top).findAllByText('Aluguel')).not.toHaveLength(0);
-    expect(within(top).queryByRole('columnheader', { name: 'Pagamento' })).toBeNull();
-    // Próximas parcelas é o último e estica para a linha inteira: Médio, com "termina em".
+    // Próximas parcelas (metade, ao lado do Orçamento): Pequeno, sem "termina em".
     const parcelas = h.screen.getByRole('region', { name: 'Próximas parcelas' });
-    expect(await within(parcelas).findAllByText(/termina em/)).not.toHaveLength(0);
+    expect(await within(parcelas).findAllByText('parcela 4 de 10')).not.toHaveLength(0);
+    expect(within(parcelas).queryByText(/termina em/)).toBeNull();
+    // Evolução mensal (linha inteira): Médio, com legenda.
+    const evolution = h.screen.getByRole('figure', { name: 'Evolução mensal' });
+    expect(await within(evolution).findAllByText('Recebido')).not.toHaveLength(0);
 
-    // Na edição vale a largura escolhida: Próximas parcelas (Pequeno) ocupa metade → Pequeno.
+    // Na edição vale a largura escolhida: Ritmo do mês (Médio) ocupa a linha → Médio.
     await h.user.click(h.screen.getByRole('button', { name: 'Editar painel' }));
     await h.screen.findByRole('heading', { level: 1, name: 'Editar painel' });
     const editing = h.screen
       .getByRole('list', { name: 'Blocos do painel' })
-      .querySelector('li[data-block="upcoming-installments"]');
-    expect(editing?.textContent).not.toMatch(/termina em/);
+      .querySelector('li[data-block="month-pace"]');
+    expect(editing?.textContent).toMatch(/Quanto já saiu, somado dia a dia/);
   });
 
   it('largura que não muda nada no tablet avisa que a diferença aparece no computador', async () => {
@@ -401,25 +427,29 @@ describe('Editar painel no celular (< 640px)', () => {
     await h.screen.findByTestId('dashboard-grid');
     await h.user.click(h.screen.getByRole('button', { name: 'Editar painel' }));
     const sheet = await h.screen.findByRole('dialog', { name: 'Editar painel' });
-    expect(within(sheet).getByRole('heading', { name: 'No painel (7)' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { name: 'No painel (9)' })).toBeInTheDocument();
     await h.user.click(within(sheet).getByRole('button', { name: 'Subir Orçamento x realizado' }));
     expect(
-      within(sheet).getByText('Orçamento x realizado subiu para a posição 5 de 7.'),
+      within(sheet).getByText('Orçamento x realizado subiu para a posição 7 de 9.'),
     ).toBeInTheDocument();
-    await h.user.click(within(sheet).getByRole('button', { name: 'Ocultar Fluxo de caixa' }));
-    expect(within(sheet).getByRole('heading', { name: 'Blocos ocultos (1)' })).toBeInTheDocument();
+    await h.user.click(within(sheet).getByRole('button', { name: 'Ocultar Lançamentos recentes' }));
+    expect(within(sheet).getByRole('heading', { name: 'Blocos ocultos (3)' })).toBeInTheDocument();
     await h.user.click(within(sheet).getByRole('button', { name: 'Salvar painel' }));
     await waitFor(() => {
       expect(h.screen.queryByRole('dialog', { name: 'Editar painel' })).not.toBeInTheDocument();
     });
     expect(fake.layouts.get('personal')?.layout.widgets.map((w) => w.id)).toEqual([
       'summary',
-      'evolution',
+      'month-pace',
       'spending-by-category',
+      'month-days',
+      'highlights',
       'budget-vs-actual',
-      'top-expenses',
+      'evolution',
       'upcoming-installments',
       'cash-flow',
+      'top-expenses',
+      'recent-transactions',
     ]);
   });
 });
@@ -441,9 +471,12 @@ describe('Editar painel do casal', () => {
     expect(h.screen.queryByRole('button', { name: /Ocultar Saldo do acerto/ })).toBeNull();
     expect(editOrder(h)).toEqual([
       'household-summary',
+      'household-pace',
       'paid-by-month',
-      'household-by-category',
+      'household-days',
+      'household-highlights',
       'recent-household-expenses',
+      'household-by-category',
       'settlements',
     ]);
     const sizes = h.screen.getByRole('radiogroup', { name: 'Largura de Acertos' });
@@ -471,5 +504,75 @@ describe('Editar painel do casal', () => {
     expect(saved?.layout.widgets.find((w) => w.id === 'settlements')?.size).toBe('lg');
     expect(fake.layouts.has('personal')).toBe(false);
     expect(await h.screen.findByTestId('balance-sentence')).toBeInTheDocument();
+  });
+});
+
+describe('Blocos novos (Fase 7): selo "Novo" para quem já tinha arrumado o painel', () => {
+  const savedBefore = () => {
+    fake.layouts.set('personal', {
+      updatedAt: '2026-11-20T12:00:00.000Z',
+      layout: {
+        version: 1,
+        widgets: PHASE5_LAYOUT.map((id) => ({ id, visible: true })),
+      },
+    });
+  };
+  const NEW = ['month-pace', 'month-days', 'highlights', 'recent-transactions'];
+
+  it('entram no fim, visíveis, com o selo; "Entendi" grava o painel e o selo some', async () => {
+    desktop();
+    session.user = meSolo;
+    savedBefore();
+    const h = renderApp('/');
+    expect(await viewOrder(h)).toEqual([...PHASE5_LAYOUT, ...NEW]);
+    const notice = await h.screen.findByTestId('new-blocks-notice');
+    expect(plain(notice.textContent)).toContain(
+      'Blocos novos no seu painel: Ritmo do mês, Dias do mês, Destaques e Lançamentos recentes.',
+    );
+    // Selo ao lado do título (fora dele: o nome do bloco não muda).
+    const pace = h.screen.getByRole('figure', { name: 'Ritmo do mês' });
+    expect(within(pace).getByText('Novo')).toBeVisible();
+    const evolution = h.screen.getByRole('figure', { name: 'Evolução mensal' });
+    expect(within(evolution).queryByText('Novo')).toBeNull();
+    const grid = h.screen.getByTestId('dashboard-grid');
+    expect(within(grid).getAllByText('Novo')).toHaveLength(NEW.length);
+
+    await h.user.click(within(notice).getByRole('button', { name: 'Entendi' }));
+    await waitFor(() => {
+      expect(h.screen.queryByTestId('new-blocks-notice')).not.toBeInTheDocument();
+    });
+    expect(within(grid).queryAllByText('Novo')).toHaveLength(0);
+    expect(fake.layouts.get('personal')?.layout.widgets.map((w) => w.id)).toEqual([
+      ...PHASE5_LAYOUT,
+      ...NEW,
+    ]);
+    expect(await viewOrder(h)).toEqual([...PHASE5_LAYOUT, ...NEW]);
+  });
+
+  it('no Editar painel o selo aparece no bloco; salvar sem mudar nada também grava', async () => {
+    desktop();
+    session.user = meSolo;
+    savedBefore();
+    const h = renderApp('/');
+    await h.screen.findByTestId('new-blocks-notice');
+    await openEditor(h);
+    const list = h.screen.getByRole('list', { name: 'Blocos do painel' });
+    expect(list.querySelector('li[data-block="month-days"]')?.textContent).toContain('Novo');
+    expect(list.querySelector('li[data-block="evolution"]')?.textContent).not.toContain('Novo');
+    await h.user.click(h.screen.getByRole('button', { name: 'Salvar painel' }));
+    expect(await h.screen.findByText('Painel salvo.')).toBeInTheDocument();
+    expect(fake.layouts.get('personal')?.layout.widgets).toHaveLength(11);
+    await waitFor(() => {
+      expect(h.screen.queryByTestId('new-blocks-notice')).not.toBeInTheDocument();
+    });
+  });
+
+  it('layout nunca salvo: nada é "novo" (vale o padrão)', async () => {
+    desktop();
+    session.user = meSolo;
+    const h = renderApp('/');
+    await h.screen.findByTestId('dashboard-grid');
+    expect(h.screen.queryByTestId('new-blocks-notice')).not.toBeInTheDocument();
+    expect(h.screen.queryByText('Novo')).not.toBeInTheDocument();
   });
 });

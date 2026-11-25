@@ -24,6 +24,7 @@ import { GetBudgetVsActual } from './application/use-cases/dashboard/get-budget-
 import { GetCashFlow } from './application/use-cases/dashboard/get-cash-flow.js';
 import { GetConsolidatedPersonal } from './application/use-cases/dashboard/get-consolidated-personal.js';
 import { GetMonthlyEvolution } from './application/use-cases/dashboard/get-monthly-evolution.js';
+import { GetDailyBreakdown } from './application/use-cases/dashboard/get-daily-breakdown.js';
 import { GetMonthlySummary } from './application/use-cases/dashboard/get-monthly-summary.js';
 import { GetSpendingByCategory } from './application/use-cases/dashboard/get-spending-by-category.js';
 import { GetTopExpenses } from './application/use-cases/dashboard/get-top-expenses.js';
@@ -168,6 +169,7 @@ export function buildApp(deps: AppDeps): App {
   const getInstallmentPurchase = new GetInstallmentPurchase(uow, clock);
   const listCategories = new ListCategories(uow);
   const getMonthlySummary = new GetMonthlySummary(uow, clock);
+  const getDailyBreakdown = new GetDailyBreakdown(uow, clock);
   const getSpendingByCategory = new GetSpendingByCategory(uow, clock);
   const setBudget = new SetBudget(uow, ids);
   const getMe = new GetMe(uow);
@@ -224,6 +226,7 @@ export function buildApp(deps: AppDeps): App {
       getMonthlyEvolution: new GetMonthlyEvolution(uow, clock),
       getCashFlow: new GetCashFlow(uow, clock),
       getTopExpenses: new GetTopExpenses(uow, clock),
+      getDailyBreakdown,
       getUpcomingInstallments: new GetUpcomingInstallments(uow, clock),
       getMonthRange: new GetMonthRange(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),
@@ -306,6 +309,7 @@ export function buildApp(deps: AppDeps): App {
         getInstallmentPurchase,
         getMonthlySummary,
         getSpendingByCategory,
+        getDailyBreakdown,
         setBudget,
         getHouseholdBalance,
         registerSettlement,

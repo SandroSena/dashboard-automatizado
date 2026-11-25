@@ -28,6 +28,7 @@ import type { CreateCategory } from '../../application/use-cases/categories/crea
 import type { DeleteCategory } from '../../application/use-cases/categories/delete-category.js';
 import type { ListCategories } from '../../application/use-cases/categories/list-categories.js';
 import type { UpdateCategory } from '../../application/use-cases/categories/update-category.js';
+import type { GetDailyBreakdown } from '../../application/use-cases/dashboard/get-daily-breakdown.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { GetMe } from '../../application/use-cases/get-me.js';
@@ -50,6 +51,7 @@ import {
   meDto,
   installmentPurchaseDto,
   monthlySummaryDto,
+  dailyBreakdownDto,
   searchDto,
   settlementDto,
   spendingByCategoryDto,
@@ -71,6 +73,7 @@ export interface McpUseCases {
   readonly getInstallmentPurchase: GetInstallmentPurchase;
   readonly getMonthlySummary: GetMonthlySummary;
   readonly getSpendingByCategory: GetSpendingByCategory;
+  readonly getDailyBreakdown: GetDailyBreakdown;
   readonly setBudget: SetBudget;
   readonly getHouseholdBalance: GetHouseholdBalance;
   readonly registerSettlement: RegisterSettlement;
@@ -287,6 +290,13 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
       guard(async () =>
         spendingByCategoryDto(
           await uc.getSpendingByCategory.execute(scope, parse(dashboardQuerySchema, input)),
+        ),
+      ),
+
+    getDailyBreakdown: (input) =>
+      guard(async () =>
+        dailyBreakdownDto(
+          await uc.getDailyBreakdown.execute(scope, parse(dashboardQuerySchema, input)),
         ),
       ),
 

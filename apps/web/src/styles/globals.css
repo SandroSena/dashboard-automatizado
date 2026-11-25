@@ -122,9 +122,30 @@
   font-variation-settings: 'opsz' 32;
 }
 
+/* Halo nos rótulos de gráfico (Fase 7): o texto não se perde quando cruza linhas ("hoje",
+   "Entrou"). Contorno na cor do fundo do bloco, desenhado por baixo do texto. */
+@utility chart-label-halo {
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  &:where([data-theme='dark'] *) {
+    stroke: var(--color-surface);
+  }
+}
+
 /* Transições curtas por token (Lightning kinetics). */
 @utility transition-fast {
   transition-property: color, background-color, border-color, opacity, box-shadow, transform;
   transition-duration: var(--motion-duration-fast);
   transition-timing-function: var(--motion-easing-standard);
+}
+
+/* Hachura discreta (régua do mês sem receita lançada — Fase 7): listras finas do contorno. */
+@utility hatch-subtle {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-border-input) 0 var(--size-hairline-width),
+    transparent var(--size-hairline-width) var(--space-050)
+  );
 }

@@ -2,14 +2,11 @@ import {
   consolidatedSchema,
   monthlySeriesSchema,
   monthlySummarySchema,
-  spendingByCategorySchema,
-  topExpensesSchema,
   upcomingInstallmentsResponseSchema,
   type UpcomingInstallmentsDto,
   type ConsolidatedDto,
   type MonthlySeriesDto,
   type MonthlySummaryDto,
-  type SpendingByCategoryDto,
 } from '@repo/shared';
 import { queryOptions } from '@tanstack/react-query';
 import type { z } from 'zod';
@@ -17,7 +14,11 @@ import { queryRoots } from '@/lib/api/keys';
 import { apiRequest } from '@/lib/api-client';
 import { contextKey, contextParams, toSearch, type FinanceContext } from '@/lib/finance-context';
 
-type TopExpensesDto = z.infer<typeof topExpensesSchema>;
+export {
+  dailyQueryOptions,
+  spendingByCategoryQueryOptions,
+  topExpensesQueryOptions,
+} from '@/lib/api/dashboard-month';
 
 const key = (kind: string, ctx: FinanceContext, month: string) =>
   [...queryRoots.dashboard, kind, contextKey(ctx), month] as const;
@@ -33,17 +34,6 @@ export const summaryQueryOptions = (ctx: FinanceContext, month: string) =>
       get(
         `/api/dashboard/summary${toSearch({ ...contextParams(ctx), month })}`,
         monthlySummarySchema,
-        signal,
-      ),
-  });
-
-export const spendingByCategoryQueryOptions = (ctx: FinanceContext, month: string) =>
-  queryOptions({
-    queryKey: key('spending-by-category', ctx, month),
-    queryFn: ({ signal }): Promise<SpendingByCategoryDto> =>
-      get(
-        `/api/dashboard/spending-by-category${toSearch({ ...contextParams(ctx), month })}`,
-        spendingByCategorySchema,
         signal,
       ),
   });
@@ -68,17 +58,6 @@ export const cashFlowQueryOptions = (ctx: FinanceContext, month: string) =>
       get(
         `/api/dashboard/cash-flow${toSearch({ ...contextParams(ctx), month })}`,
         monthlySeriesSchema,
-        signal,
-      ),
-  });
-
-export const topExpensesQueryOptions = (ctx: FinanceContext, month: string, limit = 5) =>
-  queryOptions({
-    queryKey: [...key('top-expenses', ctx, month), limit] as const,
-    queryFn: ({ signal }): Promise<TopExpensesDto> =>
-      get(
-        `/api/dashboard/top-expenses${toSearch({ ...contextParams(ctx), month, limit })}`,
-        topExpensesSchema,
         signal,
       ),
   });

@@ -21,7 +21,19 @@ test.skip(!process.env.CAPTURE_MANUAL, 'capturas do manual só com e2e/manual.co
 test.describe.configure({ mode: 'serial' });
 
 const OUT = '../../docs/manual/capturas';
-const ORIGIN = 'http://localhost:5173';
+const ORIGIN = 'http://localhost:5188'; // manual.config.ts: portas próprias
+/** `MANUAL_MODE=primeiro-mes`: banco só com o mês corrente (Fase 7, "1º mês no app"). */
+const FIRST_MONTH = process.env.MANUAL_MODE === 'primeiro-mes';
+/**
+ * Cada rodada roda só os seus testes: a do 1º mês só "fase 7: o painel no primeiro mês"; a
+ * normal, todos os outros. O login (primeiro teste) roda nas duas.
+ */
+// eslint-disable-next-line no-empty-pattern -- o Playwright exige o padrão de objeto
+test.beforeEach(({}, testInfo) => {
+  if (testInfo.title.startsWith('entrar como Sandro e Laura')) return;
+  const firstMonthTest = testInfo.title.startsWith('fase 7: o painel no primeiro mês');
+  test.skip(FIRST_MONTH !== firstMonthTest, 'teste da outra rodada (MANUAL_MODE)');
+});
 const PASSWORD = 'senha-dev-financas';
 const AUTH = { sandro: 'e2e/.auth/manual-sandro.json', laura: 'e2e/.auth/manual-laura.json' };
 type Who = keyof typeof AUTH;
@@ -32,12 +44,17 @@ const SIZES = {
 } as const;
 type Size = keyof typeof SIZES;
 
-async function newContext(browser: Browser, size: Size, who?: Who): Promise<BrowserContext> {
+async function newContext(
+  browser: Browser,
+  size: Size,
+  who?: Who,
+  theme: 'light' | 'dark' = 'light',
+): Promise<BrowserContext> {
   return browser.newContext({
     ...(who ? { storageState: AUTH[who] } : {}),
     viewport: SIZES[size],
     deviceScaleFactor: 2,
-    colorScheme: 'light',
+    colorScheme: theme,
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     ...(size === 'mobile' ? { isMobile: true, hasTouch: true } : {}),
@@ -62,10 +79,12 @@ interface Shot {
   action?: (page: Page) => Promise<void>;
   /** Página inteira (padrão: só quando não há `action`). */
   fullPage?: boolean;
+  /** Tema (padrão: claro). */
+  theme?: 'light' | 'dark';
 }
 
 async function shoot(browser: Browser, s: Shot) {
-  const context = await newContext(browser, s.size, s.who);
+  const context = await newContext(browser, s.size, s.who, s.theme);
   const page = await context.newPage();
   await page.goto(s.path);
   await settle(page);
@@ -330,6 +349,143 @@ test('casal: Laura no celular e registrar acerto', async ({ browser }) => {
  * Para o casal, cria um "Sofá" 6x pago pela Laura (out/26 → mar/27), mostra o saldo "até hoje",
  * zera o saldo e mostra o bloqueio de sair com despesas futuras; no fim apaga o Sofá.
  */
+/**
+ * Fase 7 ("Mês em foco"), com o histórico do seed: o painel inteiro (claro, escuro e Petróleo),
+ * a régua "na frente do calendário" (resposta simulada, sem mexer no banco), um dia aberto, o
+ * Editar painel e o casal. Antes da fase 6, que mexe no saldo do casal.
+ */
+test('fase 7: o painel Mês em foco (com histórico)', async ({ browser }) => {
+  await shoot(browser, {
+    file: 'visao-geral-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+  });
+  await shoot(browser, {
+    file: 'visao-geral-1440-escuro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    theme: 'dark',
+  });
+  await shoot(browser, {
+    file: 'casal-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+  });
+  await shoot(browser, {
+    file: 'dia-aberto-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: async (page) => {
+      const grid = page.getByRole('grid', { name: /Gasto por dia em/ });
+      await grid.scrollIntoViewIfNeeded();
+      await grid.getByRole('button', { name: /o maior do mês/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  });
+  for (const size of ['desktop', 'mobile'] as const) {
+    await shoot(browser, {
+      file: `editar-painel-${size === 'desktop' ? '1440' : '360'}-claro.png`,
+      size,
+      who: 'sandro',
+      path: '/',
+      action: async (page) => {
+        await page
+          .getByRole('button', { name: /^Editar( painel)?$/ })
+          .first()
+          .click();
+        await expect(page.getByRole('heading', { name: 'Editar painel' })).toBeVisible();
+      },
+    });
+  }
+
+  // Régua "na frente do calendário": só a resposta do resumo é trocada (92% já saiu).
+  const context = await newContext(browser, 'desktop', 'sandro');
+  const page = await context.newPage();
+  await page.route('**/api/dashboard/summary?*', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { pace: Record<string, unknown> } & Record<string, unknown>;
+    await route.fulfill({
+      json: { ...body, pace: { ...body.pace, spentShare: 0.92, status: 'ahead' } },
+    });
+  });
+  await page.goto('/');
+  await settle(page);
+  await page
+    .getByTestId('month-ruler')
+    .screenshot({ path: `${OUT}/regua-na-frente-1440-claro.png` });
+  await context.close();
+
+  // Cor de destaque Petróleo (fica no aparelho): escolhida no menu da conta.
+  const ctx = await newContext(browser, 'desktop', 'sandro');
+  const p2 = await ctx.newPage();
+  await p2.goto('/');
+  await settle(p2);
+  await p2.getByRole('button', { name: 'Conta de Sandro' }).click();
+  const menu = p2.getByRole('menu', { name: 'Conta de Sandro' });
+  await menu.getByRole('menuitemradio', { name: /Petróleo/ }).click();
+  await p2.keyboard.press('Escape');
+  await p2.reload();
+  await settle(p2);
+  await p2.screenshot({ path: `${OUT}/visao-geral-petroleo-1440-claro.png`, fullPage: true });
+  await ctx.close();
+});
+
+/**
+ * Fase 7, rodada do 1º mês (`MANUAL_MODE=primeiro-mes`): o painel sem mês anterior (semanas no
+ * lugar da evolução, KPIs sem comparação), o casal (quem pagou por semana) e, por último, o
+ * aviso de blocos novos com o selo "Novo" (layout salvo antes da Fase 7).
+ */
+test('fase 7: o painel no primeiro mês', async ({ browser }) => {
+  await shoot(browser, {
+    file: 'primeiro-mes-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+  });
+  await shoot(browser, {
+    file: 'primeiro-mes-casal-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+  });
+  await shoot(browser, {
+    file: 'primeiro-mes-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/',
+  });
+  const context = await newContext(browser, 'desktop', 'sandro');
+  const page = await context.newPage();
+  const res = await page.request.put(`${ORIGIN}/api/dashboard/layout`, {
+    headers: { origin: ORIGIN },
+    data: {
+      context: 'personal',
+      layout: {
+        version: 1,
+        widgets: [
+          'summary',
+          'evolution',
+          'spending-by-category',
+          'cash-flow',
+          'top-expenses',
+          'budget-vs-actual',
+          'upcoming-installments',
+        ].map((id) => ({ id, visible: true })),
+      },
+    },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  await page.goto('/');
+  await settle(page);
+  await expect(page.getByTestId('new-blocks-notice')).toBeVisible();
+  await page.screenshot({ path: `${OUT}/selo-novo-1440-claro.png`, fullPage: true });
+  await context.close();
+});
+
 test('fase 6: parcelas, meses futuros e compra inteira', async ({ browser, playwright }) => {
   const sandro = await api(playwright, 'sandro');
   const laura = await api(playwright, 'laura');

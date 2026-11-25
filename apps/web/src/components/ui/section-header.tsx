@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface SectionHeaderProps extends Omit<ComponentProps<'header'>, 'title'> {
@@ -14,6 +14,13 @@ export interface SectionHeaderProps extends Omit<ComponentProps<'header'>, 'titl
   rule?: boolean;
 }
 
+/**
+ * Selo ao lado do título de um bloco, posto por quem monta o painel (ex.: "Novo" nos blocos que
+ * acabaram de entrar — Fase 7) sem que cada bloco precise saber disso. Fica **fora** do título,
+ * para não mudar o nome acessível do bloco.
+ */
+export const SectionBadgeContext = createContext<ReactNode>(null);
+
 /** Abre cada bloco: régua de 2px, título Fraunces e subtítulo curto. */
 export function SectionHeader({
   title,
@@ -25,15 +32,19 @@ export function SectionHeader({
   className,
   ...props
 }: SectionHeaderProps) {
+  const badge = use(SectionBadgeContext);
   return (
     <header
       className={cn('flex items-start justify-between gap-4 pt-3', rule && 'rule-t', className)}
       {...props}
     >
       <div className="min-w-0">
-        <Heading id={titleId} className="font-display text-section opsz-section text-text">
-          {title}
-        </Heading>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Heading id={titleId} className="font-display text-section opsz-section text-text">
+            {title}
+          </Heading>
+          {badge}
+        </div>
         {subtitle ? <p className="mt-0.5 text-body-sm text-text-subtle">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-3">{actions}</div> : null}

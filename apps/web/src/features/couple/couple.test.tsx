@@ -1,7 +1,8 @@
 import { waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HOUSEHOLD_ID, LAURA_ID, meCouple, meSolo, SANDRO_ID, session } from '@/test/api-mocks';
-import { fake, today } from '@/test/fake-api';
+import { fake, thisMonth, today } from '@/test/fake-api';
+import { addMonths, formatMonthName } from '@/lib/format';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
 import { plain } from '@/test/text';
@@ -80,15 +81,36 @@ describe('Espaço do casal', () => {
     expect(list).toHaveTextContent('Mercado Extra');
   });
 
-  it('§16: "Quem pagou" começa no 1º mês com despesa; com um mês só, explica', async () => {
+  it('1º mês do casal: "Quem pagou" vira semana a semana (Fase 7), com as cores e nomes', async () => {
     session.user = meCouple;
     const h = renderApp('/?escopo=casal');
-    const fig = await h.screen.findByRole('figure', { name: 'Quem pagou, mês a mês' });
-    expect(
-      await within(fig).findByRole('heading', {
-        name: 'A evolução aparece a partir do segundo mês',
-      }),
-    ).toBeVisible();
+    const fig = await h.screen.findByRole('figure', { name: 'Quem pagou, semana a semana' });
+    expect(h.screen.queryByRole('figure', { name: 'Quem pagou, mês a mês' })).toBeNull();
+    expect(await within(fig).findByTestId('weeks-chart')).toBeInTheDocument();
+    expect(within(fig).getAllByText('Você').length).toBeGreaterThan(0);
+    expect(within(fig).getAllByText('Laura').length).toBeGreaterThan(0);
+    // "ver tabela": uma linha por semana do mês, com quanto cada um pagou.
+    await h.user.click(within(fig).getByRole('button', { name: 'ver tabela' }));
+    const table = within(fig).getByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Você' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Laura' })).toBeInTheDocument();
+    // 1ª semana: Condomínio + Cinema (você) e Mercado Extra (Laura).
+    expect(plain(table.textContent)).toContain('R$ 1.276,00');
+    expect(plain(table.textContent)).toContain('R$ 318,70');
+  });
+
+  it('com mês anterior, "Quem pagou" volta a ser mês a mês', async () => {
+    const first = fake.transactions.find((t) => t.context === 'household');
+    if (!first) throw new Error('seed');
+    fake.transactions.push({
+      ...first,
+      id: '0193a000-0000-7000-8000-9900000000a1',
+      occurredOn: `${addMonths(thisMonth(), -1)}-10`,
+    });
+    session.user = meCouple;
+    const h = renderApp('/?escopo=casal');
+    expect(await h.screen.findByRole('figure', { name: 'Quem pagou, mês a mês' })).toBeVisible();
+    expect(h.screen.queryByRole('figure', { name: 'Quem pagou, semana a semana' })).toBeNull();
   });
 
   it('filtros de período e categoria vão para a URL', async () => {
@@ -202,5 +224,55 @@ describe('Criar casal e convidar', () => {
     await waitFor(() => {
       expect(h.history.location.pathname).toBe('/casal');
     });
+  });
+});
+
+describe('Mês em foco no casal (Fase 7)', () => {
+  it('Ritmo, Dias e Destaques do casal só com despesas do casal', async () => {
+    setMedia(DESKTOP, true);
+    session.user = meCouple;
+    const h = renderApp('/?escopo=casal');
+    const pace = await h.screen.findByRole('figure', { name: 'Ritmo do casal' });
+    expect(await within(pace).findByTestId('month-pace-chart')).toBeInTheDocument();
+    // O casal não tem receita: sem a linha do que entrou (nem régua do mês).
+    expect(within(pace).queryByText('O que entrou')).toBeNull();
+    expect(h.screen.queryByTestId('month-ruler')).toBeNull();
+    expect(within(pace).getAllByText('Gasto do casal, somado dia a dia').length).toBeGreaterThan(0);
+
+    const days = h.screen.getByRole('figure', { name: 'Dias do casal' });
+    const grid = await within(days).findByRole('grid', {
+      name: `Gasto por dia em ${formatMonthName(thisMonth())}`,
+    });
+    expect(
+      within(grid).getByRole('button', { name: /^1 de \S+, .*R\$\s1\.180,00.*o maior do mês$/ }),
+    ).toBeInTheDocument();
+    expect(plain(days.textContent)).toContain('(Condomínio)');
+
+    const highlights = h.screen.getByRole('region', { name: 'Destaques do casal' });
+    expect(await within(highlights).findByText('Maior despesa')).toBeVisible();
+    const text = plain(highlights.textContent);
+    expect(text).toContain('Condomínio');
+    expect(text).toContain('você pagou');
+    expect(text).toContain('do casal');
+    // Privacidade: nada pessoal de ninguém (o Aluguel é pessoal do Sandro).
+    expect(text).not.toContain('Aluguel');
+
+    const kpis = h.screen.getByLabelText('Gastos do casal');
+    await waitFor(() => {
+      expect(plain(kpis.textContent)).toMatch(/3 despesas · R\$ [\d.,]+ por dia/);
+    });
+  });
+
+  it('tocar num dia abre a lista daquele dia, com quem pagou', async () => {
+    setMedia(DESKTOP, true);
+    session.user = meCouple;
+    const h = renderApp('/?escopo=casal');
+    const days = await h.screen.findByRole('figure', { name: 'Dias do casal' });
+    const grid = await within(days).findByRole('grid');
+    await h.user.click(within(grid).getByRole('button', { name: /^1 de \S+,/ }));
+    const dialog = await h.screen.findByRole('dialog', { name: /, 1 de / });
+    expect(await within(dialog).findByText('Condomínio')).toBeVisible();
+    expect(plain(dialog.textContent)).toContain('você pagou');
+    expect(plain(dialog.textContent)).not.toContain('Aluguel');
   });
 });

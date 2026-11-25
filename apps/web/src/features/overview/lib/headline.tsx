@@ -53,14 +53,15 @@ export function futureLead(
 }
 
 /**
- * Frase-resposta da manchete (design-system §11): "Você guardou R$ 3.566,53 — 28,6% do que
- * recebeu. Restaurantes passou do orçamento." Só escreve com os números prontos da API.
+ * Frase-resposta da manchete (Fase 7, opção A): "Sobram R$ 6.224,89 até agora: entrou
+ * R$ 13.000,00 e saiu R$ 6.775,11 em novembro." Num mês fechado, "Sobraram … em outubro". Segue
+ * a frase de orçamento, se houver. Só escreve com os números prontos da API.
  */
 export function headlineLead(
   summary: MonthlySummaryDto,
   budgets: BudgetVsActualDto | undefined,
 ): ReactNode {
-  const { incomeCents, expenseCents, balanceCents, savingsRate } = summary;
+  const { incomeCents, expenseCents, balanceCents } = summary;
   if (summary.monthStatus === 'future') return futureLead(summary.month, expenseCents, incomeCents);
   const tail = budgetSentence(budgets);
   const withTail = (main: ReactNode) => (
@@ -69,24 +70,41 @@ export function headlineLead(
       {tail ? ` ${tail}` : null}
     </>
   );
+  const name = formatMonthTitle(summary.month).replace(/ de \d{4}$/, '');
+  const open = summary.isPartialMonth;
+  const flows = (
+    <>
+      entrou {formatMoney(incomeCents)} e saiu {formatMoney(expenseCents)}
+    </>
+  );
 
   if (incomeCents === 0 && expenseCents === 0) return 'Seu mês em números vai aparecer aqui.';
   if (incomeCents === 0) {
     return withTail(
       <>
-        Você gastou {strong(formatMoney(expenseCents))}
-        {summary.isPartialMonth ? ' até agora' : ' no mês'}.
+        Saiu {strong(formatMoney(expenseCents))} {open ? `até agora em ${name}` : `em ${name}`}, sem
+        receita lançada.
       </>,
     );
   }
   if (balanceCents < 0) {
-    return withTail(<>Você gastou {strong(formatMoney(-balanceCents))} a mais do que recebeu.</>);
+    return withTail(
+      <>
+        Saiu {strong(formatMoney(-balanceCents))} a mais do que entrou
+        {open ? ' até agora' : ` em ${name}`}: {flows}.
+      </>,
+    );
   }
   return withTail(
-    <>
-      Você guardou {strong(formatMoney(balanceCents))} — {strong(formatPercent(savingsRate))} do que
-      recebeu.
-    </>,
+    open ? (
+      <>
+        Sobram {strong(formatMoney(balanceCents))} até agora: {flows} em {name}.
+      </>
+    ) : (
+      <>
+        Sobraram {strong(formatMoney(balanceCents))} em {name}: {flows}.
+      </>
+    ),
   );
 }
 

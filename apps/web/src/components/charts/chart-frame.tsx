@@ -3,15 +3,23 @@ import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SectionHeader } from '@/components/ui/section-header';
-import { SkeletonBars, SkeletonHBars, SkeletonLineChart } from '@/components/ui/skeleton';
+import {
+  SkeletonBars,
+  SkeletonCalendar,
+  SkeletonHBars,
+  SkeletonLineChart,
+} from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 export interface ChartLegendItem {
   label: string;
   /** `var(--color-*)` da série. */
   color: string;
-  /** `hatch`: quadrado hachurado (meses futuros, Fase 6); `dashed`: linha tracejada. */
-  shape?: 'line' | 'square' | 'dot' | 'hatch' | 'dashed';
+  /**
+   * `hatch`: quadrado hachurado (meses futuros, Fase 6); `dashed`: linha tracejada (estimativa);
+   * `dotted`: linha pontilhada (mês anterior, para comparar — Fase 7).
+   */
+  shape?: 'line' | 'square' | 'dot' | 'hatch' | 'dashed' | 'dotted';
 }
 
 export type ChartFrameState = 'ready' | 'loading' | 'empty' | 'error';
@@ -27,7 +35,7 @@ export interface ChartFrameProps {
   table?: ReactNode;
   state?: ChartFrameState;
   /** Forma do skeleton enquanto carrega. */
-  skeleton?: 'line' | 'bars' | 'hbars';
+  skeleton?: 'line' | 'bars' | 'hbars' | 'calendar';
   empty?: { title: string; description?: ReactNode; action?: ReactNode };
   errorMessage?: string;
   onRetry?: () => void;
@@ -41,7 +49,7 @@ export interface ChartFrameProps {
 }
 
 function LegendSwatch({ color, shape = 'line' }: Pick<ChartLegendItem, 'color' | 'shape'>) {
-  if (shape === 'hatch' || shape === 'dashed') {
+  if (shape === 'hatch' || shape === 'dashed' || shape === 'dotted') {
     return (
       <span
         aria-hidden="true"
@@ -56,7 +64,10 @@ function LegendSwatch({ color, shape = 'line' }: Pick<ChartLegendItem, 'color' |
                 backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 1px, transparent 1px 3px)`,
               }
             : {
-                backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)`,
+                backgroundImage:
+                  shape === 'dotted'
+                    ? `repeating-linear-gradient(90deg, ${color} 0 2px, transparent 2px 4px)`
+                    : `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)`,
               }
         }
       />
@@ -104,6 +115,7 @@ const skeletons = {
   line: SkeletonLineChart,
   bars: SkeletonBars,
   hbars: SkeletonHBars,
+  calendar: SkeletonCalendar,
 } as const;
 
 /**

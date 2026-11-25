@@ -5,16 +5,21 @@ import { DashboardBoard } from '@/components/dashboard/dashboard-board';
 import { EditPanelButton } from '@/components/dashboard/edit-panel-button';
 import { useDashboardEditor } from '@/components/dashboard/use-dashboard-editor';
 import { FutureMonthNotice } from '@/components/layout/future-month-notice';
-import { MonthSelect } from '@/components/layout/month-select';
+import {
+  MonthDaysBlock,
+  MonthHighlightsBlock,
+  MonthPaceBlock,
+} from '@/components/dashboard/month-blocks';
+import { MonthStepper } from '@/components/layout/month-select';
 import { EditorialNote, PageHeadline } from '@/components/layout/page-headline';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { budgetVsActualQueryOptions } from '@/lib/api/budgets';
-import { useMaxSelectableMonth } from '@/lib/api/month-range';
+import { useMonthRange } from '@/lib/api/month-range';
 import { PERSONAL_COLUMNS } from '@/lib/dashboard-layout/layout';
 import { PERSONAL_CONTEXT, activeHousehold } from '@/lib/finance-context';
-import { formatMonthTitle, formatTime } from '@/lib/format';
-import { consolidatedQueryOptions, summaryQueryOptions } from '../api/dashboard';
+import { civilDateOf, formatMonthTitle, formatTime } from '@/lib/format';
+import { consolidatedQueryOptions, dailyQueryOptions, summaryQueryOptions } from '../api/dashboard';
 import { consolidatedLead, headlineLead } from '../lib/headline';
 import {
   BudgetBlock,
@@ -27,6 +32,8 @@ import {
   personalCatalog,
   TopExpensesBlock,
 } from './personal-blocks';
+import { MonthRuler } from './month-ruler';
+import { RecentTransactionsBlock } from './recent-transactions-block';
 import { UpcomingInstallmentsBlock } from './upcoming-installments-block';
 
 const ctx = PERSONAL_CONTEXT;
@@ -69,8 +76,11 @@ export function PersonalOverview({
   const summary = useQuery(summaryQueryOptions(ctx, month));
   const budgets = useQuery(budgetVsActualQueryOptions(ctx, month));
   const consolidated = useQuery({ ...consolidatedQueryOptions(month), enabled: showConsolidated });
+  const daily = useQuery(dailyQueryOptions(ctx, month));
   // Meses futuros do seletor: só do pessoal (com a parte do casal ligada, dos dois — ADR 0024).
-  const maxMonth = useMaxSelectableMonth({ context: showConsolidated ? 'all' : 'personal' });
+  const range = useMonthRange({ context: showConsolidated ? 'all' : 'personal' });
+  const maxMonth = range?.maxSelectableMonth;
+  const today = civilDateOf(now);
   const isFutureMonth =
     (showConsolidated ? consolidated.data?.monthStatus : summary.data?.monthStatus) === 'future';
   const monthName = formatMonthTitle(month);
@@ -104,8 +114,29 @@ export function PersonalOverview({
     switch (id) {
       case 'summary':
         return (
-          <Kpis summary={summary} consolidated={showConsolidated ? consolidated : undefined} />
+          <Kpis
+            summary={summary}
+            consolidated={showConsolidated ? consolidated : undefined}
+            firstMonth={range?.firstMonth}
+            averageDailyCents={daily.data?.averageDailyExpenseCents}
+          />
         );
+      case 'month-pace':
+        return (
+          <MonthPaceBlock
+            ctx={ctx}
+            month={month}
+            variant="personal"
+            size={size}
+            compare={summary.data?.previous.hasTransactions === true}
+          />
+        );
+      case 'month-days':
+        return <MonthDaysBlock ctx={ctx} month={month} variant="personal" />;
+      case 'highlights':
+        return <MonthHighlightsBlock ctx={ctx} month={month} variant="personal" />;
+      case 'recent-transactions':
+        return <RecentTransactionsBlock month={month} today={today} />;
       case 'evolution':
         return <EvolutionBlock month={month} size={size} />;
       case 'spending-by-category':
@@ -143,6 +174,10 @@ export function PersonalOverview({
               onMonthChange(currentMonth);
             }}
           />
+        ) : // Régua do mês: logo abaixo da manchete, antes dos KPIs (não é bloco). Com a parte do
+        // casal ligada ela some — a régua é só do pessoal e os KPIs passam a ser o consolidado.
+        summary.data && !showConsolidated ? (
+          <MonthRuler summary={summary.data} />
         ) : null
       }
       edit={{
@@ -172,12 +207,14 @@ export function PersonalOverview({
                   buttonRef={editButtonRef}
                   className="order-last desktop:order-first"
                 />
-                <MonthSelect
+                <MonthStepper
                   value={month}
                   currentMonth={currentMonth}
                   maxMonth={maxMonth}
+                  minMonth={range?.firstMonth}
                   onValueChange={onMonthChange}
-                  className="min-w-0 flex-1 desktop:w-52 desktop:flex-none"
+                  className="min-w-0 flex-1 desktop:flex-none"
+                  selectClassName="desktop:w-52 desktop:flex-none"
                 />
               </div>
               {household ? (

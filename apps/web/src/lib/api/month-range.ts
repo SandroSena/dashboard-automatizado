@@ -31,3 +31,12 @@ export function useMaxSelectableMonth(params: MonthRangeContext): string | undef
   const q = useQuery(monthRangeQueryOptions(params));
   return q.data?.maxSelectableMonth;
 }
+
+/**
+ * Limites das setas ‹ › do seletor (Fase 7): o último é o mesmo do seletor; o primeiro é o
+ * primeiro mês com lançamento no contexto (`firstMonth`). Enquanto carrega, `undefined` (as
+ * setas seguem os limites da própria lista do seletor).
+ */
+export function useMonthRange(params: MonthRangeContext): MonthRangeDto | undefined {
+  return useQuery(monthRangeQueryOptions(params)).data;
+}

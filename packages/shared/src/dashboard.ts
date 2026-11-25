@@ -35,6 +35,8 @@ const contextFields = {
   monthStatus: monthStatusSchema,
 };
 
+const countSchema = z.number().int().min(0);
+
 const totalsSchema = z.object({
   incomeCents: centsSchema,
   expenseCents: centsSchema,
@@ -42,7 +44,28 @@ const totalsSchema = z.object({
   balanceCents: centsSchema,
   /** saldo / receitas; `null` quando não há receita (exibir "—"). */
   savingsRate: z.number().nullable(),
+  /** Nº de lançamentos no período contado (receitas + despesas) e por tipo. */
+  count: countSchema,
+  incomeCount: countSchema,
+  expenseCount: countSchema,
 });
+
+/**
+ * Régua do mês (Fase 7, ADR 0025). `spentShare` = despesas / receitas do período contado
+ * (`null` sem receita — no casal, sempre); `monthShare` = dias decorridos / dias do mês
+ * (passado = 1, futuro = 0). `status`: `ahead` quando `spentShare > monthShare + 0,05`
+ * ("o gasto está na frente do calendário"), `ok` caso contrário; `none` fora do mês corrente ou
+ * sem receita (a régua não opina — num mês fechado mostra só "saiu X% do que entrou").
+ */
+export const monthPaceSchema = z.object({
+  spentShare: z.number().nullable(),
+  monthShare: z.number().min(0).max(1),
+  /** Corrente: dia de hoje; passado: dias do mês; futuro: 0. */
+  elapsedDays: countSchema,
+  daysInMonth: z.number().int().min(28).max(31),
+  status: z.enum(['ok', 'ahead', 'none']),
+});
+export type MonthPaceDto = z.infer<typeof monthPaceSchema>;
 
 export const monthlySummarySchema = z.object({
   ...contextFields,
@@ -51,7 +74,17 @@ export const monthlySummarySchema = z.object({
    * Mês anterior no **mesmo intervalo de dias** quando o mês está em andamento. Num mês futuro,
    * o anterior é contado pela regra dele (até hoje se for o mês corrente; inteiro se futuro).
    */
-  previous: totalsSchema.extend({ month: yearMonthSchema, period: periodSchema }),
+  previous: totalsSchema.extend({
+    month: yearMonthSchema,
+    period: periodSchema,
+    /**
+     * O mês anterior **inteiro** (pela regra dele: até hoje se for o corrente) tem algum
+     * lançamento no contexto? `false` = 1º mês de uso / nada com o que comparar: o front **não**
+     * mostra variação ("+R$ X vs out") nem "Comparar com". `change` continua calculado.
+     */
+    hasTransactions: z.boolean(),
+  }),
+  pace: monthPaceSchema,
   change: z.object({
     incomeCents: centsSchema,
     expenseCents: centsSchema,
@@ -77,6 +110,109 @@ export const spendingByCategorySchema = z.object({
   ),
 });
 export type SpendingByCategoryDto = z.infer<typeof spendingByCategorySchema>;
+
+// ─── O mês dia a dia (Fase 7) ─────────────────────────────────────────────────────────────
+
+export const dailyQuerySchema = dashboardQuerySchema;
+
+/**
+ * `GET /api/dashboard/daily` (ADR 0025) — mesma regra de contagem do resumo: mês corrente **até
+ * hoje**, passado inteiro, futuro só o já lançado (sem estimativa). Pessoal = só lançamentos
+ * pessoais do dono; casal = só despesas do casal (membro ativo; fora do scope → 404). Acertos
+ * nunca entram.
+ */
+export const dailyBreakdownSchema = z.object({
+  ...contextFields,
+  /** Hoje (São Paulo). */
+  today: isoDateSchema,
+  daysInMonth: z.number().int().min(28).max(31),
+  /** Dias decorridos: corrente = dia de hoje; passado = dias do mês; futuro = 0. */
+  elapsedDays: countSchema,
+  /** Totais do período contado (iguais aos do resumo). */
+  incomeCents: centsSchema,
+  expenseCents: centsSchema,
+  /** Um ponto por dia **contado** (`period.from`..`period.to`; no corrente, até hoje). */
+  days: z.array(
+    z.object({
+      date: isoDateSchema,
+      incomeCents: centsSchema,
+      expenseCents: centsSchema,
+      /** Despesas somadas do dia 1 até este dia (linha do "Ritmo do mês"). */
+      cumulativeExpenseCents: centsSchema,
+      /** Nº de lançamentos do dia. */
+      count: countSchema,
+    }),
+  ),
+  /**
+   * Semanas do **calendário** dentro do mês, de domingo a sábado (a 1ª começa no dia 1 e a
+   * última termina no fim do mês; 4 a 6 semanas). Vêm todas as semanas do mês, inclusive as que
+   * ainda não chegaram (`status = future`, zeradas no mês corrente); `current` = semana de hoje,
+   * contada até hoje. Num mês futuro todas são `future` e trazem o já lançado.
+   */
+  weeks: z.array(
+    z.object({
+      index: z.number().int().min(1),
+      from: isoDateSchema,
+      to: isoDateSchema,
+      status: monthStatusSchema,
+      incomeCents: centsSchema,
+      expenseCents: centsSchema,
+    }),
+  ),
+  /** Dia com mais despesa (empate → o mais cedo); `null` sem despesa. */
+  topDay: z
+    .object({
+      date: isoDateSchema,
+      expenseCents: positiveCentsSchema,
+      /** Maior despesa daquele dia ("05 nov: R$ 2.400,00 (Aluguel)"). */
+      largestExpense: z
+        .object({
+          transactionId: z.uuid(),
+          description: z.string(),
+          amountCents: positiveCentsSchema,
+          categoryId: z.uuid(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  /** Dias contados sem nenhuma despesa. */
+  zeroExpenseDays: countSchema,
+  /** Gasto ÷ dias decorridos (centavos, arredondado); `null` num mês futuro. */
+  averageDailyExpenseCents: centsSchema.nullable(),
+  /**
+   * **Estimativa** do gasto no fim do mês — só no mês corrente **a partir do dia 5** (`null`
+   * antes disso e nos outros meses): média simples por dia × dias do mês (gasto até hoje ÷ `basedOnDays` × `daysInMonth`). Nunca entra
+   * em totais, KPIs ou manchete. `exceedsIncome`: a estimativa passa do que entrou até hoje
+   * ("nesse ritmo, passa do que entrou"); `null` no casal (sem receitas).
+   */
+  /**
+   * Mês corrente: dia a partir do qual a estimativa aparece (`YYYY-MM-05`) — antes dele,
+   * `projection = null` e o front diz "a estimativa aparece a partir do dia 5". `null` fora do
+   * mês corrente.
+   */
+  projectionAvailableFrom: isoDateSchema.nullable(),
+  projection: z
+    .object({
+      expenseCents: centsSchema,
+      method: z.literal('daily-average'),
+      basedOnDays: z.number().int().min(5),
+      exceedsIncome: z.boolean().nullable(),
+    })
+    .nullable(),
+  /**
+   * Só no casal: quanto cada membro pagou (`paid_by`) em cada semana — todos os membros, ativos
+   * e ex-membros, na ordem de entrada (cores fixas). Ausente no pessoal.
+   */
+  members: z
+    .array(
+      z.object({
+        userId: z.uuid(),
+        weeks: z.array(z.object({ index: z.number().int().min(1), paidCents: centsSchema })),
+      }),
+    )
+    .optional(),
+});
+export type DailyBreakdownDto = z.infer<typeof dailyBreakdownSchema>;
 
 export const monthlyPointSchema = z.object({
   month: yearMonthSchema,
@@ -250,27 +386,42 @@ export type SetBudgetBody = z.infer<typeof setBudgetBodySchema>;
 
 // ─── Layout do dashboard ──────────────────────────────────────────────────────────────────
 
-/** Blocos do painel pessoal (ordem = ordem padrão). */
+/**
+ * Blocos do painel pessoal (ordem = ordem padrão da opção A "Mês em foco", Fase 7 — ver
+ * `DEFAULT_PERSONAL_LAYOUT`). A "Régua do mês" não é bloco (fica no cabeçalho). Fase 7:
+ * `month-pace` (Ritmo do mês), `month-days` (Dias do mês), `highlights` (Destaques),
+ * `recent-transactions` (Lançamentos recentes).
+ */
 export const personalWidgetIdSchema = z.enum([
   'summary',
-  'evolution',
+  'month-pace',
   'spending-by-category',
-  'cash-flow',
-  'top-expenses',
+  'month-days',
+  'highlights',
+  'recent-transactions',
+  'evolution',
   'budget-vs-actual',
   'upcoming-installments',
+  'cash-flow',
+  'top-expenses',
 ]);
 export type PersonalWidgetId = z.infer<typeof personalWidgetIdSchema>;
 
 /**
- * Blocos do painel do casal (ordem = ordem padrão). "Saldo do acerto" e Membros/Sair **não**
- * são blocos: ficam fixos, fora do layout.
+ * Blocos do painel do casal (ordem = ordem padrão — `DEFAULT_HOUSEHOLD_LAYOUT`). "Saldo do
+ * acerto" e Membros/Sair **não** são blocos: ficam fixos, fora do layout. Fase 7:
+ * `household-pace` (Ritmo do casal), `household-days` (Dias do casal), `household-highlights`
+ * (Destaques do casal). "Quem pagou, semana a semana" é o próprio `paid-by-month` enquanto não
+ * há mês anterior (dados em `daily.members`), não um bloco novo.
  */
 export const householdWidgetIdSchema = z.enum([
   'household-summary',
+  'household-pace',
   'paid-by-month',
-  'household-by-category',
+  'household-days',
+  'household-highlights',
   'recent-household-expenses',
+  'household-by-category',
   'settlements',
 ]);
 export type HouseholdWidgetId = z.infer<typeof householdWidgetIdSchema>;
@@ -287,6 +438,10 @@ const HOUSEHOLD_SIZES = ['md', 'lg'] as const;
 /** Tamanhos permitidos por bloco (o primeiro **não** é o padrão; o front decide o padrão). */
 export const widgetAllowedSizes: Record<WidgetId, readonly WidgetSize[]> = {
   summary: ['lg'],
+  'month-pace': ALL_SIZES,
+  'month-days': ['sm', 'md'],
+  highlights: ['sm', 'md'],
+  'recent-transactions': ALL_SIZES,
   evolution: ALL_SIZES,
   'spending-by-category': ALL_SIZES,
   'cash-flow': ALL_SIZES,
@@ -294,6 +449,9 @@ export const widgetAllowedSizes: Record<WidgetId, readonly WidgetSize[]> = {
   'budget-vs-actual': ALL_SIZES,
   'upcoming-installments': ['sm', 'md'],
   'household-summary': ['lg'],
+  'household-pace': HOUSEHOLD_SIZES,
+  'household-days': HOUSEHOLD_SIZES,
+  'household-highlights': HOUSEHOLD_SIZES,
   'paid-by-month': HOUSEHOLD_SIZES,
   'household-by-category': HOUSEHOLD_SIZES,
   'recent-household-expenses': HOUSEHOLD_SIZES,
@@ -319,6 +477,63 @@ export const dashboardLayoutSchema = z.object({
     .max(40),
 });
 export type DashboardLayout = z.infer<typeof dashboardLayoutSchema>;
+
+export interface DefaultLayoutEntry<Id extends WidgetId = WidgetId> {
+  readonly id: Id;
+  readonly visible: boolean;
+  readonly size: WidgetSize;
+}
+
+/**
+ * Layout padrão do painel pessoal (opção A "Mês em foco", Fase 7): Resumo G · Ritmo M +
+ * Para onde foi P · Dias do mês, Destaques e Recentes P · Evolução M + Orçamento P · Próximas
+ * parcelas P. Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
+ */
+export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidgetId>[] = [
+  { id: 'summary', visible: true, size: 'lg' },
+  { id: 'month-pace', visible: true, size: 'md' },
+  { id: 'spending-by-category', visible: true, size: 'sm' },
+  { id: 'month-days', visible: true, size: 'sm' },
+  { id: 'highlights', visible: true, size: 'sm' },
+  { id: 'recent-transactions', visible: true, size: 'sm' },
+  { id: 'evolution', visible: true, size: 'md' },
+  { id: 'budget-vs-actual', visible: true, size: 'sm' },
+  { id: 'upcoming-installments', visible: true, size: 'sm' },
+  { id: 'cash-flow', visible: false, size: 'sm' },
+  { id: 'top-expenses', visible: false, size: 'sm' },
+];
+
+/**
+ * Layout padrão do casal (Fase 7): Resumo · Ritmo + Quem pagou · Dias + Destaques · Últimas
+ * despesas + Por categoria · Acertos (só Metade/Inteira — ADR 0022).
+ */
+export const DEFAULT_HOUSEHOLD_LAYOUT: readonly DefaultLayoutEntry<HouseholdWidgetId>[] = [
+  { id: 'household-summary', visible: true, size: 'lg' },
+  { id: 'household-pace', visible: true, size: 'md' },
+  { id: 'paid-by-month', visible: true, size: 'md' },
+  { id: 'household-days', visible: true, size: 'md' },
+  { id: 'household-highlights', visible: true, size: 'md' },
+  { id: 'recent-household-expenses', visible: true, size: 'md' },
+  { id: 'household-by-category', visible: true, size: 'md' },
+  { id: 'settlements', visible: true, size: 'md' },
+];
+
+/**
+ * Blocos "novos" de um layout **salvo**: ids do catálogo do contexto que não estão nele (ex.:
+ * os da Fase 7 para quem personalizou antes). O front os põe no fim, visíveis, com o selo
+ * "Novo"; salvar o painel (inclusive "dispensar" = salvar o layout normalizado) os grava e o
+ * selo some. Layout nunca salvo (`null`) → nada é novo (vale o padrão).
+ */
+export function newWidgetIds(
+  context: 'personal' | 'household',
+  layout: DashboardLayout | null,
+): WidgetId[] {
+  if (!layout) return [];
+  const saved = new Set(layout.widgets.map((w) => w.id));
+  const ids: readonly WidgetId[] =
+    context === 'personal' ? personalWidgetIdSchema.options : householdWidgetIdSchema.options;
+  return ids.filter((id) => !saved.has(id));
+}
 
 /** Problemas do layout para o contexto (vazio = válido). `path` relativo ao layout. */
 export function validateDashboardLayout(
@@ -355,6 +570,11 @@ export const dashboardLayoutResponseSchema = z.object({
   /** `null` = ainda não salvo (o front usa o layout padrão). */
   layout: dashboardLayoutSchema.nullable(),
   updatedAt: z.iso.datetime({ offset: true }).nullable(),
+  /**
+   * Blocos do catálogo que **não** estão no layout salvo (selo "Novo"; entram no fim, visíveis).
+   * Vazio quando `layout` é `null` ou depois de salvar com todos os blocos.
+   */
+  newWidgetIds: z.array(z.string()),
 });
 
 export const saveDashboardLayoutBodySchema = z

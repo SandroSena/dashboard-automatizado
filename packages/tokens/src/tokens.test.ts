@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, deltaE, minPairDeltaE, type Oklch } from './color.js';
+import { accentPresets, deriveAccent } from './accent.js';
+import { contrastRatio, deltaE, minPairDeltaE, resolveOklch, type Oklch } from './color.js';
 import { categorical } from './tokens/primitives.js';
-import { semanticColor, themes, type SemanticColorName } from './index.js';
+import { semanticColor, sequentialMix, themes, type SemanticColorName } from './index.js';
 
 const TEXT = 4.5; // WCAG 1.4.3 — texto
 const GRAPHIC = 3; // WCAG 1.4.11 — elementos gráficos e foco
@@ -127,4 +128,44 @@ describe('accent-subtle (seleção, <mark> da busca)', () => {
       expect(deltaE(subtle, semanticColor('surface-overlay', theme))).toBeGreaterThanOrEqual(0.04);
     },
   );
+});
+
+/** Aproxima `color-mix(in oklab, a p%, b)`: mistura linear em L, a, b (sem girar a matiz). */
+function mixOklab(x: Oklch, y: Oklch, p: number): Oklch {
+  const lab = ([l, c, h]: Oklch) =>
+    [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)] as const;
+  const [l1, a1, b1] = lab(x);
+  const [l2, a2, b2] = lab(y);
+  const l = l1 * p + l2 * (1 - p);
+  const a = a1 * p + a2 * (1 - p);
+  const b = b1 * p + b2 * (1 - p);
+  const h = (Math.atan2(b, a) * 180) / Math.PI;
+  return [l, Math.hypot(a, b), h < 0 ? h + 360 : h];
+}
+
+describe('escala sequencial --color-seq-1..4 (Fase 7, "Dias do mês")', () => {
+  /** Destaques possíveis: os presets e uma volta completa de matizes (a pessoa escolhe). */
+  const accents = [
+    ...accentPresets.map((p) => p.id),
+    ...Array.from({ length: 36 }, (_, i) => i * 10),
+  ];
+
+  it.each(themes)('tema %s: número legível em cada faixa, para qualquer destaque', (theme) => {
+    for (const input of accents) {
+      const { accent, accentContrast } = deriveAccent(input, theme);
+      const seq = sequentialMix[theme].map((m) =>
+        resolveOklch(mixOklab(accent, semanticColor(m.with, theme), m.accent)),
+      );
+      seq.forEach((band, i) => {
+        // Faixas 1–2: texto normal; 3–4: texto sobre destaque.
+        const fg = i < 2 ? semanticColor('text', theme) : accentContrast;
+        expect(contrastRatio(fg, band)).toBeGreaterThanOrEqual(TEXT);
+      });
+      // Faixas vizinhas (e "sem gasto" × 1ª) distinguíveis entre si.
+      const steps = [semanticColor('surface-sunken', theme), ...seq];
+      for (let i = 1; i < steps.length; i++) {
+        expect(deltaE(steps[i - 1] as Oklch, steps[i] as Oklch)).toBeGreaterThanOrEqual(0.05);
+      }
+    }
+  });
 });

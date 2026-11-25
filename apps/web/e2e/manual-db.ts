@@ -24,8 +24,10 @@ function run(command: string): void {
   execSync(command, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...manualDbEnv } });
 }
 
-function psql(sql: string): void {
-  run(`docker compose exec -T postgres psql -U finance -d postgres -v ON_ERROR_STOP=1 -c "${sql}"`);
+function psql(sql: string, database = 'postgres'): void {
+  run(
+    `docker compose exec -T postgres psql -U finance -d ${database} -v ON_ERROR_STOP=1 -c "${sql}"`,
+  );
 }
 
 export function resetManualDb(): void {
@@ -34,6 +36,20 @@ export function resetManualDb(): void {
   psql(`create database ${MANUAL_DB}`);
   run('pnpm --filter @repo/api db:migrate');
   run('pnpm --filter @repo/api db:seed');
+  if (process.env.MANUAL_MODE === 'primeiro-mes') {
+    // "1º mês no app" (Fase 7): só o mês corrente em São Paulo, sem parcelas nem orçamentos —
+    // a mesma regra do banco das capturas de revisão (`fase7-db.ts`).
+    const month = "date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date";
+    psql(
+      [
+        `delete from transactions where occurred_on < ${month}`,
+        'delete from transactions where installment_group_id is not null',
+        `delete from settlements where settled_on < ${month}`,
+        'delete from budgets',
+      ].join('; '),
+      MANUAL_DB,
+    );
+  }
 }
 
 export function dropManualDb(): void {

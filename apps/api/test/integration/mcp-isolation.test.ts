@@ -4,7 +4,11 @@
  * token pessoal `read` não escreve. Cliente MCP real do SDK, Postgres real (RLS ligado).
  */
 import type { Client } from '@modelcontextprotocol/client';
-import { listTransactionsResponseSchema, monthlySummarySchema } from '@repo/shared';
+import {
+  dailyBreakdownSchema,
+  listTransactionsResponseSchema,
+  monthlySummarySchema,
+} from '@repo/shared';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   NOV_24_CLOCK,
@@ -188,6 +192,30 @@ describe('isolamento via MCP', () => {
       summary: { incomeCents: number };
     };
     expect(a.summary.incomeCents).not.toBe(b.summary.incomeCents);
+  });
+
+  it('estimativa do get_summary = a do GET /dashboard/daily de quem pergunta (pessoal e casal)', async () => {
+    for (const person of [w.sandro, w.laura]) {
+      const client = await asUser(person);
+      for (const args of [{ month: '2026-11' }, { month: '2026-11', context: 'household' }]) {
+        const mcp = await callTool(client, 'get_summary', args);
+        const estimate = (mcp.data as { estimate?: { expense_cents: number } }).estimate;
+        const query: Record<string, string> =
+          args.context === 'household'
+            ? { context: 'household', householdId: w.casa, month: '2026-11' }
+            : { month: '2026-11' };
+        const http = dailyBreakdownSchema.parse(
+          (
+            await call(h.server, 'GET', '/api/dashboard/daily', { cookie: person.cookie, query })
+          ).json(),
+        );
+        expect(estimate?.expense_cents).toBe(http.projection?.expenseCents);
+        expect(mcp.text).toContain('Estimativa (não é total)');
+      }
+    }
+    // Mês fechado: sem estimativa.
+    const oct = await callTool(await asUser(w.sandro), 'get_summary', { month: '2026-10' });
+    expect(oct.text).not.toContain('Estimativa');
   });
 
   it('outro casal: Bruno não enxerga nem lança no casal "Casa"', async () => {

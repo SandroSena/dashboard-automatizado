@@ -77,7 +77,7 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   Rotas de conta/tokens/sair do casal/aceitar convite são só com sessão (`config.sessionOnly`).
 - Grupos: `me` (GET/PATCH/DELETE), `tokens`, `transactions` (+ `search`), `categories`,
   `budgets`, `dashboard/*` (summary, spending-by-category, evolution, cash-flow, top-expenses,
-  budget-vs-actual, consolidated, upcoming-installments, month-range, layout), `households/*`
+  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout), `households/*`
   (members, invites, balance, spending-by-member, settlements, leave), `invites/preview|accept`.
 - Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
 - "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje; mês futuro conta o já

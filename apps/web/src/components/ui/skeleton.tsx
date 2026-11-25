@@ -120,3 +120,14 @@ export function SkeletonLineChart({ className, ...props }: SkeletonGroupProps) {
     </SkeletonGroup>
   );
 }
+
+/** Calendário do mês (Dias do mês): 5 semanas de 7 dias. */
+export function SkeletonCalendar({ className, ...props }: SkeletonGroupProps) {
+  return (
+    <SkeletonGroup className={cn('grid grid-cols-7 gap-1', className)} {...props}>
+      {Array.from({ length: 35 }, (_, i) => (
+        <Skeleton key={i} className="h-10" />
+      ))}
+    </SkeletonGroup>
+  );
+}

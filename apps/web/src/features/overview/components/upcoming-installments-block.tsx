@@ -2,8 +2,8 @@ import type { WidgetSize } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { CategoryDot } from '@/components/ui/data-table';
-import { EmptyState } from '@/components/ui/empty-state';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,8 +14,9 @@ import { PERSONAL_CONTEXT } from '@/lib/finance-context';
 import { baseDescription } from '@/lib/labels';
 import { addMonths, formatDateShort, formatMoney, formatMonthAxis, monthOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { openLaunch } from '@/stores/launch-store';
 import { upcomingInstallmentsQueryOptions } from '../api/dashboard';
-import { BlockError, capitalize, LaunchFirst } from './personal-blocks';
+import { BlockError, capitalize, CompactEmpty } from './personal-blocks';
 
 const ctx = PERSONAL_CONTEXT;
 
@@ -49,6 +50,28 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
   );
   const detailed = size !== 'sm';
 
+  // Nenhuma parcela a vencer: uma linha com botão (Fase 7, opção A), sem ocupar bloco inteiro.
+  if (q.isSuccess && items.length === 0) {
+    return (
+      <CompactEmpty
+        title="Próximas parcelas"
+        text="Nenhuma compra parcelada."
+        action={
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Lançar uma compra parcelada"
+            onClick={() => {
+              openLaunch({ type: 'expense', scope: 'personal' });
+            }}
+          >
+            Lançar
+          </Button>
+        }
+      />
+    );
+  }
+
   return (
     <SectionBlock
       title="Próximas parcelas"
@@ -78,12 +101,6 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
         <BlockError
           message="Não foi possível carregar as próximas parcelas."
           onRetry={() => void q.refetch()}
-        />
-      ) : items.length === 0 ? (
-        <EmptyState
-          title="Nenhuma parcela a vencer"
-          description="Compras parceladas (por exemplo, “em 10x”) aparecem aqui com o que ainda falta pagar."
-          action={<LaunchFirst label="Lançar uma compra" />}
         />
       ) : (
         <>

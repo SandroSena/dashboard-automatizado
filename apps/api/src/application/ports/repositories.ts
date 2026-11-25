@@ -232,6 +232,19 @@ export interface AccountRepository {
 export interface ContextTotals {
   readonly incomeCents: number;
   readonly expenseCents: number;
+  /** Nº de receitas / despesas no período. */
+  readonly incomeCount: number;
+  readonly expenseCount: number;
+}
+
+/** Totais de um dia (e, no casal, de um pagador: `paidByUserId`; pessoal = `null`). */
+export interface DailyTotalsRow {
+  /** `YYYY-MM-DD`. */
+  readonly date: string;
+  readonly paidByUserId: string | null;
+  readonly incomeCents: number;
+  readonly expenseCents: number;
+  readonly count: number;
 }
 
 export interface CategoryTotal {
@@ -313,6 +326,15 @@ export interface DashboardQueries {
     period: Period,
     limit: number,
   ): Promise<Transaction[]>;
+  /**
+   * Totais por dia (e por `paid_by_user_id`) no período — só dias com lançamento, em ordem de
+   * data. Pessoal: só do dono; casal: só despesas do casal.
+   */
+  dailyTotals(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<DailyTotalsRow[]>;
   /** Soma das parcelas (despesas parceladas) com data **depois** de `after`, por mês, em ordem. */
   upcomingInstallmentsByMonth(
     scope: AccessScope,

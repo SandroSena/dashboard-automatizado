@@ -147,3 +147,29 @@ export function formatDateLong(iso: string): string {
   const { day } = parseCivilDate(iso);
   return `${String(day)} de ${formatMonthTitle(iso)}`;
 }
+
+/** "2026-11-05" → "5 de novembro" (leitor de tela do calendário, frases). */
+export function formatDayMonth(iso: string): string {
+  const { day } = parseCivilDate(iso);
+  return `${String(day)} de ${formatMonthTitle(iso).replace(/ de \d{4}$/, '')}`;
+}
+
+/** Semana dentro do mês: "1–7 nov"; um dia só: "30 nov" (eixos das semanas do mês). */
+export function formatDayRange(from: string, to: string): string {
+  const a = parseCivilDate(from);
+  const b = parseCivilDate(to);
+  if (a.month !== b.month) return `${formatDateShort(from)}–${formatDateShort(to)}`;
+  if (a.day === b.day) return `${String(a.day)} ${monthShort(a.month)}`;
+  return `${String(a.day)}–${String(b.day)} ${monthShort(a.month)}`;
+}
+
+/** Dia da semana de uma data civil (0 = domingo … 6 = sábado), sem fuso. */
+export function weekdayOf(iso: string): number {
+  const { year, month, day } = parseCivilDate(iso);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+/** Mês por extenso sem o ano: "2026-11" → "novembro". */
+export function formatMonthName(iso: string): string {
+  return formatMonthTitle(iso).replace(/ de \d{4}$/, '');
+}
