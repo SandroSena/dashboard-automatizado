@@ -1,6 +1,6 @@
 # 0019 — Sair do casal, excluir conta e tokens pessoais na API
 
-**Status:** Proposto · 2026-11-24 (complementa 0005, 0006 e 0011)
+**Status:** Aceito · 2026-11-24 (complementa 0005, 0006 e 0011)
 
 ## Contexto
 

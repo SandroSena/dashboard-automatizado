@@ -1,6 +1,6 @@
 # 0023 — Limpeza diária de dados vencidos (Vercel Schedules + `app.cleanup_expired()`)
 
-**Status:** Proposto · 2026-11-25
+**Status:** Aceito · 2026-11-25
 
 ## Contexto
 

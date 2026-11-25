@@ -11,7 +11,8 @@
     "test": "vitest run",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "capture:manual": "playwright test -c e2e/manual.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

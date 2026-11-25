@@ -1,0 +1,1489 @@
+/*
+ * Manual e documentação — estilo Tinta & Papel para impressão (A4 retrato).
+ *
+ * Cores, famílias e raios vêm dos tokens do app (packages/tokens/dist/tokens.css), no tema
+ * claro. Este arquivo só acrescenta a escala tipográfica de impressão (em pt) e os componentes
+ * do manual. Única exceção a "nada literal": dentro de @page as variáveis do :root nem sempre
+ * chegam às caixas de margem no Chromium, então ali há fallback literal igual ao token.
+ *
+ * Componentes (ver amostra.html):
+ *   .cover ................ capa (página sem margem, fundo papel)
+ *   .toc .................. sumário com fio pontilhado e número de página
+ *   .chapter .............. abertura de capítulo (sobretítulo + título + régua de 2px)
+ *   .step ................. passo numerado ("Passo 3") com coluna de margem
+ *   figure.fig ............ figura com moldura e legenda ("Figura 1.2 — …")
+ *   .shot + .mark/.hl/.arrows  destaques sobre captura (círculo numerado, retângulo, seta SVG)
+ *   .ref .................. número inline no texto que aponta para o destaque
+ *   .box.tip|warn|privacy . caixa de dica / atenção / privacidade
+ *   .cmd .................. bloco de terminal (prompt desenhado em SVG: copiar só leva o comando)
+ *   table.simple .......... tabela com fios
+ *   .diagram .............. diagrama SVG inline (caixas e setas)
+ */
+
+@import url('../../../packages/tokens/dist/tokens.css');
+
+/* Fontes do app (mesmos arquivos do @fontsource-variable 5.3.0, só o subconjunto latino). */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(./fonts/inter-latin-opsz-normal.woff2) format('woff2-variations');
+}
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(./fonts/fraunces-latin-opsz-normal.woff2) format('woff2-variations');
+}
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: italic;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(./fonts/fraunces-latin-opsz-italic.woff2) format('woff2-variations');
+}
+
+/* ── Página ───────────────────────────────────────────────────────────────────────────── */
+
+@page {
+  size: A4 portrait;
+  margin: 18mm 18mm 20mm 18mm;
+  @bottom-right {
+    content: counter(page);
+    font:
+      500 8pt/1 'Inter Variable',
+      sans-serif;
+    color: var(--color-text-subtle, #555b66);
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+    padding-top: 6mm;
+  }
+}
+/* Rodapé com o nome do documento (páginas nomeadas: page: guia | usuario | tecnica). */
+@page guia {
+  @bottom-left {
+    content: 'Finanças · Guia de instalação';
+    font:
+      500 8pt/1 'Inter Variable',
+      sans-serif;
+    color: var(--color-text-subtle, #555b66);
+    vertical-align: top;
+    padding-top: 6mm;
+  }
+}
+@page usuario {
+  @bottom-left {
+    content: 'Finanças · Manual do usuário';
+    font:
+      500 8pt/1 'Inter Variable',
+      sans-serif;
+    color: var(--color-text-subtle, #555b66);
+    vertical-align: top;
+    padding-top: 6mm;
+  }
+}
+@page tecnica {
+  @bottom-left {
+    content: 'Finanças · Documentação técnica';
+    font:
+      500 8pt/1 'Inter Variable',
+      sans-serif;
+    color: var(--color-text-subtle, #555b66);
+    vertical-align: top;
+    padding-top: 6mm;
+  }
+}
+@page capa {
+  margin: 0;
+  @bottom-right {
+    content: none;
+  }
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────────────────── */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  font-size: 10pt;
+  line-height: 1.5;
+  color: var(--color-text);
+  /* Papel branco na impressão (economiza tinta); o tom "papel" fica nas caixas e na capa. */
+  background: var(--color-surface-raised);
+  hyphens: manual;
+  orphans: 3;
+  widows: 3;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  break-after: avoid;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 24pt;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+h3 {
+  font-size: 15pt;
+  margin-bottom: 2mm;
+}
+h4 {
+  font-family: var(--font-sans);
+  font-size: 10.5pt;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+p + p,
+p + ul,
+p + ol,
+ul + p,
+ol + p {
+  margin-top: 2.2mm;
+}
+ul,
+ol {
+  padding-left: 5mm;
+}
+li + li {
+  margin-top: 1mm;
+}
+strong,
+b {
+  font-weight: 650;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.subtle {
+  color: var(--color-text-subtle);
+}
+.lead {
+  font-size: 12pt;
+  line-height: 1.5;
+}
+.overline {
+  font-size: 7.5pt;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+code,
+kbd,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  font-variant-ligatures: none;
+}
+:not(pre) > code {
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-sm);
+  padding: 0.1em 0.35em;
+}
+kbd {
+  border: 1px solid var(--color-border-input);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  padding: 0 0.35em;
+  background: var(--color-surface);
+}
+/* Rótulo de botão/tela citado no texto ("toque em **Lançar**"). */
+.ui {
+  font-weight: 650;
+}
+
+/* Uma "folha" é uma página pensada como unidade. Na impressão a margem vem do @page. */
+.sheet {
+  break-before: page;
+}
+.sheet:first-child {
+  break-before: auto;
+}
+.doc-guia {
+  page: guia;
+}
+.doc-usuario {
+  page: usuario;
+}
+.doc-tecnica {
+  page: tecnica;
+}
+
+/* ── Capa ─────────────────────────────────────────────────────────────────────────────── */
+
+.cover {
+  page: capa;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: var(--color-bg);
+  padding: 26mm 22mm 0;
+  display: flex;
+  flex-direction: column;
+}
+.cover .brand {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 20pt;
+  font-weight: 500;
+}
+.cover .brand-rule {
+  border-top: var(--size-rule-width) solid var(--color-rule);
+  margin-top: 3mm;
+  padding-top: 3mm;
+  display: flex;
+  justify-content: space-between;
+}
+.cover h1 {
+  font-size: 44pt;
+  font-weight: 380;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  margin-top: 26mm;
+}
+.cover h1 em {
+  font-style: italic;
+}
+.cover .cover-lead {
+  font-size: 13pt;
+  max-width: 128mm;
+  margin-top: 7mm;
+}
+.cover .docs {
+  list-style: none;
+  padding: 0;
+  margin-top: 14mm;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--color-border);
+}
+.cover .docs li {
+  margin: 0;
+  padding: 3.5mm 4mm 0 0;
+}
+.cover .docs li + li {
+  border-left: 1px solid var(--color-border);
+  padding-left: 4mm;
+}
+.cover .docs b {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 13pt;
+  margin: 1mm 0 1mm;
+}
+.cover .docs span {
+  font-size: 9pt;
+  color: var(--color-text-subtle);
+}
+/* Recorte do painel real saindo pelo pé da capa. */
+.cover .cover-shot {
+  margin-top: auto;
+  height: 96mm;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-bottom: 0;
+  box-shadow: var(--elevation-shadow-raised);
+}
+.cover .cover-shot img {
+  display: block;
+  width: 100%;
+}
+
+/* ── Sumário ──────────────────────────────────────────────────────────────────────────── */
+
+.toc {
+  list-style: none;
+  padding: 0;
+  margin-top: 8mm;
+}
+.toc > li {
+  margin: 0;
+  padding: 4mm 0 3mm;
+  border-top: var(--size-rule-width) solid var(--color-rule);
+  break-inside: avoid;
+}
+/* A régua da abertura já separa: o primeiro grupo não repete o fio. */
+.chapter + .toc {
+  margin-top: 0;
+}
+.chapter + .toc > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.toc > li + li {
+  margin-top: 6mm;
+}
+.toc .toc-doc {
+  display: flex;
+  align-items: baseline;
+  gap: 3mm;
+  font-family: var(--font-display);
+  font-size: 16pt;
+  font-weight: 450;
+}
+.toc .toc-doc .overline {
+  font-family: var(--font-sans);
+  min-width: 18mm;
+}
+.toc ol {
+  list-style: none;
+  padding: 0 0 0 21mm;
+  margin-top: 2mm;
+}
+.toc ol li {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  margin: 0;
+  padding: 0.9mm 0;
+}
+.toc ol li::after {
+  /* fio pontilhado entre o título e o número */
+  content: '';
+  order: 1;
+  flex: 1;
+  border-bottom: 1px dotted var(--color-border-input);
+  transform: translateY(-1mm);
+}
+.toc ol li .pg {
+  order: 2;
+  font-variant-numeric: tabular-nums;
+  min-width: 7mm;
+  text-align: right;
+}
+.toc ol li.sample {
+  font-weight: 650;
+}
+
+/* ── Abertura de capítulo ─────────────────────────────────────────────────────────────── */
+
+.chapter {
+  padding-bottom: 3.5mm;
+  border-bottom: var(--size-rule-width) solid var(--color-rule);
+  margin-bottom: 5mm;
+}
+.chapter .overline {
+  margin-bottom: 2mm;
+}
+.chapter p {
+  margin-top: 2.5mm;
+  max-width: 140mm;
+}
+
+/* ── Passo numerado (coluna de margem + conteúdo) ─────────────────────────────────────── */
+
+.step {
+  display: grid;
+  grid-template-columns: 30mm 1fr;
+  column-gap: 6mm;
+  padding-top: 3.5mm;
+  border-top: 1px solid var(--color-border);
+}
+.step + .step,
+.step + .box,
+.box + .step {
+  margin-top: 6mm;
+}
+.step-label {
+  font-size: 7.5pt;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.step-label b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 30pt;
+  font-weight: 350;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--color-text);
+  text-transform: none;
+  margin-top: 1mm;
+}
+.step-body > * + * {
+  margin-top: 2.6mm;
+}
+.step-body > h3 + * {
+  margin-top: 0;
+}
+/* Passo curto, sem figura, pode quebrar; com figura ou comando fica inteiro. */
+.step.keep {
+  break-inside: avoid;
+}
+
+/* Lista de ações com o número do destaque na frente (casa com os círculos da figura). */
+.actions {
+  list-style: none;
+  padding: 0;
+}
+.actions li {
+  display: grid;
+  grid-template-columns: 7mm 1fr;
+  align-items: start;
+}
+.actions li + li {
+  margin-top: 2mm;
+}
+
+/* Coluna de texto + figura de celular lado a lado. */
+.split {
+  display: grid;
+  grid-template-columns: 1fr 46mm;
+  column-gap: 7mm;
+  align-items: start;
+}
+
+/* ── Figura e legenda ─────────────────────────────────────────────────────────────────── */
+
+figure.fig {
+  break-inside: avoid;
+}
+figure.fig figcaption {
+  font-size: 8.5pt;
+  line-height: 1.4;
+  color: var(--color-text-subtle);
+  margin-top: 2mm;
+}
+figure.fig figcaption b {
+  color: var(--color-text);
+  font-weight: 650;
+}
+.frame {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+/* Captura de celular: cantos arredondados como um aparelho, sem ser um "mockup". */
+.frame.phone {
+  border-radius: var(--radius-overlay);
+  overflow: hidden;
+}
+/* Ilustração (não é captura): fundo papel e moldura tracejada deixam claro que é desenho. */
+.frame.illustration {
+  border-style: dashed;
+  border-color: var(--color-border-input);
+  background: var(--color-bg);
+}
+
+/* ── Destaques sobre captura ──────────────────────────────────────────────────────────── */
+/* .shot envolve a imagem; filhos posicionados em % da imagem (x = left, y = top).
+   Ex.: <span class="mark" style="--x:82%;--y:3.2%">1</span>
+        <span class="hl" style="--x:28.4%;--y:39.5%;--w:21%;--h:4%"></span>
+   Setas: <svg class="arrows" viewBox="0 0 LARGURA ALTURA"> nas coordenadas em px da captura. */
+
+.shot {
+  position: relative;
+  line-height: 0;
+}
+.shot > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shot.crop {
+  overflow: hidden;
+}
+.mark,
+.ref {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  color: var(--color-surface-raised);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.mark {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 7mm;
+  height: 7mm;
+  font-size: 10pt;
+  transform: translate(-50%, -50%);
+  /* anel de papel separa o círculo de qualquer fundo (botão azul, tema escuro) */
+  box-shadow:
+    0 0 0 0.6mm var(--color-surface-raised),
+    var(--elevation-shadow-overlay);
+  z-index: 2;
+}
+.ref {
+  width: 5mm;
+  height: 5mm;
+  font-size: 7.5pt;
+  vertical-align: 0.05em;
+}
+/* Número que remete a um diagrama (a numeração do diagrama usa o destaque, não a tinta). */
+.ref.accent {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+.hl {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  border: 0.7mm solid var(--color-text);
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 0.5mm var(--color-surface-raised),
+    inset 0 0 0 0.4mm var(--color-surface-raised);
+  z-index: 1;
+}
+.arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 1;
+}
+.arrows .halo {
+  fill: none;
+  stroke: var(--color-surface-raised);
+  stroke-linecap: round;
+}
+.arrows .line {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-linecap: round;
+}
+.arrows .head {
+  fill: var(--color-text);
+}
+
+/* ── Caixas: dica, atenção, privacidade ───────────────────────────────────────────────── */
+
+.box {
+  --box-tone: var(--color-accent);
+  display: grid;
+  grid-template-columns: 6mm 1fr;
+  column-gap: 2.5mm;
+  padding: 3mm 4mm 3.2mm 3.5mm;
+  border-left: 0.9mm solid var(--box-tone);
+  background: color-mix(in oklch, var(--box-tone) 7%, var(--color-surface-raised));
+  break-inside: avoid;
+  font-size: 9.5pt;
+  line-height: 1.5;
+}
+.box.warn {
+  --box-tone: var(--color-warning);
+}
+.box.privacy {
+  --box-tone: var(--color-text);
+}
+.box > svg {
+  width: 5mm;
+  height: 5mm;
+  margin-top: 0.3mm;
+  fill: none;
+  stroke: var(--box-tone);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.box .box-title {
+  display: block;
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  margin-bottom: 0.6mm;
+}
+* + .box,
+.box + * {
+  margin-top: 4mm;
+}
+
+/* ── Bloco de comando ─────────────────────────────────────────────────────────────────── */
+
+.cmd {
+  break-inside: avoid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+  overflow: hidden;
+}
+.cmd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 1.6mm 3mm;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 7.5pt;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.cmd-head span:nth-child(2) {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+}
+.cmd pre {
+  margin: 0;
+  padding: 2.5mm 3mm;
+  font-family: var(--font-mono);
+  font-size: 9pt;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+  color: var(--color-text);
+}
+/* Cada linha é um comando. O prompt é SVG (não é texto): selecionar e copiar leva só o comando. */
+.cmd .line {
+  display: block;
+  padding-left: 5mm;
+  text-indent: -5mm;
+}
+.cmd .prompt {
+  display: inline-block;
+  width: 3.2mm;
+  height: 3.2mm;
+  margin-right: 1.8mm;
+  vertical-align: -0.4mm;
+  fill: none;
+  stroke: var(--color-text-subtle);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Saída do comando (o que aparece na tela), sem prompt e em tom secundário. */
+.cmd .out {
+  display: block;
+  color: var(--color-text-subtle);
+}
+/* Trecho que a pessoa troca pelo próprio valor. */
+.fill {
+  background: var(--color-accent-subtle);
+  border-radius: var(--radius-sm);
+  font-style: italic;
+}
+
+/* ── Tabela simples ───────────────────────────────────────────────────────────────────── */
+
+table.simple {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  border-top: var(--size-rule-width) solid var(--color-rule);
+}
+table.simple th {
+  text-align: left;
+  font-size: 7.5pt;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  padding: 2mm 3mm 1.5mm 0;
+  border-bottom: 1px solid var(--color-border);
+}
+table.simple .nowrap {
+  white-space: nowrap;
+}
+table.simple td {
+  padding: 2mm 3mm 2mm 0;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+table.simple tr {
+  break-inside: avoid;
+}
+table.simple .r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+table.simple td.say {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 10.5pt;
+}
+
+/* ── Diagrama SVG ─────────────────────────────────────────────────────────────────────── */
+
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-sans);
+}
+.diagram .node {
+  fill: var(--color-surface);
+  stroke: var(--color-text);
+  stroke-width: 1.2;
+}
+.diagram .node.soft {
+  fill: var(--color-surface-sunken);
+  stroke: var(--color-border-input);
+}
+.diagram .zone {
+  fill: none;
+  stroke: var(--color-border-input);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.diagram .t {
+  fill: var(--color-text);
+  font-size: 11px;
+  font-weight: 650;
+}
+.diagram .t.title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 500;
+}
+.diagram .s {
+  fill: var(--color-text-subtle);
+  font-size: 9.5px;
+}
+.diagram .lbl {
+  fill: var(--color-text);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.diagram .badge {
+  fill: var(--color-text);
+}
+.diagram .badge-t {
+  fill: var(--color-surface-raised);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.diagram .edge {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.4;
+}
+.diagram .edge.back {
+  stroke-dasharray: 3 3;
+  stroke: var(--color-text-subtle);
+}
+.diagram .tip {
+  fill: var(--color-text);
+}
+.diagram .tip.back {
+  fill: var(--color-text-subtle);
+}
+.diagram .step-n {
+  fill: var(--color-accent);
+}
+.diagram .step-nt {
+  fill: var(--color-accent-contrast);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* ── Ilustração de conversa (Claude) ──────────────────────────────────────────────────── */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  padding: 4mm 6mm;
+  line-height: 1.45;
+}
+.chat .msg {
+  max-width: 80%;
+  padding: 2.4mm 3.5mm;
+  border-radius: var(--radius-overlay);
+  font-size: 10pt;
+}
+.chat .me {
+  align-self: flex-end;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+}
+.chat .bot {
+  align-self: flex-start;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+.chat .who {
+  display: block;
+  font-size: 7.5pt;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  margin-bottom: 0.8mm;
+}
+.chat .tool {
+  display: inline-block;
+  font-size: 8pt;
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  padding: 0.3mm 2.4mm;
+  margin-bottom: 1.2mm;
+}
+
+/* ── Utilitários de layout ────────────────────────────────────────────────────────────── */
+
+.mt-2 {
+  margin-top: 2mm;
+}
+.mt-4 {
+  margin-top: 4mm;
+}
+.mt-6 {
+  margin-top: 6mm;
+}
+/* Folha densa (doc técnica): um passo abaixo no corpo. */
+.dense {
+  font-size: 9.5pt;
+}
+.dense table.simple {
+  font-size: 9pt;
+}
+.dense table.simple td {
+  padding-top: 1.4mm;
+  padding-bottom: 1.4mm;
+}
+.dense .actions li + li {
+  margin-top: 1.2mm;
+}
+.cols-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 7mm;
+}
+
+/* ── Na tela (pré-visualização do HTML) ───────────────────────────────────────────────── */
+/* Cada .sheet vira uma folha A4 com as mesmas margens do @page, para conferir quebra e
+   transbordo sem gerar o PDF. #N na URL mostra só a folha N (usado pelo render.ps1 -Png). */
+
+@media screen {
+  body {
+    background: var(--color-surface-sunken);
+  }
+  .sheet {
+    width: 210mm;
+    height: 297mm;
+    margin: 0 auto 8mm;
+    /* 8mm a mais no pé: a impressão do Edge ocupa um pouco mais que a tela; a folha que
+       passar daqui provavelmente quebra no PDF. */
+    padding: 18mm 18mm 28mm;
+    background: var(--color-surface-raised);
+    overflow: hidden;
+    position: relative;
+  }
+  .sheet.cover {
+    padding: 26mm 22mm 0;
+    background: var(--color-bg);
+  }
+  .sheet.overflowing {
+    outline: 3mm solid var(--color-negative);
+  }
+}
+
+/* Caixas lado a lado: mesma altura, sem o respiro vertical entre elas. */
+.cols-2 > .box {
+  margin-top: 0;
+}
+
+/* ══ Documentos completos (guia, manual, técnica) ═══════════════════════════════════════ */
+
+/* Capítulo: começa em página nova e flui por quantas páginas precisar. A numeração de
+   capítulo e de figura é automática (body.numbered), então reordenar não quebra nada. */
+body.numbered {
+  counter-reset: chap;
+}
+.numbered .chap {
+  counter-increment: chap;
+  counter-reset: fig;
+}
+.numbered .chap .chapter .overline::before {
+  content: 'Capítulo ' counter(chap) ' · ';
+}
+.numbered figure.fig {
+  counter-increment: fig;
+}
+.numbered figure.fig figcaption::before {
+  content: 'Figura ' counter(chap) '.' counter(fig) ' — ';
+  font-weight: 650;
+  color: var(--color-text);
+}
+/* Seção dentro do capítulo. */
+.chap h3 {
+  margin-top: 7mm;
+}
+.chap .chapter + h3,
+.chap h3:first-child {
+  margin-top: 0;
+}
+.chap h3 + p,
+.chap h3 + ul,
+.chap h3 + ol {
+  margin-top: 0;
+}
+.chap > * + figure.fig,
+.chap > figure.fig + *,
+.chap > * + .cmd,
+.chap > .cmd + *,
+.chap > * + table.simple,
+.chap > table.simple + *,
+.chap > * + .split,
+.chap > * + .cols-2,
+.chap > .cols-2 + *,
+.chap > .split + * {
+  margin-top: 4mm;
+}
+.chap > p + p {
+  margin-top: 2.2mm;
+}
+.step-body > .cmd + .cmd,
+.cols-2 + .cmd {
+  margin-top: 2mm;
+}
+/* Bloco que não pode quebrar (texto curto + figura, por exemplo). */
+.keep {
+  break-inside: avoid;
+}
+/* Três capturas de celular lado a lado. */
+.phones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: 6mm;
+  align-items: start;
+}
+.phones-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 8mm;
+  align-items: start;
+}
+/* Captura de celular com largura contida (não ocupa a coluna toda). */
+.narrow {
+  max-width: 62mm;
+}
+.center {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ── Sumário com links e números preenchidos pelo build ───────────────────────────────── */
+
+.toc a {
+  color: inherit;
+  text-decoration: none;
+}
+.toc ol li .pg:empty::before {
+  content: '—';
+  color: var(--color-text-subtle);
+}
+
+/* ── Captura pendente (placeholder) ───────────────────────────────────────────────────── */
+/* manual.js tenta ../capturas/<data-cap>, depois data-fallback; sem nenhum, a .shot ganha
+   .pending: moldura tracejada no tamanho da figura, com o nome do arquivo esperado. */
+
+.shot.pending {
+  aspect-ratio: var(--ratio, 16 / 10);
+  border: 0.5mm dashed var(--color-border-input);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-surface),
+    var(--color-surface) 3mm,
+    var(--color-surface-sunken) 3mm,
+    var(--color-surface-sunken) 6mm
+  );
+  display: grid;
+  place-items: center;
+  line-height: 1.4;
+}
+.shot.pending > :not(.pending-label) {
+  display: none;
+}
+.pending-label {
+  max-width: 85%;
+  padding: 3mm 4mm;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  text-align: center;
+  font-size: 8.5pt;
+}
+.pending-label b {
+  display: block;
+  font-size: 7.5pt;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.pending-label code {
+  display: block;
+  margin: 1mm 0;
+  font-size: 9pt;
+  overflow-wrap: anywhere;
+}
+.pending-label span {
+  color: var(--color-text-subtle);
+}
+
+/* Tarja sobre dado sensível numa captura (e-mail, senha, ID): sólida, nunca desfoque. */
+.redact {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  background: var(--color-text);
+  border-radius: var(--radius-sm);
+  z-index: 1;
+}
+
+/* ── Glossário / definição curta ──────────────────────────────────────────────────────── */
+
+dl.terms {
+  display: grid;
+  grid-template-columns: 38mm 1fr;
+  column-gap: 5mm;
+  row-gap: 2mm;
+  font-size: 9.5pt;
+}
+dl.terms dt {
+  font-weight: 650;
+}
+dl.terms dd {
+  margin: 0;
+}
+
+/* Linha do tempo (doc técnica). */
+.timeline {
+  list-style: none;
+  padding: 0;
+  border-left: var(--size-rule-width) solid var(--color-rule);
+}
+.timeline > li {
+  position: relative;
+  padding: 0 0 4mm 6mm;
+  break-inside: avoid;
+}
+.timeline > li::before {
+  content: '';
+  position: absolute;
+  left: -1.6mm;
+  top: 1.4mm;
+  width: 3.2mm;
+  height: 3.2mm;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  border: var(--size-rule-width) solid var(--color-rule);
+}
+.timeline .when {
+  font-size: 7.5pt;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.timeline h4 {
+  margin: 0.5mm 0 1mm;
+}
+
+/* Amostra de cor (tokens). */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3mm;
+}
+.swatch {
+  border: 1px solid var(--color-border);
+  font-size: 8pt;
+  line-height: 1.35;
+  break-inside: avoid;
+}
+.swatch i {
+  display: block;
+  height: 11mm;
+}
+.swatch span {
+  display: block;
+  padding: 1.5mm 2mm;
+}
+.swatch code {
+  font-size: 7.5pt;
+}
+
+@media screen {
+  .sheet.flow {
+    height: auto;
+    min-height: 297mm;
+    overflow: visible;
+  }
+}
+
+/* Na impressão o papel é branco de ponta a ponta (sem retângulo de outro tom na área útil). */
+@media print {
+  body {
+    background: none;
+  }
+}
+/* Passo que quebra de página: o título nunca fica sozinho no pé. */
+.step-body > h3 {
+  break-after: avoid;
+}
+
+/* Comando longo dentro de um passo: ocupa também a coluna do número (uma linha = um comando,
+   para copiar do PDF sem quebrar). .tiny reduz a fonte para linhas de arquivo muito longas. */
+.step-body > .cmd.wide {
+  margin-left: -36mm;
+}
+.cmd.tiny pre {
+  font-size: 7.5pt;
+}
+
+/* Recorte de janela (diálogo) no papel: largura contida para não ampliar demais. */
+.narrow-lg {
+  max-width: 120mm;
+}
+
+/* ══ Ilustrações de telas de fora do app (Docker, Vercel, Neon, claude.ai) ═══════════════ */
+/* Desenho próprio, fiel à estrutura da tela real, sem logos nem dados reais. Fica dentro da
+   .shot (classe .illo): se um dia existir capturas/<nome>.png, o manual.js usa a imagem e
+   remove o desenho e o "Ilustração." da legenda. */
+
+.shot .illo {
+  line-height: 1.35;
+  padding: 4mm;
+}
+.mock {
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-overlay);
+  background: var(--color-surface-raised);
+  font-family: var(--font-sans);
+  font-size: 8pt;
+  color: var(--color-text);
+  overflow: hidden;
+}
+.mock-bar {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  padding: 1.6mm 3mm;
+  background: var(--color-surface-sunken);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 7.5pt;
+  color: var(--color-text-subtle);
+}
+.mock-bar i {
+  width: 2.2mm;
+  height: 2.2mm;
+  border-radius: var(--radius-full);
+  background: var(--color-border-input);
+}
+.mock-url {
+  flex: 1;
+  margin-left: 2mm;
+  padding: 0.6mm 2.5mm;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+.mock-app {
+  display: grid;
+  grid-template-columns: 34mm 1fr;
+  min-height: 52mm;
+}
+.mock-side {
+  padding: 3mm;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 1.6mm;
+}
+.mock-side .on {
+  font-weight: 700;
+}
+.mock-main {
+  padding: 3.5mm 4mm;
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+}
+.mock-top {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  padding: 2mm 4mm;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 650;
+}
+.mock-top .sp {
+  flex: 1;
+}
+.m-h {
+  font-size: 11pt;
+  font-weight: 700;
+}
+.m-sub {
+  color: var(--color-text-subtle);
+}
+.m-label {
+  font-size: 7.5pt;
+  font-weight: 650;
+  color: var(--color-text-subtle);
+}
+.m-input {
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-control);
+  padding: 1.2mm 2mm;
+  background: var(--color-surface-raised);
+  font-family: var(--font-mono);
+  font-size: 7.5pt;
+  overflow-wrap: anywhere;
+}
+.m-input.txt {
+  font-family: var(--font-sans);
+}
+.m-btn {
+  display: inline-block;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-control);
+  padding: 0.9mm 2.6mm;
+  font-weight: 650;
+  background: var(--color-surface-raised);
+  white-space: nowrap;
+}
+.m-btn.primary {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-surface-raised);
+}
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: 2.5mm;
+  padding: 1.4mm 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.m-row > .grow {
+  flex: 1;
+}
+.m-th {
+  font-size: 7pt;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.m-dot {
+  display: inline-block;
+  width: 2mm;
+  height: 2mm;
+  border-radius: var(--radius-full);
+  background: var(--color-positive);
+  vertical-align: 0;
+  margin-right: 1mm;
+}
+.m-toggle {
+  display: inline-block;
+  width: 6mm;
+  height: 3.4mm;
+  border-radius: var(--radius-full);
+  background: var(--color-border-input);
+  position: relative;
+  vertical-align: middle;
+}
+.m-toggle::after {
+  content: '';
+  position: absolute;
+  top: 0.4mm;
+  left: 0.4mm;
+  width: 2.6mm;
+  height: 2.6mm;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+}
+.m-toggle.on {
+  background: var(--color-text);
+}
+.m-toggle.on::after {
+  left: 3mm;
+}
+.m-radio {
+  display: flex;
+  gap: 1.8mm;
+  align-items: flex-start;
+}
+.m-radio::before {
+  content: '';
+  flex: none;
+  width: 2.6mm;
+  height: 2.6mm;
+  margin-top: 0.3mm;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-input);
+}
+.m-radio.on::before {
+  border: 0.9mm solid var(--color-text);
+}
+.m-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2mm;
+}
+.m-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 2mm 2.5mm;
+  background: var(--color-surface);
+}
+.m-modal {
+  margin: 3mm auto;
+  width: 82%;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-overlay);
+  background: var(--color-surface-raised);
+  box-shadow: var(--elevation-shadow-overlay);
+  padding: 3.5mm 4mm;
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+}
+.m-scrim {
+  background: var(--color-surface-sunken);
+  padding: 2mm 0;
+}
+.m-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2mm;
+}
+.m-status {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  padding: 1.4mm 3mm;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-sunken);
+  font-size: 7.5pt;
+}
+/* Âncora para um destaque preso a um elemento do desenho (--x/--y relativos a ele). */
+.anchor {
+  position: relative;
+}
+/* Conversa: balões e linha da ferramenta. */
+.m-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4mm;
+  padding: 4mm;
+}
+.m-me {
+  align-self: flex-end;
+  max-width: 75%;
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-overlay);
+  padding: 1.8mm 3mm;
+  font-size: 9pt;
+}
+.m-bot {
+  max-width: 92%;
+  font-size: 9pt;
+}
+.m-tool {
+  display: inline-block;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 0.6mm 2mm;
+  font-size: 7.5pt;
+  color: var(--color-text-subtle);
+  margin-bottom: 1.4mm;
+}
+.m-compose {
+  margin: 0 4mm 4mm;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-overlay);
+  padding: 2mm 3mm;
+  color: var(--color-text-subtle);
+  display: flex;
+  justify-content: space-between;
+}
+/* Celular desenhado. */
+.mock.phone-mock {
+  width: 62mm;
+  margin: 0 auto;
+  border-radius: 6mm;
+  border-width: 1.2mm;
+  border-color: var(--color-text);
+}
+.mock.phone-mock .mock-top {
+  justify-content: space-between;
+}
+
+/* ── Verbetes de tecnologia (doc técnica) ─────────────────────────────────────────────── */
+.techs {
+  columns: 2;
+  column-gap: 7mm;
+  margin-top: 2mm;
+}
+.tech {
+  break-inside: avoid;
+  border-top: 1px solid var(--color-border);
+  padding: 1.6mm 0 2.6mm;
+}
+.tech h4 {
+  font-family: var(--font-display);
+  font-size: 11.5pt;
+  font-weight: 500;
+  margin-bottom: 0.8mm;
+}
+.tech .ver {
+  font-family: var(--font-mono);
+  font-size: 7.5pt;
+  font-weight: 500;
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+.tech p {
+  font-size: 8.8pt;
+  line-height: 1.45;
+}
+.tech p + p {
+  margin-top: 0.8mm;
+}
+.tech .k {
+  display: block;
+  font-size: 6.8pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.toc ol li.sub {
+  padding-left: 5mm;
+  font-size: 0.92em;
+  color: var(--color-text-subtle);
+}

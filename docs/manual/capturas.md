@@ -1,0 +1,135 @@
+# Capturas e figuras dos três PDFs
+
+Fontes em `docs/manual/src/` (`guia-de-instalacao.html`, `manual-do-usuario.html`,
+`documentacao-tecnica.html`). Os PDFs saem em `docs/manual/*.pdf`.
+
+## Como trocar uma figura
+
+Cada captura no HTML é um `<div class="shot" data-cap="<arquivo>.png">`. Ao gerar o PDF, o
+`manual.js` procura **`docs/manual/capturas/<arquivo>.png`** e usa o arquivo se ele existir. Se
+não existir, usa a captura aprovada de `docs/design/review/` indicada em `data-fallback`. Se não
+houver nenhuma das duas, aparece o quadro tracejado **"Captura pendente"** com o nome do arquivo.
+
+Ou seja: para trocar uma figura, é só salvar o arquivo com o nome certo em
+`docs/manual/capturas/` e gerar de novo:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File docs\manual\tools\build.ps1
+node docs/manual/tools/check.mjs            # transbordo, contraste e capturas pendentes
+```
+
+O `build.ps1` gera em duas passadas, porque a primeira descobre o número de página de cada
+capítulo para o sumário. Ele usa o Edge e Python com `pypdf`.
+
+Destaques (círculos numerados, retângulos, setas) são posicionados em % da imagem. Quem refizer
+uma captura que já tem destaques precisa manter a mesma largura e o mesmo estado da tela. Telas
+de fora do app recebem os destaques e as tarjas depois que a captura chegar.
+
+## Telas de fora do app: ilustrações (decisão do usuário, 25/11/2026)
+
+O usuário decidiu não capturar as 12 telas de serviços de fora (Docker Desktop, Vercel, Neon,
+claude.ai, app do Claude no celular). No lugar, há **ilustrações próprias em HTML/CSS** (classe
+`.illo`, estilos `.mock-*` em `manual.css`), fiéis à estrutura das telas reais, sem logos nem dados
+reais (`financas-exemplo.vercel.app`, `seu-usuario`, senhas `••••`), com moldura tracejada,
+legenda começando com "Ilustração." e os destaques numerados dos passos.
+
+O mecanismo de troca continua: se um dia existir `capturas/<arquivo>.png`, o `manual.js` usa a
+imagem e remove o desenho e o "Ilustração." da legenda (os destaques do desenho somem junto).
+
+| Arquivo (se um dia houver captura) | Ilustração de                                                                     | Documento |
+| ---------------------------------- | --------------------------------------------------------------------------------- | --------- |
+| `guia-docker-desktop.png`          | Docker Desktop aberto, rodapé "Engine running"                                    | Guia      |
+| `guia-docker-containers.png`       | Containers: grupo `financas` com `postgres-1` e `postgres-test-1` em Running      | Guia      |
+| `guia-vercel-importar.png`         | New Project: Framework Preset Other, Environment Variables, Deploy                | Guia      |
+| `guia-neon-projeto.png`            | Criar banco Neon pela Vercel, região São Paulo (sa-east-1)                        | Guia      |
+| `guia-neon-conexao.png`            | Janela de conexão: Branch, Database, Role, Connection pooling, endereço           | Guia      |
+| `guia-vercel-variaveis.png`        | Settings → Environment Variables (formulário com Sensitive e lista)               | Guia      |
+| `guia-vercel-deploy.png`           | Deployment: Ready, Domains, menu ⋯ (Redeploy)                                     | Guia      |
+| `guia-claude-conectores.png`       | claude.ai Personalizar → Conectores, Adicionar → Adicionar conector personalizado | Guia      |
+| `guia-claude-url.png`              | Diálogo do conector personalizado: Nome, URL, Continuar, Cliente OAuth, Adicionar | Guia      |
+| `guia-claude-celular.png`          | App do Claude no celular: + → Conectores com Finanças ligado                      | Guia      |
+| `claude-conversa-desktop.png`      | claude.ai: "gastei 45 no iFood ontem" → "Lançado: R$ 45,00 · …"                   | Manual    |
+| `claude-conversa-celular.png`      | Celular: "gastei 200 no mercado, conta do casal" → "… · pago por você"            | Manual    |
+
+As respostas do Claude nas conversas usam o texto real de `add_transaction`
+(`packages/mcp/src/tools.ts`, `createdText`): `Lançado: R$ 45,00 · Restaurantes e delivery ·
+24/11 · Pessoal` e `Lançado: R$ 200,00 · Mercado · 25/11 · Casal (Casa) · pago por você`.
+
+**Pendências: zero** (app e usuário).
+
+## Capturas do app: prontas e revisadas (25 arquivos, 25/11/2026)
+
+As 23 pedidas mais 2 extras (`lancar-preenchido`, `excluir-parcela`) foram aprovadas pelo
+designer. Em escala 2 (desktop 2880 px, celular 720 px). **Todas aprovadas, nenhuma recusada.**
+
+Recortes e tarjas: `tools/recortes.json` lista, por captura, o recorte e as tarjas (coordenadas em
+px do original). `node docs/manual/tools/recortes.mjs` gera `capturas/recortes/*.png`, com a tarja
+**pintada na imagem** (o PDF nunca embute o original). O HTML usa os recortes.
+
+| Captura (original)                                                                 | Uso no PDF                                         | Observação do designer                                                                              |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `convite-criar-1440-claro.png`                                                     | `recortes/convite-criar.png` (topo)                | **Tarja no código do convite.** Recorte tira o resto do painel (que mostrava Laura como ex-membro). |
+| `token-criado-1440-claro.png`                                                      | `recortes/token-criado.png` (só o diálogo)         | **Tarja no token** (fica só o prefixo `fin_pat_…`, que a própria lista de tokens mostra).           |
+| `lancar-preenchido-1440-claro.png`                                                 | `recortes/lancar-preenchido.png` (diálogo)         | Extra. Formulário antes de enviar.                                                                  |
+| `lancar-confirmacao-1440-claro.png`                                                | `recortes/lancar-confirmacao.png` (canto)          | Só o aviso "Despesa lançada" (a janela já fechou); texto do manual ajustado.                        |
+| `lancar-parcelas-1440-claro.png`                                                   | `recortes/lancar-parcelas.png` + destaque          | "Valor total" e o texto de 10 lançamentos.                                                          |
+| `editar-lancamento-1440-claro.png`                                                 | `recortes/editar-lancamento.png` + destaques       | Mostra "Parcela 3 de 10: as alterações valem só para esta parcela."; texto ajustado.                |
+| `excluir-parcela-1440-claro.png`                                                   | `recortes/excluir-parcela.png`                     | Extra. "Só esta parcela / Esta e as próximas" (só ao excluir).                                      |
+| `filtro-mes-1440-claro.png`                                                        | `recortes/filtro-mes.png`                          | Recorte à direita.                                                                                  |
+| `ver-tabela-1440-claro.png`                                                        | `recortes/ver-tabela.png`                          | Recorte do bloco.                                                                                   |
+| `menu-conta-1440-claro.png`                                                        | `recortes/menu-conta.png`                          | E-mail do seed (exemplo), não precisa de tarja. Tema Automático é o padrão.                         |
+| `visao-geral-consolidado-1440-claro.png`                                           | `recortes/visao-geral-consolidado.png` (topo)      |                                                                                                     |
+| `visao-geral-360-claro.png`                                                        | `recortes/visao-geral-360.png` (topo)              | Sem o balão.                                                                                        |
+| `casal-laura-360-claro.png`                                                        | `recortes/casal-laura-360.png` (topo)              | Sem o balão; "Você deve R$ 612,35 para Sandro".                                                     |
+| `acerto-1440-claro.png`                                                            | `recortes/acerto.png` + destaques                  |                                                                                                     |
+| `categoria-nova-1440-claro.png`                                                    | `recortes/categoria-nova.png` + destaques          | Ponto nas cores usadas e aviso novo: pendência do parecer `fase-5-cores` resolvida.                 |
+| `categoria-nova-360-claro.png`                                                     | inteira                                            |                                                                                                     |
+| `claude-tokens-1440-claro.png`                                                     | `recortes/claude-tokens.png`                       | URLs aparecem como `localhost`: legenda explica que no app publicado é o endereço do seu site.      |
+| `sair-casal-confirmar-1440-claro.png`                                              | `recortes/sair-casal-confirmar.png`                |                                                                                                     |
+| `casal-ex-membro-1440-claro.png`                                                   | `recortes/casal-ex-membro.png` (acertos + membros) |                                                                                                     |
+| `excluir-conta-1440-claro.png`                                                     | `recortes/excluir-conta.png`                       | Estado fora do casal; o manual diz que o botão só aparece fora do casal.                            |
+| `entrar-1440-claro.png`                                                            | `recortes/entrar.png` (formulário)                 | A tela inteira deixava o formulário pequeno demais no papel.                                        |
+| `criar-conta-1440-claro.png`                                                       | `recortes/criar-conta.png` (formulário)            | Senha mascarada.                                                                                    |
+| `entrar-360-claro.png`, `criar-conta-360-claro.png`, `convite-abrir-360-claro.png` | inteiras                                           | Convite: título real "Sandro convidou você" (texto ajustado).                                       |
+
+## Capturas aprovadas antes, ainda em uso (18, de `docs/design/review/`)
+
+Entram pelo `data-fallback` e são trocadas sozinhas se um arquivo de mesmo nome for salvo em
+`capturas/`.
+
+| Nome no manual                           | Vem de                                                          |
+| ---------------------------------------- | --------------------------------------------------------------- |
+| `visao-geral-1440-claro.png`             | `fase-5-cores/pessoal-1440-claro.png` (sem o balão)             |
+| `visao-geral-1440-escuro.png`            | `fase-5-cores/pessoal-1440-escuro.png`                          |
+| `visao-geral-petroleo-1440-claro.png`    | `fase-5-final/pessoal-petroleo-1440-claro.png`                  |
+| `preferencias-1440-claro.png`            | `fase-5-final/preferencias-1440-claro.png`                      |
+| `lancar-1440-claro.png` / `-360-claro`   | `fase-5-final/lancar-1440-claro.png` / `lancar-360-claro.png`   |
+| `lancamentos-1440-claro.png`             | `fase-5-final/lancamentos-1440-claro.png`                       |
+| `busca-1440-claro.png` / `-360-claro`    | `fase-5-final/busca-1440-claro.png` / `busca-360-claro.png`     |
+| `categorias-1440-claro.png`              | `fase-5-final/categorias-1440-claro.png`                        |
+| `categoria-personalizada-1440-claro.png` | `fase-5-cores/personalizada-aviso-1440-claro.png`               |
+| `orcamentos-1440-claro.png`              | `fase-5-final/orcamentos-1440-claro.png`                        |
+| `casal-1440-claro.png`                   | `fase-5-final/casal-1440-claro.png`                             |
+| `sair-casal-bloqueado-1440-claro.png`    | `fase-5-final/casal-1440-claro.png` (recorte de Membros)        |
+| `editar-painel-1440-claro.png` / `-360`  | `fase-5-final/pessoal-edicao-1440-claro.png` / `-360-claro.png` |
+| `autorizar-1440-claro.png` / `-360`      | `fase-5-final/autorizar-1440-claro.png` / `-360-claro.png`      |
+
+As capas usam `fase-5-cores/pessoal-1440-claro.png`, `fase-5-final/casal-1440-claro.png` e
+`fase-5-cores/pessoal-1440-escuro.png`.
+
+## Ilustrações feitas no próprio HTML (15)
+
+Guia: o caminho em 3 etapas, a árvore `.env.example`/`.env`, os terminais (conferir versões,
+baixar o projeto, banco local, migrar a produção, Claude Code) e o diagrama GitHub → Vercel ←
+Neon. Manual: a conversa "Quando o Claude pergunta". Técnica: árvore do monorepo, camadas da
+API, caminho de uma requisição, modelo de dados, as duas barreiras, sequência OAuth, deploy,
+amostras de tokens (lidas do `tokens.css`) e a linha do tempo do projeto.
+
+## Como capturar
+
+**Telas do app:** feitas pelo spec Playwright do manual (escala 2, balão dispensado), salvas em
+`docs/manual/capturas/`. Recorte e tarja novos: acrescente em `tools/recortes.json` e rode
+`node docs/manual/tools/recortes.mjs`.
+
+**Terminal e Claude Code:** sempre bloco de comando em texto (copiável, com o prompt desenhado),
+nunca print de terminal.

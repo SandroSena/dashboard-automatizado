@@ -1,0 +1,112 @@
+{
+  "$comment": "Recortes e tarjas aplicados nas capturas (coordenadas em px da captura original, escala 2). Gera docs/manual/capturas/recortes/<saida>. A tarja é pintada na imagem derivada: o PDF nunca recebe o original.",
+  "itens": [
+    {
+      "origem": "convite-criar-1440-claro.png",
+      "saida": "convite-criar.png",
+      "recorte": [0, 0, 2880, 820],
+      "tarjas": [[476, 688, 1290, 748]]
+    },
+    {
+      "origem": "token-criado-1440-claro.png",
+      "saida": "token-criado.png",
+      "recorte": [763, 562, 2117, 1440],
+      "tarjas": [[1106, 1004, 1766, 1052]]
+    },
+    {
+      "origem": "lancar-preenchido-1440-claro.png",
+      "saida": "lancar-preenchido.png",
+      "recorte": [763, 403, 2117, 1598]
+    },
+    {
+      "origem": "lancar-parcelas-1440-claro.png",
+      "saida": "lancar-parcelas.png",
+      "recorte": [763, 403, 2117, 1598]
+    },
+    {
+      "origem": "editar-lancamento-1440-claro.png",
+      "saida": "editar-lancamento.png",
+      "recorte": [763, 490, 2117, 1512]
+    },
+    {
+      "origem": "excluir-parcela-1440-claro.png",
+      "saida": "excluir-parcela.png",
+      "recorte": [994, 734, 1886, 1267]
+    },
+    {
+      "origem": "lancar-confirmacao-1440-claro.png",
+      "saida": "lancar-confirmacao.png",
+      "recorte": [1440, 1584, 2880, 2000]
+    },
+    {
+      "origem": "filtro-mes-1440-claro.png",
+      "saida": "filtro-mes.png",
+      "recorte": [1440, 130, 2880, 1267]
+    },
+    {
+      "origem": "ver-tabela-1440-claro.png",
+      "saida": "ver-tabela.png",
+      "recorte": [1915, 864, 2880, 1814]
+    },
+    {
+      "origem": "menu-conta-1440-claro.png",
+      "saida": "menu-conta.png",
+      "recorte": [1872, 0, 2880, 864]
+    },
+    {
+      "origem": "visao-geral-consolidado-1440-claro.png",
+      "saida": "visao-geral-consolidado.png",
+      "recorte": [0, 0, 2880, 797]
+    },
+    {
+      "origem": "excluir-conta-1440-claro.png",
+      "saida": "excluir-conta.png",
+      "recorte": [0, 605, 2016, 1930]
+    },
+    {
+      "origem": "sair-casal-confirmar-1440-claro.png",
+      "saida": "sair-casal-confirmar.png",
+      "recorte": [0, 691, 2880, 1930]
+    },
+    {
+      "origem": "acerto-1440-claro.png",
+      "saida": "acerto.png",
+      "recorte": [929, 564, 1951, 1436]
+    },
+    {
+      "origem": "categoria-nova-1440-claro.png",
+      "saida": "categoria-nova.png",
+      "recorte": [929, 252, 1951, 1750]
+    },
+    {
+      "origem": "casal-ex-membro-1440-claro.png",
+      "saida": "casal-ex-membro.png",
+      "recorte": [0, 2270, 2880, 3587]
+    },
+    {
+      "origem": "claude-tokens-1440-claro.png",
+      "saida": "claude-tokens.png",
+      "recorte": [0, 677, 2880, 1880]
+    },
+    {
+      "origem": "visao-geral-360-claro.png",
+      "saida": "visao-geral-360.png",
+      "recorte": [0, 0, 720, 1400]
+    },
+    {
+      "origem": "casal-laura-360-claro.png",
+      "saida": "casal-laura-360.png",
+      "recorte": [0, 0, 720, 1520]
+    },
+    {
+      "origem": "criar-conta-1440-claro.png",
+      "saida": "criar-conta.png",
+      "recorte": [1560, 380, 2600, 1620]
+    },
+    {
+      "origem": "entrar-1440-claro.png",
+      "saida": "entrar.png",
+      "recorte": [1560, 560, 2600, 1460]
+    }
+  ]
+}

@@ -1,0 +1,442 @@
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
+import { openLaunch, pick } from './helpers';
+
+/**
+ * Capturas do app para o manual (`docs/manual/capturas.md`, "Capturas do app que faltam").
+ * Só roda pelo `e2e/manual.config.ts` (`pnpm --filter @repo/web capture:manual`), que sobe a
+ * API num banco descartável (`finance_manual`): aqui há passos destrutivos (acerto, sair do
+ * casal, token, ex-membro). No E2E normal fica pulado.
+ *
+ * Padrão: dados do seed (nov/2026), tema claro, escala 2, dica "Monte o painel" já dispensada
+ * (PATCH /api/me, como quem clica "Entendi"), desktop 1440×1000 e celular 360×760.
+ */
+test.skip(!process.env.CAPTURE_MANUAL, 'capturas do manual só com e2e/manual.config.ts');
+test.describe.configure({ mode: 'serial' });
+
+const OUT = '../../docs/manual/capturas';
+const ORIGIN = 'http://localhost:5173';
+const PASSWORD = 'senha-dev-financas';
+const AUTH = { sandro: 'e2e/.auth/manual-sandro.json', laura: 'e2e/.auth/manual-laura.json' };
+type Who = keyof typeof AUTH;
+
+const SIZES = {
+  desktop: { width: 1440, height: 1000 },
+  mobile: { width: 360, height: 760 },
+} as const;
+type Size = keyof typeof SIZES;
+
+async function newContext(browser: Browser, size: Size, who?: Who): Promise<BrowserContext> {
+  return browser.newContext({
+    ...(who ? { storageState: AUTH[who] } : {}),
+    viewport: SIZES[size],
+    deviceScaleFactor: 2,
+    colorScheme: 'light',
+    locale: 'pt-BR',
+    timezoneId: 'America/Sao_Paulo',
+    ...(size === 'mobile' ? { isMobile: true, hasTouch: true } : {}),
+  });
+}
+
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await expect(
+    page.locator('[aria-busy="true"], [role="status"] [data-slot="skeleton"]'),
+  ).toHaveCount(0, { timeout: 15_000 });
+  // Animações (Recharts, Motion) terminam antes da captura.
+  await page.waitForTimeout(1800);
+}
+
+interface Shot {
+  file: string;
+  size: Size;
+  who?: Who;
+  path: string;
+  /** Prepara o estado (abrir diálogo, preencher…). */
+  action?: (page: Page) => Promise<void>;
+  /** Página inteira (padrão: só quando não há `action`). */
+  fullPage?: boolean;
+}
+
+async function shoot(browser: Browser, s: Shot) {
+  const context = await newContext(browser, s.size, s.who);
+  const page = await context.newPage();
+  await page.goto(s.path);
+  await settle(page);
+  if (s.action) {
+    await s.action(page);
+    await page.waitForTimeout(700);
+  }
+  // Nenhuma captura pode sair com a dica de primeiro uso por cima.
+  await expect(page.getByRole('dialog', { name: 'Monte o painel do seu jeito' })).toHaveCount(0);
+  const fullPage = s.fullPage ?? !s.action;
+  if (fullPage && s.size === 'mobile') {
+    // No celular, `fullPage` deixa a barra fixa (Menu/Lançar) no meio da imagem e os gráficos
+    // fora da janela sem desenhar: a janela cresce até a altura da página antes da captura.
+    await growViewportToPage(page);
+    await page.screenshot({ path: `${OUT}/${s.file}` });
+  } else {
+    await page.screenshot({ path: `${OUT}/${s.file}`, fullPage });
+  }
+  await context.close();
+}
+
+async function growViewportToPage(page: Page) {
+  let height = 0;
+  for (let i = 0; i < 5; i++) {
+    const next = await page.evaluate(() => document.documentElement.scrollHeight);
+    if (next === height) break;
+    height = next;
+    await page.setViewportSize({ width: SIZES.mobile.width, height });
+    await page.waitForTimeout(1200);
+  }
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(1800);
+}
+
+async function api(
+  playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } },
+  who: Who,
+) {
+  return playwright.request.newContext({
+    baseURL: ORIGIN,
+    storageState: AUTH[who],
+    extraHTTPHeaders: { origin: ORIGIN },
+  });
+}
+
+interface Me {
+  id: string;
+  households: { id: string }[];
+}
+
+async function me(request: APIRequestContext): Promise<Me> {
+  const res = await request.get('/api/me');
+  expect(res.ok()).toBeTruthy();
+  return (await res.json()) as Me;
+}
+
+test('entrar como Sandro e Laura e dispensar a dica do painel', async ({ playwright }) => {
+  for (const who of ['sandro', 'laura'] as const) {
+    const request = await playwright.request.newContext({
+      baseURL: ORIGIN,
+      extraHTTPHeaders: { origin: ORIGIN },
+    });
+    const res = await request.post('/api/auth/sign-in/email', {
+      data: { email: `${who}@exemplo.com`, password: PASSWORD },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const patch = await request.patch('/api/me', { data: { dashboardHintDismissed: true } });
+    expect(patch.ok(), await patch.text()).toBeTruthy();
+    await request.storageState({ path: AUTH[who] });
+    await request.dispose();
+  }
+});
+
+test('entrar e criar conta (sem sessão)', async ({ browser }) => {
+  await shoot(browser, { file: 'entrar-1440-claro.png', size: 'desktop', path: '/entrar' });
+  await shoot(browser, { file: 'entrar-360-claro.png', size: 'mobile', path: '/entrar' });
+  await shoot(browser, {
+    file: 'criar-conta-1440-claro.png',
+    size: 'desktop',
+    path: '/criar-conta',
+    fullPage: true,
+    action: async (page) => {
+      await page.getByLabel('Como podemos te chamar?').fill('Sandro');
+      await page.getByLabel('E-mail').fill('sandro@exemplo.com');
+      await page.getByLabel('Senha', { exact: true }).fill('uma frase fácil de lembrar');
+      await page.getByLabel('Senha', { exact: true }).blur();
+    },
+  });
+  await shoot(browser, { file: 'criar-conta-360-claro.png', size: 'mobile', path: '/criar-conta' });
+});
+
+test('visão geral, menu da conta e filtros', async ({ browser }) => {
+  await shoot(browser, {
+    file: 'menu-conta-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Conta de Sandro' }).click();
+      await expect(page.getByRole('menu', { name: 'Conta de Sandro' })).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'visao-geral-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/',
+  });
+  await shoot(browser, {
+    file: 'filtro-mes-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: async (page) => {
+      await page.getByRole('combobox', { name: 'Mês' }).first().click();
+      await expect(page.getByRole('option', { name: 'outubro de 2026' })).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'ver-tabela-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: async (page) => {
+      const figure = page.getByRole('figure', { name: 'Para onde foi o dinheiro' });
+      await figure.getByRole('button', { name: 'ver tabela' }).click();
+      await expect(figure.getByRole('table')).toBeVisible();
+      await figure.scrollIntoViewIfNeeded();
+    },
+  });
+  await shoot(browser, {
+    file: 'visao-geral-consolidado-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?consolidado=true',
+  });
+});
+
+test('lançar, parcelas e editar', async ({ browser, playwright }) => {
+  await shoot(browser, {
+    file: 'lancar-parcelas-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: async (page) => {
+      const dialog = await openLaunch(page);
+      await dialog.getByLabel('Valor').fill('1.200,00');
+      await dialog.getByLabel('Descrição').fill('Notebook');
+      await pick(page, 'Categoria', 'Compras');
+      await dialog.getByLabel('Parcelas').fill('10');
+      await expect(dialog.getByText('O valor total vira 10 lançamentos mensais')).toBeVisible();
+    },
+  });
+
+  // Lançar 45,00 no iFood: o formulário preenchido e a confirmação depois de lançar.
+  const context = await newContext(browser, 'desktop', 'sandro');
+  const page = await context.newPage();
+  await page.goto('/');
+  await settle(page);
+  const dialog = await openLaunch(page);
+  await dialog.getByLabel('Valor').fill('45,00');
+  await dialog.getByLabel('Descrição').fill('iFood');
+  await pick(page, 'Categoria', 'Restaurantes e delivery');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/lancar-preenchido-1440-claro.png` });
+  await dialog.getByRole('button', { name: 'Lançar', exact: true }).click();
+  await expect(page.getByText('Despesa lançada')).toBeVisible();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/lancar-confirmacao-1440-claro.png` });
+  await context.close();
+
+  await shoot(browser, {
+    file: 'editar-lancamento-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&q=Seguro',
+    action: async (page) => {
+      await page
+        .getByRole('button', { name: /Seguro do carro/ })
+        .first()
+        .click();
+      const editor = page.getByRole('dialog', { name: 'Editar lançamento' });
+      await expect(editor.getByText(/Parcela 3 de 10/)).toBeVisible();
+    },
+  });
+  // Extra: "Só esta parcela / Esta e as próximas" fica na confirmação de excluir (só abre).
+  await shoot(browser, {
+    file: 'excluir-parcela-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&q=Seguro',
+    action: async (page) => {
+      await page
+        .getByRole('button', { name: /Seguro do carro/ })
+        .first()
+        .click();
+      const editor = page.getByRole('dialog', { name: 'Editar lançamento' });
+      await editor.getByRole('button', { name: 'Excluir' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Excluir parcela?' })).toBeVisible();
+    },
+  });
+
+  // O iFood de exemplo sai do banco descartável (a rodada é apagada no fim de qualquer jeito).
+  const request = await api(playwright, 'sandro');
+  const list = await request.get('/api/transactions?context=personal&q=iFood&limit=50');
+  const { items } = (await list.json()) as { items: { id: string; amountCents: number }[] };
+  for (const t of items.filter((x) => x.amountCents === 4500)) {
+    await request.delete(`/api/transactions/${t.id}?scope=this`);
+  }
+  await request.dispose();
+});
+
+test('categorias: nova categoria com a grade de cores', async ({ browser }) => {
+  const action = async (page: Page) => {
+    await page.getByRole('button', { name: 'Nova categoria' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Nova categoria' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Nome').fill('Farmácia');
+    // Uma cor já em uso (com o ponto): aparece o aviso de cor repetida.
+    await dialog.locator('label:has([data-em-uso])').first().click();
+    await page.waitForTimeout(400);
+  };
+  await shoot(browser, {
+    file: 'categoria-nova-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/categorias',
+    action,
+  });
+  await shoot(browser, {
+    file: 'categoria-nova-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/categorias',
+    action,
+  });
+});
+
+test('casal: Laura no celular e registrar acerto', async ({ browser }) => {
+  await shoot(browser, {
+    file: 'casal-laura-360-claro.png',
+    size: 'mobile',
+    who: 'laura',
+    path: '/?escopo=casal',
+  });
+  await shoot(browser, {
+    file: 'acerto-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Registrar acerto', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Registrar acerto' })).toBeVisible();
+    },
+  });
+});
+
+test('Claude: token criado e lista de tokens', async ({ browser, playwright }) => {
+  const context = await newContext(browser, 'desktop', 'sandro');
+  const page = await context.newPage();
+  await page.goto('/preferencias/claude');
+  await settle(page);
+  await page.getByRole('button', { name: 'Criar token' }).click();
+  const created = page.getByRole('dialog', { name: 'Token criado' });
+  await expect(created).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${OUT}/token-criado-1440-claro.png` });
+  await created.getByRole('button', { name: 'Já copiei' }).click();
+  await expect(created).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${OUT}/claude-tokens-1440-claro.png`, fullPage: true });
+  await context.close();
+
+  // Revoga o token criado (o banco é descartável, mas nenhum token fica valendo).
+  const request = await api(playwright, 'sandro');
+  const { items } = (await (await request.get('/api/tokens')).json()) as {
+    items: { id: string; revokedAt: string | null }[];
+  };
+  for (const t of items.filter((x) => !x.revokedAt)) {
+    expect((await request.delete(`/api/tokens/${t.id}`)).ok()).toBeTruthy();
+  }
+  await request.dispose();
+});
+
+test('sair do casal, ex-membro, convite e excluir conta', async ({ browser, playwright }) => {
+  const sandro = await api(playwright, 'sandro');
+  const laura = await api(playwright, 'laura');
+  const householdId = (await me(sandro)).households[0]?.id;
+  if (!householdId) throw new Error('seed sem casal');
+
+  // Zera o saldo: Laura paga o que deve (acerto), como pela tela "Registrar acerto".
+  const balance = (await (await sandro.get(`/api/households/${householdId}/balance`)).json()) as {
+    debtorUserId: string | null;
+    creditorUserId: string | null;
+    amountCents: number;
+  };
+  if (balance.debtorUserId && balance.creditorUserId && balance.amountCents > 0) {
+    const res = await laura.post(`/api/households/${householdId}/settlements`, {
+      data: {
+        fromUserId: balance.debtorUserId,
+        toUserId: balance.creditorUserId,
+        amountCents: balance.amountCents,
+        settledOn: '2026-11-25',
+        note: 'Pix do acerto',
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  }
+
+  await shoot(browser, {
+    file: 'sair-casal-confirmar-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Sair do casal' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Sair do casal?' })).toBeVisible();
+    },
+  });
+
+  // Laura sai; Sandro fica e vê o histórico com ela como ex-membro.
+  const left = await laura.post(`/api/households/${householdId}/leave`, { data: {} });
+  expect(left.ok(), await left.text()).toBeTruthy();
+  await shoot(browser, {
+    file: 'casal-ex-membro-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+  });
+
+  // Convite novo (o link aparece uma vez) e a tela que a pessoa convidada abre no celular.
+  let inviteUrl = '';
+  await shoot(browser, {
+    file: 'convite-criar-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Gerar link de convite' }).first().click();
+      const field = page.getByLabel('Link de convite');
+      await expect(field).toHaveValue(/\/convite#/);
+      inviteUrl = await field.inputValue();
+    },
+  });
+  expect(inviteUrl).toContain('/convite#');
+  await shoot(browser, {
+    file: 'convite-abrir-360-claro.png',
+    size: 'mobile',
+    path: new URL(inviteUrl).pathname + new URL(inviteUrl).hash,
+    fullPage: true,
+    action: async (page) => {
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('convid');
+    },
+  });
+
+  // Excluir conta exige estar fora do casal: Sandro sai também (saldo zerado) e só ABRE o diálogo.
+  const sandroLeft = await sandro.post(`/api/households/${householdId}/leave`, { data: {} });
+  expect(sandroLeft.ok(), await sandroLeft.text()).toBeTruthy();
+  await shoot(browser, {
+    file: 'excluir-conta-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/preferencias',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Excluir minha conta' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Excluir sua conta?' })).toBeVisible();
+    },
+  });
+
+  await sandro.dispose();
+  await laura.dispose();
+});

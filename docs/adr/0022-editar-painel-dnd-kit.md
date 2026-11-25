@@ -1,6 +1,6 @@
 # 0022 — "Editar painel": lista ordenada com larguras fixas e dnd-kit (não react-grid-layout)
 
-**Status:** Proposto · 2026-11-24
+**Status:** Aceito · 2026-11-24
 
 ## Contexto
 

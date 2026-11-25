@@ -1,0 +1,1565 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Finanças — Manual do usuário</title>
+    <link rel="stylesheet" href="./manual.css" />
+  </head>
+  <body class="numbered">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-tip" viewBox="0 0 24 24">
+        <path
+          d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+        />
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-prompt" viewBox="0 0 24 24">
+        <path d="m6 6 6 6-6 6" />
+        <path d="M14 18h6" />
+      </symbol>
+    </svg>
+
+    <!-- ══════════════════════════════ CAPA ══════════════════════════════ -->
+    <section class="sheet cover" id="capa">
+      <div class="brand">Finanças</div>
+      <div class="brand-rule">
+        <span class="overline">Parte 2 de 3</span><span class="overline">Novembro de 2026</span>
+      </div>
+      <h1>Manual do <em>usuário</em></h1>
+      <p class="cover-lead">
+        Lançar um gasto, ver para onde foi o dinheiro e dividir as contas da casa. Tudo com figuras
+        das telas de verdade.
+      </p>
+      <ul class="docs">
+        <li>
+          <span class="overline">Começo</span><b>Conhecer e entrar</b
+          ><span>As telas, a conta e as preferências.</span>
+        </li>
+        <li>
+          <span class="overline">Todo dia</span><b>Lançar e acompanhar</b
+          ><span>Pelo app ou conversando com o Claude.</span>
+        </li>
+        <li>
+          <span class="overline">A dois</span><b>Espaço do casal</b
+          ><span>Despesas divididas meio a meio e o acerto.</span>
+        </li>
+      </ul>
+      <div class="cover-shot">
+        <img
+          src="../../design/review/fase-5-final/casal-1440-claro.png"
+          alt="Espaço do casal do Finanças"
+        />
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ SUMÁRIO ══════════════════════════════ -->
+    <section class="sheet one-page" id="sumario">
+      <div class="chapter">
+        <p class="overline">Sumário</p>
+        <h2>O que tem aqui</h2>
+        <p class="subtle">
+          Os exemplos usam Sandro e Laura, um casal com dados de novembro de 2026. Na sua tela
+          aparecem os seus nomes.
+        </p>
+      </div>
+      <ol class="toc">
+        <li>
+          <div class="toc-doc"><span class="overline">Começo</span>Conhecer o Finanças</div>
+          <ol>
+            <li>
+              <a href="#conhecer">As telas e o que é pessoal e do casal</a
+              ><span class="pg" data-for="conhecer"></span>
+            </li>
+            <li>
+              <a href="#entrar">Criar conta e entrar</a><span class="pg" data-for="entrar"></span>
+            </li>
+            <li>
+              <a href="#preferencias">Nome, tema e cor de destaque</a
+              ><span class="pg" data-for="preferencias"></span>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Todo dia</span>Lançar e acompanhar</div>
+          <ol>
+            <li><a href="#lancar">Lançar um gasto</a><span class="pg" data-for="lancar"></span></li>
+            <li>
+              <a href="#claude">Lançar pelo Claude</a><span class="pg" data-for="claude"></span>
+            </li>
+            <li><a href="#visao">Visão geral</a><span class="pg" data-for="visao"></span></li>
+            <li>
+              <a href="#lancamentos">Lançamentos e busca</a
+              ><span class="pg" data-for="lancamentos"></span>
+            </li>
+            <li>
+              <a href="#categorias">Categorias</a><span class="pg" data-for="categorias"></span>
+            </li>
+            <li>
+              <a href="#orcamentos">Orçamentos</a><span class="pg" data-for="orcamentos"></span>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">A dois</span>Casal e ajustes</div>
+          <ol>
+            <li><a href="#casal">Espaço do casal</a><span class="pg" data-for="casal"></span></li>
+            <li>
+              <a href="#painel">Personalizar o painel</a><span class="pg" data-for="painel"></span>
+            </li>
+            <li>
+              <a href="#tokens">Conexões e tokens do Claude</a
+              ><span class="pg" data-for="tokens"></span>
+            </li>
+            <li>
+              <a href="#excluir">Sair do casal e excluir a conta</a
+              ><span class="pg" data-for="excluir"></span>
+            </li>
+          </ol>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ══════════════════════════════ 1. CONHECER ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário</p>
+        <h2 id="conhecer">Conhecer o Finanças</h2>
+        <p>
+          O Finanças anota o que você gasta e recebe e mostra para onde o dinheiro foi. Você lança
+          pelo app ou escrevendo para o Claude, do jeito que fala.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/420"
+          data-cap="visao-geral-1440-claro.png"
+          data-fallback="../../design/review/fase-5-cores/pessoal-1440-claro.png"
+          data-src="app"
+          data-alt="Topo da Visão geral com o menu, a busca, Pessoal e Casal, Lançar e a conta"
+        >
+          <span class="mark" style="--x: 25%; --y: 17.9%">1</span>
+          <span class="mark" style="--x: 54.9%; --y: 17.9%">2</span>
+          <span class="mark" style="--x: 72.4%; --y: 17.9%">3</span>
+          <span class="mark" style="--x: 82.1%; --y: 17.9%">4</span>
+          <span class="mark" style="--x: 91.7%; --y: 17.9%">5</span>
+        </div>
+        <figcaption>O alto de todas as telas, no computador.</figcaption>
+      </figure>
+      <ol class="actions">
+        <li>
+          <span class="ref">1</span
+          ><span><b>Menu:</b> Visão geral, Lançamentos, Orçamentos e Categorias.</span>
+        </li>
+        <li>
+          <span class="ref">2</span
+          ><span
+            ><b>Busca:</b> procura lançamentos que já existem. Atalho: tecla <kbd>/</kbd> ou
+            <kbd>Ctrl</kbd> + <kbd>K</kbd>.</span
+          >
+        </li>
+        <li>
+          <span class="ref">3</span
+          ><span><b>Pessoal e Casal:</b> troca entre o que é só seu e o que é do casal.</span>
+        </li>
+        <li>
+          <span class="ref">4</span><span><b>Lançar:</b> anota um gasto ou uma receita.</span>
+        </li>
+        <li>
+          <span class="ref">5</span
+          ><span><b>Sua conta:</b> tema, cor de destaque, Preferências e Sair.</span>
+        </li>
+      </ol>
+
+      <h3>Pessoal e casal</h3>
+      <dl class="terms">
+        <dt>Pessoal</dt>
+        <dd>
+          O que é só seu: salário, mercado do dia a dia, assinaturas. <b>Só você vê</b>, em todas as
+          telas.
+        </dd>
+        <dt>Casal</dt>
+        <dd>
+          As despesas da casa. Cada uma registra quem pagou e é dividida <b>meio a meio</b>. Os dois
+          veem.
+        </dd>
+        <dt>Acerto</dt>
+        <dd>Quando um paga ao outro para empatar as contas do casal. Não conta como gasto.</dd>
+      </dl>
+
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Privacidade</span>Os seus lançamentos pessoais nunca aparecem para
+          a outra pessoa: nem na lista, nem em totais, nem em gráficos, nem quando ela pergunta ao
+          Claude. O que vocês dividem é só o que foi lançado no casal.
+        </div>
+      </div>
+
+      <h3>No celular</h3>
+      <div class="split" style="grid-template-columns: 1fr 52mm">
+        <div>
+          <p>
+            No celular, o menu e o botão <span class="ui">Lançar</span> ficam numa barra fixa
+            embaixo da tela. A busca é a lupa, no alto. Pessoal e Casal viram dois botões largos,
+            fáceis de tocar.
+          </p>
+          <p>Tudo o que este manual mostra no computador funciona igual no celular.</p>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="recortes/visao-geral-360.png"
+            data-src="app"
+            data-ratio="720/1400"
+            data-alt="Visão geral no celular"
+          ></div>
+          <figcaption>A Visão geral no celular.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 2. ENTRAR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Começo</p>
+        <h2 id="entrar">Criar conta e entrar</h2>
+        <p>
+          O cadastro é fechado: só cria conta quem foi autorizado na instalação ou quem recebeu um
+          convite do casal.
+        </p>
+      </div>
+
+      <h3>Criar a conta</h3>
+      <ol>
+        <li>Abra o endereço do app e toque em <span class="ui">Criar conta</span>.</li>
+        <li>
+          Em <span class="ui">Como podemos te chamar?</span>, escreva o seu nome. Ele aparece na
+          saudação e para a outra pessoa no casal.
+        </li>
+        <li>
+          Coloque o seu e-mail e uma senha de pelo menos 10 caracteres. Uma frase fácil de lembrar
+          funciona bem.
+        </li>
+      </ol>
+      <div class="phones-2 mt-4">
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="criar-conta-360-claro.png"
+            data-src="app"
+            data-ratio="360/760"
+            data-alt="Criar conta no celular"
+          ></div>
+          <figcaption>Criar conta.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="entrar-360-claro.png"
+            data-src="app"
+            data-ratio="360/760"
+            data-alt="Entrar no celular"
+          ></div>
+          <figcaption>Entrar, nas próximas vezes.</figcaption>
+        </figure>
+      </div>
+
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Errou a senha?</span>Depois de 5 tentativas erradas em 15 minutos,
+          o app pede para esperar. É uma proteção contra quem tenta adivinhar senhas. Espere e tente
+          de novo.
+        </div>
+      </div>
+
+      <h3>O menu da sua conta</h3>
+      <p>
+        Toque no círculo com a sua inicial, no alto à direita. Ali dá para trocar o tema e a cor de
+        destaque na hora, abrir as <span class="ui">Preferências</span> e sair.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/menu-conta.png"
+          data-src="app"
+          data-ratio="1008/864"
+          data-alt="Menu da conta aberto"
+        ></div>
+        <figcaption>
+          O menu da conta: tema (Automático é o padrão e segue o aparelho), cor de destaque, atalhos
+          e Sair.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ══════════════════════════════ 3. PREFERÊNCIAS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Começo</p>
+        <h2 id="preferencias">Nome, tema e cor de destaque</h2>
+        <p>
+          Em <span class="ui">Preferências</span> (menu da conta) você muda a aparência e o seu
+          nome.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 880/670"
+          data-cap="preferencias-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/preferencias-1440-claro.png"
+          data-src="app"
+          data-img-style="width:163.6%;max-width:none;margin-top:-10.2%"
+          data-alt="Preferências: tema, cor de destaque e nome"
+        >
+          <span class="mark" style="--x: 96.4%; --y: 37.5%">1</span>
+          <span class="mark" style="--x: 96.4%; --y: 53%">2</span>
+          <span class="mark" style="--x: 67%; --y: 83.3%">3</span>
+        </div>
+        <figcaption>Preferências, a parte de cima.</figcaption>
+      </figure>
+      <ol class="actions">
+        <li>
+          <span class="ref">1</span
+          ><span
+            ><b>Tema:</b> <span class="ui">Claro</span> (tinta sobre papel),
+            <span class="ui">Escuro</span> (papel sobre tinta) ou
+            <span class="ui">Automático</span>, que segue o celular ou o computador.</span
+          >
+        </li>
+        <li>
+          <span class="ref">2</span
+          ><span
+            ><b>Cor de destaque:</b> a cor dos botões e das marcações. São seis: Azul-tinta,
+            Petróleo, Musgo, Ameixa, Vinho e Grafite. Todas foram escolhidas para continuar fáceis
+            de ler.</span
+          >
+        </li>
+        <li>
+          <span class="ref">3</span
+          ><span
+            ><b>Como podemos te chamar?</b> Mude o nome e toque em
+            <span class="ui">Salvar nome</span>.</span
+          >
+        </li>
+      </ol>
+      <p class="subtle mt-2">
+        Tema e cor ficam guardados neste navegador. No celular, escolha de novo se quiser.
+      </p>
+
+      <div class="cols-2 mt-4">
+        <figure class="fig">
+          <div
+            class="shot frame crop"
+            style="aspect-ratio: 1440/900"
+            data-cap="visao-geral-1440-escuro.png"
+            data-fallback="../../design/review/fase-5-cores/pessoal-1440-escuro.png"
+            data-src="app"
+            data-alt="Visão geral no tema escuro"
+          ></div>
+          <figcaption>Tema escuro.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame crop"
+            style="aspect-ratio: 1440/900"
+            data-cap="visao-geral-petroleo-1440-claro.png"
+            data-fallback="../../design/review/fase-5-final/pessoal-petroleo-1440-claro.png"
+            data-src="app"
+            data-alt="Visão geral com destaque Petróleo"
+          ></div>
+          <figcaption>Cor de destaque Petróleo.</figcaption>
+        </figure>
+      </div>
+      <p class="mt-4">
+        Mais abaixo, em Preferências, ficam os atalhos para <span class="ui">Editar painel</span>,
+        para <span class="ui">Conexões e tokens do Claude</span>, para o espaço do casal e para
+        <span class="ui">Excluir conta</span>. Cada um tem um capítulo neste manual.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 4. LANÇAR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="lancar">Lançar um gasto</h2>
+        <p>
+          Gastou alguma coisa? Leva menos de um minuto para anotar. O mesmo caminho serve para
+          receitas, como o salário.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/820"
+          data-cap="lancar-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/lancar-1440-claro.png"
+          data-src="app"
+          data-alt="Janela Lançar aberta sobre o painel"
+        >
+          <span class="hl" style="--x: 78.6%; --y: 1.4%; --w: 7.2%; --h: 4.9%"></span>
+          <span class="mark" style="--x: 82.1%; --y: 11.7%">1</span>
+          <span class="hl" style="--x: 28.2%; --y: 38.2%; --w: 21.3%; --h: 5.6%"></span>
+          <span class="mark" style="--x: 25.6%; --y: 41%">2</span>
+          <span class="hl" style="--x: 28.2%; --y: 47.9%; --w: 21.3%; --h: 5.4%"></span>
+          <span class="mark" style="--x: 25.6%; --y: 50.6%">3</span>
+          <span class="hl" style="--x: 66%; --y: 89.1%; --w: 5.8%; --h: 5.4%"></span>
+          <svg class="arrows" viewBox="0 0 1440 820" aria-hidden="true">
+            <defs>
+              <marker
+                id="ah1"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="4"
+                markerHeight="4"
+                orient="auto-start-reverse"
+              >
+                <path class="head" d="M0 0 L10 5 L0 10 z" />
+              </marker>
+            </defs>
+            <path class="halo" d="M1150 690 Q1110 740 1046 752" style="stroke-width: 12" />
+            <path
+              class="line"
+              d="M1150 690 Q1110 740 1046 752"
+              style="stroke-width: 5"
+              marker-end="url(#ah1)"
+            />
+          </svg>
+          <span class="mark" style="--x: 80.6%; --y: 82.4%">4</span>
+        </div>
+        <figcaption>
+          A janela Lançar, no computador. Os números mostram a ordem dos passos.
+        </figcaption>
+      </figure>
+
+      <div class="split mt-6">
+        <div>
+          <ol class="actions">
+            <li>
+              <span class="ref">1</span
+              ><span
+                >Clique em <span class="ui">Lançar</span>, no alto da tela. No celular, o botão fica
+                na barra de baixo.</span
+              >
+            </li>
+            <li>
+              <span class="ref">2</span
+              ><span
+                >Escolha <span class="ui">Pessoal</span> (só você vê) ou
+                <span class="ui">Casal</span> (a despesa é dividida meio a meio). Depois,
+                <span class="ui">Despesa</span> ou <span class="ui">Receita</span>.</span
+              >
+            </li>
+            <li>
+              <span class="ref">3</span
+              ><span
+                >Digite o valor, por exemplo <span class="num">45,00</span>. A data já vem com hoje.
+                Depois, se quiser, a descrição, a categoria e a forma de pagamento.</span
+              >
+            </li>
+            <li>
+              <span class="ref">4</span
+              ><span
+                >Clique em <span class="ui">Lançar</span>. Pronto: o gasto já aparece no
+                painel.</span
+              >
+            </li>
+          </ol>
+          <div class="box privacy">
+            <svg aria-hidden="true"><use href="#i-lock" /></svg>
+            <div>
+              <span class="box-title">Privacidade</span>O que você lança como Pessoal só aparece
+              para você. A outra pessoa do casal nunca vê, nem em totais.
+            </div>
+          </div>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone crop"
+            style="aspect-ratio: 360/500"
+            data-cap="lancar-360-claro.png"
+            data-fallback="../../design/review/fase-5-final/lancar-360-claro.png"
+            data-src="app"
+            data-alt="Janela Lançar no celular"
+          ></div>
+          <figcaption>No celular, a mesma janela ocupa a tela toda.</figcaption>
+        </figure>
+      </div>
+
+      <h3>Depois de lançar</h3>
+      <p>
+        A janela fecha e um aviso no canto confirma o lançamento. Se algum campo estiver faltando, a
+        janela continua aberta e diz qual e como corrigir.
+      </p>
+      <div class="cols-2">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/lancar-preenchido.png"
+            data-src="app"
+            data-ratio="1354/1195"
+            data-alt="Janela Lançar preenchida com 45,00 e iFood"
+          ></div>
+          <figcaption>Antes de enviar: 45,00, iFood, Restaurantes e delivery.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/lancar-confirmacao.png"
+            data-src="app"
+            data-ratio="1440/416"
+            data-alt="Aviso Despesa lançada no canto da tela"
+          ></div>
+          <figcaption>
+            Depois: a janela fecha e o aviso "Despesa lançada" aparece no canto, com o valor. O
+            gasto já entra nos números.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h3>Despesa do casal: quem pagou</h3>
+      <p>
+        Em <span class="ui">Casal</span>, o app pergunta <span class="ui">Quem pagou</span>. A
+        despesa é dividida meio a meio e quem pagou fica com o crédito no acerto. O casal só
+        registra despesas: receitas são sempre pessoais.
+      </p>
+
+      <h3>Compras parceladas</h3>
+      <p>
+        Em <span class="ui">Parcelas</span>, coloque o número de vezes (até 120). O valor que você
+        digitou é o <b>total</b>: o app divide e cria uma parcela por mês, a partir da data
+        escolhida. Exemplo: uma TV de <span class="num">R$ 3.000,00</span> em 10 vezes vira 10
+        lançamentos de <span class="num">R$ 300,00</span>.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/lancar-parcelas.png"
+          data-src="app"
+          data-ratio="1354/1195"
+          data-alt="Lançar com 10 parcelas"
+        >
+          <span class="hl" style="--x: 4%; --y: 71.1%; --w: 46%; --h: 7%"></span
+          ><span class="mark" style="--x: 54.3%; --y: 74.6%">1</span>
+        </div>
+        <figcaption>
+          Parcelas = 10 <span class="ref">1</span>: o campo de valor vira "Valor total" e o texto
+          embaixo confirma quantos lançamentos serão criados.
+        </figcaption>
+      </figure>
+
+      <h3>Corrigir ou apagar</h3>
+      <p>
+        Em <span class="ui">Lançamentos</span>, toque no lançamento para abrir
+        <span class="ui">Editar lançamento</span>. Mude o que quiser e toque em
+        <span class="ui">Salvar alterações</span>. Numa compra parcelada, editar muda
+        <b>só aquela parcela</b>. Para excluir, toque em <span class="ui">Excluir</span>: numa
+        parcela, o app pergunta se apaga <span class="ui">Só esta parcela</span> ou
+        <span class="ui">Esta e as próximas</span>.
+      </p>
+      <div class="cols-2">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/editar-lancamento.png"
+            data-src="app"
+            data-ratio="1354/1022"
+            data-alt="Editar uma parcela"
+          >
+            <span class="hl" style="--x: 3.4%; --y: 77.3%; --w: 54%; --h: 7.2%"></span
+            ><span class="mark" style="--x: 62.8%; --y: 80.7%">1</span
+            ><span class="hl" style="--x: 6.4%; --y: 87.6%; --w: 11.7%; --h: 6.8%"></span
+            ><span class="mark" style="--x: 25%; --y: 91%">2</span>
+          </div>
+          <figcaption>
+            Editar a parcela 3 de 10: o aviso <span class="ref">1</span> diz que a mudança vale só
+            para ela; <span class="ui">Excluir</span> <span class="ref">2</span> fica à esquerda.
+          </figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/excluir-parcela.png"
+            data-src="app"
+            data-ratio="892/533"
+            data-alt="Excluir parcela: só esta ou esta e as próximas"
+          ></div>
+          <figcaption>
+            Ao excluir uma parcela, o app pergunta: só esta ou esta e as próximas.
+          </figcaption>
+        </figure>
+      </div>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Lançou no lugar errado?</span>Um lançamento não muda de Pessoal
+          para Casal (nem o contrário). Exclua e lance de novo no lugar certo.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 5. CLAUDE ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="claude">Lançar pelo Claude</h2>
+        <p>
+          Com o Claude conectado (Guia de instalação, passos 18 a 21), você escreve do jeito que
+          fala, no computador ou no celular. Ele entende, lança e confirma.
+        </p>
+      </div>
+
+      <div class="cols-2">
+        <figure class="fig">
+          <div
+            class="shot frame illustration"
+            data-cap="claude-conversa-desktop.png"
+            data-src="usuario"
+            data-alt="Conversa no claude.ai lançando um gasto"
+          >
+            <div class="illo">
+              <div class="mock">
+                <div class="mock-bar">
+                  <i></i><i></i><i></i><span class="mock-url">claude.ai/new</span>
+                </div>
+                <div class="m-chat">
+                  <div class="m-me">gastei 45 no iFood ontem</div>
+                  <div class="m-bot">
+                    <span class="anchor"
+                      ><span class="m-tool">Finanças · add_transaction</span
+                      ><span class="mark" style="--x: calc(100% + 4.5mm); --y: 50%">1</span></span
+                    >
+                    <div>
+                      <div class="anchor">
+                        <span>Lançado: R$ 45,00 · Restaurantes e delivery · 24/11 · Pessoal</span
+                        ><span class="mark" style="--x: calc(100% + 3mm); --y: 50%">2</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="m-compose"><span>Responder ao Claude…</span><span>↑</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <span class="illo-tag">Ilustração. </span>No claude.ai: o Claude usa o Finanças
+            <span class="ref">1</span> e confirma com o texto que o app devolve
+            <span class="ref">2</span>.
+          </figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame illustration"
+            data-cap="claude-conversa-celular.png"
+            data-src="usuario"
+            data-alt="Conversa no app do Claude no celular"
+          >
+            <div class="illo">
+              <div class="mock phone-mock">
+                <div class="mock-top"><span>☰</span><span>Claude</span><span>✎</span></div>
+                <div class="m-chat" style="padding: 3mm">
+                  <div class="m-me" style="font-size: 8pt">
+                    gastei 200 no mercado, conta do casal
+                  </div>
+                  <div class="m-bot" style="font-size: 8pt">
+                    <span class="m-tool">Finanças · add_transaction</span><br />Lançado: R$ 200,00 ·
+                    Mercado · 25/11 · Casal (Casa) · pago por você
+                  </div>
+                </div>
+                <div class="m-compose" style="margin: 0 3mm 3mm">
+                  <span>+</span><span>Responder…</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <span class="illo-tag">Ilustração. </span>No celular, uma despesa do casal: "pago por
+            você" diz quem pagou.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h3>Frases que funcionam</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 44%">Você escreve</th>
+            <th>O que acontece</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="say">gastei 45 no iFood ontem</td>
+            <td>
+              Despesa pessoal de <span class="num">R$ 45,00</span>, em Restaurantes e delivery, com
+              a data de ontem.
+            </td>
+          </tr>
+          <tr>
+            <td class="say">50 conto de uber</td>
+            <td>Despesa pessoal de <span class="num">R$ 50,00</span> em Transporte, hoje.</td>
+          </tr>
+          <tr>
+            <td class="say">comprei uma TV de 3 mil em 10x no cartão</td>
+            <td>Dez parcelas de <span class="num">R$ 300,00</span>, uma por mês, no crédito.</td>
+          </tr>
+          <tr>
+            <td class="say">recebi 3.200 de salário</td>
+            <td>Receita pessoal de <span class="num">R$ 3.200,00</span>.</td>
+          </tr>
+          <tr>
+            <td class="say">gastei 200 no mercado, conta do casal</td>
+            <td>Despesa do casal, dividida meio a meio. Quem pagou foi você.</td>
+          </tr>
+          <tr>
+            <td class="say">a Laura pagou 120 da luz</td>
+            <td>Despesa do casal em Contas da casa, paga por Laura.</td>
+          </tr>
+          <tr>
+            <td class="say">quanto gastei esse mês?</td>
+            <td>O Claude responde com o resumo do mês. Nada é lançado.</td>
+          </tr>
+          <tr>
+            <td class="say">quanto a Laura me deve?</td>
+            <td>Mostra o saldo do acerto do casal.</td>
+          </tr>
+          <tr>
+            <td class="say">paguei 120 pra Laura do acerto</td>
+            <td>Registra um acerto de <span class="num">R$ 120,00</span> (não é gasto).</td>
+          </tr>
+          <tr>
+            <td class="say">quero gastar no máximo 800 com mercado este mês</td>
+            <td>Define o orçamento de Mercado do mês.</td>
+          </tr>
+          <tr>
+            <td class="say">quais foram meus gastos com uber?</td>
+            <td>Procura e lista os lançamentos.</td>
+          </tr>
+          <tr>
+            <td class="say">crie uma categoria chamada Card Games</td>
+            <td>Cria uma categoria pessoal. A cor você escolhe depois, na tela Categorias.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Quando o Claude pergunta</h3>
+      <p>Se faltar alguma coisa, ele pergunta antes de lançar. Nunca chuta um valor ou o lugar.</p>
+      <figure class="fig">
+        <div class="frame illustration chat">
+          <div class="msg me"><span class="who">Você</span>gastei no mercado</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Quanto foi o mercado? E foi pessoal ou do casal?
+          </div>
+          <div class="msg me"><span class="who">Você</span>pagamos 300 de luz</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>"Pagamos" quer dizer que foi uma despesa do casal? Quem
+            pagou?
+          </div>
+        </div>
+        <figcaption>
+          Ilustração. Frases sem valor ou sem dono ficam em suspenso até você responder. As palavras
+          do Claude podem variar.
+        </figcaption>
+      </figure>
+
+      <div class="cols-2 mt-4">
+        <div class="box tip">
+          <svg aria-hidden="true"><use href="#i-tip" /></svg>
+          <div>
+            <span class="box-title">Regra simples</span>Se você não falar "casal", o gasto vai para
+            o pessoal. Quer lançar no casal? Diga "do casal" ou "conta do casal".
+          </div>
+        </div>
+        <div class="box privacy">
+          <svg aria-hidden="true"><use href="#i-lock" /></svg>
+          <div>
+            <span class="box-title">Privacidade</span>O Claude só enxerga o que é seu e o que é do
+            casal. Ele não vê os lançamentos pessoais da outra pessoa, mesmo se você pedir.
+          </div>
+        </div>
+      </div>
+      <p class="mt-4 subtle">
+        Pelo Claude dá para criar, renomear e excluir só as suas categorias pessoais. As do casal se
+        arrumam na tela Categorias do app.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 6. VISÃO GERAL ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="visao">Visão geral</h2>
+        <p>
+          A primeira tela depois de entrar. Ela responde três perguntas: quanto sobrou, para onde
+          foi e como está o mês comparado com os anteriores.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/1180"
+          data-cap="visao-geral-1440-claro.png"
+          data-fallback="../../design/review/fase-5-cores/pessoal-1440-claro.png"
+          data-src="app"
+          data-alt="Visão geral pessoal com os blocos"
+        >
+          <span class="mark" style="--x: 77.1%; --y: 13.8%">1</span>
+          <span class="mark" style="--x: 13.9%; --y: 23.1%">2</span>
+          <span class="mark" style="--x: 17.7%; --y: 39.4%">3</span>
+          <span class="mark" style="--x: 86.8%; --y: 39.4%">4</span>
+          <span class="mark" style="--x: 15.3%; --y: 70.9%">5</span>
+          <span class="mark" style="--x: 48.1%; --y: 70.9%">6</span>
+          <span class="mark" style="--x: 85.6%; --y: 70.9%">7</span>
+        </div>
+        <figcaption>A Visão geral pessoal de Sandro em novembro de 2026.</figcaption>
+      </figure>
+      <ol class="actions">
+        <li>
+          <span class="ref">1</span
+          ><span
+            ><b>Com a minha parte do casal:</b> soma aos seus números a metade das despesas do
+            casal. Só você vê esse total.</span
+          >
+        </li>
+        <li>
+          <span class="ref">2</span
+          ><span
+            ><b>Resumo do mês:</b> saldo, gasto, recebido e quanto você guardou (taxa de poupança),
+            com a diferença para o mês anterior.</span
+          >
+        </li>
+        <li>
+          <span class="ref">3</span
+          ><span><b>Evolução mensal:</b> o que entrou e o que saiu, mês a mês.</span>
+        </li>
+        <li>
+          <span class="ref">4</span
+          ><span
+            ><b>Para onde foi o dinheiro:</b> o gasto de cada categoria, do maior para o
+            menor.</span
+          >
+        </li>
+        <li>
+          <span class="ref">5</span
+          ><span
+            ><b>Fluxo de caixa:</b> receitas para cima, despesas para baixo e a linha do
+            saldo.</span
+          >
+        </li>
+        <li>
+          <span class="ref">6</span
+          ><span><b>Maiores gastos:</b> a lista dos lançamentos mais caros do mês.</span>
+        </li>
+        <li>
+          <span class="ref">7</span
+          ><span
+            ><b>Orçamento x realizado:</b> quanto já usou de cada limite. A barra muda de cor perto
+            do limite e quando passa dele.</span
+          >
+        </li>
+      </ol>
+      <p class="mt-2">
+        Mais embaixo, <b>Próximas parcelas</b> mostra o que já está comprometido nos próximos meses.
+      </p>
+
+      <h3>Trocar o mês</h3>
+      <p>No alto, à direita, o seletor de mês. Os números do mês em andamento contam até hoje.</p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/filtro-mes.png"
+          data-src="app"
+          data-ratio="1440/1137"
+          data-alt="Seletor de mês aberto"
+        ></div>
+        <figcaption>O seletor de mês, aberto, com os meses anteriores.</figcaption>
+      </figure>
+
+      <h3>Ver os números de um gráfico</h3>
+      <p>
+        Cada gráfico tem <span class="ui">ver tabela</span>, no canto. A tabela mostra os mesmos
+        números por escrito, bom para conferir um valor exato ou para quem usa leitor de tela.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/ver-tabela.png"
+          data-src="app"
+          data-ratio="965/950"
+          data-alt="Para onde foi o dinheiro como tabela"
+        ></div>
+        <figcaption>
+          "Para onde foi o dinheiro" como tabela, com a porcentagem de cada categoria.
+          <span class="ui">ver gráfico</span> volta.
+        </figcaption>
+      </figure>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/visao-geral-consolidado.png"
+          data-src="app"
+          data-ratio="2880/797"
+          data-alt="Visão geral com a minha parte do casal"
+        ></div>
+        <figcaption>
+          Com "Com a minha parte do casal" ligado: o saldo, o gasto total e a sua parte do casal
+          mudam juntos.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ══════════════════════════════ 7. LANÇAMENTOS E BUSCA ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="lancamentos">Lançamentos e busca</h2>
+        <p>
+          A lista de tudo o que você lançou, do mais recente ao mais antigo, e a busca para achar um
+          lançamento rápido.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/1000"
+          data-cap="lancamentos-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/lancamentos-1440-claro.png"
+          data-src="app"
+          data-alt="Lista de lançamentos com filtros"
+        ></div>
+        <figcaption>Lançamentos de novembro. Os filtros ficam no alto da lista.</figcaption>
+      </figure>
+      <h3>Filtros</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 30%">Filtro</th>
+            <th>O que faz</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Período</td>
+            <td>O mês que aparece na lista.</td>
+          </tr>
+          <tr>
+            <td>Contexto</td>
+            <td>Pessoal, Casal ou os dois juntos.</td>
+          </tr>
+          <tr>
+            <td>Tipo</td>
+            <td>Todos, só despesas ou só receitas.</td>
+          </tr>
+          <tr>
+            <td>Categoria</td>
+            <td>Uma categoria só.</td>
+          </tr>
+          <tr>
+            <td>Pagamento</td>
+            <td>Pix, Débito, Crédito, Dinheiro, Boleto, Transferência ou Outro.</td>
+          </tr>
+          <tr>
+            <td>Buscar na descrição</td>
+            <td>Uma palavra da descrição, como "mercado".</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="subtle mt-2">
+        Nada encontrado? <span class="ui">Limpar filtros</span> volta à lista completa.
+      </p>
+
+      <h3>A busca do alto da tela</h3>
+      <p>
+        Toque na busca (ou aperte <kbd>/</kbd> ou <kbd>Ctrl</kbd> + <kbd>K</kbd>) e digite parte da
+        descrição, a categoria ou o valor. Os resultados aparecem enquanto você digita; toque num
+        deles para abrir.
+      </p>
+      <div class="split" style="grid-template-columns: 1fr 52mm">
+        <figure class="fig">
+          <div
+            class="shot frame crop"
+            style="aspect-ratio: 1440/700"
+            data-cap="busca-1440-claro.png"
+            data-fallback="../../design/review/fase-5-final/busca-1440-claro.png"
+            data-src="app"
+            data-alt="Busca com resultados"
+          ></div>
+          <figcaption>Busca por "Seguro" no computador.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="busca-360-claro.png"
+            data-fallback="../../design/review/fase-5-final/busca-360-claro.png"
+            data-src="app"
+            data-alt="Busca no celular"
+          ></div>
+          <figcaption>No celular, a busca ocupa a tela.</figcaption>
+        </figure>
+      </div>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">A busca só procura</span>Ela acha lançamentos que já existem (os
+          seus e os do casal). Para anotar um gasto novo, use o botão Lançar ou o Claude.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 8. CATEGORIAS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Organizar</p>
+        <h2 id="categorias">Categorias</h2>
+        <p>
+          A conta já começa com categorias prontas, como Moradia, Mercado, Restaurantes e delivery e
+          Salário. Você pode criar as suas, mudar nomes e cores e arquivar o que não usa.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/1000"
+          data-cap="categorias-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/categorias-1440-claro.png"
+          data-src="app"
+          data-alt="Tela Categorias"
+        ></div>
+        <figcaption>
+          Categorias de despesa e de receita. A cor de cada uma é a mesma em todos os gráficos.
+        </figcaption>
+      </figure>
+
+      <h3>Criar uma categoria</h3>
+      <ol>
+        <li>
+          Escolha <span class="ui">Despesas</span> ou <span class="ui">Receitas</span>, no alto da
+          lista, e toque em <span class="ui">Nova categoria</span>.
+        </li>
+        <li>Dê um nome, como "Pets".</li>
+        <li>
+          Em <span class="ui">Apelidos</span>, opcional, escreva outras palavras para ela, separadas
+          por vírgula ("cachorro, ração"). O Claude usa os apelidos para achar a categoria certa.
+        </li>
+        <li>
+          Escolha uma cor. Um ponto marca as cores que já estão em uso; dá para repetir, mas o app
+          avisa.
+        </li>
+      </ol>
+      <div class="split" style="grid-template-columns: 1fr 52mm">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/categoria-nova.png"
+            data-src="app"
+            data-ratio="1022/1498"
+            data-alt="Nova categoria com a grade de cores e o aviso de cor repetida"
+          >
+            <span class="hl" style="--x: 4.9%; --y: 25.5%; --w: 62%; --h: 10.6%"></span
+            ><span class="mark" style="--x: 75.4%; --y: 30.3%">1</span
+            ><span class="mark" style="--x: 96.6%; --y: 63.8%">2</span>
+          </div>
+          <figcaption>
+            Nova categoria. As cores com ponto <span class="ref">1</span> já são de outra categoria;
+            escolhendo uma delas, o aviso <span class="ref">2</span> explica e sugere as livres.
+          </figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="categoria-nova-360-claro.png"
+            data-src="app"
+            data-ratio="360/760"
+            data-alt="Nova categoria no celular"
+          ></div>
+          <figcaption>No celular.</figcaption>
+        </figure>
+      </div>
+      <p class="mt-4">
+        Nenhuma das 16 serve? <span class="ui">Personalizada</span> deixa escolher qualquer cor. O
+        app ajusta o tom no tema escuro e avisa se ela ficar parecida com outra ou difícil de ver.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/1000"
+          data-cap="categoria-personalizada-1440-claro.png"
+          data-fallback="../../design/review/fase-5-cores/personalizada-aviso-1440-claro.png"
+          data-src="app"
+          data-alt="Cor personalizada com aviso"
+        ></div>
+        <figcaption>Cor personalizada, com o aviso de cor parecida.</figcaption>
+      </figure>
+
+      <h3>Arquivar ou excluir</h3>
+      <p>
+        <b>Arquivar</b> esconde a categoria na hora de lançar, mas o histórico continua.
+        <b>Excluir</b> só vale para categorias que você criou e que não têm nenhum lançamento; se
+        tiver, arquive. <span class="ui">Mostrar arquivadas</span> traz de volta.
+      </p>
+      <p>
+        Renomear uma categoria pronta não muda como o Claude a reconhece. As categorias do casal são
+        as mesmas para os dois e ficam na mesma tela, com Casal selecionado no alto.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 9. ORÇAMENTOS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Organizar</p>
+        <h2 id="orcamentos">Orçamentos</h2>
+        <p>
+          Um limite para quanto gastar numa categoria no mês. O app avisa quando você chega perto.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="orcamentos-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/orcamentos-1440-claro.png"
+          data-src="app"
+          data-alt="Tela Orçamentos"
+        ></div>
+        <figcaption>
+          Orçamentos de novembro: com orçamento em cima, sem orçamento embaixo.
+        </figcaption>
+      </figure>
+      <ol>
+        <li>Em <span class="ui">Orçamentos</span>, escolha o mês.</li>
+        <li>
+          Na categoria, toque em <span class="ui">Definir orçamento</span> e escreva o valor, como
+          <span class="num">800,00</span>.
+        </li>
+        <li>Pronto: a barra mostra quanto já foi gasto.</li>
+      </ol>
+      <table class="simple mt-4">
+        <thead>
+          <tr>
+            <th style="width: 30%">A barra</th>
+            <th>Quer dizer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Cor de destaque</td>
+            <td>Abaixo de 80% do limite. Tudo certo.</td>
+          </tr>
+          <tr>
+            <td>Amarela</td>
+            <td>Entre 80% e 100%. Cuidado.</td>
+          </tr>
+          <tr>
+            <td>Vermelha, com ▲</td>
+            <td>Passou do limite. O app mostra quanto passou.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="mt-4">
+        O limite vale <b>só para o mês escolhido</b> e não se repete sozinho: para o mês seguinte,
+        defina de novo. Remover um orçamento apaga só o limite daquele mês: os lançamentos
+        continuam. O casal tem orçamentos próprios: com <span class="ui">Casal</span> selecionado no
+        alto, a mesma tela mostra os do casal.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 10. CASAL ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · A dois</p>
+        <h2 id="casal">Espaço do casal</h2>
+        <p>
+          Aqui ficam as despesas da casa. Cada uma registra quem pagou e é dividida meio a meio. O
+          app soma tudo desde o começo e diz quem deve quanto para quem.
+        </p>
+      </div>
+
+      <h3>Criar o casal e convidar</h3>
+      <ol>
+        <li>
+          Toque em <span class="ui">Casal</span>, no alto, e em
+          <span class="ui">Criar o casal</span>. Dê um nome, como "Casa" ou "Nós dois".
+        </li>
+        <li>
+          Toque em <span class="ui">Gerar link de convite</span> e mande o link para a outra pessoa.
+        </li>
+        <li>
+          Ela abre o link, vê "Sandro convidou você" e cria a conta (ou entra na que já tem). O link
+          vale para uma pessoa só, por 7 dias.
+        </li>
+      </ol>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/convite-criar.png"
+          data-src="app"
+          data-ratio="2880/820"
+          data-alt="Link de convite do casal"
+        >
+          <span class="hl" style="--x: 89.2%; --y: 82.3%; --w: 7.4%; --h: 9.5%"></span
+          ><span class="mark" style="--x: 92.9%; --y: 66%">1</span>
+        </div>
+        <figcaption>
+          O link de convite e o botão <span class="ui">Copiar</span> <span class="ref">1</span>. O
+          código do convite está coberto. No seu app, o link começa com o endereço do seu site.
+        </figcaption>
+      </figure>
+      <p class="subtle mt-2">Cada pessoa pode estar em um casal ativo por vez.</p>
+
+      <h3>O que aparece</h3>
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/560"
+          data-cap="casal-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/casal-1440-claro.png"
+          data-src="app"
+          data-alt="Espaço do casal: saldo do acerto e gastos"
+        >
+          <span class="mark" style="--x: 76.4%; --y: 38.4%">1</span>
+          <span class="mark" style="--x: 38.9%; --y: 53.9%">2</span>
+          <span class="mark" style="--x: 81.9%; --y: 57.7%">3</span>
+          <span class="mark" style="--x: 62.5%; --y: 82.5%">4</span>
+        </div>
+        <figcaption>O espaço do casal, visto por Sandro.</figcaption>
+      </figure>
+      <ol class="actions">
+        <li>
+          <span class="ref">1</span
+          ><span
+            ><b>Filtros:</b> o mês, o período (só o mês escolhido ou os últimos 3, 6 ou 12 meses) e
+            a categoria.</span
+          >
+        </li>
+        <li>
+          <span class="ref">2</span
+          ><span
+            ><b>Saldo do acerto:</b> quem deve quanto, escrito do seu ponto de vista: "Laura deve R$
+            612,35 para você" ou "Você deve R$ … para Sandro". Conta desde o começo, já descontados
+            os acertos.</span
+          >
+        </li>
+        <li>
+          <span class="ref">3</span
+          ><span><b>Registrar acerto:</b> anota um pagamento entre vocês para zerar o saldo.</span>
+        </li>
+        <li>
+          <span class="ref">4</span
+          ><span
+            ><b>Quanto cada um pagou</b> no período, com <span class="ui">ver despesas</span> para
+            abrir a lista de cada pessoa.</span
+          >
+        </li>
+      </ol>
+      <p class="mt-2">
+        Mais embaixo: <b>Quem pagou, mês a mês</b>, <b>Por categoria</b> (total do casal e quanto
+        cada um pagou), as <b>Últimas despesas do casal</b> e os <b>Acertos</b>. Cada pessoa tem uma
+        cor fixa, a mesma para os dois, e o nome sempre aparece junto da cor.
+      </p>
+
+      <h3>Visto pela Laura</h3>
+      <div class="split" style="grid-template-columns: 1fr 52mm">
+        <div>
+          <p>
+            A mesma tela, no celular de Laura, fala com ela: "Você deve R$ 612,35 para Sandro". As
+            cores de cada pessoa são as mesmas nos dois aparelhos.
+          </p>
+          <div class="box privacy">
+            <svg aria-hidden="true"><use href="#i-lock" /></svg>
+            <div>
+              <span class="box-title">Privacidade</span>No espaço do casal aparecem só as despesas
+              do casal. Os gastos pessoais de cada um continuam só de cada um.
+            </div>
+          </div>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="recortes/casal-laura-360.png"
+            data-src="app"
+            data-ratio="720/1520"
+            data-alt="Espaço do casal visto por Laura no celular"
+          ></div>
+          <figcaption>O espaço do casal no celular de Laura.</figcaption>
+        </figure>
+      </div>
+
+      <h3>Registrar um acerto</h3>
+      <p>
+        Quando um paga ao outro (um Pix, por exemplo), toque em
+        <span class="ui">Registrar acerto</span>. O valor já vem sugerido com o saldo pendente.
+        Escolha <span class="ui">Quem pagou o acerto</span>, a data e, se quiser, uma observação
+        como "Pix de novembro". O acerto abate o saldo e não conta como gasto.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/acerto.png"
+          data-src="app"
+          data-ratio="1022/872"
+          data-alt="Janela Registrar acerto"
+        >
+          <span class="hl" style="--x: 4.9%; --y: 30.6%; --w: 90.1%; --h: 9.3%"></span
+          ><span class="mark" style="--x: 97.4%; --y: 35.2%">1</span
+          ><span class="hl" style="--x: 4.9%; --y: 54.4%; --w: 43.4%; --h: 9.1%"></span
+          ><span class="mark" style="--x: 1%; --y: 58.8%">2</span
+          ><span class="hl" style="--x: 67.7%; --y: 85.3%; --w: 27.2%; --h: 8.9%"></span
+          ><span class="mark" style="--x: 81.3%; --y: 98%">3</span>
+        </div>
+        <figcaption>
+          Registrar acerto: quem pagou <span class="ref">1</span> (o app mostra quem recebe), o
+          valor já sugerido <span class="ref">2</span> e o botão <span class="ref">3</span>.
+        </figcaption>
+      </figure>
+      <p class="subtle mt-2">
+        Acerto lançado errado? Na lista de Acertos, a lixeira exclui; o valor volta a contar como
+        pendente.
+      </p>
+    </section>
+
+    <!-- ══════════════════════════════ 11. PAINEL ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Ajustes</p>
+        <h2 id="painel">Personalizar o painel</h2>
+        <p>
+          Escolha a ordem dos blocos, o tamanho de cada um e quais aparecem. Dá para voltar ao
+          original quando quiser.
+        </p>
+      </div>
+      <ol>
+        <li>
+          Na Visão geral (ou no espaço do casal), toque em <span class="ui">Editar painel</span>.
+        </li>
+        <li>
+          Arraste um bloco pela alça, ou use <span class="ui">Subir</span> e
+          <span class="ui">Descer</span>.
+        </li>
+        <li>Escolha a largura: Pequeno, Médio ou Grande no pessoal; Metade ou Inteira no casal.</li>
+        <li>
+          <span class="ui">Ocultar</span> tira o bloco do painel; ele fica guardado e
+          <span class="ui">Mostrar</span> devolve.
+        </li>
+        <li>
+          Toque em <span class="ui">Salvar painel</span>.
+          <span class="ui">Restaurar padrão</span> volta ao original.
+        </li>
+      </ol>
+      <div class="split mt-4" style="grid-template-columns: 1fr 52mm">
+        <figure class="fig">
+          <div
+            class="shot frame crop"
+            style="aspect-ratio: 1440/1000"
+            data-cap="editar-painel-1440-claro.png"
+            data-fallback="../../design/review/fase-5-final/pessoal-edicao-1440-claro.png"
+            data-src="app"
+            data-alt="Modo Editar painel no computador"
+          ></div>
+          <figcaption>O painel em modo de edição.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame phone crop"
+            style="aspect-ratio: 360/700"
+            data-cap="editar-painel-360-claro.png"
+            data-fallback="../../design/review/fase-5-final/pessoal-edicao-360-claro.png"
+            data-src="app"
+            data-alt="Editar painel no celular"
+          ></div>
+          <figcaption>No celular: uma lista com Subir, Descer e Ocultar.</figcaption>
+        </figure>
+      </div>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Só muda o que você vê</span>Cada pessoa guarda o próprio painel,
+          no pessoal e no casal. No casal, o Saldo do acerto fica sempre no topo. Pelo teclado:
+          Espaço pega o bloco, as setas mudam a posição, Espaço solta e Esc cancela.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 12. TOKENS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Ajustes</p>
+        <h2 id="tokens">Conexões e tokens do Claude</h2>
+        <p>
+          Em Preferências → <span class="ui">Conexões e tokens do Claude</span> você vê quem está
+          conectado à sua conta e desliga o acesso na hora.
+        </p>
+      </div>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/claude-tokens.png"
+          data-src="app"
+          data-ratio="2880/1203"
+          data-alt="Conexões e tokens do Claude"
+        ></div>
+        <figcaption>
+          Conexões do Claude e tokens. A URL do conector e o comando do Claude Code mostram o
+          endereço do seu site; aqui aparece o de teste (<code>localhost</code>).
+        </figcaption>
+      </figure>
+
+      <h3>Conexões</h3>
+      <p>
+        Cada aparelho ou app do Claude que você autorizou aparece na lista, com a data do último
+        uso.
+        <span class="ui">Desconectar</span> corta o acesso na hora; o Claude pede para conectar de
+        novo. A tela também mostra a URL do conector e o comando do Claude Code, prontos para
+        copiar.
+      </p>
+
+      <h3>Tokens</h3>
+      <p>
+        Um token é uma senha para programas que não fazem login, como o Claude Code configurado à
+        mão. Para criar: <span class="ui">Criar token</span>, dê um nome ("Claude Code no
+        notebook"), escolha a permissão (<b>Só consultar</b> ou <b>Consultar e lançar</b>) e a
+        validade (30 dias, 90 dias, 1 ano ou sem validade).
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/token-criado.png"
+          data-src="app"
+          data-ratio="1354/878"
+          data-alt="Token criado, mostrado uma vez"
+        >
+          <span class="hl" style="--x: 80.2%; --y: 48.7%; --w: 15.6%; --h: 8.9%"></span
+          ><span class="mark" style="--x: 88%; --y: 60.7%">1</span>
+        </div>
+        <figcaption>
+          O token criado, com <span class="ui">Copiar</span> <span class="ref">1</span> e o comando
+          pronto para o Claude Code. Na figura, o token está coberto.
+        </figcaption>
+      </figure>
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">O token aparece uma única vez</span>Copie na hora e guarde como
+          uma senha. Nunca cole o token em conversas ou e-mails: o Finanças nunca pede o seu token.
+          Perdeu ou desconfia? <span class="ui">Revogar</span> desliga na hora.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 13. SAIR E EXCLUIR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Ajustes</p>
+        <h2 id="excluir">Sair do casal e excluir a conta</h2>
+        <p>Duas decisões grandes. O app pede confirmação e explica o que acontece antes.</p>
+      </div>
+
+      <h3>Sair do casal</h3>
+      <p>
+        <span class="ui">Sair do casal</span> fica no fim do espaço do casal, em Membros. Só dá para
+        sair com o saldo do acerto <b>zerado</b>. Se ainda houver valor pendente, o app mostra
+        quanto e oferece registrar o acerto ali mesmo.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame crop"
+          style="aspect-ratio: 1440/340"
+          data-cap="sair-casal-bloqueado-1440-claro.png"
+          data-fallback="../../design/review/fase-5-final/casal-1440-claro.png"
+          data-src="app"
+          data-img-style="margin-top:-90.3%"
+          data-alt="Membros e Sair do casal com saldo pendente"
+        ></div>
+        <figcaption>
+          Com saldo pendente, "Sair do casal" fica desligado e o app oferece o acerto.
+        </figcaption>
+      </figure>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/sair-casal-confirmar.png"
+          data-src="app"
+          data-ratio="2880/1239"
+          data-alt="Confirmar saída do casal"
+        ></div>
+        <figcaption>
+          Com o saldo zerado, "Sair do casal" pede confirmação e explica o que acontece.
+        </figcaption>
+      </figure>
+      <ul class="mt-4">
+        <li>Quem sai perde o acesso ao espaço do casal.</li>
+        <li>
+          O histórico (despesas e acertos) continua para quem ficou, com a pessoa como
+          <b>ex-membro</b> e a mesma cor nos gráficos antigos.
+        </li>
+        <li>
+          Quem ficou pode convidar outra pessoa. Para voltar, só com um convite novo: o saldo
+          recomeça do zero e o histórico antigo continua lá.
+        </li>
+      </ul>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/casal-ex-membro.png"
+          data-src="app"
+          data-ratio="2880/1317"
+          data-alt="Casal com ex-membro"
+        ></div>
+        <figcaption>
+          Visto por quem ficou: Laura aparece como ex-membro nos acertos e em Membros, e o convite
+          volta ao topo da página.
+        </figcaption>
+      </figure>
+
+      <h3>Excluir a conta</h3>
+      <p>
+        Em Preferências → <span class="ui">Excluir conta</span>. O botão
+        <span class="ui">Excluir minha conta</span> só aparece para quem não está em um casal:
+        antes, saia do casal (com o saldo zerado). A exclusão apaga
+        <b>todos os seus dados pessoais</b>: lançamentos, categorias, orçamentos, painéis, tokens e
+        sessões. Não dá para desfazer. Para confirmar, o app pede que você digite o seu e-mail.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/excluir-conta.png"
+          data-src="app"
+          data-ratio="2016/1325"
+          data-alt="Confirmação de excluir conta"
+        ></div>
+        <figcaption>
+          Excluir a conta (fora do casal). O botão só confirma depois que você digita o seu e-mail.
+        </figcaption>
+      </figure>
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">O que sobra</span>Só um registro sem nome, e-mail ou senha
+          (aparece como "Ex-membro"), para que o histórico do casal de quem ficou continue fazendo
+          sentido.
+        </div>
+      </div>
+    </section>
+
+    <script src="./manual-do-usuario.paginas.js"></script>
+    <script src="./manual.js"></script>
+  </body>
+</html>

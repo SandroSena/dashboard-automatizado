@@ -1,0 +1,1858 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Finanças — Guia de instalação</title>
+    <link rel="stylesheet" href="./manual.css" />
+  </head>
+  <body class="numbered">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-tip" viewBox="0 0 24 24">
+        <path
+          d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"
+        />
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-prompt" viewBox="0 0 24 24">
+        <path d="m6 6 6 6-6 6" />
+        <path d="M14 18h6" />
+      </symbol>
+    </svg>
+
+    <!-- ══════════════════════════════ CAPA ══════════════════════════════ -->
+    <section class="sheet cover" id="capa">
+      <div class="brand">Finanças</div>
+      <div class="brand-rule">
+        <span class="overline">Parte 1 de 3</span><span class="overline">Novembro de 2026</span>
+      </div>
+      <h1>Guia de <em>instalação</em></h1>
+      <p class="cover-lead">
+        Do computador vazio até o app no ar, o Claude conectado e a pessoa do casal convidada. Um
+        passo de cada vez, com o comando pronto para copiar.
+      </p>
+      <ul class="docs">
+        <li>
+          <span class="overline">No seu computador</span><b>Passos 1 a 9</b
+          ><span>Instalar os programas, baixar o projeto e rodar.</span>
+        </li>
+        <li>
+          <span class="overline">Na internet</span><b>Passos 10 a 17</b
+          ><span>Publicar na Vercel, com o banco no Neon.</span>
+        </li>
+        <li>
+          <span class="overline">No dia a dia</span><b>Passos 18 a 25</b
+          ><span>Conectar o Claude, criar a conta e convidar.</span>
+        </li>
+      </ul>
+      <div class="cover-shot">
+        <img
+          src="../../design/review/fase-5-cores/pessoal-1440-claro.png"
+          alt="Painel Visão geral do Finanças"
+        />
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ SUMÁRIO ══════════════════════════════ -->
+    <section class="sheet one-page" id="sumario">
+      <div class="chapter">
+        <p class="overline">Sumário</p>
+        <h2>O que tem aqui</h2>
+        <p class="subtle">
+          Não precisa saber programar. Precisa de paciência para seguir a ordem: cada passo usa o
+          que o anterior deixou pronto.
+        </p>
+      </div>
+      <ol class="toc">
+        <li>
+          <div class="toc-doc"><span class="overline">Começo</span>Antes de começar</div>
+          <ol>
+            <li>
+              <a href="#antes">O que você vai fazer e do que precisa</a
+              ><span class="pg" data-for="antes"></span>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Computador</span>Rodar no seu computador</div>
+          <ol>
+            <li>
+              <a href="#programas">Instalar os programas (passos 1 a 5)</a
+              ><span class="pg" data-for="programas"></span>
+            </li>
+            <li>
+              <a href="#projeto">Baixar e preparar o projeto (passos 6 e 7)</a
+              ><span class="pg" data-for="projeto"></span>
+            </li>
+            <li>
+              <a href="#rodar">Subir o banco e abrir o app (passos 8 e 9)</a
+              ><span class="pg" data-for="rodar"></span>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Internet</span>Publicar o app</div>
+          <ol>
+            <li>
+              <a href="#publicar">Vercel e Neon (passos 10 a 17)</a
+              ><span class="pg" data-for="publicar"></span>
+            </li>
+          </ol>
+        </li>
+        <li>
+          <div class="toc-doc"><span class="overline">Uso</span>Começar a usar</div>
+          <ol>
+            <li>
+              <a href="#claude">Conectar o Claude (passos 18 a 21)</a
+              ><span class="pg" data-for="claude"></span>
+            </li>
+            <li>
+              <a href="#conta">Primeira conta e o convite do casal (passos 22 a 25)</a
+              ><span class="pg" data-for="conta"></span>
+            </li>
+            <li>
+              <a href="#cuidar"
+                >Cuidar do app: cópia de segurança, atualizações e problemas comuns</a
+              ><span class="pg" data-for="cuidar"></span>
+            </li>
+          </ol>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ══════════════════════════════ 1. ANTES DE COMEÇAR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação</p>
+        <h2 id="antes">Antes de começar</h2>
+        <p>
+          O Finanças tem três partes: o <b>app</b> que você abre no navegador, o
+          <b>banco de dados</b> onde ficam os lançamentos e a <b>conexão com o Claude</b>, que deixa
+          você lançar gastos conversando. Este guia monta as três.
+        </p>
+      </div>
+
+      <figure class="fig">
+        <div class="frame illustration" style="padding: 5mm 6mm">
+          <svg
+            viewBox="0 0 600 120"
+            role="img"
+            aria-label="Três etapas: no seu computador, na internet, no dia a dia"
+            style="display: block; width: 100%; height: auto; font-family: var(--font-sans)"
+          >
+            <defs>
+              <marker
+                id="ga"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto"
+              >
+                <path d="M0 1 L9 5 L0 9 z" style="fill: var(--color-text)" />
+              </marker>
+            </defs>
+            <rect
+              x="4"
+              y="18"
+              width="170"
+              height="86"
+              rx="4"
+              style="fill: var(--color-surface); stroke: var(--color-text); stroke-width: 1.2"
+            />
+            <text
+              x="18"
+              y="44"
+              style="fill: var(--color-text); font-family: var(--font-display); font-size: 15px"
+            >
+              1. No computador
+            </text>
+            <text x="18" y="64" style="fill: var(--color-text-subtle); font-size: 11px">
+              Programas, projeto,
+            </text>
+            <text x="18" y="79" style="fill: var(--color-text-subtle); font-size: 11px">
+              banco local. Para testar.
+            </text>
+            <text x="18" y="96" style="fill: var(--color-text); font-size: 10px; font-weight: 650">
+              Passos 1 a 9
+            </text>
+            <path
+              d="M178 61 H212"
+              style="fill: none; stroke: var(--color-text); stroke-width: 1.4"
+              marker-end="url(#ga)"
+            />
+            <rect
+              x="216"
+              y="18"
+              width="170"
+              height="86"
+              rx="4"
+              style="fill: var(--color-surface); stroke: var(--color-text); stroke-width: 1.2"
+            />
+            <text
+              x="230"
+              y="44"
+              style="fill: var(--color-text); font-family: var(--font-display); font-size: 15px"
+            >
+              2. Na internet
+            </text>
+            <text x="230" y="64" style="fill: var(--color-text-subtle); font-size: 11px">
+              Vercel (app) e Neon
+            </text>
+            <text x="230" y="79" style="fill: var(--color-text-subtle); font-size: 11px">
+              (banco). Abre de qualquer lugar.
+            </text>
+            <text x="230" y="96" style="fill: var(--color-text); font-size: 10px; font-weight: 650">
+              Passos 10 a 17
+            </text>
+            <path
+              d="M390 61 H424"
+              style="fill: none; stroke: var(--color-text); stroke-width: 1.4"
+              marker-end="url(#ga)"
+            />
+            <rect
+              x="428"
+              y="18"
+              width="168"
+              height="86"
+              rx="4"
+              style="fill: var(--color-surface); stroke: var(--color-text); stroke-width: 1.2"
+            />
+            <text
+              x="442"
+              y="44"
+              style="fill: var(--color-text); font-family: var(--font-display); font-size: 15px"
+            >
+              3. No dia a dia
+            </text>
+            <text x="442" y="64" style="fill: var(--color-text-subtle); font-size: 11px">
+              Claude conectado,
+            </text>
+            <text x="442" y="79" style="fill: var(--color-text-subtle); font-size: 11px">
+              conta criada, casal junto.
+            </text>
+            <text x="442" y="96" style="fill: var(--color-text); font-size: 10px; font-weight: 650">
+              Passos 18 a 25
+            </text>
+          </svg>
+        </div>
+        <figcaption>
+          O caminho deste guia. Só a etapa 1 já deixa você testar tudo no seu computador.
+        </figcaption>
+      </figure>
+
+      <h3>Do que você vai precisar</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 26%">O quê</th>
+            <th>Para quê</th>
+            <th style="width: 24%">Custo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Um computador</td>
+            <td>
+              Windows, macOS ou Linux. Os exemplos usam Windows, com os comandos de macOS e Linux ao
+              lado.
+            </td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td>Git</td>
+            <td>Baixar o projeto e guardar as mudanças.</td>
+            <td>Grátis</td>
+          </tr>
+          <tr>
+            <td>Node 24</td>
+            <td>Rodar o app. Precisa ser a linha 24.</td>
+            <td>Grátis</td>
+          </tr>
+          <tr>
+            <td>pnpm</td>
+            <td>Instalar as peças do projeto. Vem junto com o Node.</td>
+            <td>Grátis</td>
+          </tr>
+          <tr>
+            <td>Docker Desktop</td>
+            <td>Rodar o banco de dados no seu computador e fazer cópias de segurança.</td>
+            <td>Grátis para uso pessoal</td>
+          </tr>
+          <tr>
+            <td>Conta no GitHub</td>
+            <td>Guardar o projeto num repositório privado.</td>
+            <td>Grátis</td>
+          </tr>
+          <tr>
+            <td>Conta na Vercel</td>
+            <td>Deixar o app no ar.</td>
+            <td>Plano grátis (Hobby)</td>
+          </tr>
+          <tr>
+            <td>Conta no Neon</td>
+            <td>O banco de dados na internet, em São Paulo.</td>
+            <td>Plano grátis</td>
+          </tr>
+          <tr>
+            <td>Conta no Claude</td>
+            <td>Lançar gastos conversando (claude.ai, app do celular ou Claude Code).</td>
+            <td>Conforme o seu plano do Claude</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Como ler os comandos</span>Os blocos cinza são comandos. Copie e
+          cole no terminal exatamente como estão e aperte <kbd>Enter</kbd>. A setinha no começo não
+          faz parte do comando. O que aparece em <code class="fill">itálico destacado</code> você
+          troca pelo seu valor.
+        </div>
+      </div>
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Segredos</span>Neste guia aparecem senhas e endereços de banco só
+          de exemplo. Os de verdade você cria e guarda. Nunca cole um segredo numa conversa, num
+          e-mail ou numa captura de tela.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 2. PROGRAMAS ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · No seu computador</p>
+        <h2 id="programas">Instalar os programas</h2>
+        <p>
+          Quatro programas, uma vez só. Se algum já estiver instalado, confira a versão no passo 5.
+        </p>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>1</b></div>
+        <div class="step-body">
+          <h3>Instalar o Git</h3>
+          <p>
+            Baixe em <b>git-scm.com</b> e instale com as opções que já vêm marcadas. No Windows ele
+            traz o <b>Git Bash</b>, um terminal que entende os comandos de macOS e Linux.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>2</b></div>
+        <div class="step-body">
+          <h3>Instalar o Node 24</h3>
+          <p>
+            Baixe em <b>nodejs.org</b>. O projeto exige a <b>linha 24</b>: se o site oferecer uma
+            versão mais nova como recomendada, escolha a 24 na lista de versões.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>3</b></div>
+        <div class="step-body">
+          <h3>Ligar o pnpm</h3>
+          <p>
+            O pnpm vem dentro do Node, só precisa ser ligado. No Windows, abra o PowerShell como
+            administrador (botão direito → <span class="ui">Executar como administrador</span>) e
+            rode:
+          </p>
+          <div class="cmd">
+            <div class="cmd-head"><span>Qualquer terminal</span><span>uma vez só</span></div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>corepack enable</span></pre>
+          </div>
+          <p class="subtle">
+            A versão certa do pnpm (12.23.0) é escolhida sozinha quando você estiver dentro da pasta
+            do projeto.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>4</b></div>
+        <div class="step-body">
+          <h3>Instalar o Docker Desktop</h3>
+          <p>
+            Baixe em <b>docker.com</b> e instale. Depois, abra o Docker Desktop e espere ele dizer
+            que está rodando. Ele precisa estar aberto sempre que você for usar o banco no
+            computador.
+          </p>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-docker-desktop.png"
+              data-src="usuario"
+              data-alt="Docker Desktop aberto"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar"><i></i><i></i><i></i><span>Docker Desktop</span></div>
+                  <div class="mock-app">
+                    <div class="mock-side">
+                      <b>Docker Desktop</b><span class="on">Containers</span><span>Images</span
+                      ><span>Volumes</span><span>Builds</span>
+                    </div>
+                    <div class="mock-main">
+                      <div class="m-h">Containers</div>
+                      <div class="m-row m-th">
+                        <span class="grow">Name</span><span>Image</span><span>Status</span
+                        ><span>Port(s)</span>
+                      </div>
+                      <div class="m-sub">(vazio até o passo 8)</div>
+                    </div>
+                  </div>
+                  <div class="m-status">
+                    <span class="anchor"
+                      ><span><span class="m-dot"></span>Engine running</span
+                      ><span class="mark" style="--x: calc(100% + 4.5mm); --y: 50%">1</span></span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>O Docker Desktop aberto. Quando o rodapé
+              mostra <b>Engine running</b> <span class="ref">1</span>, ele está pronto.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>5</b></div>
+        <div class="step-body">
+          <h3>Conferir se deu tudo certo</h3>
+          <p>
+            Abra um terminal novo (para ele enxergar o que foi instalado) e rode, um de cada vez:
+          </p>
+          <div class="cmd">
+            <div class="cmd-head">
+              <span>Qualquer terminal</span><span>o que aparece embaixo de cada um</span>
+            </div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>git --version</span><span class="out">git version 2.…</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>node -v</span><span class="out">v24.…   (precisa começar com v24)</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>docker version</span><span class="out">Client: … Server: …   (se faltar "Server", o Docker Desktop está fechado)</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 3. PROJETO ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · No seu computador</p>
+        <h2 id="projeto">Baixar e preparar o projeto</h2>
+        <p>
+          Agora o projeto vem para o seu computador e você diz a ele quais são os seus segredos.
+        </p>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>6</b></div>
+        <div class="step-body">
+          <h3>Baixar o projeto</h3>
+          <p>
+            Escolha uma pasta para os seus projetos, abra o terminal nela e rode os três comandos. O
+            endereço do repositório está no botão <span class="ui">Code</span> da página dele no
+            GitHub.
+          </p>
+          <div class="cmd">
+            <div class="cmd-head">
+              <span>Qualquer terminal</span><span>demora alguns minutos na primeira vez</span>
+            </div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>git clone <span class="fill">endereço-do-repositório</span> financas</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>cd financas</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm install</span></pre>
+          </div>
+          <p class="subtle">
+            Se o <code>pnpm install</code> perguntar se pode baixar o pnpm 12.23.0, responda que
+            sim.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>7</b></div>
+        <div class="step-body">
+          <h3>Criar o arquivo .env</h3>
+          <p>
+            O <code>.env</code> guarda as configurações do app no seu computador. O projeto traz um
+            modelo pronto, o <code>.env.example</code>. Você faz uma cópia dele e preenche dois
+            campos.
+          </p>
+          <figure class="fig">
+            <div class="frame illustration" style="padding: 4mm 5mm">
+              <svg
+                viewBox="0 0 470 70"
+                role="img"
+                aria-label="Pasta do projeto com os arquivos .env.example e .env"
+                style="display: block; width: 100%; height: auto; font-family: var(--font-mono)"
+              >
+                <text
+                  x="0"
+                  y="14"
+                  style="fill: var(--color-text); font-size: 12px; font-weight: 600"
+                >
+                  financas/
+                </text>
+                <path
+                  d="M8 20 V58 M8 38 H22 M8 58 H22"
+                  style="fill: none; stroke: var(--color-border-input); stroke-width: 1.2"
+                />
+                <text x="28" y="42" style="fill: var(--color-text); font-size: 12px">
+                  .env.example
+                </text>
+                <text
+                  x="170"
+                  y="42"
+                  style="
+                    fill: var(--color-text-subtle);
+                    font-size: 11px;
+                    font-family: var(--font-sans);
+                  "
+                >
+                  o modelo. Já vem no projeto. Não mexa.
+                </text>
+                <text
+                  x="28"
+                  y="62"
+                  style="fill: var(--color-text); font-size: 12px; font-weight: 700"
+                >
+                  .env
+                </text>
+                <text
+                  x="170"
+                  y="62"
+                  style="
+                    fill: var(--color-text);
+                    font-size: 11px;
+                    font-family: var(--font-sans);
+                    font-weight: 600;
+                  "
+                >
+                  a sua cópia, com os segredos. Só no seu computador.
+                </text>
+              </svg>
+            </div>
+            <figcaption>
+              Os dois arquivos ficam lado a lado, na pasta principal do projeto.
+            </figcaption>
+          </figure>
+          <p><b>a.</b> Faça a cópia:</p>
+          <div class="cols-2">
+            <div class="cmd">
+              <div class="cmd-head"><span>PowerShell (Windows)</span></div>
+              <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>Copy-Item .env.example .env</span></pre>
+            </div>
+            <div class="cmd">
+              <div class="cmd-head"><span>macOS, Linux, Git Bash</span></div>
+              <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>cp .env.example .env</span></pre>
+            </div>
+          </div>
+          <p>
+            <b>b.</b> Gere uma senha secreta para as sessões. O comando mostra um texto aleatório.
+            Copie esse texto.
+          </p>
+          <div class="cmd">
+            <div class="cmd-head">
+              <span>Qualquer terminal</span><span>diferente a cada vez</span>
+            </div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>node -p "require('crypto').randomBytes(32).toString('base64')"</span></pre>
+          </div>
+          <p>
+            <b>c.</b> Abra o <code>.env</code> num editor de texto (o Bloco de Notas serve) e
+            preencha as duas linhas vazias:
+          </p>
+          <div class="cmd">
+            <div class="cmd-head">
+              <span>Arquivo .env</span><span>troque o que está destacado</span>
+            </div>
+            <pre><span class="line" style="padding-left: 0; text-indent: 0">BETTER_AUTH_SECRET=<span class="fill">cole aqui o texto do item b</span></span><span class="line" style="padding-left: 0; text-indent: 0">SIGNUP_ALLOWLIST=<span class="fill">voce@exemplo.com,pessoa@exemplo.com</span></span></pre>
+          </div>
+          <p class="subtle">
+            O resto do arquivo já vem certo para o banco do seu computador. Não precisa mexer.
+          </p>
+        </div>
+      </div>
+
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">Atenção</span>O <code>.env</code> é como a chave de casa: não
+          envie para o GitHub, não mande por mensagem. O projeto já está configurado para nunca
+          subir esse arquivo.
+        </div>
+      </div>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Dica</span>Em <code>SIGNUP_ALLOWLIST</code> vão os e-mails de quem
+          pode criar conta, separados por vírgula, sem espaço. A pessoa do casal também pode entrar
+          depois, pelo convite, sem estar nessa lista.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 4. RODAR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · No seu computador</p>
+        <h2 id="rodar">Subir o banco e abrir o app</h2>
+        <p>
+          Com o Docker Desktop aberto, três comandos preparam o banco e um quarto liga o app. Os
+          dados de exemplo trazem Sandro e Laura, com lançamentos de novembro de 2026, para você
+          explorar sem medo.
+        </p>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>8</b></div>
+        <div class="step-body">
+          <h3>Preparar o banco de dados</h3>
+          <div class="cmd">
+            <div class="cmd-head"><span>Terminal</span><span>na pasta do projeto</span></div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:up</span><span class="out">liga dois bancos no Docker: o do app e o dos testes</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:migrate</span><span class="out">cria as tabelas e as regras de privacidade</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:seed</span><span class="out">coloca os dados de exemplo</span></pre>
+          </div>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-docker-containers.png"
+              data-src="usuario"
+              data-alt="Docker Desktop com os dois bancos rodando"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar"><i></i><i></i><i></i><span>Docker Desktop</span></div>
+                  <div class="mock-app">
+                    <div class="mock-side">
+                      <b>Docker Desktop</b><span class="on">Containers</span><span>Images</span
+                      ><span>Volumes</span><span>Builds</span>
+                    </div>
+                    <div class="mock-main">
+                      <div class="m-h">Containers</div>
+                      <div class="m-row m-th">
+                        <span class="grow">Name</span><span style="width: 24mm">Image</span
+                        ><span style="width: 16mm">Status</span
+                        ><span style="width: 16mm">Port(s)</span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow"><b>financas</b></span
+                        ><span style="width: 24mm"></span><span style="width: 16mm"></span
+                        ><span style="width: 16mm"></span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow">&nbsp;&nbsp;postgres-1</span
+                        ><span style="width: 24mm">postgres:17-alpine</span
+                        ><span style="width: 16mm"
+                          ><span class="anchor"
+                            ><span><span class="m-dot"></span>Running</span
+                            ><span class="mark" style="--x: calc(100% + 3mm); --y: 50%"
+                              >1</span
+                            ></span
+                          ></span
+                        ><span style="width: 16mm">5432:5432</span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow">&nbsp;&nbsp;postgres-test-1</span
+                        ><span style="width: 24mm">postgres:17-alpine</span
+                        ><span style="width: 16mm"><span class="m-dot"></span>Running</span
+                        ><span style="width: 16mm">5433:5432</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="m-status">
+                    <span><span class="m-dot"></span>Engine running</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>Em <b>Containers</b>, o grupo
+              <code>financas</code> com os dois bancos em <b>Running</b> <span class="ref">1</span>.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>9</b></div>
+        <div class="step-body">
+          <h3>Ligar o app e entrar</h3>
+          <div class="cmd">
+            <div class="cmd-head"><span>Terminal</span><span>deixe esta janela aberta</span></div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm dev</span></pre>
+          </div>
+          <p>
+            Abra o navegador em <b>http://localhost:5173</b> e entre com um dos usuários de exemplo:
+            <code>sandro@exemplo.com</code> ou <code>laura@exemplo.com</code>, senha
+            <code>senha-dev-financas</code>.
+          </p>
+          <figure class="fig narrow-lg center">
+            <div
+              class="shot frame"
+              data-cap="recortes/entrar.png"
+              data-src="app"
+              data-ratio="1040/900"
+              data-alt="Tela Entrar do Finanças"
+            ></div>
+            <figcaption>
+              A primeira tela: Entrar. Ela fica em http://localhost:5173 enquanto o
+              <code>pnpm dev</code> estiver rodando.
+            </figcaption>
+          </figure>
+          <p>
+            Para desligar: na janela do <code>pnpm dev</code>, aperte <kbd>Ctrl</kbd> +
+            <kbd>C</kbd>. Os bancos param com <code>pnpm db:down</code> (os dados continuam
+            guardados).
+          </p>
+        </div>
+      </div>
+
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Errou a senha muitas vezes?</span>Depois de 5 tentativas erradas
+          em 15 minutos, o app pede para esperar. Isso protege a sua conta. Espere os 15 minutos e
+          tente de novo.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 5. PUBLICAR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · Na internet</p>
+        <h2 id="publicar">Publicar o app</h2>
+        <p>
+          Para abrir o Finanças do celular e conectar o Claude, ele precisa estar na internet. O app
+          e a parte que conversa com o banco ficam na <b>Vercel</b>; o banco fica no <b>Neon</b>, em
+          São Paulo.
+        </p>
+      </div>
+
+      <figure class="fig diagram">
+        <svg viewBox="0 0 620 150" role="img" aria-labelledby="pub-t">
+          <title id="pub-t">
+            GitHub envia o código para a Vercel; a Vercel usa o banco do Neon; você roda as
+            migrações do seu computador
+          </title>
+          <defs>
+            <marker
+              id="pa"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path class="tip" d="M0 1 L9 5 L0 9 z" />
+            </marker>
+          </defs>
+          <rect class="node soft" x="10" y="20" width="140" height="56" rx="4" />
+          <text class="t title" x="22" y="43">GitHub</text>
+          <text class="s" x="22" y="60">o código, em repositório privado</text>
+          <rect class="node" x="240" y="20" width="150" height="56" rx="4" />
+          <text class="t title" x="252" y="43">Vercel</text>
+          <text class="s" x="252" y="60">app + API, em São Paulo</text>
+          <rect class="node" x="470" y="20" width="140" height="56" rx="4" />
+          <text class="t title" x="482" y="43">Neon</text>
+          <text class="s" x="482" y="60">banco Postgres, São Paulo</text>
+          <rect class="node soft" x="240" y="100" width="150" height="44" rx="4" />
+          <text class="t" x="252" y="119">Seu computador</text>
+          <text class="s" x="252" y="134">roda as migrações (passo 14)</text>
+          <path class="edge" d="M150 48 H238" marker-end="url(#pa)" />
+          <text class="lbl" x="160" y="42">a cada envio</text>
+          <path class="edge" d="M390 48 H468" marker-end="url(#pa)" />
+          <text class="lbl" x="400" y="42">dados</text>
+          <path class="edge back" d="M390 122 H540 V78" marker-end="url(#pa)" />
+          <text class="lbl" x="420" y="116">antes de cada publicação</text>
+        </svg>
+        <figcaption>
+          Quem faz o quê. A Vercel publica sozinha cada mudança enviada ao GitHub; mudanças no banco
+          você aplica antes, do seu computador.
+        </figcaption>
+      </figure>
+
+      <div class="step">
+        <div class="step-label">Passo<b>10</b></div>
+        <div class="step-body">
+          <h3>Ter o projeto no GitHub</h3>
+          <p>
+            Se você baixou o projeto do seu próprio repositório no passo 6, já está pronto. Se não,
+            crie um repositório <b>privado</b> no GitHub e envie o projeto para ele. O
+            <code>.env</code> nunca vai junto.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>11</b></div>
+        <div class="step-body">
+          <h3>Criar o projeto na Vercel</h3>
+          <ol>
+            <li>
+              Em <b>vercel.com</b>, clique em <span class="ui">Add New…</span> →
+              <span class="ui">Project</span> e importe o repositório do GitHub. Se pedir, autorize
+              a Vercel a ver o repositório privado. A partir daí, cada envio ao GitHub publica
+              sozinho.
+            </li>
+            <li>
+              Deixe <span class="ui">Framework Preset</span> como <span class="ui">Other</span> e
+              <span class="ui">Root Directory</span> vazio. Não precisa escolher região nem
+              comandos: o <code>vercel.json</code> do projeto já traz isso (inclusive São Paulo), e
+              as variáveis entram no passo 15.
+            </li>
+            <li>
+              Em <span class="ui">Environment Variables</span>, adicione
+              <code>ENABLE_EXPERIMENTAL_COREPACK</code> com o valor <code>1</code>.
+            </li>
+            <li>
+              Clique em <span class="ui">Deploy</span>. O app vai ao ar, mas ainda não deixa entrar:
+              falta o banco.
+            </li>
+          </ol>
+          <p class="subtle">
+            Prefere o terminal? <code>npx vercel@latest link</code> faz o mesmo (passo a passo em
+            <code>docs/deploy.md</code>).
+          </p>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-vercel-importar.png"
+              data-src="usuario"
+              data-alt="Novo projeto na Vercel"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i><span class="mock-url">vercel.com/new</span>
+                  </div>
+                  <div class="mock-main">
+                    <div class="m-h">New Project</div>
+                    <div class="m-sub">Importing from GitHub · seu-usuario/financas · main</div>
+                    <div class="m-grid2">
+                      <div>
+                        <div class="m-label">Project Name</div>
+                        <div class="m-input txt">financas</div>
+                      </div>
+                      <div>
+                        <div class="anchor">
+                          <div>
+                            <div class="m-label">Framework Preset</div>
+                            <div class="m-input txt">Other</div>
+                          </div>
+                          <span class="mark" style="--x: calc(100% - 4mm); --y: -1mm">1</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="m-label">Root Directory</div>
+                      <div class="m-input txt">./</div>
+                    </div>
+                    <div class="m-row"><span class="grow">› Build and Output Settings</span></div>
+                    <div class="anchor">
+                      <div class="m-card">
+                        <div class="m-label">⌄ Environment Variables</div>
+                        <div class="m-grid2">
+                          <div class="m-input">ENABLE_EXPERIMENTAL_COREPACK</div>
+                          <div class="m-input">1</div>
+                        </div>
+                      </div>
+                      <span class="mark" style="--x: calc(100% - 3mm); --y: 0">2</span>
+                    </div>
+                    <div class="m-actions">
+                      <span class="anchor"
+                        ><span class="m-btn primary">Deploy</span
+                        ><span class="mark" style="--x: -4.5mm; --y: 50%">3</span></span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>O novo projeto na Vercel: Framework Preset
+              <b>Other</b> <span class="ref">1</span>, a variável em Environment Variables
+              <span class="ref">2</span> e <b>Deploy</b> <span class="ref">3</span>.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">Atenção</span>A limpeza diária (passo 17) usa o
+          <b>Vercel Schedules</b>, que ainda está em teste (beta). Se a publicação falhar por causa
+          dele, remova o bloco <code>schedules</code> do <code>vercel.json</code> e rode a limpeza à
+          mão, de vez em quando, com <code>pnpm db:cleanup</code>.
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>12</b></div>
+        <div class="step-body">
+          <h3>Criar o banco no Neon</h3>
+          <ol>
+            <li>
+              No projeto da Vercel, abra <span class="ui">Storage</span> →
+              <span class="ui">Create</span> → <span class="ui">Neon</span>.
+            </li>
+            <li>
+              Região <b>São Paulo (aws-sa-east-1)</b>, plano grátis, nome <code>financas</code>.
+            </li>
+            <li>
+              Na ligação com o projeto: marque <b>só Development</b>, não crie banco por publicação
+              e use o prefixo <code>NEON</code>. Assim a Vercel não recebe a senha do dono do banco.
+            </li>
+          </ol>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-neon-projeto.png"
+              data-src="usuario"
+              data-alt="Criar banco Neon na região São Paulo"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i
+                    ><span class="mock-url">vercel.com/seu-usuario/financas/stores</span>
+                  </div>
+                  <div class="m-scrim">
+                    <div class="m-modal">
+                      <div class="m-h">Neon · Create Database</div>
+                      <div class="anchor">
+                        <div>
+                          <div class="m-label">Region</div>
+                          <div class="m-input txt">São Paulo, Brazil (sa-east-1)</div>
+                        </div>
+                        <span class="mark" style="--x: calc(100% + 4.5mm); --y: 50%">1</span>
+                      </div>
+                      <div>
+                        <div class="m-label">Plan</div>
+                        <div class="m-input txt">Free</div>
+                      </div>
+                      <div>
+                        <div class="m-label">Database Name</div>
+                        <div class="m-input txt">financas</div>
+                      </div>
+                      <div class="m-actions">
+                        <span class="m-btn">Cancel</span><span class="m-btn primary">Create</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>Criando o banco Neon pela Vercel. O
+              importante é a região São Paulo <span class="ref">1</span>.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>13</b></div>
+        <div class="step-body">
+          <h3>Guardar os endereços do banco no seu computador</h3>
+          <p>
+            O app usa dois acessos ao banco: um <b>dono</b>, que só você usa para criar as tabelas,
+            e um <b>acesso do app</b>, com menos poder, que não consegue pular as regras de
+            privacidade.
+          </p>
+          <ol>
+            <li>
+              Abra o banco no console do Neon e clique em <span class="ui">Connect</span>. Com o
+              papel <code>neondb_owner</code> e <span class="ui">Connection pooling</span>
+              <b>desligado</b>, copie o endereço: é o do dono.
+            </li>
+            <li>
+              Ligue o <span class="ui">Connection pooling</span> e anote só o <b>servidor</b> do
+              endereço, a parte que tem <code>-pooler</code> no nome.
+            </li>
+            <li>Gere a senha do acesso do app (um texto de 48 letras e números):</li>
+          </ol>
+          <div class="cmd">
+            <div class="cmd-head">
+              <span>Qualquer terminal</span><span>diferente a cada vez</span>
+            </div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>node -p "require('crypto').randomBytes(24).toString('hex')"</span></pre>
+          </div>
+          <ol start="4">
+            <li>
+              Na pasta do projeto, crie o arquivo <code>.env.production.local</code> com duas
+              linhas:
+            </li>
+          </ol>
+          <div class="cmd wide tiny">
+            <div class="cmd-head">
+              <span>Arquivo .env.production.local</span><span>só no seu computador</span>
+            </div>
+            <pre><span class="line" style="padding-left: 0; text-indent: 0">DATABASE_URL_MIGRATOR=<span class="fill">endereço do dono, copiado no item 1</span></span><span class="line" style="padding-left: 0; text-indent: 0">DATABASE_URL=postgresql://financas_api:<span class="fill">senha-do-item-3</span>@<span class="fill">servidor-com-pooler</span>/neondb?sslmode=verify-full</span></pre>
+          </div>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-neon-conexao.png"
+              data-src="usuario"
+              data-alt="Janela de conexão do Neon"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i><span class="mock-url">console.neon.tech</span>
+                  </div>
+                  <div class="m-scrim">
+                    <div class="m-modal" style="width: 90%">
+                      <div class="m-h">Connect to your database</div>
+                      <div class="m-grid2">
+                        <div>
+                          <div class="m-label">Branch</div>
+                          <div class="m-input txt">main</div>
+                        </div>
+                        <div>
+                          <div class="m-label">Database</div>
+                          <div class="m-input txt">neondb</div>
+                        </div>
+                      </div>
+                      <div class="anchor">
+                        <div>
+                          <div class="m-label">Role</div>
+                          <div class="m-input txt" style="width: 50%">neondb_owner</div>
+                        </div>
+                        <span class="mark" style="--x: calc(50% + 4.5mm); --y: 70%">1</span>
+                      </div>
+                      <div class="anchor">
+                        <div class="m-row" style="border: 0">
+                          <span class="m-toggle"></span><span>Connection pooling</span>
+                        </div>
+                        <span class="mark" style="--x: calc(45% + 4.5mm); --y: 50%">2</span>
+                      </div>
+                      <div class="anchor">
+                        <div class="m-input" style="position: relative">
+                          postgresql://neondb_owner:<span class="redact-inline">••••••</span
+                          >@ep-exemplo-123456.sa-east-1.aws.neon.tech/neondb?sslmode=require
+                        </div>
+                        <span class="mark" style="--x: calc(100% - 3mm); --y: -1mm">3</span>
+                      </div>
+                      <div class="m-actions"><span class="m-btn">Copy snippet</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>A janela de conexão do Neon: papel
+              <span class="ref">1</span>, <b>Connection pooling</b> <span class="ref">2</span> e o
+              endereço <span class="ref">3</span>. Com o pooling desligado o servidor não tem
+              <code>-pooler</code>; ligado, tem.
+            </figcaption>
+          </figure>
+          <p class="subtle">
+            Se o endereço do Neon terminar em <code>sslmode=require</code>, troque por
+            <code>sslmode=verify-full</code>. O nome do banco (<code>neondb</code>) precisa ser o
+            mesmo nas duas linhas.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>14</b></div>
+        <div class="step-body">
+          <h3>Criar as tabelas no banco da internet</h3>
+          <p>
+            Estes comandos leem só o <code>.env.production.local</code>. Eles criam as tabelas, as
+            regras de privacidade e o acesso do app com a senha que você gerou.
+          </p>
+          <div class="cmd">
+            <div class="cmd-head"><span>Terminal</span><span>na pasta do projeto</span></div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:migrate:prod</span><span class="out">aplica as migrações e cria o acesso financas_api</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:status:prod</span><span class="out">todas as migrações marcadas [x]</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:verify:prod</span><span class="out">ok: … (o acesso do app não consegue pular as regras de privacidade)</span></pre>
+          </div>
+          <p class="subtle">
+            Nunca rode <code>pnpm db:seed</code> aqui: os dados de exemplo são só para o computador
+            (o comando recusa banco da internet).
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>15</b></div>
+        <div class="step-body">
+          <h3>Dar à Vercel o que ela precisa</h3>
+          <p>
+            Em <span class="ui">Settings</span> → <span class="ui">Environment Variables</span>,
+            adicione, para o ambiente <b>Production</b>, marcando
+            <span class="ui">Sensitive</span> nas secretas:
+          </p>
+          <table class="simple">
+            <thead>
+              <tr>
+                <th style="width: 34%">Nome</th>
+                <th>Valor</th>
+                <th style="width: 13%">Secreta</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>DATABASE_URL</code></td>
+                <td>
+                  A linha <code>DATABASE_URL</code> do <code>.env.production.local</code> (acesso do
+                  app, com pooler).
+                </td>
+                <td>sim</td>
+              </tr>
+              <tr>
+                <td><code>BETTER_AUTH_SECRET</code></td>
+                <td>Um texto novo, gerado como no passo 7b. Não reaproveite o do computador.</td>
+                <td>sim</td>
+              </tr>
+              <tr>
+                <td><code>SIGNUP_ALLOWLIST</code></td>
+                <td>O seu e-mail (quem pode criar conta).</td>
+                <td>sim</td>
+              </tr>
+              <tr>
+                <td><code>ENABLE_EXPERIMENTAL_COREPACK</code></td>
+                <td><code>1</code> (já colocado no passo 11).</td>
+                <td>não</td>
+              </tr>
+            </tbody>
+          </table>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-vercel-variaveis.png"
+              data-src="usuario"
+              data-alt="Variáveis de ambiente na Vercel"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i
+                    ><span class="mock-url"
+                      >vercel.com/seu-usuario/financas/settings/environment-variables</span
+                    >
+                  </div>
+                  <div class="mock-app">
+                    <div class="mock-side">
+                      <b>Settings</b><span>General</span><span>Domains</span
+                      ><span class="on">Environment Variables</span><span>Git</span
+                      ><span>Functions</span>
+                    </div>
+                    <div class="mock-main">
+                      <div class="m-h">Environment Variables</div>
+                      <div class="anchor">
+                        <div class="m-card">
+                          <div class="m-grid2">
+                            <div>
+                              <div class="m-label">Key</div>
+                              <div class="m-input">BETTER_AUTH_SECRET</div>
+                            </div>
+                            <div>
+                              <div class="m-label">Value</div>
+                              <div class="m-input">••••••••</div>
+                            </div>
+                          </div>
+                          <div class="m-row" style="border: 0">
+                            <span class="grow"
+                              >Environments: <b>Production</b> · Preview · Development</span
+                            ><span>Sensitive <span class="m-toggle on"></span></span
+                            ><span class="m-btn primary">Save</span>
+                          </div>
+                        </div>
+                        <span class="mark" style="--x: calc(100% - 3mm); --y: 0">1</span>
+                      </div>
+                      <div class="m-row m-th">
+                        <span class="grow">Key</span><span>Environments</span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow">DATABASE_URL · <i>Sensitive</i></span
+                        ><span>Production</span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow">BETTER_AUTH_SECRET · <i>Sensitive</i></span
+                        ><span>Production</span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow"
+                          >BETTER_AUTH_URL = https://financas-exemplo.vercel.app</span
+                        ><span>Production</span>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow">SIGNUP_ALLOWLIST · <i>Sensitive</i></span
+                        ><span>Production</span>
+                      </div>
+                      <div class="anchor">
+                        <div class="m-row">
+                          <span class="grow">ENABLE_EXPERIMENTAL_COREPACK = 1</span
+                          ><span>Production, Preview, Development</span>
+                        </div>
+                        <span class="mark" style="--x: calc(100% - 3mm); --y: -1mm">2</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>Settings → Environment Variables: o
+              formulário com <b>Sensitive</b> ligado <span class="ref">1</span> e a lista pronta
+              <span class="ref">2</span>. Os valores secretos ficam escondidos.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">Nunca coloque na Vercel</span><code>NODE_ENV</code> (a publicação
+          deixaria de instalar peças necessárias) nem <code>DATABASE_URL_MIGRATOR</code> (o app não
+          precisa do acesso de dono, e ele não deve ficar na internet).
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>16</b></div>
+        <div class="step-body">
+          <h3>Dizer o endereço e publicar de novo</h3>
+          <ol>
+            <li>
+              Em <span class="ui">Settings</span> → <span class="ui">Domains</span>, copie o
+              endereço do app, algo como
+              <code>https://<span class="fill">seu-projeto</span>.vercel.app</code>.
+            </li>
+            <li>
+              Adicione a variável <code>BETTER_AUTH_URL</code> com esse endereço, só em
+              <b>Production</b>.
+            </li>
+            <li>
+              Em <span class="ui">Deployments</span>, abra o último, toque no menu
+              <span class="ui">⋯</span> e em <span class="ui">Redeploy</span>.
+            </li>
+            <li>
+              Confira: abra
+              <code>https://<span class="fill">seu-projeto</span>.vercel.app/api/health</code>. Deve
+              aparecer <code>{"status":"ok"}</code>.
+            </li>
+          </ol>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-vercel-deploy.png"
+              data-src="usuario"
+              data-alt="Publicação pronta na Vercel"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i
+                    ><span class="mock-url">vercel.com/seu-usuario/financas/deployments</span>
+                  </div>
+                  <div class="mock-main">
+                    <div class="mock-top" style="padding: 0; border: 0">
+                      <span class="m-h">Deployment</span><span class="sp"></span
+                      ><span class="anchor"
+                        ><span class="m-btn">⋯</span
+                        ><span class="mark" style="--x: -4mm; --y: 50%">3</span></span
+                      ><span class="m-btn primary">Visit</span>
+                    </div>
+                    <div class="m-grid2">
+                      <div
+                        class="m-card"
+                        style="
+                          min-height: 24mm;
+                          display: grid;
+                          place-items: center;
+                          color: var(--color-text-subtle);
+                        "
+                      >
+                        prévia do app
+                      </div>
+                      <div style="display: flex; flex-direction: column; gap: 1.6mm">
+                        <div>
+                          <div class="m-label">Status</div>
+                          <span class="anchor"
+                            ><span><span class="m-dot"></span><b>Ready</b></span
+                            ><span class="mark" style="--x: calc(100% + 4.5mm); --y: 50%"
+                              >1</span
+                            ></span
+                          >
+                        </div>
+                        <div>
+                          <div class="m-label">Domains</div>
+                          <span class="anchor"
+                            ><span>financas-exemplo.vercel.app</span
+                            ><span class="mark" style="--x: calc(100% + 4.5mm); --y: 50%"
+                              >2</span
+                            ></span
+                          >
+                        </div>
+                        <div>
+                          <div class="m-label">Source</div>
+                          <span>main</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>A publicação pronta: <b>Ready</b>
+              <span class="ref">1</span>, o endereço em Domains <span class="ref">2</span> e o menu
+              ⋯ <span class="ref">3</span>, onde fica <b>Redeploy</b>.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Publicações de teste (Preview)</span>Cada branch enviado ao GitHub
+          ganha uma publicação de teste, com o banco <code>preview</code> do Neon (veja
+          <code>docs/deploy.md</code>). Nela, entre pela <b>URL única daquele deploy</b> (a que a
+          Vercel mostra no deploy), não pelo apelido <code>…-git-&lt;branch&gt;-…</code>: o login só
+          aceita a origem do próprio deploy.
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>17</b></div>
+        <div class="step-body">
+          <h3>Conferir a limpeza diária</h3>
+          <p>
+            Todo dia às 6h (horário de Brasília) o app apaga sozinho o que já venceu: sessões
+            antigas, autorizações expiradas, registros de tentativas de login. Nunca apaga
+            lançamentos, categorias ou contas. Para ver se está ligada:
+            <span class="ui">Settings</span> → <span class="ui">Schedules</span> →
+            <code>cleanup-expired</code>. Ali também dá para rodar na hora.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 6. CLAUDE ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · No dia a dia</p>
+        <h2 id="claude">Conectar o Claude</h2>
+        <p>
+          Conectado, o Claude lança e consulta os seus gastos quando você pede. Você entra com a sua
+          conta do Finanças e escolhe o que ele pode fazer. Faça isto depois de criar a sua conta
+          (passo 22), ou crie a conta na hora, pela própria tela de autorização.
+        </p>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>18</b></div>
+        <div class="step-body">
+          <h3>Adicionar o conector no claude.ai</h3>
+          <ol>
+            <li>
+              No claude.ai, abra <span class="ui">Personalizar</span> →
+              <span class="ui">Conectores</span>, toque em <span class="ui">Adicionar</span>
+              <span class="ref">1</span> e escolha
+              <span class="ui">Adicionar conector personalizado</span> <span class="ref">2</span>.
+              (O próprio app chama esse caminho de Configurações → Conectores; os dois levam ao
+              mesmo lugar.)
+            </li>
+            <li>
+              Nome: <code>Finanças</code>. URL do servidor MCP remoto:
+              <code>https://<span class="fill">seu-projeto</span>.vercel.app/mcp</code> (o endereço
+              do app com <code>/mcp</code> no fim). Toque em <span class="ui">Continuar</span>.
+            </li>
+            <li>
+              Em <span class="ui">Cliente OAuth</span>, pode deixar o padrão (<span class="ui"
+                >Usar a identidade publicada do Claude</span
+              >) ou escolher <span class="ui">Registrar automaticamente</span>: os dois funcionam
+              com o Finanças. Toque em <span class="ui">Adicionar</span> e depois em
+              <span class="ui">Conectar</span>.
+            </li>
+          </ol>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-claude-conectores.png"
+              data-src="usuario"
+              data-alt="Conectores no claude.ai"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i
+                    ><span class="mock-url">claude.ai/customize/connectors</span>
+                  </div>
+                  <div class="mock-app">
+                    <div class="mock-side">
+                      <b>Personalizar</b><span class="on">Conectores</span><span>…</span>
+                    </div>
+                    <div class="mock-main">
+                      <div class="mock-top" style="padding: 0; border: 0">
+                        <span class="m-h">Conectores</span><span class="sp"></span
+                        ><span class="anchor"
+                          ><span class="m-btn">+ Adicionar</span
+                          ><span class="mark" style="--x: -4.5mm; --y: 50%">1</span></span
+                        >
+                      </div>
+                      <div style="align-self: flex-end; width: 62%">
+                        <div class="anchor">
+                          <div class="m-card">
+                            <div>Procurar conectores</div>
+                            <div><b>Adicionar conector personalizado</b></div>
+                          </div>
+                          <span class="mark" style="--x: -4.5mm; --y: 70%">2</span>
+                        </div>
+                      </div>
+                      <div class="m-row">
+                        <span class="grow">Seus conectores aparecem aqui</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>Personalizar → Conectores no claude.ai:
+              <b>Adicionar</b> <span class="ref">1</span> → <b>Adicionar conector personalizado</b>
+              <span class="ref">2</span>.
+            </figcaption>
+          </figure>
+          <figure class="fig">
+            <div
+              class="shot frame illustration"
+              data-cap="guia-claude-url.png"
+              data-src="usuario"
+              data-alt="Adicionar conector personalizado"
+            >
+              <div class="illo">
+                <div class="mock">
+                  <div class="mock-bar">
+                    <i></i><i></i><i></i
+                    ><span class="mock-url">claude.ai/customize/connectors</span>
+                  </div>
+                  <div class="m-scrim">
+                    <div class="m-modal">
+                      <div class="m-h">Adicionar conector personalizado</div>
+                      <div>
+                        <div class="m-label">Nome</div>
+                        <div class="m-input txt">Finanças</div>
+                      </div>
+                      <div class="anchor">
+                        <div>
+                          <div class="m-label">URL do servidor MCP remoto</div>
+                          <div class="m-input">https://financas-exemplo.vercel.app/mcp</div>
+                        </div>
+                        <span class="mark" style="--x: calc(100% + 5mm); --y: 50%">1</span>
+                      </div>
+                      <div class="m-actions"><span class="m-btn primary">Continuar</span></div>
+                      <div class="anchor">
+                        <div class="m-card">
+                          <div class="m-label">Cliente OAuth</div>
+                          <div class="m-radio on">
+                            Usar a identidade publicada do Claude (recomendado)
+                          </div>
+                          <div class="m-radio">Registrar automaticamente</div>
+                          <div class="m-radio">Usar seu próprio cliente OAuth</div>
+                        </div>
+                        <span class="mark" style="--x: calc(100% + 5mm); --y: 50%">2</span>
+                      </div>
+                      <div class="m-actions">
+                        <span class="m-btn">Cancelar</span
+                        ><span class="anchor"
+                          ><span class="m-btn primary">Adicionar</span
+                          ><span class="mark" style="--x: calc(100% + 5mm); --y: 50%">3</span></span
+                        >
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="illo-tag">Ilustração. </span>O conector personalizado: a URL terminada em
+              <code>/mcp</code> <span class="ref">1</span>, o Cliente OAuth
+              <span class="ref">2</span> e <b>Adicionar</b> <span class="ref">3</span>.
+            </figcaption>
+          </figure>
+          <p class="subtle">
+            A mesma URL aparece pronta para copiar no app, em Preferências →
+            <span class="ui">Conexões e tokens do Claude</span>.
+          </p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>19</b></div>
+        <div class="step-body">
+          <h3>Permitir no Finanças</h3>
+          <p>
+            O Claude abre a tela de autorização do Finanças. Entre com a sua conta, se pedir, e:
+          </p>
+          <ol class="actions">
+            <li>
+              <span class="ref">1</span
+              ><span
+                >Marque <span class="ui">Permitir também lançar e alterar</span>. Sem isso o Claude
+                só consulta e não consegue lançar.</span
+              >
+            </li>
+            <li>
+              <span class="ref">2</span
+              ><span
+                >Clique em <span class="ui">Permitir</span>. Você volta ao Claude, já
+                conectado.</span
+              >
+            </li>
+          </ol>
+          <figure class="fig">
+            <div
+              class="shot frame crop"
+              style="aspect-ratio: 680/650"
+              data-cap="autorizar-1440-claro.png"
+              data-fallback="../../design/review/fase-5-final/autorizar-1440-claro.png"
+              data-src="app"
+              data-img-style="width:211.8%;max-width:none;margin-left:-111.8%;margin-top:-33.8%"
+              data-alt="Tela Conectar Claude ao Finanças"
+            >
+              <span class="hl" style="--x: 8.4%; --y: 64.2%; --w: 65.9%; --h: 11.8%"></span>
+              <span class="mark" style="--x: 4.4%; --y: 67.4%">1</span>
+              <span class="hl" style="--x: 24.1%; --y: 91.8%; --w: 12.5%; --h: 6.2%"></span>
+              <span class="mark" style="--x: 41.5%; --y: 94.8%">2</span>
+            </div>
+            <figcaption>
+              A tela de autorização. Esta veio do Claude Code, por isso o aviso "Programa no seu
+              computador"; pelo claude.ai ele não aparece. Repare: os lançamentos pessoais de Laura
+              ficam protegidos.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>20</b></div>
+        <div class="step-body">
+          <h3>No celular</h3>
+          <p>
+            Abra o app do Claude no celular com a mesma conta: os conectores adicionados no
+            claude.ai já valem nele. Numa conversa, o botão <span class="ui">+</span> mostra os
+            conectores, com o Finanças ligado.
+          </p>
+          <div class="cols-2">
+            <figure class="fig">
+              <div
+                class="shot frame illustration"
+                data-cap="guia-claude-celular.png"
+                data-src="usuario"
+                data-alt="Conector Finanças no app do Claude no celular"
+              >
+                <div class="illo">
+                  <div class="mock phone-mock">
+                    <div class="mock-top"><span>☰</span><span>Claude</span><span>✎</span></div>
+                    <div class="m-chat" style="min-height: 40mm">
+                      <div class="m-sub" style="text-align: center">Como posso ajudar?</div>
+                    </div>
+                    <div class="m-card" style="margin: 0 3mm 2mm">
+                      <div class="m-label">Conectores</div>
+                      <div class="anchor">
+                        <div class="m-row" style="border: 0">
+                          <span class="grow">Finanças</span><span class="m-toggle on"></span>
+                        </div>
+                        <span class="mark" style="--x: calc(100% + 4mm); --y: 50%">1</span>
+                      </div>
+                      <div class="m-row" style="border: 0">
+                        <span class="grow m-sub">Gerenciar conectores</span>
+                      </div>
+                    </div>
+                    <div class="m-compose" style="margin: 0 3mm 3mm">
+                      <span class="anchor"
+                        ><span><b>+</b></span
+                        ><span class="mark" style="--x: -3.5mm; --y: 50%">2</span></span
+                      ><span>Responder ao Claude…</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <figcaption>
+                <span class="illo-tag">Ilustração. </span>No app do celular, o botão +
+                <span class="ref">2</span> mostra os conectores; Finanças ligado
+                <span class="ref">1</span>.
+              </figcaption>
+            </figure>
+            <figure class="fig">
+              <div
+                class="shot frame phone crop"
+                style="aspect-ratio: 360/700"
+                data-cap="autorizar-360-claro.png"
+                data-fallback="../../design/review/fase-5-final/autorizar-360-claro.png"
+                data-src="app"
+                data-alt="Autorização do Finanças no celular"
+              ></div>
+              <figcaption>A autorização do Finanças também cabe no celular.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>21</b></div>
+        <div class="step-body">
+          <h3>No Claude Code (opcional)</h3>
+          <p>
+            Para quem usa o Claude Code no terminal. Na primeira vez ele abre o navegador para você
+            permitir, como no passo 19.
+          </p>
+          <div class="cmd wide">
+            <div class="cmd-head"><span>Terminal</span><span>uma vez só</span></div>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>claude mcp add --transport http financas https://<span class="fill">seu-projeto</span>.vercel.app/mcp</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>claude mcp list</span><span class="out">financas: https://…/mcp (HTTP)</span></pre>
+          </div>
+          <p>
+            Prefere sem navegador? Em Preferências →
+            <span class="ui">Conexões e tokens do Claude</span> →
+            <span class="ui">Criar token</span>, o app mostra o comando completo, já com o token
+            (<code>fin_pat_…</code>). Ele aparece uma vez só: copie na hora e guarde como uma senha.
+          </p>
+        </div>
+      </div>
+
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Teste</span>Escreva no Claude: <i>gastei 45 no iFood ontem</i>.
+          Ele responde com "Lançado: R$ 45,00 · Restaurantes e delivery · …" e o gasto aparece no
+          painel.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 7. CONTA E CASAL ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · No dia a dia</p>
+        <h2 id="conta">Primeira conta e o convite do casal</h2>
+        <p>
+          Quem está na lista do <code>SIGNUP_ALLOWLIST</code> cria a conta. A outra pessoa entra
+          pelo convite.
+        </p>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>22</b></div>
+        <div class="step-body">
+          <h3>Criar a sua conta</h3>
+          <p>
+            Abra <code>https://<span class="fill">seu-projeto</span>.vercel.app/criar-conta</code>,
+            diga como quer ser chamado, use o e-mail da lista e uma senha de pelo menos 10
+            caracteres. Uma frase fácil de lembrar funciona bem.
+          </p>
+          <figure class="fig narrow-lg center">
+            <div
+              class="shot frame"
+              data-cap="recortes/criar-conta.png"
+              data-src="app"
+              data-ratio="1040/1240"
+              data-alt="Tela Criar conta"
+            ></div>
+            <figcaption>
+              Criar conta. O nome aparece na saudação e para a outra pessoa no espaço do casal.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>23</b></div>
+        <div class="step-body">
+          <h3>Criar o casal e copiar o convite</h3>
+          <ol>
+            <li>
+              No alto, clique em <span class="ui">Casal</span> →
+              <span class="ui">Criar o casal</span>. Dê um nome, como "Casa".
+            </li>
+            <li>Clique em <span class="ui">Gerar link de convite</span> e copie o link.</li>
+            <li>Mande o link para a outra pessoa pelo aplicativo de mensagens de vocês.</li>
+          </ol>
+          <figure class="fig">
+            <div
+              class="shot frame"
+              data-cap="recortes/convite-criar.png"
+              data-src="app"
+              data-ratio="2880/820"
+              data-alt="Espaço do casal com o link de convite e o botão Copiar"
+            >
+              <span class="hl" style="--x: 89.2%; --y: 82.3%; --w: 7.4%; --h: 9.5%"></span
+              ><span class="mark" style="--x: 92.9%; --y: 66%">1</span>
+            </div>
+            <figcaption>
+              O link de convite e o botão <span class="ui">Copiar</span> <span class="ref">1</span>.
+              O código do convite está coberto; no seu app o link começa com o endereço do seu site
+              (aqui aparece o de teste, <code>localhost</code>).
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>24</b></div>
+        <div class="step-body">
+          <div class="split" style="grid-template-columns: 1fr 52mm">
+            <div>
+              <h3>A outra pessoa abre o convite</h3>
+              <p>
+                Laura abre o link no celular. Aparece "Sandro convidou você", com o nome do casal e
+                a validade. Ela toca em <span class="ui">Criar conta</span> (ou
+                <span class="ui">Já tenho conta</span>). Ela não precisa estar na lista de e-mails:
+                o convite basta. Pronto, vocês dois veem o espaço do casal.
+              </p>
+              <p class="subtle">
+                Cada link vale para uma pessoa só, por 7 dias. Venceu? Gere outro no espaço do
+                casal.
+              </p>
+            </div>
+            <figure class="fig">
+              <div
+                class="shot frame phone"
+                data-cap="convite-abrir-360-claro.png"
+                data-src="app"
+                data-ratio="360/760"
+                data-alt="Convite aberto no celular"
+              ></div>
+              <figcaption>O convite, no celular de Laura.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-label">Passo<b>25</b></div>
+        <div class="step-body">
+          <h3>Fechar o cadastro (opcional)</h3>
+          <p>
+            Com as duas contas criadas, dá para tirar o seu e-mail de
+            <code>SIGNUP_ALLOWLIST</code> na Vercel e publicar de novo (<span class="ui"
+              >Redeploy</span
+            >). Ninguém mais cria conta sem convite.
+          </p>
+        </div>
+      </div>
+
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Privacidade</span>No casal, cada um vê só as despesas do casal. Os
+          lançamentos pessoais continuam de cada um, em todas as telas, totais e no Claude.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ 8. CUIDAR ══════════════════════════════ -->
+    <section class="sheet flow chap doc-guia">
+      <div class="chapter">
+        <p class="overline">Guia de instalação · Depois</p>
+        <h2 id="cuidar">Cuidar do app</h2>
+        <p>
+          Pouca coisa, de vez em quando: uma cópia de segurança, as atualizações e o que fazer se
+          algo falhar.
+        </p>
+      </div>
+
+      <h3>Cópia de segurança</h3>
+      <p>
+        O Neon guarda o histórico do banco e permite voltar a um momento anterior. Além disso, uma
+        vez por mês, faça uma cópia no seu computador (precisa do Docker Desktop aberto):
+      </p>
+      <div class="cmd">
+        <div class="cmd-head"><span>Terminal</span><span>na pasta do projeto</span></div>
+        <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:backup:prod</span><span class="out">salva backups/neondb-production-&lt;data&gt;.dump</span></pre>
+      </div>
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">A cópia tem os seus dados</span>Guarde o arquivo num lugar
+          protegido (um disco com senha, por exemplo) e apague as cópias antigas. A pasta
+          <code>backups/</code> nunca vai para o GitHub.
+        </div>
+      </div>
+
+      <h3>Atualizar o app</h3>
+      <p>
+        Quando houver uma versão nova com mudança no banco, a ordem é sempre: primeiro
+        <code>pnpm db:migrate:prod</code> e <code>pnpm db:verify:prod</code>, depois enviar para o
+        GitHub (a Vercel publica sozinha). Voltar uma publicação na Vercel não desfaz mudanças no
+        banco.
+      </p>
+
+      <h3>Problemas comuns</h3>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 38%">O que aconteceu</th>
+            <th>O que fazer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>"pnpm" não é reconhecido</td>
+            <td>
+              Rode <code>corepack enable</code> num terminal de administrador (passo 3) e abra um
+              terminal novo.
+            </td>
+          </tr>
+          <tr>
+            <td><code>pnpm db:up</code> falha</td>
+            <td>O Docker Desktop está fechado. Abra e espere ele dizer que está rodando.</td>
+          </tr>
+          <tr>
+            <td>"Muitas tentativas" ao entrar</td>
+            <td>Espere 15 minutos. São 5 tentativas erradas por e-mail a cada 15 minutos.</td>
+          </tr>
+          <tr>
+            <td>O app na internet não deixa entrar</td>
+            <td>
+              Confira <code>/api/health</code> e as variáveis do passo 15. Depois de mudar variável,
+              faça <span class="ui">Redeploy</span>.
+            </td>
+          </tr>
+          <tr>
+            <td>A publicação falha falando de "schedules"</td>
+            <td>
+              O Vercel Schedules (beta) não está disponível: remova o bloco
+              <code>schedules</code> do <code>vercel.json</code> e use
+              <code>pnpm db:cleanup</code> (aviso do passo 11).
+            </td>
+          </tr>
+          <tr>
+            <td>O Claude só consulta e não lança</td>
+            <td>
+              A permissão ficou "Só consultar". Em Preferências →
+              <span class="ui">Conexões e tokens do Claude</span>, desconecte e conecte de novo,
+              marcando <span class="ui">Permitir também lançar e alterar</span>.
+            </td>
+          </tr>
+          <tr>
+            <td>O convite diz que expirou</td>
+            <td>Convites valem 7 dias. Gere outro no espaço do casal.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <script src="./guia-de-instalacao.paginas.js"></script>
+    <script src="./manual.js"></script>
+  </body>
+</html>
