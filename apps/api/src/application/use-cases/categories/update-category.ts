@@ -1,5 +1,6 @@
 import type { Category } from '../../../domain/category.js';
 import { NotFoundError } from '../../../domain/errors.js';
+import { assertPersonalCategory, type CategoryChangeOptions } from './personal-only.js';
 import type { AccessScope } from '../../access-scope.js';
 import type { UnitOfWork } from '../../ports/repositories.js';
 
@@ -13,10 +14,16 @@ export interface UpdateCategoryInput {
 export class UpdateCategory {
   constructor(private readonly uow: UnitOfWork) {}
 
-  async execute(scope: AccessScope, id: string, input: UpdateCategoryInput): Promise<Category> {
+  async execute(
+    scope: AccessScope,
+    id: string,
+    input: UpdateCategoryInput,
+    options: CategoryChangeOptions = {},
+  ): Promise<Category> {
     return await this.uow.run(scope, async ({ categories }) => {
       const current = await categories.findById(scope, id);
       if (!current) throw new NotFoundError('Categoria');
+      if (options.personalOnly) assertPersonalCategory(current);
       const updated = current.update({
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.colorIndex !== undefined ? { colorIndex: input.colorIndex } : {}),

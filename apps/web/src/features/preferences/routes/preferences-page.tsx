@@ -1,7 +1,7 @@
 import { accentPresets } from '@repo/tokens';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Plug } from 'lucide-react';
+import { LayoutDashboard, Plug } from 'lucide-react';
 import { useTheme } from '@/app/providers/theme-provider';
 import { accentSwatchClass } from '@/components/layout/account-menu';
 import { SectionBlock } from '@/components/ui/section-header';
@@ -101,6 +101,20 @@ export function PreferencesPage() {
             <dt className="text-label text-text-subtle">E-mail</dt>
             <dd className="mt-1 text-body break-all text-text">{me.email}</dd>
           </dl>
+        </SectionBlock>
+
+        <SectionBlock title="Painel" subtitle="Ordem, largura e blocos que aparecem">
+          <p className="max-w-prose text-body text-text-subtle">
+            Arrume a visão geral do seu jeito. Cada pessoa guarda o seu painel (pessoal e do casal).
+          </p>
+          <Link
+            to="/"
+            search={{ editar: true }}
+            className={buttonVariants({ variant: 'secondary', className: 'self-start' })}
+          >
+            <LayoutDashboard aria-hidden="true" />
+            Editar painel
+          </Link>
         </SectionBlock>
 
         <SectionBlock title="Claude" subtitle="Lançar e consultar por conversa">

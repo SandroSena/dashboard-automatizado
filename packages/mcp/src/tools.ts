@@ -1,4 +1,5 @@
 import type {
+  CategoryDto,
   CreateTransactionBody,
   HouseholdBalanceDto,
   HouseholdSummaryDto,
@@ -17,22 +18,34 @@ import {
   weekdayOf,
 } from './format.js';
 import { McpUserError, type FinanceBackend, type McpContext } from './ports.js';
-import { resolveCategory, resolveHousehold, resolveMember } from './resolve.js';
+import {
+  findCategory,
+  isUuid,
+  resolveCategory,
+  resolveHousehold,
+  resolveMember,
+} from './resolve.js';
 import {
   addTransactionInput,
+  createCategoryInput,
+  deleteCategoryInput,
   deleteTransactionInput,
   getSummaryInput,
   householdOnlyInput,
   listCategoriesInput,
   listTransactionsInput,
   registerSettlementInput,
+  renameCategoryInput,
   searchTransactionsInput,
   setBudgetInput,
   updateTransactionInput,
   type AddTransactionInput,
+  type CreateCategoryInput,
+  type DeleteCategoryInput,
   type GetSummaryInput,
   type ListTransactionsInput,
   type RegisterSettlementInput,
+  type RenameCategoryInput,
   type SetBudgetInput,
   type UpdateTransactionInput,
 } from './schemas.js';
@@ -515,6 +528,123 @@ export async function deleteTransaction(
   );
 }
 
+// ─── categorias pessoais (create/rename/delete) ──────────────────────────────────────────
+
+const kindLabel = (kind: 'expense' | 'income'): string =>
+  kind === 'income' ? 'receita' : 'despesa';
+
+const aliasesLabel = (c: CategoryDto): string =>
+  c.aliases.length > 0 ? `apelidos: ${c.aliases.join(', ')}` : 'sem apelidos';
+
+const categoryLine = (c: CategoryDto): string =>
+  `${c.name} · ${kindLabel(c.kind)} · Pessoal · ${aliasesLabel(c)}`;
+
+export const HOUSEHOLD_CATEGORY_MESSAGE =
+  'Pelo Claude só dá para criar, renomear ou excluir as suas categorias pessoais; as categorias do casal se gerenciam pela tela Categorias do app.';
+
+/**
+ * Categoria **pessoal** de quem fala, por id, nome exato ou apelido (sem "parte do nome": a
+ * operação altera dados). Id desconhecido segue para a API, que decide (de outra pessoa →
+ * não encontrada; do casal → recusa). Nome de categoria do casal → explica que é pelo app.
+ */
+async function resolveOwnCategory(
+  ctx: McpContext,
+  ref: string,
+  kind: 'expense' | 'income' | undefined,
+): Promise<{ id: string; category: CategoryDto | null }> {
+  const kindFilter = kind ? { kind } : {};
+  const personal = (
+    await ctx.backend.listCategories({ context: 'personal', ...kindFilter })
+  ).filter((c) => !c.archived);
+  const match = findCategory(personal, ref, { allowPartial: false });
+  if (match.status === 'found') return { id: match.category.id, category: match.category };
+  if (match.status === 'ambiguous') {
+    throw new McpUserError(
+      `Mais de uma categoria pessoal corresponde a "${ref}": ${match.candidates
+        .map((c) => `"${c.name}" (${kindLabel(c.kind)})`)
+        .join(', ')}. Pergunte ao usuário qual (ou informe kind).`,
+    );
+  }
+  if (isUuid(ref)) return { id: ref, category: null };
+  const me = await ctx.backend.me();
+  for (const h of me.households) {
+    const shared = (
+      await ctx.backend.listCategories({ context: 'household', householdId: h.id, ...kindFilter })
+    ).filter((c) => !c.archived);
+    if (findCategory(shared, ref, { allowPartial: false }).status !== 'none') {
+      throw new McpUserError(
+        `"${ref}" é uma categoria do casal (${h.name}). ${HOUSEHOLD_CATEGORY_MESSAGE}`,
+      );
+    }
+  }
+  const partial = findCategory(personal, ref);
+  const suggestions =
+    partial.status === 'found'
+      ? [partial.category]
+      : partial.status === 'ambiguous'
+        ? partial.candidates
+        : [];
+  throw new McpUserError(
+    suggestions.length > 0
+      ? `Não achei a categoria pessoal "${ref}" com esse nome exato. Você quis dizer ${suggestions
+          .map((c) => `"${c.name}"`)
+          .join(' ou ')}? Confirme com o usuário e use o nome exato.`
+      : `Categoria pessoal "${ref}" não encontrada. Categorias pessoais: ${personal
+          .map((c) => `"${c.name}"`)
+          .join(', ')}.`,
+  );
+}
+
+export async function createCategory(ctx: McpContext, input: CreateCategoryInput) {
+  const r = await ctx.backend.createCategory({
+    kind: input.kind,
+    name: input.name,
+    ...(input.aliases ? { aliases: input.aliases } : {}),
+  });
+  if (!r.created) {
+    const c = r.existing;
+    const hint =
+      input.aliases && input.aliases.length > 0
+        ? ' Se a ideia era acrescentar apelidos, use rename_category com aliases (lista completa, incluindo os atuais).'
+        : '';
+    return ok(
+      `Já existe a categoria pessoal de ${kindLabel(c.kind)} "${c.name}" (${aliasesLabel(c)}); nada foi criado.${hint}`,
+      { created: false, category: c },
+    );
+  }
+  return ok(`Categoria criada: ${categoryLine(r.category)}`, {
+    created: true,
+    category: r.category,
+  });
+}
+
+export async function renameCategory(ctx: McpContext, input: RenameCategoryInput) {
+  if (input.new_name === undefined && input.aliases === undefined) {
+    throw new McpUserError('Informe o novo nome (new_name) e/ou os apelidos (aliases).');
+  }
+  const target = await resolveOwnCategory(ctx, input.category, input.kind);
+  const oldName = target.category?.name;
+  const updated = await ctx.backend.updateCategory(target.id, {
+    ...(input.new_name !== undefined ? { name: input.new_name } : {}),
+    ...(input.aliases !== undefined ? { aliases: input.aliases } : {}),
+  });
+  const text =
+    input.new_name === undefined
+      ? `Apelidos atualizados: ${categoryLine(updated)}`
+      : `Categoria renomeada: ${oldName ? `"${oldName}" → ` : ''}${categoryLine(updated)}. Os lançamentos e orçamentos dela continuam ligados a ela, já com o nome novo.`;
+  return ok(text, { category: updated });
+}
+
+export async function deleteCategory(ctx: McpContext, input: DeleteCategoryInput) {
+  const target = await resolveOwnCategory(ctx, input.category, input.kind);
+  const { name } = await ctx.backend.deleteCategory(target.id);
+  const kind = target.category ? `${kindLabel(target.category.kind)}, ` : '';
+  return ok(
+    `Categoria excluída: "${name}" (${kind}Pessoal). Ela não tinha lançamentos; orçamentos dela, se havia, foram apagados junto.`,
+    { deleted_id: target.id, name },
+  );
+}
+
 // ─── registro ────────────────────────────────────────────────────────────────────────────
 
 function todayNote(today: string): string {
@@ -661,5 +791,54 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     },
     async (args) =>
       requireWrite(ctx) ?? run(ctx, 'register_settlement', () => registerSettlement(ctx, args)),
+  );
+
+  server.registerTool(
+    'create_category',
+    {
+      title: 'Criar categoria pessoal',
+      description: [
+        'Cria uma categoria PESSOAL do usuário que está falando (só dele: a outra pessoa do casal não vê nem é afetada). Use quando o usuário pedir para criar/adicionar uma categoria: "crie uma categoria chamada Card Games" → name "Card Games"; "cria a categoria de receita Freelas" → name "Freelas", kind "income"; "cria categoria Pets, também chamada de cachorro e ração" → aliases ["cachorro", "ração"].',
+        'Tipo: despesa por padrão; "de receita"/"de entrada" → kind "income". A cor é escolhida automaticamente.',
+        'Se já existir uma categoria com o mesmo nome e tipo, nada é criado e a resposta avisa. Categorias do casal não são criadas pelo Claude: oriente o usuário a usar a tela Categorias do app.',
+      ].join('\n'),
+      inputSchema: createCategoryInput,
+      annotations: write,
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'create_category', () => createCategory(ctx, args)),
+  );
+
+  server.registerTool(
+    'rename_category',
+    {
+      title: 'Renomear categoria pessoal',
+      description: [
+        'Renomeia uma categoria PESSOAL do usuário e/ou troca os apelidos dela: "renomeia Card Games para Jogos de cartas" → category "Card Games", new_name "Jogos de cartas". Identifique pelo nome exato, apelido ou id (veja list_categories).',
+        'Categorias padrão também podem ser renomeadas. Os lançamentos e orçamentos continuam ligados à categoria.',
+        'Só as categorias pessoais de quem fala: as do casal não podem ser alteradas pelo Claude (tela Categorias do app).',
+      ].join('\n'),
+      inputSchema: renameCategoryInput,
+      annotations: { ...write, idempotentHint: true },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'rename_category', () => renameCategory(ctx, args)),
+  );
+
+  server.registerTool(
+    'delete_category',
+    {
+      title: 'Excluir categoria pessoal',
+      description: [
+        'Exclui uma categoria PESSOAL criada pelo usuário: "apaga a categoria Jogos de cartas" → category "Jogos de cartas".',
+        'ANTES de chamar, confirme com o usuário citando o nome da categoria. Para saber se há lançamentos nela, use list_transactions com context "personal" e category.',
+        'Regra: só é excluída se NÃO tiver lançamentos; os orçamentos dela são apagados junto. Com lançamentos, ou se for uma categoria padrão do Finanças, ela não é excluída — o caminho é arquivá-la pela tela Categorias do app (some das listas e o histórico continua).',
+        'Categorias do casal não podem ser excluídas pelo Claude.',
+      ].join('\n'),
+      inputSchema: deleteCategoryInput,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'delete_category', () => deleteCategory(ctx, args)),
   );
 }

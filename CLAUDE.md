@@ -83,7 +83,7 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
 ## MCP + OAuth do Claude (Fase 4, ADR 0021 — skill `mcp-integration`)
 
 - `/mcp` (fora de `/api`): Streamable HTTP stateless (SDK `@modelcontextprotocol/server@2.4.0`),
-  11 tools em `packages/mcp` que chamam os **mesmos casos de uso** via
+  14 tools em `packages/mcp` que chamam os **mesmos casos de uso** via
   `apps/api/src/interfaces/mcp/finance-backend.ts` com o scope do token. Auth:
   `Bearer fin_pat_…` (token pessoal) ou `Bearer fin_oat_…` (OAuth); sem token → 401 com
   `WWW-Authenticate … resource_metadata=` (`/.well-known/oauth-protected-resource/mcp`).
@@ -97,6 +97,9 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
 - Endpoints OAuth máquina a máquina (`/api/auth/oauth2/{token,register,revoke}`) não exigem
   `Origin` (o cookie é descartado na ponte); rotas de sessão continuam exigindo.
   Claude Code: `claude mcp add --transport http financas <origem>/mcp --header "Authorization: Bearer fin_pat_…"`.
+- Categorias pelo Claude (`create_category`/`rename_category`/`delete_category`): **só as pessoais**
+  de quem fala (cor escolhida no servidor; casal → "pela tela Categorias"); excluir segue o
+  `DeleteCategory` (só criada pelo usuário e sem lançamentos; orçamentos vão junto).
 - Corpus de frases pt-BR → args das tools: `packages/mcp/test/fixtures/frases.json` (testado).
 
 ## Arquitetura

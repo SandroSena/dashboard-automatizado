@@ -5,6 +5,7 @@ export const meSandroSolo: MeResponse = {
   id: '0193a000-0000-7000-8000-000000000001',
   email: 'sandro@exemplo.com',
   displayName: 'Sandro',
+  dashboardHintDismissedAt: '2026-11-01T12:00:00.000Z',
   households: [],
 };
 

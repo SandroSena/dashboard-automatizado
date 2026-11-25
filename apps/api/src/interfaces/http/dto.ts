@@ -11,10 +11,12 @@ import type {
   SettlementDto,
   SpendingByCategoryDto,
   TransactionDto,
+  UpcomingInstallmentsDto,
 } from '@repo/shared';
 import type { BudgetView } from '../../application/use-cases/budgets/list-budgets.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
+import type { UpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
 import type { MeView } from '../../application/use-cases/get-me.js';
 import type { GetHouseholdBalance } from '../../application/use-cases/households/get-household-balance.js';
@@ -220,11 +222,34 @@ export function meDto(view: MeView): MeResponse {
     id: view.id,
     email: view.email,
     displayName: view.displayName,
+    dashboardHintDismissedAt: isoOrNull(view.dashboardHintDismissedAt),
     households: view.households.map((h) => ({
       id: h.id,
       name: h.name,
       role: h.role,
       members: h.members.map(memberDto),
     })),
+  };
+}
+
+export function upcomingInstallmentsDto(r: UpcomingInstallments): UpcomingInstallmentsDto {
+  return {
+    ...contextDto(r.context),
+    totalCents: r.totalCents,
+    months: r.months.map((m) => ({ month: m.month, totalCents: m.totalCents })),
+    items: r.items.flatMap(({ props: p }) =>
+      p.installment
+        ? [
+            {
+              transactionId: p.id,
+              description: p.description,
+              categoryId: p.categoryId,
+              amountCents: p.amount.cents,
+              date: p.occurredOn.toString(),
+              installment: { number: p.installment.number, total: p.installment.total },
+            },
+          ]
+        : [],
+    ),
   };
 }

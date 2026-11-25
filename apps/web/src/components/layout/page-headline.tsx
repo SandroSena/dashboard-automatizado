@@ -40,7 +40,8 @@ export function PageHeadline({
         <h1 className="mt-1 font-display text-display text-text italic opsz-display desktop:not-italic">
           {formatGreeting(displayName, now)}
         </h1>
-        {lead ? <p className="mt-2 text-lead text-text">{lead}</p> : null}
+        {/* `div`: o lead pode ser um skeleton (div) enquanto a frase carrega. */}
+        {lead ? <div className="mt-2 text-lead text-text">{lead}</div> : null}
       </div>
       {mobileBetween ? <div className="desktop:hidden">{mobileBetween}</div> : null}
       {aside ? (

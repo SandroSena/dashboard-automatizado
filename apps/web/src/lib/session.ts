@@ -50,6 +50,15 @@ export function updateMe(body: UpdateMeBody): Promise<MeResponse> {
   return apiRequest('/api/me', { method: 'PATCH', body, schema: meResponseSchema });
 }
 
+/** `PATCH /api/me { dashboardHintDismissed: true }`: a dica "Editar painel" não volta mais. */
+export function dismissDashboardHint(): Promise<MeResponse> {
+  return apiRequest('/api/me', {
+    method: 'PATCH',
+    body: { dashboardHintDismissed: true },
+    schema: meResponseSchema,
+  });
+}
+
 export async function signOut(): Promise<void> {
   await apiRequest('/api/auth/sign-out', { method: 'POST', body: {} });
 }

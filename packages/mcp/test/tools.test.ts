@@ -34,11 +34,13 @@ describe('formatação', () => {
 });
 
 describe('servidor MCP (cliente real do SDK, in-process)', () => {
-  it('lista as 11 tools com descrições em pt-BR e "hoje" no texto', async () => {
+  it('lista as 14 tools com descrições em pt-BR e "hoje" no texto', async () => {
     const { client } = await open();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_transaction',
+      'create_category',
+      'delete_category',
       'delete_transaction',
       'get_household_balance',
       'get_summary',
@@ -46,6 +48,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       'list_households',
       'list_transactions',
       'register_settlement',
+      'rename_category',
       'search_transactions',
       'set_budget',
       'update_transaction',
@@ -59,12 +62,22 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     );
     const del = tools.find((t) => t.name === 'delete_transaction');
     expect(del?.annotations?.destructiveHint).toBe(true);
+    const delCat = tools.find((t) => t.name === 'delete_category');
+    expect(delCat?.annotations?.destructiveHint).toBe(true);
+    expect(delCat?.description).toContain('ANTES de chamar, confirme');
+    const create = tools.find((t) => t.name === 'create_category');
+    expect(create?.inputSchema.required).toEqual(['name']);
+    expect(Object.keys(create?.inputSchema.properties ?? {}).sort()).toEqual([
+      'aliases',
+      'kind',
+      'name',
+    ]);
   });
 
   it('também conecta pela era 2026-07-28 (negociação automática)', async () => {
     conn = await connect({ backend: new FakeBackend(), canWrite: true, today: TODAY }, 'auto');
     const { tools } = await conn.client.listTools();
-    expect(tools).toHaveLength(11);
+    expect(tools).toHaveLength(14);
   });
 
   it('add_transaction devolve confirmação curta + structuredContent', async () => {
@@ -231,6 +244,9 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       ['register_settlement', { from: 'eu', to: 'Laura', amount_cents: 100 }],
       ['delete_transaction', { id: '00000000-0000-7000-8000-000000000999' }],
       ['update_transaction', { id: '00000000-0000-7000-8000-000000000999', amount_cents: 1 }],
+      ['create_category', { name: 'Card Games' }],
+      ['rename_category', { category: 'Mercado', new_name: 'Feira' }],
+      ['delete_category', { category: 'Mercado' }],
     ] as const) {
       const r = await client.callTool({ name, arguments: args });
       expect(r.isError, name).toBe(true);
@@ -350,5 +366,128 @@ describe('resolução de casal', () => {
     expect(r.isError).toBe(true);
     expect(textOf(r)).toContain('Casal "Outro" não encontrado');
     expect(backend.calls.some((c) => c.method === 'getHouseholdBalance')).toBe(false);
+  });
+});
+
+describe('categorias pessoais (create/rename/delete_category)', () => {
+  it('cria pessoal (despesa por padrão), com apelidos; nome repetido → "já existe" sem criar', async () => {
+    const { client, backend } = await open();
+    const r = await client.callTool({ name: 'create_category', arguments: { name: 'Card Games' } });
+    expect(r.isError, textOf(r)).toBeFalsy();
+    expect(textOf(r)).toBe('Categoria criada: Card Games · despesa · Pessoal · sem apelidos');
+    expect(r.structuredContent).toMatchObject({
+      created: true,
+      category: { name: 'Card Games', kind: 'expense', context: 'personal' },
+    });
+    const income = await client.callTool({
+      name: 'create_category',
+      arguments: { name: 'Freelas', kind: 'income', aliases: ['bico'], context: 'household' },
+    });
+    expect(textOf(income)).toBe('Categoria criada: Freelas · receita · Pessoal · apelidos: bico');
+    // Sempre pessoal: um "context" mandado pelo modelo é descartado pelo schema.
+    expect(
+      backend.calls.filter((c) => c.method === 'createCategory').map((c) => c.args[0]),
+    ).toEqual([
+      { kind: 'expense', name: 'Card Games' },
+      { kind: 'income', name: 'Freelas', aliases: ['bico'] },
+    ]);
+    const before = backend.personalCategories.length;
+    const dup = await client.callTool({
+      name: 'create_category',
+      arguments: { name: 'card games', aliases: ['cartas'] },
+    });
+    expect(dup.isError).toBeFalsy();
+    expect(textOf(dup)).toContain('Já existe a categoria pessoal de despesa "Card Games"');
+    expect(textOf(dup)).toContain('nada foi criado');
+    expect(textOf(dup)).toContain('rename_category');
+    expect(dup.structuredContent).toMatchObject({ created: false });
+    expect(backend.personalCategories).toHaveLength(before);
+  });
+
+  it('renomeia por nome exato ou apelido; troca apelidos; exige algo para mudar', async () => {
+    const backend = new FakeBackend({ extraCategories: [{ name: 'Card Games' }] });
+    const { client } = await open({ backend });
+    const r = await client.callTool({
+      name: 'rename_category',
+      arguments: { category: 'card games', new_name: 'Jogos de cartas', aliases: ['magic'] },
+    });
+    expect(r.isError, textOf(r)).toBeFalsy();
+    expect(textOf(r)).toContain(
+      'Categoria renomeada: "Card Games" → Jogos de cartas · despesa · Pessoal · apelidos: magic',
+    );
+    const byAlias = await client.callTool({
+      name: 'rename_category',
+      arguments: { category: 'magic', aliases: [] },
+    });
+    expect(textOf(byAlias)).toBe(
+      'Apelidos atualizados: Jogos de cartas · despesa · Pessoal · sem apelidos',
+    );
+    const nothing = await client.callTool({
+      name: 'rename_category',
+      arguments: { category: 'Jogos de cartas' },
+    });
+    expect(nothing.isError).toBe(true);
+    expect(textOf(nothing)).toContain('new_name');
+  });
+
+  it('só pessoais: nome do casal → explica que é pela tela; parcial não basta (sugere)', async () => {
+    const backend = new FakeBackend({ extraCategories: [{ name: 'Jogos de cartas' }] });
+    const base = backend.householdCategories[0];
+    if (!base) throw new Error('sem categorias do casal');
+    // Categoria só do casal (não existe entre as pessoais).
+    backend.householdCategories.push({
+      ...base,
+      id: '20000000-0000-7000-8000-0000000000ff',
+      name: 'Casamento',
+      systemKey: null,
+      aliases: [],
+    });
+    const { client } = await open({ backend });
+    for (const [name, args] of [
+      ['rename_category', { category: 'Casamento', new_name: 'Festa' }],
+      ['delete_category', { category: 'casamento' }],
+    ] as const) {
+      const r = await client.callTool({ name, arguments: args });
+      expect(r.isError, name).toBe(true);
+      expect(textOf(r)).toContain('é uma categoria do casal (Sandro & Laura)');
+      expect(textOf(r)).toContain('tela Categorias');
+    }
+    const partial = await client.callTool({
+      name: 'delete_category',
+      arguments: { category: 'Jogos' },
+    });
+    expect(partial.isError).toBe(true);
+    expect(textOf(partial)).toContain('Você quis dizer "Jogos de cartas"?');
+    expect(backend.calls.some((c) => c.method === 'deleteCategory')).toBe(false);
+    expect(backend.calls.some((c) => c.method === 'updateCategory')).toBe(false);
+  });
+
+  it('id que não é pessoal segue para a API decidir (casal/outra pessoa → erro dela)', async () => {
+    const { client, backend } = await open();
+    const householdId = backend.householdCategories[0]?.id ?? '';
+    const r = await client.callTool({
+      name: 'rename_category',
+      arguments: { category: householdId, new_name: 'X' },
+    });
+    expect(r.isError).toBe(true);
+    expect(backend.calls.find((c) => c.method === 'updateCategory')?.args[0]).toBe(householdId);
+    expect(backend.householdCategories[0]?.name).toBe('Moradia');
+  });
+
+  it('exclui pessoal criada e sem lançamentos, descrevendo a regra; padrão → erro', async () => {
+    const backend = new FakeBackend({ extraCategories: [{ name: 'Jogos de cartas' }] });
+    const { client } = await open({ backend });
+    const r = await client.callTool({
+      name: 'delete_category',
+      arguments: { category: 'Jogos de cartas' },
+    });
+    expect(r.isError, textOf(r)).toBeFalsy();
+    expect(textOf(r)).toBe(
+      'Categoria excluída: "Jogos de cartas" (despesa, Pessoal). Ela não tinha lançamentos; orçamentos dela, se havia, foram apagados junto.',
+    );
+    expect(backend.personalCategories.some((c) => c.name === 'Jogos de cartas')).toBe(false);
+    const sys = await client.callTool({ name: 'delete_category', arguments: { category: 'Pets' } });
+    expect(sys.isError).toBe(true);
+    expect(backend.personalCategories.some((c) => c.name === 'Pets')).toBe(true);
   });
 });

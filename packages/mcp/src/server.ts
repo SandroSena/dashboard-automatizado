@@ -15,6 +15,7 @@ const INSTRUCTIONS = [
   'Sem menção ao casal o lançamento é pessoal. O casal só tem despesas, divididas 50/50, com quem pagou (paid_by).',
   'Se o contexto, o valor, a categoria ou a data forem ambíguos, pergunte antes de lançar. Depois de lançar, confirme ao usuário com o texto devolvido pela tool.',
   'Os dados pessoais de um membro nunca são visíveis ao outro; não tente buscar dados de outra pessoa.',
+  'create_category, rename_category e delete_category mexem só nas categorias pessoais de quem fala (as do casal, pela tela Categorias do app); confirme com o usuário antes de excluir.',
 ].join(' ');
 
 /** Servidor MCP (uma instância por requisição — Streamable HTTP stateless). */

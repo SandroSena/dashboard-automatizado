@@ -4,6 +4,8 @@ import {
   monthlySummarySchema,
   spendingByCategorySchema,
   topExpensesSchema,
+  upcomingInstallmentsResponseSchema,
+  type UpcomingInstallmentsDto,
   type ConsolidatedDto,
   type MonthlySeriesDto,
   type MonthlySummaryDto,
@@ -87,4 +89,16 @@ export const consolidatedQueryOptions = (month: string) =>
     queryKey: [...queryRoots.dashboard, 'consolidated', month] as const,
     queryFn: ({ signal }): Promise<ConsolidatedDto> =>
       get(`/api/dashboard/consolidated${toSearch({ month })}`, consolidatedSchema, signal),
+  });
+
+/** Próximas parcelas (despesas parceladas a vencer): totais por mês e itens prontos da API. */
+export const upcomingInstallmentsQueryOptions = (ctx: FinanceContext) =>
+  queryOptions({
+    queryKey: [...queryRoots.dashboard, 'upcoming-installments', contextKey(ctx)] as const,
+    queryFn: ({ signal }): Promise<UpcomingInstallmentsDto> =>
+      get(
+        `/api/dashboard/upcoming-installments${toSearch(contextParams(ctx))}`,
+        upcomingInstallmentsResponseSchema,
+        signal,
+      ),
   });

@@ -1,0 +1,148 @@
+import type { WidgetSize } from '@repo/shared';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { CategoryDot } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { MoneyText } from '@/components/ui/money-text';
+import { SectionBlock } from '@/components/ui/section-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { blockActionClass } from '@/components/ui/text-link';
+import { categoriesQueryOptions } from '@/lib/api/categories';
+import { categoryMarks, markOf } from '@/lib/category-marks';
+import { PERSONAL_CONTEXT } from '@/lib/finance-context';
+import { baseDescription } from '@/lib/labels';
+import { addMonths, formatDateShort, formatMoney, formatMonthAxis, monthOf } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { upcomingInstallmentsQueryOptions } from '../api/dashboard';
+import { BlockError, capitalize, LaunchFirst } from './personal-blocks';
+
+const ctx = PERSONAL_CONTEXT;
+
+const monthName = (ym: string) =>
+  capitalize(
+    new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(
+      new Date(`${ym}-15T12:00:00Z`),
+    ),
+  );
+
+/**
+ * Próximas parcelas (Fase 5): o que já está comprometido nos próximos meses. Somas e itens vêm
+ * prontos da API; aqui só formata. Pequeno: data, nome, "parcela 4 de 10" e valor; Médio/Grande:
+ * + barra de andamento e "termina em jun/27".
+ */
+export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
+  const q = useQuery(upcomingInstallmentsQueryOptions(ctx));
+  const categories = useQuery(categoriesQueryOptions(ctx, true));
+  const data = q.data;
+  const items = data?.items ?? [];
+  const first = data?.months[0];
+  const firstCount = first ? items.filter((i) => monthOf(i.date) === first.month).length : 0;
+  const byId = new Map((categories.data ?? []).map((c) => [c.id, c]));
+  const marks = categoryMarks(
+    items.flatMap((i) => {
+      const c = i.categoryId ? byId.get(i.categoryId) : undefined;
+      return c ? [{ id: c.id, colorIndex: c.colorIndex }] : [];
+    }),
+  );
+  const detailed = size !== 'sm';
+
+  return (
+    <SectionBlock
+      title="Próximas parcelas"
+      subtitle={
+        first
+          ? `${monthName(first.month)}: ${formatMoney(first.totalCents)} em ${
+              firstCount === 1 ? '1 parcela' : `${String(firstCount)} parcelas`
+            }`
+          : 'O que já está comprometido nos próximos meses'
+      }
+      actions={
+        first ? (
+          <Link
+            to="/lancamentos"
+            search={{ mes: first.month, tipo: 'despesa' }}
+            className={blockActionClass}
+          >
+            ver todas
+          </Link>
+        ) : null
+      }
+    >
+      {q.isPending ? (
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Carregando próximas parcelas…</span>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-8 w-full" />
+          ))}
+        </div>
+      ) : q.isError ? (
+        <BlockError
+          message="Não foi possível carregar as próximas parcelas."
+          onRetry={() => void q.refetch()}
+        />
+      ) : items.length === 0 ? (
+        <EmptyState
+          title="Nenhuma parcela a vencer"
+          description="Compras parceladas (por exemplo, “em 10x”) aparecem aqui com o que ainda falta pagar."
+          action={<LaunchFirst label="Lançar uma compra" />}
+        />
+      ) : (
+        <>
+          <ul className="flex flex-col" aria-label="Próximas parcelas">
+            {items.map((i) => {
+              const c = i.categoryId ? byId.get(i.categoryId) : undefined;
+              const { number, total } = i.installment;
+              const ends = formatMonthAxis(addMonths(monthOf(i.date), total - number));
+              // "Seguro do carro (4/10)" → "Seguro do carro": a parcela já aparece embaixo.
+              const name = baseDescription(i);
+              return (
+                <li
+                  key={`${i.transactionId}-${String(number)}`}
+                  className={cn(
+                    'grid items-center gap-x-3 py-1.5 hairline-b',
+                    detailed
+                      ? 'grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]'
+                      : 'grid-cols-[3.5rem_minmax(0,1fr)_auto]',
+                  )}
+                >
+                  <span className="text-body-sm text-text-subtle tabular-nums">
+                    {formatDateShort(i.date)}
+                  </span>
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="truncate text-body text-text" title={i.description}>
+                      {name}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-body-sm text-text-subtle">
+                      {c ? <CategoryDot color={markOf(marks, c.id)} /> : null}
+                      parcela {number} de {total}
+                    </span>
+                  </span>
+                  {detailed ? (
+                    <span className="flex w-24 flex-col gap-1 tablet:w-32">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 rounded-sm bg-surface-sunken dark:bg-surface-raised"
+                      >
+                        <span
+                          className="block h-full rounded-sm bg-text-subtle"
+                          style={{ width: `${String(Math.min(1, number / total) * 100)}%` }}
+                        />
+                      </span>
+                      <span className="text-label text-text-subtle">termina em {ends}</span>
+                    </span>
+                  ) : null}
+                  <MoneyText cents={-i.amountCents} className="text-body text-text" />
+                </li>
+              );
+            })}
+          </ul>
+          {data && data.months.length > 1 ? (
+            <p className="text-body-sm text-text-subtle">
+              Ao todo, {formatMoney(data.totalCents)} ainda a pagar em parcelas.
+            </p>
+          ) : null}
+        </>
+      )}
+    </SectionBlock>
+  );
+}

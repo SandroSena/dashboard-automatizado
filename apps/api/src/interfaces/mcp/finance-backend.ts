@@ -7,19 +7,26 @@
  */
 import { McpUserError, type FinanceBackend } from '@repo/mcp';
 import {
+  aliasesSchema,
+  categoryNameSchema,
   createSettlementBodySchema,
   createTransactionBodySchema,
   listCategoriesQuerySchema,
   listTransactionsQuerySchema,
   searchQuerySchema,
   setBudgetBodySchema,
+  updateCategoryBodySchema,
   updateTransactionBodySchema,
   dashboardQuerySchema,
+  transactionTypeSchema,
 } from '@repo/shared';
-import { ZodError, type z } from 'zod';
+import { z, ZodError } from 'zod';
 import type { AccessScope } from '../../application/access-scope.js';
 import type { SetBudget } from '../../application/use-cases/budgets/set-budget.js';
+import type { CreateCategory } from '../../application/use-cases/categories/create-category.js';
+import type { DeleteCategory } from '../../application/use-cases/categories/delete-category.js';
 import type { ListCategories } from '../../application/use-cases/categories/list-categories.js';
+import type { UpdateCategory } from '../../application/use-cases/categories/update-category.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { GetMe } from '../../application/use-cases/get-me.js';
@@ -31,7 +38,7 @@ import type { GetTransaction } from '../../application/use-cases/transactions/ge
 import type { ListTransactions } from '../../application/use-cases/transactions/list-transactions.js';
 import type { SearchTransactions } from '../../application/use-cases/transactions/search-transactions.js';
 import type { UpdateTransaction } from '../../application/use-cases/transactions/update-transaction.js';
-import { ConflictError, isDomainError } from '../../domain/errors.js';
+import { ConflictError, ForbiddenError, isDomainError } from '../../domain/errors.js';
 import {
   budgetDto,
   categoryDto,
@@ -48,6 +55,9 @@ import {
 export interface McpUseCases {
   readonly getMe: GetMe;
   readonly listCategories: ListCategories;
+  readonly createCategory: CreateCategory;
+  readonly updateCategory: UpdateCategory;
+  readonly deleteCategory: DeleteCategory;
   readonly createTransaction: CreateTransaction;
   readonly getTransaction: GetTransaction;
   readonly updateTransaction: UpdateTransaction;
@@ -105,6 +115,56 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Criação pelo MCP: sempre pessoal e sem cor (o caso de uso escolhe). Mesmos primitivos do
+ * `createCategoryBodySchema` da rota HTTP.
+ */
+const mcpCreateCategorySchema = z.object({
+  kind: transactionTypeSchema,
+  name: categoryNameSchema,
+  aliases: aliasesSchema.optional(),
+});
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const problemCode = (error: unknown): string | undefined =>
+  error instanceof ConflictError ? error.problemCode : undefined;
+
+/** Erros das tools de categoria com mensagens próprias (o resto segue `toUserError`). */
+function categoryError(error: unknown, name?: string): unknown {
+  const code = problemCode(error);
+  if (code === 'category_name_taken') {
+    return new McpUserError(
+      `Já existe uma categoria pessoal ativa chamada "${name ?? ''}". Escolha outro nome.`,
+    );
+  }
+  if (code === 'category_is_default') {
+    return new McpUserError(
+      'Esta é uma categoria padrão do Finanças e não pode ser excluída. Dá para arquivá-la pela tela Categorias do app (some das listas e o histórico continua).',
+    );
+  }
+  if (code === 'category_has_transactions') {
+    return new McpUserError(
+      'Esta categoria tem lançamentos, então não pode ser excluída. Dá para arquivá-la pela tela Categorias do app (some das listas e os lançamentos continuam nela), ou mover os lançamentos para outra categoria antes.',
+    );
+  }
+  if (error instanceof ForbiddenError) return new McpUserError(error.message);
+  if (isDomainError(error) && error.code === 'not_found') {
+    return new McpUserError(
+      'Categoria não encontrada entre as suas categorias pessoais. Use list_categories para ver os nomes.',
+    );
+  }
+  return toUserError(error);
+}
+
+async function guardCategory<T>(fn: () => Promise<T>, name?: string): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    throw categoryError(error, name);
+  }
+}
+
 const parse = <S extends z.ZodType>(schema: S, value: unknown): z.output<S> => schema.parse(value);
 
 export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): FinanceBackend {
@@ -120,6 +180,39 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
         const q = parse(listCategoriesQuerySchema, { ...input, includeArchived: 'false' });
         return (await uc.listCategories.execute(scope, q)).map(categoryDto);
       }),
+
+    createCategory: (input) =>
+      guardCategory(async () => {
+        const valid = parse(mcpCreateCategorySchema, input);
+        try {
+          const created = await uc.createCategory.execute(scope, {
+            context: 'personal',
+            kind: valid.kind,
+            name: valid.name,
+            aliases: valid.aliases,
+          });
+          return { created: true as const, category: categoryDto(created) };
+        } catch (error) {
+          if (problemCode(error) !== 'category_name_taken') throw error;
+          // Mesma regra do índice único (tipo + nome sem diferenciar maiúsculas, ativas).
+          const existing = (
+            await uc.listCategories.execute(scope, { context: 'personal', kind: valid.kind })
+          ).find((c) => sameName(c.name, valid.name));
+          if (!existing) throw error;
+          return { created: false as const, existing: categoryDto(existing) };
+        }
+      }),
+
+    updateCategory: (id, body) =>
+      guardCategory(async () => {
+        const valid = parse(updateCategoryBodySchema, body);
+        return categoryDto(
+          await uc.updateCategory.execute(scope, id, valid, { personalOnly: true }),
+        );
+      }, body.name),
+
+    deleteCategory: (id) =>
+      guardCategory(() => uc.deleteCategory.execute(scope, id, { personalOnly: true })),
 
     createTransaction: (body) =>
       guard(async () => {

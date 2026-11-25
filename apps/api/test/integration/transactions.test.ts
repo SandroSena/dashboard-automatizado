@@ -545,7 +545,13 @@ describe('orçamentos e layout', () => {
       (await call(h.server, 'GET', '/api/dashboard/layout', { cookie: w.sandro.cookie })).json(),
     );
     expect(empty.layout).toBeNull();
-    const layout = { version: 1, widgets: [{ id: 'summary', visible: true, size: 'lg' }] };
+    const layout = {
+      version: 1,
+      widgets: [
+        { id: 'household-summary', visible: true, size: 'lg' },
+        { id: 'settlements', visible: false, size: 'md' },
+      ],
+    };
     const saved = await call(h.server, 'PUT', '/api/dashboard/layout', {
       cookie: w.sandro.cookie,
       body: { context: 'household', householdId: w.casa, layout },
@@ -578,6 +584,86 @@ describe('orçamentos e layout', () => {
         })
       ).statusCode,
     ).toBe(404);
+  });
+});
+
+describe('layout: validação por contexto (Fase 5)', () => {
+  const put = (body: unknown) =>
+    call(h.server, 'PUT', '/api/dashboard/layout', { cookie: w.sandro.cookie, body });
+
+  it('pessoal parcial com tamanhos permitidos → 200 (blocos faltando são permitidos)', async () => {
+    const layout = {
+      version: 1,
+      widgets: [
+        { id: 'upcoming-installments', visible: true, size: 'sm' },
+        { id: 'summary', visible: true, size: 'lg' },
+        { id: 'evolution', visible: false },
+      ],
+    };
+    const res = await put({ context: 'personal', layout });
+    expect(res.statusCode).toBe(200);
+    expect(dashboardLayoutResponseSchema.parse(res.json()).layout).toEqual(layout);
+  });
+
+  it('bloco de outro contexto, repetido ou tamanho proibido → 400 problem+json', async () => {
+    const cases: [unknown, string][] = [
+      [
+        {
+          context: 'personal',
+          layout: { version: 1, widgets: [{ id: 'settlements', visible: true }] },
+        },
+        'body.layout.widgets.0.id',
+      ],
+      [
+        {
+          context: 'household',
+          householdId: w.casa,
+          layout: { version: 1, widgets: [{ id: 'summary', visible: true }] },
+        },
+        'body.layout.widgets.0.id',
+      ],
+      [
+        {
+          context: 'personal',
+          layout: {
+            version: 1,
+            widgets: [
+              { id: 'cash-flow', visible: true },
+              { id: 'cash-flow', visible: true },
+            ],
+          },
+        },
+        'body.layout.widgets.1.id',
+      ],
+      [
+        {
+          context: 'personal',
+          layout: { version: 1, widgets: [{ id: 'summary', visible: true, size: 'md' }] },
+        },
+        'body.layout.widgets.0.size',
+      ],
+      [
+        {
+          context: 'household',
+          householdId: w.casa,
+          layout: { version: 1, widgets: [{ id: 'paid-by-month', visible: true, size: 'sm' }] },
+        },
+        'body.layout.widgets.0.size',
+      ],
+      [{ context: 'personal', layout: { version: 2, widgets: [] } }, 'body.layout.version'],
+    ];
+    for (const [body, path] of cases) {
+      const res = await put(body);
+      expect([path, res.statusCode]).toEqual([path, 400]);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+      expect(res.json<{ errors: { path: string }[] }>().errors.map((e) => e.path)).toContain(path);
+    }
+    // Nada foi salvo.
+    const { rows } = await h.owner.pool.query(
+      'select 1 from dashboard_layouts where user_id = $1',
+      [w.sandro.id],
+    );
+    expect(rows).toHaveLength(0);
   });
 });
 

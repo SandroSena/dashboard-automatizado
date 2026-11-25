@@ -8,7 +8,8 @@ import type {
 import { AuthenticateOAuthToken } from '../../src/application/use-cases/oauth/authenticate-oauth-token.js';
 import { ListOAuthConnections } from '../../src/application/use-cases/oauth/list-oauth-connections.js';
 import { RevokeOAuthConnection } from '../../src/application/use-cases/oauth/revoke-oauth-connection.js';
-import { NotFoundError, ValidationError } from '../../src/domain/errors.js';
+import { Category } from '../../src/domain/category.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../src/domain/errors.js';
 import {
   classifyRedirectUri,
   isAllowedClientMetadataUrl,
@@ -241,6 +242,54 @@ describe('adaptador MCP → casos de uso', () => {
     expect(invalid.issues).toEqual([
       { field: 'paid_by', message: 'Quem pagou precisa ser membro ativo' },
     ]);
+  });
+
+  it('categorias: criação sempre pessoal e sem cor; nome repetido → created false', async () => {
+    const calls: unknown[] = [];
+    const existing = Category.create({
+      id: '01900000-0000-7000-8000-0000000000c1',
+      context: { kind: 'personal', ownerId: USER },
+      kind: 'expense',
+      systemKey: null,
+      name: 'Card Games',
+      aliases: [],
+      colorIndex: 3,
+    });
+    const backend = createFinanceBackend(
+      useCases({
+        createCategory: {
+          execute: (_s: unknown, input: { name: string }) => {
+            calls.push(input);
+            return input.name.toLowerCase() === 'card games'
+              ? Promise.reject(new ConflictError('dup', undefined, 'category_name_taken'))
+              : Promise.resolve(existing.update({ name: input.name }));
+          },
+        },
+        listCategories: { execute: () => Promise.resolve([existing]) },
+        deleteCategory: failing(
+          new ConflictError('tem lançamentos', undefined, 'category_has_transactions'),
+        ),
+        updateCategory: failing(new NotFoundError('Categoria')),
+      }),
+      scope,
+    );
+    const dup = await backend.createCategory({ kind: 'expense', name: 'CARD GAMES' });
+    expect(dup).toMatchObject({ created: false, existing: { name: 'Card Games' } });
+    const ok = await backend.createCategory({ kind: 'expense', name: 'Bike' });
+    expect(ok).toMatchObject({ created: true, category: { name: 'Bike' } });
+    expect(calls[1]).toEqual({
+      context: 'personal',
+      kind: 'expense',
+      name: 'Bike',
+      aliases: undefined,
+    });
+    const del = (await backend.deleteCategory('x').catch((e: unknown) => e)) as Error;
+    expect(del).toBeInstanceOf(McpUserError);
+    expect(del.message).toContain('tem lançamentos, então não pode ser excluída');
+    const upd = (await backend
+      .updateCategory('x', { name: 'y' })
+      .catch((e: unknown) => e)) as Error;
+    expect(upd.message).toContain('Categoria não encontrada entre as suas categorias pessoais');
   });
 
   it('erro inesperado sobe como está (a tool responde genérico e loga só o tipo)', async () => {

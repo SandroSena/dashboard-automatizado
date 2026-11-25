@@ -629,6 +629,10 @@ describe('excluir conta', () => {
       cookie: w.laura.cookie,
       body: { context: 'personal', layout: { version: 1, widgets: [] } },
     });
+    await call(h.server, 'PATCH', '/api/me', {
+      cookie: w.laura.cookie,
+      body: { dashboardHintDismissed: true },
+    });
     expect(
       (await call(h.server, 'POST', `/api/households/${w.casa}/leave`, { cookie: w.laura.cookie }))
         .statusCode,
@@ -661,8 +665,16 @@ describe('excluir conta', () => {
       email: string | null;
       display_name: string;
       deleted_at: Date | null;
-    }>('select email, display_name, deleted_at from users where id = $1', [w.laura.id]);
-    expect(rows[0]).toMatchObject({ email: null, display_name: 'Ex-membro' });
+      dashboard_hint_dismissed_at: Date | null;
+    }>(
+      'select email, display_name, deleted_at, dashboard_hint_dismissed_at from users where id = $1',
+      [w.laura.id],
+    );
+    expect(rows[0]).toMatchObject({
+      email: null,
+      display_name: 'Ex-membro',
+      dashboard_hint_dismissed_at: null,
+    });
     expect(rows[0]?.deleted_at).not.toBeNull();
 
     // Sessão antiga e login com o e-mail antigo falham.

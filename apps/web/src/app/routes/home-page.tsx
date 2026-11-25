@@ -20,6 +20,9 @@ function HomePage() {
   const currentMonth = monthOf(civilDateOf(now));
   const month = search.mes ?? currentMonth;
   const household = activeHousehold(me);
+  const onEditConsumed = () => {
+    void navigate({ search: (prev) => ({ ...prev, editar: undefined }), replace: true });
+  };
   const onMonthChange = (mes: string) => {
     void navigate({ search: (prev) => ({ ...prev, mes: mes === currentMonth ? undefined : mes }) });
   };
@@ -65,6 +68,8 @@ function HomePage() {
           void navigate({ search: (prev) => ({ ...prev, consolidado: on || undefined }) });
         }}
         scopeTabs={<MobileScopeTabs />}
+        startEditing={search.editar === true}
+        onStartEditingConsumed={onEditConsumed}
       />
     </>
   );

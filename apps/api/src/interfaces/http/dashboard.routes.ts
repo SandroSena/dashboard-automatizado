@@ -18,6 +18,8 @@ import {
   spendingByCategorySchema,
   topExpensesQuerySchema,
   topExpensesSchema,
+  upcomingInstallmentsQuerySchema,
+  upcomingInstallmentsResponseSchema,
 } from '@repo/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -36,6 +38,7 @@ import type {
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { GetTopExpenses } from '../../application/use-cases/dashboard/get-top-expenses.js';
+import type { GetUpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import {
   budgetDto,
   categoryRefDto,
@@ -46,6 +49,7 @@ import {
   periodDto,
   spendingByCategoryDto,
   transactionDto,
+  upcomingInstallmentsDto,
 } from './dto.js';
 import { anyAuth, errorResponses } from './route-helpers.js';
 import { requireScope } from './security.js';
@@ -58,6 +62,7 @@ export interface DashboardRoutesDeps {
   readonly getTopExpenses: GetTopExpenses;
   readonly getBudgetVsActual: GetBudgetVsActual;
   readonly getConsolidatedPersonal: GetConsolidatedPersonal;
+  readonly getUpcomingInstallments: GetUpcomingInstallments;
   readonly listBudgets: ListBudgets;
   readonly setBudget: SetBudget;
   readonly deleteBudget: DeleteBudget;
@@ -190,6 +195,27 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           items: r.items.map((i) => ({ ...i, category: categoryRefDto(i.category) })),
         };
       },
+    );
+
+    app.get(
+      '/dashboard/upcoming-installments',
+      {
+        schema: {
+          tags,
+          summary: 'Próximas parcelas',
+          description:
+            'Despesas parceladas com data depois de hoje (São Paulo). `items`: as 6 próximas ' +
+            'por data; `months`: soma por mês (próximos meses com parcela, no máximo 12); ' +
+            '`totalCents`: soma de todas as parcelas futuras.',
+          security: anyAuth,
+          querystring: upcomingInstallmentsQuerySchema,
+          response: { 200: upcomingInstallmentsResponseSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        upcomingInstallmentsDto(
+          await deps.getUpcomingInstallments.execute(requireScope(request), request.query),
+        ),
     );
 
     app.get(

@@ -112,6 +112,40 @@ function categoryMatches(c: CategoryDto, wanted: string): 'exact' | 'alias' | 'p
   return null;
 }
 
+export type CategoryMatch =
+  | { readonly status: 'found'; readonly category: CategoryDto }
+  | { readonly status: 'ambiguous'; readonly candidates: readonly CategoryDto[] }
+  | { readonly status: 'none' };
+
+/**
+ * Procura `ref` numa lista de categorias por id, `system_key`, nome ou apelido (sem diferenciar
+ * maiúsculas e acentos). Preferência: exato > apelido > parte do nome (`allowPartial`).
+ */
+export function findCategory(
+  categories: readonly CategoryDto[],
+  ref: string,
+  options: { allowPartial?: boolean } = {},
+): CategoryMatch {
+  if (UUID.test(ref)) {
+    const byId = categories.find((c) => c.id === ref);
+    if (byId) return { status: 'found', category: byId };
+  }
+  const wanted = normalize(ref);
+  const levels =
+    options.allowPartial === false
+      ? (['exact', 'alias'] as const)
+      : (['exact', 'alias', 'partial'] as const);
+  for (const level of levels) {
+    const found = categories.filter((c) => categoryMatches(c, wanted) === level);
+    const first = found[0];
+    if (found.length === 1 && first) return { status: 'found', category: first };
+    if (found.length > 1) return { status: 'ambiguous', candidates: found };
+  }
+  return { status: 'none' };
+}
+
+export const isUuid = (value: string): boolean => UUID.test(value);
+
 /**
  * Categoria do contexto por id, `system_key`, nome ou apelido (sem diferenciar maiúsculas e
  * acentos). Preferência: exato > apelido > parte do nome; arquivadas ficam de fora.
@@ -131,20 +165,12 @@ export async function resolveCategory(
     ...(input.kind ? { kind: input.kind } : {}),
   });
   const categories = all.filter((c) => !c.archived);
-  if (UUID.test(input.ref)) {
-    const byId = categories.find((c) => c.id === input.ref);
-    if (byId) return byId;
-  }
-  const wanted = normalize(input.ref);
-  for (const level of ['exact', 'alias', 'partial'] as const) {
-    const found = categories.filter((c) => categoryMatches(c, wanted) === level);
-    const first = found[0];
-    if (found.length === 1 && first) return first;
-    if (found.length > 1) {
-      throw new McpUserError(
-        `A categoria "${input.ref}" é ambígua: ${found.map((c) => `"${c.name}"`).join(', ')}. Pergunte ao usuário qual usar.`,
-      );
-    }
+  const match = findCategory(categories, input.ref);
+  if (match.status === 'found') return match.category;
+  if (match.status === 'ambiguous') {
+    throw new McpUserError(
+      `A categoria "${input.ref}" é ambígua: ${match.candidates.map((c) => `"${c.name}"`).join(', ')}. Pergunte ao usuário qual usar.`,
+    );
   }
   const kindLabel = input.kind === 'income' ? 'receita' : input.kind === 'expense' ? 'despesa' : '';
   throw new McpUserError(

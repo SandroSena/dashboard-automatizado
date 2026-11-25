@@ -23,12 +23,20 @@ export interface UserProfile {
   readonly id: string;
   readonly email: string;
   readonly displayName: string;
+  /** Dica de primeiro uso do "Editar painel" dispensada (`null` = mostrar). */
+  readonly dashboardHintDismissedAt: Date | null;
+}
+
+export interface ProfileChanges {
+  readonly displayName?: string;
+  readonly dashboardHintDismissedAt?: Date;
 }
 
 export interface UserRepository {
   /** Perfil do próprio usuário do scope. */
   findProfile(scope: AccessScope): Promise<UserProfile | null>;
-  updateDisplayName(scope: AccessScope, displayName: string): Promise<void>;
+  /** Atualiza só os campos presentes (do próprio usuário do scope). */
+  updateProfile(scope: AccessScope, changes: ProfileChanges, now: Date): Promise<void>;
 }
 
 export interface HouseholdWithNames {
@@ -212,6 +220,19 @@ export interface DashboardQueries {
     scope: AccessScope,
     context: FinancialContext,
     period: Period,
+    limit: number,
+  ): Promise<Transaction[]>;
+  /** Soma das parcelas (despesas parceladas) com data **depois** de `after`, por mês, em ordem. */
+  upcomingInstallmentsByMonth(
+    scope: AccessScope,
+    context: FinancialContext,
+    after: CivilDate,
+  ): Promise<{ readonly month: string; readonly totalCents: number }[]>;
+  /** Próximas parcelas depois de `after`, por data (asc). */
+  upcomingInstallments(
+    scope: AccessScope,
+    context: FinancialContext,
+    after: CivilDate,
     limit: number,
   ): Promise<Transaction[]>;
   householdShares(

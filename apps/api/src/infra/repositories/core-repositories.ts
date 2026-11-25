@@ -7,6 +7,7 @@ import type {
   HouseholdWithNames,
   InviteRepository,
   PersonalTokenRepository,
+  ProfileChanges,
   StoredLayout,
   UserRepository,
 } from '../../application/ports/repositories.js';
@@ -50,16 +51,37 @@ export class DrizzleUserRepository implements UserRepository {
 
   async findProfile(scope: AccessScope) {
     const [row] = await this.tx
-      .select({ id: users.id, email: users.email, displayName: users.displayName })
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+        dashboardHintDismissedAt: users.dashboardHintDismissedAt,
+      })
       .from(users)
       .where(and(eq(users.id, scope.userId), isNull(users.deletedAt)));
-    return row?.email ? { id: row.id, email: row.email, displayName: row.displayName } : null;
+    return row?.email
+      ? {
+          id: row.id,
+          email: row.email,
+          displayName: row.displayName,
+          dashboardHintDismissedAt: row.dashboardHintDismissedAt,
+        }
+      : null;
   }
 
-  async updateDisplayName(scope: AccessScope, displayName: string): Promise<void> {
+  async updateProfile(scope: AccessScope, changes: ProfileChanges, now: Date): Promise<void> {
     await this.tx
       .update(users)
-      .set({ displayName, updatedAt: new Date() })
+      .set({
+        ...(changes.displayName !== undefined ? { displayName: changes.displayName } : {}),
+        // Mantém a 1ª vez que a dica foi dispensada.
+        ...(changes.dashboardHintDismissedAt
+          ? {
+              dashboardHintDismissedAt: sql`coalesce(${users.dashboardHintDismissedAt}, ${changes.dashboardHintDismissedAt})`,
+            }
+          : {}),
+        updatedAt: now,
+      })
       .where(and(eq(users.id, scope.userId), isNull(users.deletedAt)));
   }
 }

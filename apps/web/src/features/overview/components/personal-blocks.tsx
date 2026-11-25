@@ -1,0 +1,742 @@
+import {
+  widgetAllowedSizes,
+  type BudgetVsActualDto,
+  type ConsolidatedDto,
+  type MonthlySummaryDto,
+  type PersonalWidgetId,
+  type TransactionDto,
+  type WidgetSize,
+} from '@repo/shared';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { Plus, RotateCw } from 'lucide-react';
+import { CashFlowChart } from '@/components/charts/cash-flow-chart';
+import { CategoryBars, type CategoryBarItem } from '@/components/charts/category-bars';
+import { ChartFrame } from '@/components/charts/chart-frame';
+import { seriesColor } from '@/components/charts/chart-theme';
+import { EvolutionChart } from '@/components/charts/evolution-chart';
+import { BudgetProgress } from '@/components/ui/budget-progress';
+import { Button } from '@/components/ui/button';
+import { DataTable, DescriptionCell, type DataTableColumn } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { KpiStat, KpiStrip } from '@/components/ui/kpi-stat';
+import { MoneyText } from '@/components/ui/money-text';
+import { SectionBlock } from '@/components/ui/section-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { blockActionClass } from '@/components/ui/text-link';
+import { errorMessage } from '@/lib/api-client';
+import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
+import type { BlockMeta } from '@/lib/dashboard-layout/layout';
+import { PERSONAL_CONTEXT } from '@/lib/finance-context';
+import {
+  formatDateShort,
+  formatMoney,
+  formatMonthAxis,
+  formatMonthTitle,
+  formatPercent,
+} from '@/lib/format';
+import { baseDescription, PAYMENT_METHOD_LABEL } from '@/lib/labels';
+import { MIN_MONTHS_FOR_SERIES, trimLeadingMonths } from '@/lib/series';
+import { cn } from '@/lib/utils';
+import { openLaunch } from '@/stores/launch-store';
+import {
+  cashFlowQueryOptions,
+  evolutionQueryOptions,
+  spendingByCategoryQueryOptions,
+  topExpensesQueryOptions,
+} from '../api/dashboard';
+
+const ctx = PERSONAL_CONTEXT;
+
+/**
+ * Catálogo dos blocos do painel pessoal (ordem = padrão; Fase 5). O padrão é a tela de antes
+ * com "Próximas parcelas" no fim: Resumo G · Evolução M + Categorias P · Fluxo, Maiores gastos
+ * e Orçamento P (4/4/4) · Próximas parcelas P (estica, único na linha).
+ */
+export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = [
+  {
+    id: 'summary',
+    title: 'Resumo do mês',
+    description: 'Saldo, gasto, recebido e taxa de poupança',
+    sizes: widgetAllowedSizes.summary,
+    defaultSize: 'lg',
+  },
+  {
+    id: 'evolution',
+    title: 'Evolução mensal',
+    description: 'Recebido e gasto mês a mês',
+    sizes: widgetAllowedSizes.evolution,
+    defaultSize: 'md',
+  },
+  {
+    id: 'spending-by-category',
+    title: 'Para onde foi o dinheiro',
+    description: 'Gasto por categoria',
+    sizes: widgetAllowedSizes['spending-by-category'],
+    defaultSize: 'sm',
+  },
+  {
+    id: 'cash-flow',
+    title: 'Fluxo de caixa',
+    description: 'Entrou, saiu e sobrou mês a mês',
+    sizes: widgetAllowedSizes['cash-flow'],
+    defaultSize: 'sm',
+  },
+  {
+    id: 'top-expenses',
+    title: 'Maiores gastos',
+    description: 'Os 5 maiores lançamentos do mês',
+    sizes: widgetAllowedSizes['top-expenses'],
+    defaultSize: 'sm',
+  },
+  {
+    id: 'budget-vs-actual',
+    title: 'Orçamento x realizado',
+    description: 'Quanto já usou de cada orçamento',
+    sizes: widgetAllowedSizes['budget-vs-actual'],
+    defaultSize: 'sm',
+  },
+  {
+    id: 'upcoming-installments',
+    title: 'Próximas parcelas',
+    description: 'O que já está comprometido nos próximos meses',
+    sizes: widgetAllowedSizes['upcoming-installments'],
+    defaultSize: 'sm',
+  },
+];
+
+export const PERSONAL_SIZE_LABELS: Readonly<Record<WidgetSize, string>> = {
+  sm: 'Pequeno',
+  md: 'Médio',
+  lg: 'Grande',
+};
+
+export function capitalize(s: string): string {
+  return s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1);
+}
+
+/** Ação dos vazios (parecer Fase 2, item 8): todo vazio convida a lançar. */
+export function LaunchFirst({ label = 'Lançar o primeiro gasto' }: { label?: string }) {
+  return (
+    <Button
+      icon={<Plus aria-hidden="true" />}
+      onClick={() => {
+        openLaunch({ type: 'expense', scope: 'personal' });
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
+
+export function BlockError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 py-6">
+      <p className="text-body text-text">{message}</p>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<RotateCw aria-hidden="true" />}
+        onClick={onRetry}
+      >
+        Tentar de novo
+      </Button>
+    </div>
+  );
+}
+
+// ─── KPIs ──────────────────────────────────────────────────────────────────────────────
+
+export type SummaryQuery = UseQueryResult<MonthlySummaryDto>;
+export type ConsolidatedQuery = UseQueryResult<ConsolidatedDto>;
+export type BudgetQuery = UseQueryResult<BudgetVsActualDto>;
+
+export function Kpis({
+  summary,
+  consolidated,
+}: {
+  summary: SummaryQuery;
+  consolidated: ConsolidatedQuery | undefined;
+}) {
+  const active = consolidated ?? summary;
+  if (active.isError) {
+    return (
+      <KpiStrip aria-label="Resumo do mês">
+        <BlockError
+          message={`Não foi possível carregar o resumo. ${errorMessage(active.error)}`}
+          onRetry={() => void active.refetch()}
+        />
+      </KpiStrip>
+    );
+  }
+
+  if (consolidated) {
+    const c = consolidated.data;
+    return (
+      <KpiStrip aria-label="Resumo do mês com a sua parte do casal">
+        <KpiStat
+          label="Saldo com o casal"
+          value={c ? { kind: 'money', cents: c.balanceCents } : undefined}
+        />
+        <KpiStat
+          label="Gasto total"
+          value={c ? { kind: 'money', cents: c.totalExpenseCents } : undefined}
+          hint={
+            c
+              ? `${formatMoney(c.personalExpenseCents)} pessoais + ${formatMoney(c.householdShareCents)} do casal`
+              : undefined
+          }
+        />
+        <KpiStat label="Recebido" value={c ? { kind: 'money', cents: c.incomeCents } : undefined} />
+        <KpiStat
+          label="Sua parte do casal"
+          value={c ? { kind: 'money', cents: c.householdShareCents } : undefined}
+          hint="Metade das despesas do casal"
+        />
+      </KpiStrip>
+    );
+  }
+
+  const s = summary.data;
+  const comparison = s ? `vs ${formatMonthAxis(s.previous.month)}` : '';
+  const savingsDelta =
+    s && s.savingsRate !== null && s.previous.savingsRate !== null
+      ? (s.savingsRate - s.previous.savingsRate) * 100
+      : null;
+  return (
+    <KpiStrip aria-label="Resumo do mês">
+      <KpiStat
+        label="Saldo do mês"
+        value={s ? { kind: 'money', cents: s.balanceCents } : undefined}
+        {...(s ? { delta: { value: s.change.balanceCents, unit: 'money', comparison } } : {})}
+      />
+      <KpiStat
+        label="Gasto"
+        value={s ? { kind: 'money', cents: s.expenseCents } : undefined}
+        goodWhen="down"
+        {...(s?.change.expenseRatio != null
+          ? { delta: { value: s.change.expenseRatio, unit: 'percent', comparison } }
+          : {})}
+      />
+      <KpiStat
+        label="Recebido"
+        value={s ? { kind: 'money', cents: s.incomeCents } : undefined}
+        {...(s?.change.incomeRatio != null
+          ? { delta: { value: s.change.incomeRatio, unit: 'percent', comparison } }
+          : {})}
+      />
+      <KpiStat
+        label="Taxa de poupança"
+        value={s ? { kind: 'percent', ratio: s.savingsRate } : undefined}
+        {...(savingsDelta !== null
+          ? { delta: { value: savingsDelta, unit: 'points', comparison } }
+          : {})}
+      />
+    </KpiStrip>
+  );
+}
+
+// ─── Blocos ────────────────────────────────────────────────────────────────────────────
+
+const hasMoney = (m: { incomeCents: number; expenseCents: number }) =>
+  m.incomeCents !== 0 || m.expenseCents !== 0;
+
+/** Estado vazio das séries (§16): sem dados nenhum convida a lançar; com 1 mês, explica. */
+function seriesEmpty(count: number, firstMonth: string | undefined, shows: string) {
+  if (count === 0) {
+    return {
+      title: 'Nada lançado nos últimos meses',
+      description: `Assim que houver lançamentos, você vai ver ${shows} neste espaço.`,
+      action: <LaunchFirst />,
+    };
+  }
+  return {
+    title: 'A evolução aparece a partir do segundo mês',
+    description: firstMonth
+      ? `Por enquanto há lançamentos só em ${formatMonthTitle(firstMonth)}.`
+      : undefined,
+  };
+}
+
+/** Evolução mensal. Pequeno: sem legenda (os números ficam em "ver tabela") e 1 mês a cada 3. */
+export function EvolutionBlock({ month, size }: { month: string; size: WidgetSize }) {
+  const q = useQuery(evolutionQueryOptions(ctx, month));
+  // Meses antes do primeiro lançamento não existem — não são zero (§16).
+  const months = trimLeadingMonths(q.data?.months ?? [], hasMoney);
+  const last = months[months.length - 1];
+  const small = size === 'sm';
+  const state = q.isPending
+    ? 'loading'
+    : q.isError
+      ? 'error'
+      : months.length < MIN_MONTHS_FOR_SERIES
+        ? 'empty'
+        : 'ready';
+  return (
+    <ChartFrame
+      title="Evolução mensal"
+      subtitle={
+        months.length >= MIN_MONTHS_FOR_SERIES
+          ? `Recebido e gasto nos últimos ${String(months.length)} meses`
+          : 'Recebido e gasto mês a mês'
+      }
+      summary={
+        last
+          ? `Em ${formatMonthTitle(last.month)}: recebido ${formatMoney(last.incomeCents)}, gasto ${formatMoney(last.expenseCents)}.`
+          : 'Evolução de recebido e gasto mês a mês.'
+      }
+      state={state}
+      onRetry={() => void q.refetch()}
+      empty={seriesEmpty(
+        months.length,
+        months[0]?.month,
+        'a evolução de receitas e gastos mês a mês',
+      )}
+      {...(small
+        ? {}
+        : {
+            legend: [
+              { label: 'Recebido', color: seriesColor.income, shape: 'line' as const },
+              { label: 'Gasto', color: seriesColor.expense, shape: 'line' as const },
+            ],
+          })}
+      table={
+        <DataTable
+          caption="Recebido e gasto por mês"
+          captionHidden
+          rows={[...months].reverse()}
+          getRowId={(m) => m.month}
+          columns={[
+            {
+              id: 'month',
+              header: 'Mês',
+              cell: (m) => formatMonthAxis(m.month),
+              mobile: 'primary',
+            },
+            {
+              id: 'in',
+              header: 'Recebido',
+              align: 'right',
+              cell: (m) => <MoneyText cents={m.incomeCents} />,
+              mobile: 'secondary',
+            },
+            {
+              id: 'out',
+              header: 'Gasto',
+              align: 'right',
+              cell: (m) => <MoneyText cents={m.expenseCents} />,
+              mobile: 'value',
+            },
+          ]}
+        />
+      }
+    >
+      <EvolutionChart data={months} {...(small ? { tickEvery: 3 } : {})} />
+    </ChartFrame>
+  );
+}
+
+/** Quantas categorias o bloco Pequeno mostra antes de juntar o resto em "Outras". */
+const SMALL_TOP_CATEGORIES = 6;
+
+/**
+ * Agrupa o que passa das N maiores em "Outras" (só exibição: soma valores e participações que
+ * já vieram da API; a tabela continua com todas).
+ */
+function groupOthers(items: readonly CategoryBarItem[], top: number): CategoryBarItem[] {
+  if (items.length <= top + 1) return [...items];
+  const rest = items.slice(top);
+  return [
+    ...items.slice(0, top),
+    {
+      id: 'outras',
+      name: 'Outras',
+      color: 'other',
+      cents: rest.reduce((a, i) => a + Number(i.cents), 0),
+      share: rest.reduce((a, i) => a + i.share, 0),
+    },
+  ];
+}
+
+/** Para onde foi o dinheiro. Pequeno: 6 maiores + "Outras", sem a coluna de %. */
+export function CategoriesBlock({
+  month,
+  monthName,
+  consolidated,
+  size,
+}: {
+  month: string;
+  monthName: string;
+  consolidated: ConsolidatedQuery | undefined;
+  size: WidgetSize;
+}) {
+  const personal = useQuery({
+    ...spendingByCategoryQueryOptions(ctx, month),
+    enabled: !consolidated,
+  });
+  const source = consolidated ?? personal;
+  const raw = consolidated
+    ? (consolidated.data?.items ?? []).map((i) => ({
+        id: i.key,
+        name: i.name,
+        colorIndex: i.colorIndex,
+        cents: i.totalCents,
+        share: i.share,
+      }))
+    : (personal.data?.items ?? []).map((i) => ({
+        id: i.category.id,
+        name: i.category.name,
+        colorIndex: i.category.colorIndex,
+        cents: i.totalCents,
+        share: i.share,
+      }));
+  // Maior valor primeiro: quem repetiria uma cor já usada fica vazada (§16).
+  const marks = categoryMarks(raw);
+  const items = raw.map((i) => ({ ...i, color: markOf(marks, i.id) }));
+  const small = size === 'sm';
+  const shown = small ? groupOthers(items, SMALL_TOP_CATEGORIES) : items;
+  const total = consolidated ? consolidated.data?.totalExpenseCents : personal.data?.totalCents;
+  const state = source.isPending
+    ? 'loading'
+    : source.isError
+      ? 'error'
+      : items.length === 0
+        ? 'empty'
+        : 'ready';
+  const [top, second] = items;
+  return (
+    <ChartFrame
+      title="Para onde foi o dinheiro"
+      subtitle={
+        total !== undefined && items.length > 0
+          ? `${formatMoney(total)} em ${String(items.length)} ${items.length === 1 ? 'categoria' : 'categorias'}${consolidated ? ', com a sua parte do casal' : ''}`
+          : monthName
+      }
+      summary={
+        top
+          ? `${top.name} é a maior categoria (${formatPercent(top.share)})${second ? `, seguida de ${second.name} (${formatPercent(second.share)})` : ''}.`
+          : `Gastos por categoria em ${monthName}.`
+      }
+      skeleton="hbars"
+      state={state}
+      onRetry={() => void source.refetch()}
+      empty={{
+        title: `Nenhum gasto em ${monthName}`,
+        description:
+          'Assim que houver lançamentos, você vai ver seus gastos por categoria neste espaço.',
+        action: <LaunchFirst />,
+      }}
+      table={
+        <DataTable
+          caption="Gasto por categoria"
+          captionHidden
+          rows={items}
+          getRowId={(c) => c.id}
+          columns={[
+            { id: 'name', header: 'Categoria', cell: (c) => c.name, mobile: 'primary' },
+            {
+              id: 'share',
+              header: '%',
+              align: 'right',
+              cell: (c) => formatPercent(c.share),
+              mobile: 'secondary',
+            },
+            {
+              id: 'value',
+              header: 'Valor',
+              align: 'right',
+              cell: (c) => <MoneyText cents={c.cents} />,
+              mobile: 'value',
+            },
+          ]}
+        />
+      }
+    >
+      <CategoryBars items={shown} showShare={!small} />
+    </ChartFrame>
+  );
+}
+
+/** Meses do Fluxo de caixa por largura: P 4, M 6, G 12 (a API manda 6; o G usa a série de 12). */
+const CASH_FLOW_MONTHS: Readonly<Record<WidgetSize, number>> = { sm: 4, md: 6, lg: 12 };
+
+export function CashFlowBlock({ month, size }: { month: string; size: WidgetSize }) {
+  const wide = size === 'lg';
+  const six = useQuery({ ...cashFlowQueryOptions(ctx, month), enabled: !wide });
+  const twelve = useQuery({ ...evolutionQueryOptions(ctx, month), enabled: wide });
+  const q = wide ? twelve : six;
+  const months = trimLeadingMonths(q.data?.months ?? [], hasMoney).slice(-CASH_FLOW_MONTHS[size]);
+  const state = q.isPending
+    ? 'loading'
+    : q.isError
+      ? 'error'
+      : months.length < MIN_MONTHS_FOR_SERIES
+        ? 'empty'
+        : 'ready';
+  const negatives = months.filter((m) => m.balanceCents < 0).length;
+  return (
+    <ChartFrame
+      title="Fluxo de caixa"
+      subtitle={
+        months.length >= MIN_MONTHS_FOR_SERIES
+          ? `Últimos ${String(months.length)} meses`
+          : 'Entradas e saídas por mês'
+      }
+      summary={
+        months.length
+          ? negatives === 0
+            ? `Saldo positivo em todos os ${String(months.length)} meses.`
+            : `Saldo negativo em ${String(negatives)} de ${String(months.length)} meses.`
+          : 'Recebido, gasto e saldo por mês.'
+      }
+      skeleton="bars"
+      legendPlacement="bottom"
+      state={state}
+      onRetry={() => void q.refetch()}
+      empty={seriesEmpty(months.length, months[0]?.month, 'quanto entrou e saiu a cada mês')}
+      legend={[
+        { label: 'Recebido', color: seriesColor.income, shape: 'square' },
+        { label: 'Gasto', color: seriesColor.expense, shape: 'square' },
+        { label: 'Saldo', color: seriesColor.balance, shape: 'line' },
+      ]}
+      table={
+        <DataTable
+          caption="Fluxo de caixa por mês"
+          captionHidden
+          rows={[...months].reverse()}
+          getRowId={(m) => m.month}
+          columns={[
+            {
+              id: 'month',
+              header: 'Mês',
+              cell: (m) => formatMonthAxis(m.month),
+              mobile: 'primary',
+            },
+            {
+              id: 'in',
+              header: 'Recebido',
+              align: 'right',
+              cell: (m) => <MoneyText cents={m.incomeCents} />,
+              mobile: 'secondary',
+            },
+            {
+              id: 'out',
+              header: 'Gasto',
+              align: 'right',
+              cell: (m) => <MoneyText cents={m.expenseCents} />,
+              mobile: 'secondary',
+            },
+            {
+              id: 'bal',
+              header: 'Saldo',
+              align: 'right',
+              cell: (m) => <MoneyText cents={m.balanceCents} />,
+              mobile: 'value',
+            },
+          ]}
+        />
+      }
+    >
+      <CashFlowChart data={months} />
+    </ChartFrame>
+  );
+}
+
+const topColumns = (
+  marks: Map<string, CategoryMark>,
+  withPayment: boolean,
+): readonly DataTableColumn<TransactionDto>[] => [
+  {
+    id: 'date',
+    header: 'Data',
+    cell: (t) => (
+      <span className="text-text-subtle tabular-nums">{formatDateShort(t.occurredOn)}</span>
+    ),
+    mobile: 'secondary',
+    className: 'w-16 whitespace-nowrap',
+  },
+  {
+    id: 'description',
+    header: 'Descrição',
+    cell: (t) => (
+      <DescriptionCell
+        description={
+          t.installment
+            ? `${baseDescription(t)} (${String(t.installment.number)}/${String(t.installment.total)})`
+            : t.description
+        }
+        category={t.category.name}
+        color={markOf(marks, t.category.id)}
+      />
+    ),
+    mobile: 'primary',
+    truncate: true,
+  },
+  ...(withPayment
+    ? [
+        {
+          id: 'payment',
+          header: 'Pagamento',
+          cell: (t: TransactionDto) =>
+            t.paymentMethod ? PAYMENT_METHOD_LABEL[t.paymentMethod] : '—',
+          mobile: 'hidden' as const,
+          visibleFrom: 'desktop' as const,
+          className: 'whitespace-nowrap',
+        },
+      ]
+    : []),
+  {
+    id: 'value',
+    header: 'Valor',
+    align: 'right',
+    cell: (t) => <MoneyText cents={-t.amountCents} />,
+    mobile: 'value',
+  },
+];
+
+/** Maiores gastos. Pequeno: data, descrição e valor; Médio/Grande: + forma de pagamento. */
+export function TopExpensesBlock({
+  month,
+  monthName,
+  size,
+}: {
+  month: string;
+  monthName: string;
+  size: WidgetSize;
+}) {
+  const q = useQuery(topExpensesQueryOptions(ctx, month));
+  const items = q.data?.items ?? [];
+  return (
+    <SectionBlock
+      title="Maiores gastos"
+      subtitle={capitalize(monthName.replace(/ de \d{4}$/, ''))}
+      actions={
+        items.length > 0 ? (
+          <Link
+            to="/lancamentos"
+            search={{ mes: month, tipo: 'despesa' }}
+            className={blockActionClass}
+          >
+            ver todos
+          </Link>
+        ) : null
+      }
+    >
+      {q.isPending ? (
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Carregando maiores gastos…</span>
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-8 w-full" />
+          ))}
+        </div>
+      ) : q.isError ? (
+        <BlockError
+          message="Não foi possível carregar os maiores gastos."
+          onRetry={() => void q.refetch()}
+        />
+      ) : (
+        <DataTable
+          caption={`Maiores gastos de ${monthName}`}
+          captionHidden
+          columns={topColumns(
+            categoryMarks(
+              items.map((t) => ({ id: t.category.id, colorIndex: t.category.colorIndex })),
+            ),
+            size !== 'sm',
+          )}
+          rows={items}
+          getRowId={(t) => t.id}
+          empty={
+            <EmptyState
+              title={`Nenhum gasto em ${monthName}`}
+              description="Os cinco maiores gastos do mês aparecem aqui."
+              action={<LaunchFirst />}
+            />
+          }
+        />
+      )}
+    </SectionBlock>
+  );
+}
+
+/** Orçamento x realizado. Pequeno: lista; Médio/Grande: duas colunas de barras. */
+export function BudgetBlock({
+  budgets,
+  month,
+  monthName,
+  size,
+}: {
+  budgets: BudgetQuery;
+  month: string;
+  monthName: string;
+  size: WidgetSize;
+}) {
+  const items = budgets.data?.items ?? [];
+  const attention = items.filter((i) => i.status !== 'ok').length;
+  return (
+    <SectionBlock
+      title="Orçamento x realizado"
+      subtitle={
+        items.length === 0
+          ? monthName
+          : attention === 0
+            ? 'Tudo dentro do orçamento'
+            : attention === 1
+              ? '1 categoria pede atenção'
+              : `${String(attention)} categorias pedem atenção`
+      }
+      actions={
+        items.length > 0 ? (
+          <Link to="/orcamentos" search={{ mes: month }} className={blockActionClass}>
+            editar
+          </Link>
+        ) : null
+      }
+    >
+      {budgets.isPending ? (
+        <div role="status" className="flex flex-col gap-4">
+          <span className="sr-only">Carregando orçamentos…</span>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      ) : budgets.isError ? (
+        <BlockError
+          message="Não foi possível carregar os orçamentos."
+          onRetry={() => void budgets.refetch()}
+        />
+      ) : items.length === 0 ? (
+        <EmptyState
+          title="Nenhum orçamento no mês"
+          description="Defina um limite por categoria e acompanhe aqui quanto já foi."
+          action={
+            <Button asChild variant="secondary">
+              <Link to="/orcamentos" search={{ mes: month }}>
+                Definir orçamentos
+              </Link>
+            </Button>
+          }
+        />
+      ) : (
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-4',
+            size !== 'sm' && 'tablet:grid-cols-2 tablet:gap-x-8',
+          )}
+        >
+          {items.map((b) => (
+            <BudgetProgress
+              key={b.budgetId}
+              label={b.category.name}
+              spentCents={b.spentCents}
+              budgetCents={b.budgetCents}
+              ratio={b.ratio}
+              remainingCents={b.remainingCents}
+              status={b.status}
+            />
+          ))}
+        </div>
+      )}
+    </SectionBlock>
+  );
+}

@@ -379,6 +379,67 @@
       "ask": true,
       "motivo": "Pode ser acerto do casal ou um gasto — não chutar.",
       "pergunta": "Esses R$ 90,00 foram um acerto do casal ou um gasto?"
+    },
+    {
+      "frase": "crie uma categoria chamada Card Games",
+      "tool": "create_category",
+      "args": { "name": "Card Games" },
+      "expect": {
+        "structured": {
+          "created": true,
+          "category": { "name": "Card Games", "kind": "expense", "context": "personal" }
+        },
+        "text": "Categoria criada: Card Games · despesa · Pessoal · sem apelidos"
+      }
+    },
+    {
+      "frase": "cria a categoria de receita Freelas",
+      "tool": "create_category",
+      "args": { "name": "Freelas", "kind": "income" },
+      "expect": {
+        "structured": {
+          "created": true,
+          "category": { "name": "Freelas", "kind": "income", "context": "personal" }
+        },
+        "text": "Categoria criada: Freelas · receita · Pessoal · sem apelidos"
+      }
+    },
+    {
+      "frase": "renomeia Card Games para Jogos de cartas",
+      "setup": { "categories": [{ "name": "Card Games" }] },
+      "tool": "rename_category",
+      "args": { "category": "Card Games", "new_name": "Jogos de cartas" },
+      "expect": {
+        "structured": { "category": { "name": "Jogos de cartas", "context": "personal" } },
+        "textContains": "Categoria renomeada: \"Card Games\" → Jogos de cartas · despesa · Pessoal"
+      }
+    },
+    {
+      "frase": "apaga a categoria Jogos de cartas",
+      "nota": "Chamada depois de o usuário confirmar (a descrição da tool manda confirmar antes).",
+      "setup": { "categories": [{ "name": "Jogos de cartas" }] },
+      "tool": "delete_category",
+      "args": { "category": "Jogos de cartas" },
+      "expect": {
+        "structured": { "name": "Jogos de cartas" },
+        "textContains": "Categoria excluída: \"Jogos de cartas\" (despesa, Pessoal)"
+      }
+    },
+    {
+      "frase": "cria categoria Pets, também chamada de cachorro e ração",
+      "nota": "Pets já é categoria padrão: nada é criado e a resposta avisa (e sugere rename_category para os apelidos).",
+      "tool": "create_category",
+      "args": { "name": "Pets", "aliases": ["cachorro", "ração"] },
+      "expect": {
+        "structured": { "created": false, "category": { "name": "Pets" } },
+        "textContains": "Já existe a categoria pessoal de despesa \"Pets\""
+      }
+    },
+    {
+      "frase": "cria a categoria Festa no casal",
+      "ask": true,
+      "motivo": "Pelo Claude só se criam categorias pessoais; as do casal ficam na tela Categorias.",
+      "pergunta": "Pelo Claude eu só consigo criar categorias pessoais (as do casal ficam na tela Categorias do app). Quer que eu crie \"Festa\" como categoria pessoal sua?"
     }
   ]
 }
