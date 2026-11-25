@@ -3,7 +3,7 @@
  * com cookie de outra coisa) nos endpoints OAuth, CIMD ("identidade publicada do Claude") e
  * token pessoal exatamente como a tela de tokens mostra.
  */
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   NOV_24_CLOCK,
   call,
@@ -221,6 +221,53 @@ describe('CIMD (client_id = URL do documento de metadados do Claude)', () => {
     const client = await mcpClient(h.server, token.json<{ access_token: string }>().access_token);
     expect((await client.listTools()).tools).toHaveLength(11);
     await client.close();
+  });
+
+  it('renovação com documento rebuscado grava o cliente de novo (regressão: 500 no /token)', async () => {
+    // Produção, 2026-11-25: ao renovar, o plugin rebusca o documento e atualiza oauth_clients
+    // com dpop_bound_access_tokens = null (campo ausente no documento) → NOT NULL → 500.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { verifier, challenge } = pkce();
+    const id = await startAuthorization(
+      h.server,
+      authorizeUrl({ clientId: CIMD_ID, challenge }),
+      w.sandro.cookie,
+    );
+    const d = await decide(h.server, w.sandro.cookie, id, { accept: true });
+    const code = new URL(d.json<{ redirectUrl: string }>().redirectUrl).searchParams.get('code');
+    const first = await tokenRequest(h.server, {
+      grant_type: 'authorization_code',
+      code: code ?? '',
+      redirect_uri: REDIRECT_URI,
+      client_id: CIMD_ID,
+      code_verifier: verifier,
+      resource: MCP_URL,
+    });
+    expect(first.statusCode, first.body).toBe(200);
+    let refreshToken = first.json<{ refresh_token: string }>().refresh_token;
+    for (let i = 0; i < 2; i++) {
+      // Horas depois (como em produção): passou o intervalo de revalidação do documento (60 min).
+      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+      const before = fetched.length;
+      const refreshed = await tokenRequest(h.server, {
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+        client_id: CIMD_ID,
+        resource: MCP_URL,
+      });
+      expect(refreshed.statusCode, refreshed.body).toBe(200);
+      expect(fetched.length).toBeGreaterThan(before);
+      refreshToken = refreshed.json<{ refresh_token: string }>().refresh_token;
+      const client = await mcpClient(
+        h.server,
+        refreshed.json<{ access_token: string }>().access_token,
+      );
+      expect((await client.listTools()).tools).toHaveLength(11);
+      await client.close();
+    }
   });
 
   it('documento fora dos hosts do Claude é recusado sem buscar nada', async () => {
