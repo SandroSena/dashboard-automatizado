@@ -349,3 +349,27 @@ export interface OAuthConnectionRepository {
    */
   revoke(userId: string, connectionId: string): Promise<boolean>;
 }
+
+/** Tabelas limpas por `app.cleanup_expired()` (migração 0011, ADR 0023). */
+export const CLEANUP_TABLES = [
+  'sessions',
+  'oauth_access_tokens',
+  'oauth_refresh_tokens',
+  'oauth_client_assertions',
+  'verifications',
+  'rate_limits',
+  'oauth_clients',
+] as const;
+export type CleanupTable = (typeof CLEANUP_TABLES)[number];
+
+/** Linhas apagadas por tabela (só contagens — nada de dado pessoal). */
+export type CleanupCounts = Readonly<Record<CleanupTable, number>>;
+
+/**
+ * Limpeza de dados vencidos (sessões, tokens OAuth, verificações, rate limits, clientes DCR
+ * abandonados). Tarefa de sistema: não recebe scope nem entrada do cliente e nunca toca em
+ * dados financeiros (tabelas com RLS).
+ */
+export interface ExpiredDataPurger {
+  purgeExpired(): Promise<CleanupCounts>;
+}

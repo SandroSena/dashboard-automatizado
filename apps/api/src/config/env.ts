@@ -71,3 +71,18 @@ export function loadDotEnv(): void {
   const path = fileURLToPath(new URL('../../../../.env', import.meta.url));
   if (existsSync(path)) process.loadEnvFile(path);
 }
+
+const cleanupEnvSchema = z.object({ DATABASE_URL: z.url() });
+
+/**
+ * Configuração da limpeza agendada (`api/cleanup`, `pnpm db:cleanup` — ADR 0023): só a conexão
+ * da API (papel sem BYPASSRLS, que tem EXECUTE em `app.cleanup_expired()`).
+ */
+export function loadCleanupConfig(env: NodeJS.ProcessEnv = process.env): { databaseUrl: string } {
+  const parsed = cleanupEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Configuração inválida — ${issues}`);
+  }
+  return { databaseUrl: parsed.data.DATABASE_URL };
+}

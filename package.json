@@ -23,12 +23,14 @@
     "db:migrate": "pnpm --filter @repo/api db:migrate",
     "db:rollback": "pnpm --filter @repo/api db:rollback",
     "db:seed": "pnpm --filter @repo/api db:seed",
+    "db:cleanup": "pnpm --filter @repo/api db:cleanup",
     "db:migrate:prod": "pnpm --filter @repo/api db:migrate:prod",
     "db:status:prod": "pnpm --filter @repo/api db:status:prod",
     "db:verify:prod": "pnpm --filter @repo/api db:verify:prod",
     "db:migrate:preview": "pnpm --filter @repo/api db:migrate:preview",
     "db:verify:preview": "pnpm --filter @repo/api db:verify:preview",
     "db:backup": "bash scripts/backup.sh",
+    "db:backup:prod": "bash scripts/backup.sh --env-from .env.production.local",
     "prepare": "husky"
   },
   "devDependencies": {

@@ -1,9 +1,10 @@
 /**
- * `pnpm --filter @repo/api db:migrate | db:rollback [passos] | db:status | db:verify`
+ * `pnpm --filter @repo/api db:migrate | db:rollback [passos] | db:status | db:verify | db:cleanup`
  *
  * Usa DATABASE_URL_MIGRATOR (dono do schema). Depois de migrar, garante que o papel de
  * DATABASE_URL (API, sem BYPASSRLS) exista e seja membro de `financas_app`. `verify` conecta
- * **como a API** (DATABASE_URL) e prova que ela não ignora RLS.
+ * **como a API** (DATABASE_URL) e prova que ela não ignora RLS. `cleanup` também conecta como a
+ * API e roda o caso de uso `CleanupExpiredData` (`app.cleanup_expired()`, ADR 0023).
  *
  * Produção (ADR 0020): `--env-from <arquivo>` (relativo à raiz do repo) lê as variáveis **só**
  * desse arquivo — nem o `.env` de dev nem o ambiente do shell entram — e aplica checagens extras
@@ -14,7 +15,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
+import { createCleanup } from '../../cleanup.js';
 import { loadDotEnv } from '../../config/env.js';
+import { createDb } from './client.js';
 import { ensureAppRole, migrateDown, migrateUp, migrationStatus } from './migrator.js';
 import { assertProductionUrls, type Env } from './production-guard.js';
 import { verifyAppRoleIsolation } from './verify.js';
@@ -80,6 +83,21 @@ async function main(): Promise<void> {
       `ok: papel ${result.role} sem SUPERUSER/BYPASSRLS, membro de financas_app, RLS ativo e ` +
         'nada visível sem escopo',
     );
+    return;
+  }
+
+  if (command === 'cleanup') {
+    const handle = createDb(required(env, 'DATABASE_URL'), { max: 1 });
+    try {
+      const report = await createCleanup({ db: handle.db }).execute();
+      console.log(
+        report.total > 0
+          ? `${report.total} linha(s) vencida(s) apagada(s) em ${report.durationMs} ms`
+          : 'Nada vencido para apagar',
+      );
+    } finally {
+      await handle.close();
+    }
     return;
   }
 

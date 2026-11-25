@@ -9,13 +9,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getTransformedRoutes, isHandler, type Route } from '@vercel/routing-utils';
 import { inject as lmrInject, type InjectOptions } from 'light-my-request';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { bundleVercel } from '../../scripts/bundle-vercel.js';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { bundleVercel, cleanupOutFile } from '../../scripts/bundle-vercel.js';
 import { buildApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config/env.js';
 import { createDb } from '../../src/infra/db/client.js';
 import { assertProductionUrls } from '../../src/infra/db/production-guard.js';
 import { withVercelDefaults, type NodeHandler } from '../../src/vercel.js';
+import { scheduleDispatch } from '../support/schedule.js';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -37,7 +38,8 @@ interface BundleModule {
 interface VercelJson {
   rewrites: Parameters<typeof getTransformedRoutes>[0]['rewrites'];
   headers: Parameters<typeof getTransformedRoutes>[0]['headers'];
-  functions: Record<string, unknown>;
+  functions: Record<string, { maxDuration?: number; experimentalTriggers?: { type: string }[] }>;
+  schedules?: Record<string, Record<string, unknown>>;
   regions: string[];
   outputDirectory: string;
 }
@@ -86,7 +88,7 @@ describe('vercel.json', () => {
   it('é válido para a Vercel e fixa a função em São Paulo', () => {
     expect(transformed.error).toBeNull();
     expect(vercelJson.regions).toEqual(['gru1']);
-    expect(Object.keys(vercelJson.functions)).toEqual(['api/index.mjs']);
+    expect(Object.keys(vercelJson.functions)).toEqual(['api/index.mjs', 'api/cleanup.mjs']);
     expect(vercelJson.outputDirectory).toBe('apps/web/dist');
   });
 
@@ -119,6 +121,24 @@ describe('vercel.json', () => {
     const asset = resolveRoute('/assets/index-abc123.js');
     expect(asset).toMatchObject({ kind: 'static', file: '/assets/index-abc123.js' });
     expect(asset.headers['Cache-Control']).toContain('immutable');
+  });
+
+  it('limpeza: função privada com gatilho schedule/v1beta e agendamento diário em São Paulo', () => {
+    expect(vercelJson.functions['api/cleanup.mjs']).toEqual({
+      maxDuration: 60,
+      experimentalTriggers: [{ type: 'schedule/v1beta' }],
+    });
+    expect(vercelJson.functions['api/index.mjs']?.experimentalTriggers).toBeUndefined();
+    // Alvo `function` (saída da função, sem extensão), sem `path` público nem jitter (Hobby).
+    expect(vercelJson.schedules).toEqual({
+      'cleanup-expired': {
+        schedule: '0 6 * * *',
+        timezone: 'America/Sao_Paulo',
+        function: 'api/cleanup',
+      },
+    });
+    expect(JSON.stringify(vercelJson.rewrites)).not.toContain('cleanup');
+    expect(JSON.stringify(vercelJson)).not.toContain('crons');
   });
 
   it('asset inexistente → 404 (não cai na SPA)', () => {
@@ -219,6 +239,50 @@ describe('função api/index.mjs (bundle)', () => {
       }
     } finally {
       console.error = original;
+    }
+  });
+});
+
+describe('função api/cleanup.mjs (bundle)', () => {
+  type ScheduleHandler = (request: Request) => Promise<Response>;
+  let entry: { POST?: unknown; default?: unknown };
+  let bundle: { POST: ScheduleHandler; createCleanupHandler: unknown };
+
+  beforeAll(async () => {
+    await bundleVercel();
+    bundle = (await import(pathToFileURL(cleanupOutFile).href)) as typeof bundle;
+    entry = (await import(pathToFileURL(`${ROOT}api/cleanup.mjs`).href)) as typeof entry;
+  }, 60_000);
+
+  it('api/cleanup.mjs reexporta só o POST do bundle (handler web do agendador)', () => {
+    expect(typeof entry.POST).toBe('function');
+    expect(entry.POST).toBe(bundle.POST);
+    expect(entry.default).toBeUndefined();
+    expect(Object.keys(entry)).toEqual(['POST']);
+  });
+
+  it('bundle autocontido: não importa o handler da API', () => {
+    const code = readFileSync(cleanupOutFile, 'utf8');
+    expect(code).toContain('@vercel/schedules');
+    expect(code).not.toContain('handler.mjs');
+    expect(code).not.toContain('fastify');
+  });
+
+  it('chamada que não é disparo do agendador → 400', async () => {
+    const res = await bundle.POST(new Request('https://x.example/api/cleanup', { method: 'POST' }));
+    expect(res.status).toBe(400);
+  });
+
+  it('disparo válido sem DATABASE_URL → erro (falha visível no painel), sem segredos no log', async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(bundle.POST(scheduleDispatch())).rejects.toThrow(/DATABASE_URL/);
+      expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      spy.mockRestore();
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
     }
   });
 });

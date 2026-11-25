@@ -27,3 +27,4 @@ Para mudar uma decisão, crie um novo ADR que substitua o anterior — não rees
 | 0020 | [Deploy: função única na Vercel, Neon em São Paulo, migrações manuais](0020-deploy-vercel-neon.md) | Proposto |
 | 0021 | [MCP remoto + OAuth 2.1 para o conector do Claude](0021-mcp-oauth-claude.md)                       | Proposto |
 | 0022 | [Editar painel: lista ordenada e dnd-kit](0022-editar-painel-dnd-kit.md)                           | Proposto |
+| 0023 | [Limpeza diária de dados vencidos (Vercel Schedules)](0023-limpeza-agendada.md)                    | Proposto |

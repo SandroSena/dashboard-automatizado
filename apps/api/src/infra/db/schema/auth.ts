@@ -119,7 +119,11 @@ export const verifications = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date' }).notNull(),
     ...timestamps,
   },
-  (t) => [index('verifications_identifier_idx').on(t.identifier)],
+  (t) => [
+    index('verifications_identifier_idx').on(t.identifier),
+    // Limpeza diária (`app.cleanup_expired()`, migração 0011 — ADR 0023).
+    index('verifications_expires_at_idx').on(t.expiresAt),
+  ],
 );
 
 /**

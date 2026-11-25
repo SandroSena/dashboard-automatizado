@@ -13,7 +13,9 @@ Dashboard financeiro com lançamento por linguagem natural via Claude (MCP). Usu
 | `pnpm db:migrate`       | Aplica migrações pendentes (DATABASE_URL_MIGRATOR) e garante o papel da API                |
 | `pnpm db:rollback [n]`  | Reverte as n últimas migrações (padrão 1) usando `migrations/down/`                        |
 | `pnpm db:seed`          | Dados de dev: Sandro e Laura (senha `senha-dev-financas`), casal e nov/2026                |
-| `pnpm db:backup`        | `pg_dump -Fc` em `backups/` (`scripts/restore.sh <arquivo>` restaura)                      |
+| `pnpm db:cleanup`       | Roda a limpeza de vencidos (`app.cleanup_expired()`, ADR 0023) no banco do `.env` (dev)    |
+| `pnpm db:backup`        | `pg_dump -Fc` 18 (container `postgres:18.7-alpine`) do dev em `backups/` (`restore.sh`)    |
+| `pnpm db:backup:prod`   | Backup do Neon de produção (lê **só** `DATABASE_URL_MIGRATOR` de `.env.production.local`)  |
 | `pnpm lint`             | ESLint em todo o monorepo (zero warnings)                                                  |
 | `pnpm format`           | Prettier                                                                                   |
 | `pnpm typecheck`        | `tsc` em cada pacote                                                                       |
@@ -22,11 +24,13 @@ Dashboard financeiro com lançamento por linguagem natural via Claude (MCP). Usu
 | `pnpm check`            | lint + format:check + typecheck + test — **rodar ao fim de cada fase**                     |
 | `pnpm db:migrate:prod`  | Migra o Neon de produção (lê **só** `.env.production.local`) e cria o papel da API por SQL |
 | `pnpm db:verify:prod`   | Conecta como a API e prova: sem SUPERUSER/BYPASSRLS, RLS forçado, nada visível sem escopo  |
-| `pnpm vercel-build`     | Bundle da função (`apps/api/dist/vercel/handler.mjs`); a Vercel roda sozinha no build      |
+| `pnpm vercel-build`     | Bundles das funções (`apps/api/dist/vercel/{handler,cleanup}.mjs`); a Vercel roda no build |
 
 Deploy (ADR 0020, passo a passo e variáveis em `docs/deploy.md`): projeto Vercel único —
 `vercel.json` (SPA em `apps/web/dist`, função `api/index.mjs` em `gru1`, rewrites de `/api/*`,
-`/mcp`, `/.well-known/*`), Neon em `aws-sa-east-1`. Migrações **manuais antes do deploy**
+`/mcp`, `/.well-known/*`), Neon em `aws-sa-east-1`. Limpeza diária (ADR 0023): função privada
+`api/cleanup.mjs` com gatilho `schedule/v1beta` e `schedules.cleanup-expired` (06:00 São Paulo,
+Vercel Schedules — beta, sem rota pública nem `CRON_SECRET`). Migrações **manuais antes do deploy**
 (`db:migrate:prod`/`db:migrate:preview`), nunca no build; `db:seed` só em banco local. Nunca
 definir `NODE_ENV` nem `DATABASE_URL_MIGRATOR` na Vercel. Mudou o script anti-flash →
 atualizar o hash do CSP no `vercel.json` (`node scripts/check-csp.mjs --print`).
@@ -238,5 +242,7 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
   migração aplicada editada (checksum) — ADR 0018.
 - Sair do casal / excluir conta / tokens: ADR 0019 (RLS só para membros ativos, `left_at`,
   usuário anonimizado, `app.leave_household()`, RLS em `personal_access_tokens`).
+- Limpeza de vencidos: ADR 0023 (`app.cleanup_expired()` SECURITY DEFINER, migração 0011;
+  `@vercel/schedules@0.0.3` fixado — beta; o deploy falha se Schedules não estiver habilitado).
 - Dados de exemplo do seed ficam em `infra/db/seed/dev-data.ts` (usados também nos testes de
   integração para conferir os números dos mocks).
