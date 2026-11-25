@@ -39,6 +39,23 @@ test('pessoal: régua, ritmo, calendário com teclado e destaques', async ({ pag
   const highlights = page.getByRole('region', { name: 'Destaques' });
   await expect(highlights).toContainText('Maior gasto');
   await expect(highlights).toContainText('Categoria que mais pesou');
+  // P4: com outubro no seed, a média por dia ganha a variação vs o mês anterior inteiro.
+  const average = highlights.getByRole('listitem').filter({ hasText: 'Média por dia' });
+  await expect(average).toContainText(/[−+]?\d+,\d%\s*vs out\/26/);
+  await expect(average).toContainText(/Outubro inteiro: R\$\s[\d.,]+ por dia/);
+  await expect(average.locator('[data-tone]')).toBeVisible();
+});
+
+test('com a minha parte do casal: a régua usa o consolidado e diz isso', async ({ page }) => {
+  await page.goto('/?consolidado=true');
+  await expect(page.getByLabel('Resumo do mês com a sua parte do casal')).toBeVisible();
+  const ruler = page.getByTestId('month-ruler');
+  await expect(ruler).toHaveAttribute('data-basis', 'consolidated');
+  await expect(
+    ruler.getByRole('heading', { name: 'O mês até aqui · com a sua parte do casal' }),
+  ).toBeVisible();
+  await expect(ruler).toContainText(/do que entrou/);
+  await expect(ruler.locator('[data-pace]')).toBeVisible();
 });
 
 test('casal: ritmo, dias e destaques só com despesas do casal', async ({ page }) => {
@@ -52,5 +69,8 @@ test('casal: ritmo, dias e destaques só com despesas do casal', async ({ page }
   await expect(highlights).toContainText('Maior despesa');
   // Nada pessoal (o Aluguel é pessoal do Sandro).
   await expect(highlights).not.toContainText('Aluguel');
+  // P4: o casal tem despesa em outubro no seed — a linha da média entra com a variação.
+  const average = highlights.getByRole('listitem').filter({ hasText: 'Média por dia' });
+  await expect(average).toContainText(/[−+]?\d+,\d%\s*vs out\/26/);
   await expect(page.getByRole('grid', { name: /Gasto por dia em/ })).toBeVisible();
 });

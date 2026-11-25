@@ -129,3 +129,38 @@ export function daysBetween(from: CivilDate, to: CivilDate): CivilDate[] {
   for (let d = from; !d.isAfter(to); d = d.addDays(1)) out.push(d);
   return out;
 }
+
+export interface DailyAverageChange {
+  /** Média por dia do mês de comparação (centavos, arredondada meio para cima). */
+  readonly averageDailyExpenseCents: number;
+  /**
+   * Variação relativa da média atual sobre a do mês de comparação (0,1 = +10%), arredondada a
+   * 3 casas (0,1 ponto percentual). Calculada pelas somas exatas (não pelas médias arredondadas).
+   */
+  readonly changeRatio: number;
+}
+
+/**
+ * Variação da média por dia (P4, ADR 0025): média atual (gasto ÷ dias decorridos) contra a do
+ * mês de comparação **inteiro** (total ÷ dias daquele mês). `null` sem média atual (mês futuro,
+ * 0 dias) ou com média de comparação zero, inclusive arredondada (nada com o que comparar).
+ */
+export function compareDailyAverage(input: {
+  expenseCents: number;
+  elapsedDays: number;
+  previousExpenseCents: number;
+  previousDays: number;
+}): DailyAverageChange | null {
+  const { expenseCents, elapsedDays: days, previousExpenseCents: prev, previousDays } = input;
+  if (days <= 0 || previousDays <= 0 || prev <= 0) return null;
+  const previousAverage = roundDiv(prev, previousDays);
+  // Média anterior que arredonda para R$ 0,00 (centavos soltos): não há base para comparar.
+  if (previousAverage === 0) return null;
+  // (atual/dias) ÷ (anterior/diasAnt) − 1, em inteiros até a divisão final.
+  const ratio = Math.round(((expenseCents * previousDays - prev * days) / (prev * days)) * 1000);
+  return {
+    averageDailyExpenseCents: previousAverage,
+    // `ratio === 0` evita devolver −0.
+    changeRatio: ratio === 0 ? 0 : ratio / 1000,
+  };
+}

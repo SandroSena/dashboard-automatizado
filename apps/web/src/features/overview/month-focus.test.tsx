@@ -3,9 +3,16 @@ import { waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { bandOf } from '@/components/charts/days-calendar';
-import { addMonths, formatMonthName, formatMonthTitle, monthOf, monthRange } from '@/lib/format';
+import {
+  addMonths,
+  formatMonthAxis,
+  formatMonthName,
+  formatMonthTitle,
+  monthOf,
+  monthRange,
+} from '@/lib/format';
 import { useLaunchStore } from '@/stores/launch-store';
-import { meSolo, server, session } from '@/test/api-mocks';
+import { meCouple, meSolo, server, session } from '@/test/api-mocks';
 import { dailyOf, fake, thisMonth, today } from '@/test/fake-api';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
@@ -325,7 +332,9 @@ describe('Destaques', () => {
     expect(text).toContain('estimativa');
     expect(text).toContain('R$ 9.999,00');
     expect(text).toContain('Ritmo de R$ 333,30 por dia. Fica abaixo do que entrou.');
-    expect(text).toMatch(/Média por diaR\$ 333,30Em \d+ dias? de \S+\./);
+    // A variação da média (ou o "Em N dias") depende do mês anterior da API falsa; o detalhe
+    // fica nos testes da P4, abaixo, com `previousAverage` explícito.
+    expect(text).toMatch(/Média por diaR\$ 333,30(Em \d+ dias?|[−+]?[\d,]+%vs |[\d,]+ vezes)/);
     expect(text).toContain('Maior gastoR$ 2.400,00');
     expect(text).toContain('Aluguel, 01');
     expect(text).toContain('Categoria que mais pesouMoradia');
@@ -420,5 +429,202 @@ describe('1º mês: semanas no lugar da evolução e vazios compactos', () => {
       within(installments).getByRole('button', { name: 'Lançar uma compra parcelada' }),
     );
     expect(useLaunchStore.getState().open).toBe(true);
+  });
+});
+
+// ─── P4 (2026-11-25): variação da média por dia e régua com a parte do casal ────────────────
+
+const withPreviousAverage =
+  (changeRatio: number, averageDailyExpenseCents = 27_581) =>
+  (d: DailyBreakdownDto): DailyBreakdownDto => ({
+    ...d,
+    previousAverage: { month: prev, averageDailyExpenseCents, changeRatio },
+  });
+
+/** A linha "Média por dia" dos Destaques. */
+async function averageRow(block: HTMLElement): Promise<HTMLElement> {
+  const label = await within(block).findByText('Média por dia');
+  const row = label.closest('li');
+  if (!row) throw new Error('linha da média');
+  return row;
+}
+
+const daysText = () => {
+  const n = Number(today().slice(8));
+  return `${String(n)} ${n === 1 ? 'dia' : 'dias'}`;
+};
+
+describe('Destaques: variação da média por dia (P4)', () => {
+  it('com histórico: "−4,8% vs <mês>" positivo (gastar menos é bom) e a média do mês inteiro', async () => {
+    desktop();
+    session.user = meSolo;
+    withDaily(withPreviousAverage(-0.048));
+    const h = renderApp('/');
+    const block = await h.screen.findByRole('region', { name: 'Destaques' });
+    const row = await averageRow(block);
+    const tone = within(row).getByText('−4,8%', { exact: false });
+    expect(tone).toHaveAttribute('data-tone', 'positive');
+    expect(tone).toHaveClass('text-positive');
+    expect(tone.querySelector('svg')).not.toBeNull();
+    expect(tone).toHaveAttribute('aria-hidden', 'true');
+    expect(within(row).getByText(`vs ${formatMonthAxis(prev)}`)).toBeInTheDocument();
+    expect(plain(row.textContent)).toContain(`· em ${daysText()}`);
+    expect(plain(row.textContent)).toContain(
+      `${cap(formatMonthName(prev))} inteiro: R$ 275,81 por dia`,
+    );
+    // Leitor de tela: a frase inteira no lugar de "−4,8% vs out/26".
+    expect(
+      within(row).getByText(
+        `4,8% a menos que a média de ${formatMonthName(prev)}, R$ 275,81 por dia (favorável)`,
+        { normalizer: plain },
+      ),
+    ).toHaveClass('sr-only');
+  });
+
+  it('média subindo: "+12,0%" negativo e "(desfavorável)"', async () => {
+    desktop();
+    session.user = meSolo;
+    withDaily(withPreviousAverage(0.12, 20_000));
+    const h = renderApp('/');
+    const block = await h.screen.findByRole('region', { name: 'Destaques' });
+    const row = await averageRow(block);
+    expect(within(row).getByText('+12,0%', { exact: false })).toHaveAttribute(
+      'data-tone',
+      'negative',
+    );
+    expect(
+      within(row).getByText(
+        `12,0% a mais que a média de ${formatMonthName(prev)}, R$ 200,00 por dia (desfavorável)`,
+        { normalizer: plain },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('de +100% para cima (base pequena): "9,6 vezes a média de <mês>" no lugar do percentual', async () => {
+    desktop();
+    session.user = meSolo;
+    withDaily(withPreviousAverage(8.607, 645));
+    const h = renderApp('/');
+    const block = await h.screen.findByRole('region', { name: 'Destaques' });
+    const row = await averageRow(block);
+    const tone = row.querySelector('[data-tone]');
+    expect(tone).toHaveTextContent('9,6 vezes');
+    expect(tone).toHaveAttribute('data-tone', 'negative');
+    expect(plain(row.textContent)).not.toContain('860');
+    expect(within(row).getByText(`a média de ${formatMonthAxis(prev)}`)).toBeInTheDocument();
+    expect(
+      within(row).getByText(
+        `9,6 vezes a média de ${formatMonthName(prev)}, R$ 6,45 por dia (desfavorável)`,
+        { normalizer: plain },
+      ),
+    ).toHaveClass('sr-only');
+  });
+
+  it('1º mês (sem despesa no mês anterior): sem variação, como antes', async () => {
+    desktop();
+    session.user = meSolo;
+    onlyThisMonth();
+    const h = renderApp('/');
+    const block = await h.screen.findByRole('region', { name: 'Destaques' });
+    const row = await averageRow(block);
+    await waitFor(() => {
+      expect(plain(row.textContent)).toContain(`Em ${daysText()} de ${formatMonthName(m)}.`);
+    });
+    expect(plain(row.textContent)).not.toContain('vs ');
+    expect(plain(row.textContent)).not.toContain('inteiro:');
+    expect(row.querySelector('[data-tone]')).toBeNull();
+  });
+
+  it('casal com histórico: a linha "Média por dia" entra com a variação', async () => {
+    desktop();
+    session.user = meCouple;
+    withDaily((d) =>
+      d.context === 'household'
+        ? withPreviousAverage(-0.2, 5_000)(d)
+        : { ...d, previousAverage: null },
+    );
+    const h = renderApp('/?escopo=casal');
+    const block = await h.screen.findByRole('region', { name: 'Destaques do casal' });
+    const row = await averageRow(block);
+    expect(within(row).getByText('−20,0%', { exact: false })).toHaveAttribute(
+      'data-tone',
+      'positive',
+    );
+    expect(within(row).getByText(`vs ${formatMonthAxis(prev)}`)).toBeInTheDocument();
+    expect(plain(row.textContent)).toContain(
+      `${cap(formatMonthName(prev))} inteiro: R$ 50,00 por dia`,
+    );
+    expect(
+      within(row).getByText(
+        `20,0% a menos que a média de ${formatMonthName(prev)}, R$ 50,00 por dia (favorável)`,
+        { normalizer: plain },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('casal no 1º mês: sem a linha "Média por dia" (como antes)', async () => {
+    desktop();
+    session.user = meCouple;
+    withDaily((d) => ({ ...d, previousAverage: null }));
+    const h = renderApp('/?escopo=casal');
+    const block = await h.screen.findByRole('region', { name: 'Destaques do casal' });
+    await within(block).findByText('Maior despesa');
+    expect(within(block).queryByText('Média por dia')).not.toBeInTheDocument();
+    expect(block.querySelector('[data-tone]')).toBeNull();
+  });
+});
+
+describe('Régua com a minha parte do casal (P4)', () => {
+  it('no ritmo: usa o pace do consolidado e diz que conta a parte do casal', async () => {
+    desktop();
+    session.user = meCouple;
+    const h = renderApp('/?consolidado=true');
+    const ruler = await h.screen.findByTestId('month-ruler');
+    expect(ruler).toHaveAttribute('data-basis', 'consolidated');
+    expect(
+      within(ruler).getByRole('heading', { name: 'O mês até aqui · com a sua parte do casal' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(plain(ruler.textContent)).toMatch(/No ritmo\. Já saiu [\d,]+% do que entrou/);
+    });
+    expect(ruler.querySelector('[data-pace="ok"]')).not.toBeNull();
+    expect(plain(ruler.textContent)).toContain('contando a sua parte do casal');
+  });
+
+  it('na frente do calendário com a parte do casal: atenção em warning, nada vermelho', async () => {
+    desktop();
+    session.user = meCouple;
+    const base = fake.transactions.find((t) => t.context === 'personal' && t.type === 'expense');
+    if (!base) throw new Error('seed');
+    fake.transactions.push({
+      ...base,
+      id: '0193a000-0000-7000-8000-9a0000000002',
+      occurredOn: today(),
+      description: 'Notebook',
+      amountCents: 900_000,
+      installment: null,
+    });
+    const h = renderApp('/?consolidado=true');
+    const ruler = await h.screen.findByTestId('month-ruler');
+    await waitFor(() => {
+      expect(plain(ruler.textContent)).toContain('O gasto está na frente do calendário.');
+    });
+    expect(ruler).toHaveAttribute('data-basis', 'consolidated');
+    expect(ruler.querySelector('[data-pace="ahead"] svg')).toHaveClass('text-warning');
+    expect(ruler.querySelector('.text-negative')).toBeNull();
+  });
+
+  it('mês fechado sem receita: com a parte do casal a régua não aparece', async () => {
+    desktop();
+    session.user = meCouple;
+    fake.transactions = fake.transactions.filter(
+      (t) => !(t.type === 'income' && monthOf(t.occurredOn) === prev),
+    );
+    const h = renderApp(`/?mes=${prev}&consolidado=true`);
+    const strip = await h.screen.findByLabelText('Resumo do mês com a sua parte do casal');
+    await waitFor(() => {
+      expect(plain(strip.textContent)).toContain('Sua parte do casal');
+    });
+    expect(h.screen.queryByTestId('month-ruler')).not.toBeInTheDocument();
   });
 });

@@ -70,3 +70,39 @@ novos **entram no fim com selo "Novo"** para quem já personalizou; casal **comp
   quando o intervalo comparável do mês anterior está vazio).
 - Mudar a regra da estimativa ou a margem do ritmo é trocar uma função pura em
   `apps/api/src/domain/month-pace.ts` (testada).
+
+## P4 — 2026-11-25 (pedido do parecer da fase 7; decisões do usuário)
+
+1. **Variação da média por dia** (Destaques, pessoal e casal) — `GET /api/dashboard/daily`
+   ganha `previousAverage` (compatível; nada removido):
+   `{ month: 'YYYY-MM', averageDailyExpenseCents, changeRatio } | null`.
+   - Base = **mês anterior inteiro**: total de despesas dele ÷ dias daquele mês (não o mesmo
+     período, ao contrário do `change` do resumo). Centavos inteiros, arredondado meio para cima
+     (`roundDiv`).
+   - `changeRatio` = média atual ÷ média anterior − 1, calculada pelas somas exatas e
+     arredondada a 3 casas (0,1 p.p.; `-0.048` = "−4,8%"). Mesma convenção de fração do
+     `change.expenseRatio` do resumo (0.1 = +10%), por isso o nome não é "percent".
+   - `null` quando: o mês selecionado é futuro (sem média atual); **o mês anterior foi o 1º
+     mês de uso no contexto** — não há nenhum lançamento (receita ou despesa) do contexto com
+     data antes do dia 1 do mês anterior (decisão do usuário, 2026-11-25: não comparar com mês
+     possivelmente incompleto; a variação aparece a partir do **3º mês de uso**); o mês anterior
+     não tem despesa no contexto (só receita conta como "nada com o que comparar"); ou a média
+     anterior arredonda para R$ 0,00. No casal, "uso" = despesas do casal (acertos não contam);
+     no pessoal, lançamentos do dono.
+   - Seed (hoje = 24/11/2026): o pessoal do Sandro começa em setembro → novembro compara com
+     outubro (27.581/dia, +34,7%) e outubro dá `null`; Laura e o casal começam em outubro →
+     novembro dá `null`.
+   - Pessoal = só do dono; casal = só despesas do casal ativo (acertos nunca entram); escopo
+     sempre do `AccessScope` (+ RLS). Até duas consultas a mais, só quando há média atual:
+     `dateRange` do contexto (min de `occurred_on`, índice parcial) e, se houver uso antes do
+     mês anterior, `totals` dele. Regra pura em `compareDailyAverage` (`domain/month-pace.ts`).
+2. **Régua no consolidado** ("Com a minha parte do casal") — `GET /api/dashboard/consolidated`
+   ganha `pace` (mesmo `monthPaceSchema` do resumo e a mesma função `monthPace`: margem de
+   5 p.p., `ok`/`ahead`/`none`), com gasto = despesas pessoais + a parte do usuário nos casais
+   (50%, centavo ímpar com quem pagou — o mesmo `householdShares` do consolidado) e receita =
+   receitas pessoais. Só do dono (o consolidado já é só da sessão). O front decide se mostra a
+   régua com o consolidado (o parecer aprovou ocultar enquanto não houvesse o dado).
+3. **MCP**: `get_summary` no mês corrente, a partir do dia 5 (mesmo corte da estimativa) e com
+   comparação disponível (mesmas regras de `null`, inclusive o 1º mês de uso), acrescenta "Média por dia: R$ X · em outubro/2026 (mês inteiro) foi
+   R$ Y: -4,8%." e `structuredContent.average_change { month,
+previous_average_daily_expense_cents, change_ratio }` (mesmo caso de uso `GetDailyBreakdown`).

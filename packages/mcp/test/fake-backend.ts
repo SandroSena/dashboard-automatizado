@@ -477,6 +477,27 @@ export class FakeBackend implements FinanceBackend {
       )
       .reduce((s, t) => s + t.amountCents, 0);
     const current = window.monthStatus === 'current';
+    // Média do mês anterior inteiro (só o caso usado nos testes: nov → out, 31 dias).
+    const previousExpense = this.transactions
+      .filter(
+        (t) =>
+          t.context === input.context && t.type === 'expense' && t.occurredOn.startsWith('2026-10'),
+      )
+      .reduce((s, t) => s + t.amountCents, 0);
+    // Outubro como 1º mês de uso (nada antes de 01/10 no contexto) → não compara.
+    const usedBefore = this.transactions.some(
+      (t) => t.context === input.context && t.occurredOn < '2026-10-01',
+    );
+    const previousAverage =
+      current && usedBefore && previousExpense > 0
+        ? {
+            month: '2026-10',
+            averageDailyExpenseCents: Math.round(previousExpense / 31),
+            changeRatio:
+              Math.round(((expense * 31 - previousExpense * 24) / (previousExpense * 24)) * 1000) /
+              1000,
+          }
+        : null;
     return Promise.resolve({
       context: input.context,
       householdId: input.householdId ?? null,
@@ -492,6 +513,7 @@ export class FakeBackend implements FinanceBackend {
       topDay: null,
       zeroExpenseDays: 0,
       averageDailyExpenseCents: current ? Math.round(expense / 24) : null,
+      previousAverage,
       projectionAvailableFrom: current ? '2026-11-05' : null,
       projection: current
         ? {

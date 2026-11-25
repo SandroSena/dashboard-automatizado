@@ -139,6 +139,13 @@ describe('frase-resposta da manchete', () => {
       balanceCents: 279_178,
       households: [],
       items: [],
+      pace: {
+        spentShare: 968_822 / 1_248_000,
+        monthShare: 0.8,
+        elapsedDays: 24,
+        daysInMonth: 30,
+        status: 'ok' as const,
+      },
     };
     expect(lead(consolidatedLead(c, budgets(['over'])))).toBe(
       'Com a sua parte do casal, sobraram R$ 2.791,78 — 22,4% do que você recebeu. Restaurantes passou do orçamento.',

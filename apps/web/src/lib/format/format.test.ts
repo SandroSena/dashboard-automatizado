@@ -10,6 +10,7 @@ import {
   formatMonthName,
   formatMonthTitle,
   formatPercent,
+  formatChangeAsTimes,
   formatPoints,
   formatTime,
   MINUS,
@@ -122,5 +123,22 @@ describe('datas do mês em foco (Fase 7)', () => {
     expect(formatDayRange('2026-11-30', '2026-11-30')).toBe('30 nov');
     expect(weekdayOf('2026-11-01')).toBe(0);
     expect(weekdayOf('2026-11-28')).toBe(6);
+  });
+});
+
+describe('formatChangeAsTimes', () => {
+  it('de +100% para cima: "N vezes" (fator = 1 + razão, 1 casa)', () => {
+    expect(formatChangeAsTimes(1)).toBe('2 vezes');
+    expect(formatChangeAsTimes(2.5)).toBe('3,5 vezes');
+    expect(formatChangeAsTimes(8.607)).toBe('9,6 vezes');
+    // "+100,0%" no formatador de percentual também conta como 100%.
+    expect(formatChangeAsTimes(0.9996)).toBe('2 vezes');
+  });
+
+  it('abaixo de +100% (ou sem valor): null', () => {
+    expect(formatChangeAsTimes(0.994)).toBeNull();
+    expect(formatChangeAsTimes(-0.5)).toBeNull();
+    expect(formatChangeAsTimes(null)).toBeNull();
+    expect(formatChangeAsTimes(Number.POSITIVE_INFINITY)).toBeNull();
   });
 });

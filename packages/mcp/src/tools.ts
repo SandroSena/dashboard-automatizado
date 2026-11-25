@@ -383,6 +383,12 @@ export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
     daily?.projection && daily.averageDailyExpenseCents !== null
       ? `Estimativa (não é total): se seguir a média de ${formatCents(daily.averageDailyExpenseCents)} por dia, o gasto chega a ${formatCents(daily.projection.expenseCents)} no fim do mês.`
       : null;
+  // Média por dia vs. a do mês anterior inteiro (null no 1º mês / sem despesa nele). Mesmo
+  // corte da estimativa (a partir do dia 5): antes disso a média engana.
+  const averageChange =
+    daily?.projection && daily.previousAverage && daily.averageDailyExpenseCents !== null
+      ? `Média por dia: ${formatCents(daily.averageDailyExpenseCents)} · em ${formatMonth(daily.previousAverage.month)} (mês inteiro) foi ${formatCents(daily.previousAverage.averageDailyExpenseCents)}: ${daily.previousAverage.changeRatio >= 0 ? '+' : ''}${(daily.previousAverage.changeRatio * 100).toFixed(1).replace('.', ',')}%.`
+      : null;
   const cats = byCategory.items
     .slice(0, 8)
     .map((i) => `${i.category.name} ${formatCents(i.totalCents)} (${formatPercent(i.share)})`);
@@ -390,6 +396,7 @@ export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
     head,
     compare,
     estimate,
+    averageChange,
     cats.length > 0 ? `Por categoria: ${cats.join(' · ')}.` : 'Sem gastos no período.',
   ]
     .filter(Boolean)
@@ -404,6 +411,15 @@ export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
             expense_cents: daily.projection.expenseCents,
             average_daily_expense_cents: daily.averageDailyExpenseCents,
             based_on_days: daily.projection.basedOnDays,
+          },
+        }
+      : {}),
+    ...(daily?.projection && daily.previousAverage
+      ? {
+          average_change: {
+            month: daily.previousAverage.month,
+            previous_average_daily_expense_cents: daily.previousAverage.averageDailyExpenseCents,
+            change_ratio: daily.previousAverage.changeRatio,
           },
         }
       : {}),

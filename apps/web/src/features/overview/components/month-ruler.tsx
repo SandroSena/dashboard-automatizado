@@ -1,4 +1,4 @@
-import type { MonthlySummaryDto } from '@repo/shared';
+import type { MonthPaceDto, MonthStatus } from '@repo/shared';
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { formatMonthName, formatPercent } from '@/lib/format';
@@ -57,12 +57,28 @@ function Bar({
  * `none`) vêm prontos da API (`summary.pace`). "Na frente do calendário" usa o ícone de atenção
  * em `--color-warning` com texto neutro — nada vermelho. Mês fechado: só "Saiu X% do que
  * entrou". Mês futuro (ou mês fechado sem receita): não aparece.
+ *
+ * Com a parte do casal ligada (P4), recebe o `consolidated.pace` (gasto = pessoais + parte do
+ * casal; receita = pessoais) e diz isso no título ("com a sua parte do casal") — os textos e o
+ * estado são os mesmos; nada é recalculado aqui.
  */
-export function MonthRuler({ summary }: { summary: MonthlySummaryDto }) {
+export interface MonthRulerProps {
+  month: string;
+  monthStatus: MonthStatus;
+  pace: MonthPaceDto;
+  /** O `pace` é o do consolidado (conta a sua parte do casal). */
+  withHouseholdShare?: boolean;
+}
+
+export function MonthRuler({
+  month,
+  monthStatus,
+  pace,
+  withHouseholdShare = false,
+}: MonthRulerProps) {
   const titleId = useId();
-  const { pace } = summary;
-  const current = summary.monthStatus === 'current';
-  if (summary.monthStatus === 'future') return null;
+  const current = monthStatus === 'current';
+  if (monthStatus === 'future') return null;
   if (!current && pace.spentShare === null) return null;
   const days = `dia ${String(pace.elapsedDays)} de ${String(pace.daysInMonth)}`;
   const spent = pace.spentShare === null ? null : formatPercent(pace.spentShare);
@@ -103,10 +119,20 @@ export function MonthRuler({ summary }: { summary: MonthlySummaryDto }) {
     <section
       aria-labelledby={titleId}
       data-testid="month-ruler"
+      data-basis={withHouseholdShare ? 'consolidated' : 'personal'}
       className="flex flex-col gap-2 rule-t pt-3 dark:bg-surface dark:px-6 dark:pb-4"
     >
       <h2 id={titleId} className="text-overline text-text-subtle uppercase">
-        {current ? 'O mês até aqui' : `${formatMonthName(summary.month)} inteiro`}
+        {current ? 'O mês até aqui' : `${formatMonthName(month)} inteiro`}
+        {withHouseholdShare ? (
+          // No celular vira uma 2ª linha inteira (sem "CASAL" sozinho); do `sm` em diante, "·".
+          // O "·" segue no nome acessível (só fica visualmente oculto no celular).
+          <>
+            {' '}
+            <span className="max-sm:sr-only">·</span>{' '}
+            <span className="block sm:inline">com a sua parte do casal</span>
+          </>
+        ) : null}
       </h2>
       {current ? (
         <>
@@ -143,7 +169,10 @@ export function MonthRuler({ summary }: { summary: MonthlySummaryDto }) {
             }
           />
           <span className="sr-only">
-            {spent ? `Já saiu ${spent} do que entrou. ` : ''}Hoje é o {days} ({monthPct} do mês).
+            {spent
+              ? `Já saiu ${spent} do que entrou${withHouseholdShare ? ', contando a sua parte do casal' : ''}. `
+              : ''}
+            Hoje é o {days} ({monthPct} do mês).
           </span>
         </>
       ) : (

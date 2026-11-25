@@ -82,4 +82,67 @@ describe('KpiStat', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Carregando Saldo do mês');
     expect(screen.queryByRole('term')).not.toBeInTheDocument();
   });
+
+  describe('variação de +100% para cima vira "N vezes" (mesmo helper dos Destaques)', () => {
+    const renderGasto = (value: number) =>
+      render(
+        <KpiStat
+          label="Gasto"
+          value={{ kind: 'money', cents: 891_347 }}
+          goodWhen="down"
+          delta={{ value, unit: 'percent', comparison: 'vs out/26', month: '2026-10' }}
+        />,
+      );
+
+    it('abaixo de 100%: percentual e "vs out/26"', () => {
+      renderGasto(0.994);
+      expect(screen.getByText('+99,4%', { exact: false })).toHaveAttribute('data-tone', 'negative');
+      expect(screen.getByText('vs out/26')).toBeInTheDocument();
+      expect(screen.queryByText(/vezes/)).not.toBeInTheDocument();
+    });
+
+    it('exatamente 100%: "2 vezes o valor de out/26"', () => {
+      renderGasto(1);
+      const tone = screen.getByText('2 vezes');
+      expect(tone).toHaveAttribute('data-tone', 'negative');
+      expect(tone.querySelector('svg')).not.toBeNull();
+      expect(screen.getByText('o valor de out/26')).toBeInTheDocument();
+      expect(screen.queryByText('+100,0%', { exact: false })).not.toBeInTheDocument();
+      expect(screen.getByText('2 vezes o valor de outubro (desfavorável)')).toHaveClass('sr-only');
+    });
+
+    it('acima de 100%: "3,5 vezes o valor de out/26" e frase completa no leitor de tela', () => {
+      renderGasto(2.5);
+      const tone = screen.getByText('3,5 vezes');
+      expect(tone).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('o valor de out/26')).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText('3,5 vezes o valor de outubro (desfavorável)')).toHaveClass(
+        'sr-only',
+      );
+    });
+
+    it('receita que mais que dobra é favorável', () => {
+      render(
+        <KpiStat
+          label="Recebido"
+          value={{ kind: 'money', cents: 1_248_000 }}
+          delta={{ value: 1.4, unit: 'percent', comparison: 'vs out/26', month: '2026-10' }}
+        />,
+      );
+      expect(screen.getByText('2,4 vezes')).toHaveAttribute('data-tone', 'positive');
+      expect(screen.getByText('2,4 vezes o valor de outubro (favorável)')).toBeInTheDocument();
+    });
+
+    it('sem o mês comparado continua em percentual', () => {
+      render(
+        <KpiStat
+          label="Gasto"
+          value={{ kind: 'money', cents: 1 }}
+          goodWhen="down"
+          delta={{ value: 2.5, unit: 'percent', comparison: 'vs out/26' }}
+        />,
+      );
+      expect(screen.getByText('+250,0%', { exact: false })).toBeInTheDocument();
+    });
+  });
 });

@@ -1,4 +1,5 @@
 import type { Category } from '../../../domain/category.js';
+import { monthPace, type MonthPace } from '../../../domain/month-pace.js';
 import type { AccessScope } from '../../access-scope.js';
 import type { UnitOfWork } from '../../ports/repositories.js';
 import type { Clock } from '../../ports/system.js';
@@ -26,6 +27,11 @@ export interface ConsolidatedPersonal extends MonthWindow {
   readonly balanceCents: number;
   readonly households: { householdId: string; householdName: string; shareCents: number }[];
   readonly items: ConsolidatedItem[];
+  /**
+   * Régua do mês com a parte do casal (P4): mesma regra do resumo pessoal (`monthPace`), com
+   * gasto = pessoais + a parte dele do casal e receita = receitas pessoais.
+   */
+  readonly pace: MonthPace;
 }
 
 /**
@@ -43,7 +49,8 @@ export class GetConsolidatedPersonal {
     scope: AccessScope,
     input: { month?: string | undefined },
   ): Promise<ConsolidatedPersonal> {
-    const window = monthWindow(resolveMonth(input.month, this.clock), todayIn(this.clock));
+    const today = todayIn(this.clock);
+    const window = monthWindow(resolveMonth(input.month, this.clock), today);
     const personal = { kind: 'personal' as const, ownerId: scope.userId };
 
     return await this.uow.run(scope, async ({ queries, categories, households }) => {
@@ -125,6 +132,12 @@ export class GetConsolidatedPersonal {
           shareCents: shareByHousehold.get(household.id) ?? 0,
         })),
         items,
+        pace: monthPace({
+          month: window.month,
+          today,
+          incomeCents: totals.incomeCents,
+          expenseCents: totalExpenseCents,
+        }),
       };
     });
   }

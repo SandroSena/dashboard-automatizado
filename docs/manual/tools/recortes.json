@@ -56,7 +56,7 @@
     {
       "origem": "visao-geral-consolidado-1440-claro.png",
       "saida": "visao-geral-consolidado.png",
-      "recorte": [0, 0, 2880, 797]
+      "recorte": [0, 0, 2880, 1096]
     },
     {
       "origem": "excluir-conta-1440-claro.png",

@@ -9,7 +9,12 @@ test.skip(!process.env.FASE7_CAPTURE, 'capturas da Fase 7 só com e2e/fase7.conf
 test.describe.configure({ mode: 'serial' });
 
 const MODE = process.env.FASE7_MODE === 'primeiro-mes' ? 'primeiro-mes' : 'historico';
-const OUT = '../../docs/design/review/fase-7';
+/**
+ * `FASE7_P4=1`: só as capturas da P4 (variação da média por dia nos Destaques e régua com a parte
+ * do casal), em `docs/design/review/p4/`.
+ */
+const P4 = Boolean(process.env.FASE7_P4);
+const OUT = P4 ? '../../docs/design/review/p4' : '../../docs/design/review/fase-7';
 const ORIGIN = 'http://localhost:5187';
 const PASSWORD = 'senha-dev-financas';
 const AUTH = { sandro: 'e2e/.auth/fase7-sandro.json' } as const;
@@ -183,7 +188,149 @@ const historyOnly: Screen[] = [
   },
 ];
 
-const SCREENS = MODE === 'historico' ? [...common, ...historyOnly] : common;
+/** P4: Destaques (pessoal e casal) e a régua com a parte do casal, nos dois modos. */
+const p4Common: Screen[] = [
+  {
+    slug: 'destaques',
+    path: '/',
+    element: (page) => page.getByRole('region', { name: 'Destaques', exact: true }),
+  },
+  {
+    slug: 'casal-destaques',
+    path: '/?escopo=casal',
+    element: (page) => page.getByRole('region', { name: 'Destaques do casal' }),
+  },
+  {
+    slug: 'consolidado-regua',
+    path: '/?consolidado=true',
+    element: (page) => page.getByTestId('month-ruler'),
+  },
+  { slug: 'consolidado-painel', path: '/?consolidado=true' },
+];
+
+/** "2026-11" → "2026-10". */
+function previousMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
+}
+
+/**
+ * Simula `daily.previousAverage` no casal (a API não compara quando o mês anterior foi o 1º de
+ * uso — ADR 0025; o seed do casal começa em outubro): média anterior coerente com a razão.
+ */
+function householdAverage(changeRatio: number): Screen['before'] {
+  return async (page) => {
+    await page.route('**/api/dashboard/daily?*', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as {
+        context: string;
+        month: string;
+        averageDailyExpenseCents: number | null;
+      } & Record<string, unknown>;
+      const avg = body.averageDailyExpenseCents;
+      await route.fulfill({
+        json:
+          body.context === 'household' && avg !== null
+            ? {
+                ...body,
+                previousAverage: {
+                  month: previousMonth(body.month),
+                  averageDailyExpenseCents: Math.round(avg / (1 + changeRatio)),
+                  changeRatio,
+                },
+              }
+            : body,
+      });
+    });
+  };
+}
+
+const p4HistoryOnly: Screen[] = [
+  {
+    slug: 'consolidado-regua-na-frente',
+    path: '/?consolidado=true',
+    before: async (page) => {
+      await page.route('**/api/dashboard/consolidated?*', async (route) => {
+        const res = await route.fetch();
+        const body = (await res.json()) as { pace: Record<string, unknown> } & Record<
+          string,
+          unknown
+        >;
+        await route.fulfill({
+          json: { ...body, pace: { ...body.pace, spentShare: 0.97, status: 'ahead' } },
+        });
+      });
+    },
+    element: (page) => page.getByTestId('month-ruler'),
+  },
+  {
+    // O seed já sobe; aqui a média cai 4,8% (verde), com a média anterior coerente.
+    slug: 'destaques-media-caindo',
+    path: '/',
+    before: async (page) => {
+      await page.route('**/api/dashboard/daily?*', async (route) => {
+        const res = await route.fetch();
+        const body = (await res.json()) as {
+          averageDailyExpenseCents: number | null;
+          previousAverage: Record<string, unknown> | null;
+        } & Record<string, unknown>;
+        const avg = body.averageDailyExpenseCents;
+        await route.fulfill({
+          json:
+            body.previousAverage && avg !== null
+              ? {
+                  ...body,
+                  previousAverage: {
+                    ...body.previousAverage,
+                    changeRatio: -0.048,
+                    averageDailyExpenseCents: Math.round(avg / 0.952),
+                  },
+                }
+              : body,
+        });
+      });
+    },
+    element: (page) => page.getByRole('region', { name: 'Destaques', exact: true }),
+  },
+  {
+    // Casal no 3º mês de uso (simulado): média caindo 12%.
+    slug: 'casal-destaques-media-caindo',
+    path: '/?escopo=casal',
+    before: householdAverage(-0.12),
+    element: (page) => page.getByRole('region', { name: 'Destaques do casal' }),
+  },
+  {
+    // Casal (simulado): média 2,5 vezes a do mês anterior ("N vezes" a partir de +100%).
+    slug: 'casal-destaques-vezes',
+    path: '/?escopo=casal',
+    before: householdAverage(1.5),
+    element: (page) => page.getByRole('region', { name: 'Destaques do casal' }),
+  },
+  {
+    // KPIs: gasto 2,5 vezes o do mês anterior (simulado) → "2,5 vezes o valor de out/26".
+    slug: 'kpis-vezes',
+    path: '/',
+    before: async (page) => {
+      await page.route('**/api/dashboard/summary?*', async (route) => {
+        const res = await route.fetch();
+        const body = (await res.json()) as { change: Record<string, unknown> } & Record<
+          string,
+          unknown
+        >;
+        await route.fulfill({ json: { ...body, change: { ...body.change, expenseRatio: 1.5 } } });
+      });
+    },
+    element: (page) => page.getByLabel('Resumo do mês', { exact: true }),
+  },
+];
+
+const SCREENS = P4
+  ? MODE === 'historico'
+    ? [...p4Common, ...p4HistoryOnly]
+    : p4Common
+  : MODE === 'historico'
+    ? [...common, ...historyOnly]
+    : common;
 
 for (const s of SCREENS) {
   for (const size of SIZES.filter((x) => (s.sizes ?? BOTH).includes(x.name))) {

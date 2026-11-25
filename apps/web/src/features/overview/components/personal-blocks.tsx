@@ -258,14 +258,28 @@ export function Kpis({
         value={s ? { kind: 'money', cents: s.expenseCents } : undefined}
         goodWhen="down"
         {...(s?.change.expenseRatio != null
-          ? { delta: { value: s.change.expenseRatio, unit: 'percent', comparison } }
+          ? {
+              delta: {
+                value: s.change.expenseRatio,
+                unit: 'percent',
+                comparison,
+                month: s.previous.month,
+              },
+            }
           : {})}
       />
       <KpiStat
         label="Recebido"
         value={s ? { kind: 'money', cents: s.incomeCents } : undefined}
         {...(s?.change.incomeRatio != null
-          ? { delta: { value: s.change.incomeRatio, unit: 'percent', comparison } }
+          ? {
+              delta: {
+                value: s.change.incomeRatio,
+                unit: 'percent',
+                comparison,
+                month: s.previous.month,
+              },
+            }
           : {})}
       />
       <KpiStat

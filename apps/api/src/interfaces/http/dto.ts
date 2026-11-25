@@ -234,6 +234,13 @@ export function dailyBreakdownDto(d: DailyBreakdown): DailyBreakdownDto {
       : null,
     zeroExpenseDays: d.zeroExpenseDays,
     averageDailyExpenseCents: d.averageDailyExpenseCents,
+    previousAverage: d.previousAverage
+      ? {
+          month: d.previousAverage.month.toString(),
+          averageDailyExpenseCents: d.previousAverage.averageDailyExpenseCents,
+          changeRatio: d.previousAverage.changeRatio,
+        }
+      : null,
     projection: d.projection ? { ...d.projection } : null,
     projectionAvailableFrom: d.projectionAvailableFrom?.toString() ?? null,
     ...(d.members ? { members: d.members } : {}),
