@@ -152,12 +152,22 @@ export function transaction(overrides: Partial<TransactionDto> = {}): Transactio
   };
 }
 
+/** `results`/`resultTotal` da busca (contrato novo) a partir dos lançamentos avulsos. */
+function withResults<T extends { total: number; items: TransactionDto[] }>(g: T) {
+  return {
+    ...g,
+    results: g.items.map((t) => ({ transaction: t, purchase: null })),
+    resultTotal: g.total,
+  };
+}
+
 export const searchIfood: SearchResponse = {
   query: 'ifood',
   total: 3,
-  personal: { total: 1, items: [transaction()] },
+  resultTotal: 3,
+  personal: withResults({ total: 1, items: [transaction()] }),
   households: [
-    {
+    withResults({
       householdId: HOUSEHOLD_ID,
       householdName: 'Casa',
       total: 2,
@@ -179,7 +189,7 @@ export const searchIfood: SearchResponse = {
           paidByUserId: SANDRO_ID,
         }),
       ],
-    },
+    }),
   ],
 };
 
@@ -233,7 +243,8 @@ export const handlers = [
       : HttpResponse.json({
           query: q,
           total: 0,
-          personal: { total: 0, items: [] },
+          resultTotal: 0,
+          personal: { total: 0, items: [], results: [], resultTotal: 0 },
           households: [],
         } satisfies SearchResponse);
   }),

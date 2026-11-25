@@ -4,11 +4,13 @@ import { useEffect, type ReactNode } from 'react';
 import { DashboardBoard } from '@/components/dashboard/dashboard-board';
 import { EditPanelButton } from '@/components/dashboard/edit-panel-button';
 import { useDashboardEditor } from '@/components/dashboard/use-dashboard-editor';
+import { FutureMonthNotice } from '@/components/layout/future-month-notice';
 import { MonthSelect } from '@/components/layout/month-select';
 import { EditorialNote, PageHeadline } from '@/components/layout/page-headline';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { budgetVsActualQueryOptions } from '@/lib/api/budgets';
+import { useMaxSelectableMonth } from '@/lib/api/month-range';
 import { PERSONAL_COLUMNS } from '@/lib/dashboard-layout/layout';
 import { PERSONAL_CONTEXT, activeHousehold } from '@/lib/finance-context';
 import { formatMonthTitle, formatTime } from '@/lib/format';
@@ -67,6 +69,10 @@ export function PersonalOverview({
   const summary = useQuery(summaryQueryOptions(ctx, month));
   const budgets = useQuery(budgetVsActualQueryOptions(ctx, month));
   const consolidated = useQuery({ ...consolidatedQueryOptions(month), enabled: showConsolidated });
+  // Meses futuros do seletor: só do pessoal (com a parte do casal ligada, dos dois — ADR 0024).
+  const maxMonth = useMaxSelectableMonth({ context: showConsolidated ? 'all' : 'personal' });
+  const isFutureMonth =
+    (showConsolidated ? consolidated.data?.monthStatus : summary.data?.monthStatus) === 'future';
   const monthName = formatMonthTitle(month);
   const { editor, headingRef, editButtonRef } = useDashboardEditor({
     ctx,
@@ -129,6 +135,16 @@ export function PersonalOverview({
       columns={PERSONAL_COLUMNS}
       sizeLabels={PERSONAL_SIZE_LABELS}
       renderBlock={renderBlock}
+      before={
+        isFutureMonth ? (
+          <FutureMonthNotice
+            currentMonth={currentMonth}
+            onGoToCurrent={() => {
+              onMonthChange(currentMonth);
+            }}
+          />
+        ) : null
+      }
       edit={{
         overline: `${capitalize(monthName)} · Pessoal · modo edição`,
         title: 'Editar painel',
@@ -159,6 +175,7 @@ export function PersonalOverview({
                 <MonthSelect
                   value={month}
                   currentMonth={currentMonth}
+                  maxMonth={maxMonth}
                   onValueChange={onMonthChange}
                   className="min-w-0 flex-1 desktop:w-52 desktop:flex-none"
                 />

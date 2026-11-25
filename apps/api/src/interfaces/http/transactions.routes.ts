@@ -4,6 +4,10 @@ import {
   deleteTransactionQuerySchema,
   deleteTransactionResponseSchema,
   idParamSchema,
+  installmentGroupParamSchema,
+  installmentPurchaseSchema,
+  listInstallmentPurchasesQuerySchema,
+  listInstallmentPurchasesResponseSchema,
   listTransactionsQuerySchema,
   listTransactionsResponseSchema,
   searchQuerySchema,
@@ -14,12 +18,21 @@ import {
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { CreateTransaction } from '../../application/use-cases/transactions/create-transaction.js';
 import type { DeleteTransaction } from '../../application/use-cases/transactions/delete-transaction.js';
+import type { GetInstallmentPurchase } from '../../application/use-cases/transactions/get-installment-purchase.js';
 import type { GetTransaction } from '../../application/use-cases/transactions/get-transaction.js';
+import type { ListInstallmentPurchases } from '../../application/use-cases/transactions/list-installment-purchases.js';
 import type { ListTransactions } from '../../application/use-cases/transactions/list-transactions.js';
 import type { SearchTransactions } from '../../application/use-cases/transactions/search-transactions.js';
 import type { UpdateTransaction } from '../../application/use-cases/transactions/update-transaction.js';
 import { ValidationError } from '../../domain/errors.js';
-import { decodeCursor, encodeCursor, transactionDto } from './dto.js';
+import {
+  decodeCursor,
+  encodeCursor,
+  installmentPurchaseDto,
+  installmentPurchasesPageDto,
+  searchDto,
+  transactionDto,
+} from './dto.js';
 import { anyAuth, errorResponses } from './route-helpers.js';
 import { requireScope } from './security.js';
 
@@ -30,6 +43,8 @@ export interface TransactionRoutesDeps {
   readonly listTransactions: ListTransactions;
   readonly getTransaction: GetTransaction;
   readonly searchTransactions: SearchTransactions;
+  readonly getInstallmentPurchase: GetInstallmentPurchase;
+  readonly listInstallmentPurchases: ListInstallmentPurchases;
 }
 
 const tags = ['Lançamentos'];
@@ -44,7 +59,8 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           summary: 'Listar lançamentos',
           description:
             'Ordenados por data desc (paginação por cursor). `context=all` = pessoais + casais ' +
-            'do usuário. `q` busca na descrição. `paidByUserId` (só no casal) filtra por quem pagou.',
+            'do usuário. `q` busca na descrição. `paidByUserId` (só no casal) filtra por quem pagou. ' +
+            '`installments=only` mostra só parcelados (inclusive parcelas futuras).',
           security: anyAuth,
           querystring: listTransactionsQuerySchema,
           response: { 200: listTransactionsResponseSchema, ...errorResponses },
@@ -64,6 +80,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           paymentMethod: q.paymentMethod,
           paidByUserId: q.paidByUserId,
           search: q.q,
+          installments: q.installments,
           cursor,
           limit: q.limit,
         });
@@ -89,6 +106,67 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
         const created = await deps.createTransaction.execute(requireScope(request), request.body);
         return reply.status(201).send({ items: created.map(transactionDto) });
       },
+    );
+
+    app.get(
+      '/transactions/installment-purchases',
+      {
+        schema: {
+          tags,
+          summary: 'Compras parceladas (uma linha por compra)',
+          description:
+            'Para "Só parcelados → Por compra". Com `from`/`to`: só compras com parcela no ' +
+            'período (e `periodItems` = essas parcelas); sem período: todas. `categoryId`, ' +
+            '`type`, `paymentMethod` e `q` valem para a parcela de referência (menor número). Mesmas regras de ' +
+            '`/transactions/installments/:groupId` (hoje = já passou). `remainingCentsTotal` = ' +
+            'falta pagar de **todas** as compras de despesa do filtro (todas as páginas). Só ' +
+            'pessoais do usuário e casais ativos; casal fora do escopo → 404.',
+          security: anyAuth,
+          querystring: listInstallmentPurchasesQuerySchema,
+          response: { 200: listInstallmentPurchasesResponseSchema, ...errorResponses },
+        },
+      },
+      async (request) => {
+        const q = request.query;
+        const cursor = decodeCursor(q.cursor);
+        if (q.cursor && !cursor) throw ValidationError.field('cursor', 'Cursor inválido');
+        return installmentPurchasesPageDto(
+          await deps.listInstallmentPurchases.execute(requireScope(request), {
+            context: q.context,
+            householdId: q.householdId,
+            from: q.from,
+            to: q.to,
+            categoryId: q.categoryId,
+            type: q.type,
+            paymentMethod: q.paymentMethod,
+            search: q.q,
+            cursor,
+            limit: q.limit,
+          }),
+        );
+      },
+    );
+
+    app.get(
+      '/transactions/installments/:groupId',
+      {
+        schema: {
+          tags,
+          summary: 'Compra parcelada inteira',
+          description:
+            'Todas as parcelas do grupo (`installment.groupId`), com total exato, já pago ' +
+            '(parcelas com data até hoje, São Paulo), restante e estado de cada parcela ' +
+            '(`past`/`today`/`upcoming`). Só para quem vê as parcelas (dono ou membro ativo do ' +
+            'casal); senão 404.',
+          security: anyAuth,
+          params: installmentGroupParamSchema,
+          response: { 200: installmentPurchaseSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        installmentPurchaseDto(
+          await deps.getInstallmentPurchase.execute(requireScope(request), request.params.groupId),
+        ),
     );
 
     app.get(
@@ -160,7 +238,9 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           summary: 'Busca de lançamentos (cabeçalho)',
           description:
             'Só procura lançamentos existentes visíveis ao usuário, agrupados em Pessoal e ' +
-            'Casal, com limite por grupo e total. Nunca cria nem interpreta frases.',
+            'Casal, com limite por grupo e total. Nunca cria nem interpreta frases. `items` = um ' +
+            'por lançamento; `results` = parcelas da mesma compra juntas (com `purchase`: ' +
+            'groupId, total, nº de parcelas, próxima parcela), também até `limit` por grupo.',
           security: anyAuth,
           querystring: searchQuerySchema,
           response: { 200: searchResponseSchema, ...errorResponses },
@@ -171,17 +251,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           query: request.query.q,
           limit: request.query.limit,
         });
-        return {
-          query: r.query,
-          total: r.total,
-          personal: { total: r.personal.total, items: r.personal.items.map(transactionDto) },
-          households: r.households.map((g) => ({
-            householdId: g.householdId,
-            householdName: g.householdName,
-            total: g.total,
-            items: g.items.map(transactionDto),
-          })),
-        };
+        return searchDto(r);
       },
     );
 

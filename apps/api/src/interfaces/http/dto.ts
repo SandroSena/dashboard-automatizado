@@ -5,9 +5,16 @@ import type {
   CategoryRefDto,
   HouseholdBalanceDto,
   HouseholdMemberDto,
+  InstallmentItemDto,
+  InstallmentPurchaseDto,
+  InstallmentPurchaseSummaryDto,
+  ListInstallmentPurchasesResponse,
   MeResponse,
+  MonthRangeDto,
   MonthlySummaryDto,
   PersonalTokenDto,
+  SearchResponse,
+  SearchResultDto,
   SettlementDto,
   SpendingByCategoryDto,
   TransactionDto,
@@ -15,17 +22,28 @@ import type {
 } from '@repo/shared';
 import type { BudgetView } from '../../application/use-cases/budgets/list-budgets.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
+import type { MonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { UpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
 import type { MeView } from '../../application/use-cases/get-me.js';
 import type { GetHouseholdBalance } from '../../application/use-cases/households/get-household-balance.js';
 import type { MemberView } from '../../application/use-cases/households/member-view.js';
+import type { InstallmentPurchaseView } from '../../application/use-cases/transactions/get-installment-purchase.js';
+import type {
+  InstallmentPurchasePage,
+  InstallmentPurchaseRow,
+} from '../../application/use-cases/transactions/list-installment-purchases.js';
 import type { TransactionCursor } from '../../application/use-cases/transactions/list-transactions.js';
+import type {
+  SearchResult,
+  SearchResultView,
+} from '../../application/use-cases/transactions/search-transactions.js';
 import type { TransactionView } from '../../application/use-cases/transactions/transaction-view.js';
 import type { Category } from '../../domain/category.js';
 import type { Period } from '../../domain/civil-date.js';
 import type { FinancialContext } from '../../domain/context.js';
+import type { InstallmentLine } from '../../domain/installment-purchase.js';
 import type { PersonalToken } from '../../domain/personal-token.js';
 import type { Settlement } from '../../domain/settlement.js';
 
@@ -150,6 +168,7 @@ export const monthWindowDto = (w: MonthWindow) => ({
   month: w.month.toString(),
   period: periodDto(w.period),
   isPartialMonth: w.isPartialMonth,
+  monthStatus: w.monthStatus,
 });
 
 export function monthlySummaryDto(s: SummaryView): MonthlySummaryDto {
@@ -243,6 +262,7 @@ export function upcomingInstallmentsDto(r: UpcomingInstallments): UpcomingInstal
         ? [
             {
               transactionId: p.id,
+              groupId: p.installment.groupId,
               description: p.description,
               categoryId: p.categoryId,
               amountCents: p.amount.cents,
@@ -252,5 +272,127 @@ export function upcomingInstallmentsDto(r: UpcomingInstallments): UpcomingInstal
           ]
         : [],
     ),
+  };
+}
+
+export function monthRangeDto(r: MonthRange): MonthRangeDto {
+  return {
+    ...(r.context ? contextDto(r.context) : { context: 'all' as const, householdId: null }),
+    currentMonth: r.currentMonth.toString(),
+    firstMonth: r.firstMonth?.toString() ?? null,
+    lastMonth: r.lastMonth?.toString() ?? null,
+    maxSelectableMonth: r.maxSelectableMonth.toString(),
+  };
+}
+
+export function installmentItemDto(l: InstallmentLine): InstallmentItemDto {
+  return {
+    id: l.transaction.id,
+    number: l.number,
+    occurredOn: l.transaction.props.occurredOn.toString(),
+    amountCents: l.transaction.amount.cents,
+    status: l.status,
+    paidByUserId: l.transaction.props.paidByUserId,
+  };
+}
+
+export function installmentPurchaseSummaryDto(
+  r: InstallmentPurchaseRow,
+): InstallmentPurchaseSummaryDto {
+  const { items, ...head } = installmentPurchaseDto(r);
+  const first = items[0];
+  const last = items.at(-1);
+  if (!first || !last) throw new Error('Compra sem parcelas');
+  return {
+    ...head,
+    parcelCount: items.length,
+    paidCount: r.paidCount,
+    firstDate: first.occurredOn,
+    lastDate: last.occurredOn,
+    periodItems: r.periodLines.map(installmentItemDto),
+    next: r.next ? installmentItemDto(r.next) : null,
+  };
+}
+
+export function installmentPurchasesPageDto(
+  page: InstallmentPurchasePage,
+): ListInstallmentPurchasesResponse {
+  return {
+    items: page.items.map(installmentPurchaseSummaryDto),
+    nextCursor: encodeCursor(page.nextCursor),
+    purchaseCount: page.purchaseCount,
+    remainingCentsTotal: page.remainingCentsTotal,
+  };
+}
+
+/** Data da 1ª e da última parcela existentes (por número). */
+function lineDateRange(lines: readonly InstallmentLine[]): { firstDate: string; lastDate: string } {
+  const first = lines[0];
+  const last = lines.at(-1);
+  if (!first || !last) throw new Error('Compra sem parcelas');
+  return {
+    firstDate: first.transaction.props.occurredOn.toString(),
+    lastDate: last.transaction.props.occurredOn.toString(),
+  };
+}
+
+function searchResultDto(r: SearchResultView): SearchResultDto {
+  const p = r.purchase;
+  return {
+    transaction: transactionDto(r.view),
+    purchase: p
+      ? {
+          groupId: p.groupId,
+          description: p.description,
+          installmentTotal: p.installmentTotal,
+          parcelCount: p.lines.length,
+          matchedCount: p.matchedCount,
+          totalCents: p.total.cents,
+          paidCents: p.paid.cents,
+          remainingCents: p.remaining.cents,
+          ...lineDateRange(p.lines),
+          next: p.next ? installmentItemDto(p.next) : null,
+        }
+      : null,
+  };
+}
+
+/** `GET /api/search` e a tool `search_transactions`. */
+export function searchDto(r: SearchResult): SearchResponse {
+  const group = (g: SearchResult['personal']) => ({
+    total: g.total,
+    items: g.items.map(transactionDto),
+    results: g.results.map(searchResultDto),
+    resultTotal: g.resultTotal,
+  });
+  return {
+    query: r.query,
+    total: r.total,
+    resultTotal: r.resultTotal,
+    personal: group(r.personal),
+    households: r.households.map((g) => ({
+      householdId: g.householdId,
+      householdName: g.householdName,
+      ...group(g),
+    })),
+  };
+}
+
+export function installmentPurchaseDto(r: InstallmentPurchaseView): InstallmentPurchaseDto {
+  const ref = r.reference.props;
+  return {
+    groupId: r.groupId,
+    ...contextDto(ref.context),
+    type: ref.type,
+    description: r.description,
+    category: categoryRefDto(r.category),
+    paymentMethod: ref.paymentMethod,
+    paidByUserId: ref.paidByUserId,
+    installmentTotal: r.installmentTotal,
+    missingNumbers: [...r.missingNumbers],
+    totalCents: r.total.cents,
+    paidCents: r.paid.cents,
+    remainingCents: r.remaining.cents,
+    items: r.lines.map(installmentItemDto),
   };
 }

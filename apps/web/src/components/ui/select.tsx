@@ -99,11 +99,30 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
+/** Grupo com título (ex.: "Próximos meses"); o leitor de tela anuncia o grupo junto da opção. */
+export interface SelectOptionGroup {
+  group: string;
+  /** Complemento do título, mais discreto ("com parcelas lançadas"). */
+  hint?: string;
+  options: readonly SelectOption[];
+}
+
+const isGroup = (o: SelectOption | SelectOptionGroup): o is SelectOptionGroup => 'group' in o;
+
+function renderOption(o: SelectOption) {
+  return (
+    <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
+      {o.label}
+    </SelectItem>
+  );
+}
+
 export interface SelectProps {
   /** Rótulo do campo (visível por padrão; `labelHidden` o deixa só para leitor de tela). */
   label: string;
   labelHidden?: boolean;
-  options: readonly SelectOption[];
+  /** Opções soltas e/ou grupos com título (grupos vazios não aparecem). */
+  options: readonly (SelectOption | SelectOptionGroup)[];
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
@@ -155,11 +174,25 @@ export function Select({
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </SelectItem>
-          ))}
+          {options.map((o) =>
+            isGroup(o) ? (
+              o.options.length > 0 ? (
+                <SelectGroup key={`grupo-${o.group}`}>
+                  <SelectLabel>
+                    {o.group}
+                    {o.hint ? (
+                      <span className="ml-1.5 font-normal tracking-normal normal-case">
+                        {o.hint}
+                      </span>
+                    ) : null}
+                  </SelectLabel>
+                  {o.options.map(renderOption)}
+                </SelectGroup>
+              ) : null
+            ) : (
+              renderOption(o)
+            ),
+          )}
         </SelectContent>
       </SelectRoot>
       {error ? (

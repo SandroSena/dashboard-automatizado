@@ -86,6 +86,7 @@ describe('próximas parcelas', () => {
       items: [
         {
           transactionId: '01900000-0000-7000-8000-000000000002',
+          groupId: '01900000-0000-7000-8000-000000000004',
           description: 'Seguro do carro (4/10)',
           categoryId: '01900000-0000-7000-8000-000000000003',
           amountCents: 31_290,

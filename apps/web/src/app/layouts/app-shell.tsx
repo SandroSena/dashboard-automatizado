@@ -35,6 +35,12 @@ const LaunchDialog = lazy(() =>
     default: m.LaunchDialog,
   })),
 );
+/** Editor de lançamento e "Compra parcelada" (Fase 6): só baixam quando a URL pede. */
+const TransactionOverlays = lazy(() =>
+  import('@/features/transactions/components/transaction-overlays').then((m) => ({
+    default: m.TransactionOverlays,
+  })),
+);
 import { useTheme } from '../providers/theme-provider';
 import { paramFromScope, scopeFromParam } from '../scope-search';
 
@@ -145,6 +151,8 @@ export function AppShell() {
   const nav = NAV.map((item) => ({ ...item, current: item.href === pathname }));
   // Montado a partir da primeira abertura (e mantido, para a animação de saída).
   const launchRequested = useLaunchStore((s) => s.open || s.everOpened);
+  const overlay = route.useSearch();
+  const overlayRequested = Boolean(overlay.lancamento ?? overlay.compra ?? overlay.parcela);
 
   return (
     <div className="min-h-dvh bg-bg pb-(--layout-masthead-height) text-text desktop:pb-0">
@@ -166,13 +174,14 @@ export function AppShell() {
         search={{
           ...search,
           // Abre o lançamento na lista (no escopo dele) para ver/editar.
+          // Compra parcelada (Fase 6): abre o painel "Compra parcelada".
           onSelect: (result) => {
+            const escopo = result.scope === 'couple' ? 'casal' : 'pessoal';
             void navigate({
               to: '/lancamentos',
-              search: {
-                lancamento: result.id,
-                escopo: result.scope === 'couple' ? 'casal' : 'pessoal',
-              },
+              search: result.purchase
+                ? { compra: result.purchase.groupId, escopo }
+                : { lancamento: result.id, escopo },
             });
           },
           onSeeAll: (q) => {
@@ -216,6 +225,11 @@ export function AppShell() {
       {launchRequested ? (
         <Suspense fallback={null}>
           <LaunchDialog me={me} scope={scope} />
+        </Suspense>
+      ) : null}
+      {overlayRequested ? (
+        <Suspense fallback={null}>
+          <TransactionOverlays me={me} />
         </Suspense>
       ) : null}
     </div>

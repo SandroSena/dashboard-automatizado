@@ -1,6 +1,8 @@
 import { NotFoundError } from '../../../domain/errors.js';
 import { assertHouseholdInScope, type AccessScope } from '../../access-scope.js';
 import type { UnitOfWork } from '../../ports/repositories.js';
+import type { Clock } from '../../ports/system.js';
+import { todayIn } from '../../support.js';
 import { computeHouseholdBalance, type MemberBalance } from './household-balance.js';
 import { memberViews, type MemberView } from './member-view.js';
 
@@ -16,15 +18,20 @@ export interface HouseholdBalance {
   readonly members: (MemberView & MemberBalance)[];
 }
 
+/** Saldo do acerto: acumulado, só com despesas até hoje (São Paulo — ADR 0024). */
 export class GetHouseholdBalance {
-  constructor(private readonly uow: UnitOfWork) {}
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly clock: Clock,
+  ) {}
 
   async execute(scope: AccessScope, householdId: string): Promise<HouseholdBalance> {
     assertHouseholdInScope(scope, householdId);
+    const today = todayIn(this.clock);
     return await this.uow.run(scope, async (repos) => {
       const entry = await repos.households.findWithNames(scope, householdId);
       if (!entry?.household.isMember(scope.userId)) throw new NotFoundError('Casal');
-      const result = await computeHouseholdBalance(repos, scope, entry.household);
+      const result = await computeHouseholdBalance(repos, scope, entry.household, today);
       const views = new Map(memberViews(entry, scope).map((m) => [m.userId, m]));
       const b = result.balance;
       return {

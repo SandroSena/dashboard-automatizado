@@ -440,6 +440,66 @@
       "ask": true,
       "motivo": "Pelo Claude só se criam categorias pessoais; as do casal ficam na tela Categorias.",
       "pergunta": "Pelo Claude eu só consigo criar categorias pessoais (as do casal ficam na tela Categorias do app). Quer que eu crie \"Festa\" como categoria pessoal sua?"
+    },
+    {
+      "frase": "quanto falta pagar da TV?",
+      "setup": {
+        "purchases": [
+          {
+            "description": "TV",
+            "amount_cents": 300000,
+            "installments": 10,
+            "occurred_on": "2026-10-24"
+          }
+        ]
+      },
+      "tool": "get_installment_purchase",
+      "args": { "search": "TV" },
+      "expect": {
+        "structured": { "purchase": { "description": "TV", "remainingCents": 240000 } },
+        "textContains": "falta R$ 2.400,00"
+      }
+    },
+    {
+      "frase": "quantas parcelas da geladeira ainda faltam?",
+      "setup": {
+        "purchases": [
+          {
+            "description": "Geladeira",
+            "amount_cents": 400000,
+            "installments": 4,
+            "occurred_on": "2026-11-10"
+          }
+        ]
+      },
+      "tool": "get_installment_purchase",
+      "args": { "search": "geladeira" },
+      "expect": {
+        "structured": { "purchase": { "installmentTotal": 4, "paidCents": 100000 } },
+        "textContains": "Próxima: 10/12 · 2/4 · R$ 1.000,00"
+      }
+    },
+    {
+      "frase": "quais parcelas eu tenho em dezembro?",
+      "setup": {
+        "purchases": [
+          {
+            "description": "TV",
+            "amount_cents": 300000,
+            "installments": 10,
+            "occurred_on": "2026-10-24"
+          }
+        ]
+      },
+      "tool": "list_transactions",
+      "args": { "month": "2026-12", "installments_only": true },
+      "expect": { "structured": {}, "textContains": "parcela 3/10" }
+    },
+    {
+      "frase": "quanto falta daquela compra parcelada?",
+      "ask": true,
+      "motivo": "Não diz qual compra.",
+      "pergunta": "Qual compra parcelada? Me diga o nome (ex.: \"geladeira\", \"TV\") que eu confiro quanto falta."
     }
   ]
 }

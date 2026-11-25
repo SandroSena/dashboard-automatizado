@@ -27,6 +27,7 @@ import { GetMonthlyEvolution } from './application/use-cases/dashboard/get-month
 import { GetMonthlySummary } from './application/use-cases/dashboard/get-monthly-summary.js';
 import { GetSpendingByCategory } from './application/use-cases/dashboard/get-spending-by-category.js';
 import { GetTopExpenses } from './application/use-cases/dashboard/get-top-expenses.js';
+import { GetMonthRange } from './application/use-cases/dashboard/get-month-range.js';
 import { GetUpcomingInstallments } from './application/use-cases/dashboard/get-upcoming-installments.js';
 import { GetMe } from './application/use-cases/get-me.js';
 import { AcceptInvite } from './application/use-cases/households/accept-invite.js';
@@ -50,7 +51,9 @@ import { ListPersonalTokens } from './application/use-cases/tokens/list-personal
 import { RevokePersonalToken } from './application/use-cases/tokens/revoke-personal-token.js';
 import { CreateTransaction } from './application/use-cases/transactions/create-transaction.js';
 import { DeleteTransaction } from './application/use-cases/transactions/delete-transaction.js';
+import { GetInstallmentPurchase } from './application/use-cases/transactions/get-installment-purchase.js';
 import { GetTransaction } from './application/use-cases/transactions/get-transaction.js';
+import { ListInstallmentPurchases } from './application/use-cases/transactions/list-installment-purchases.js';
 import { ListTransactions } from './application/use-cases/transactions/list-transactions.js';
 import { SearchTransactions } from './application/use-cases/transactions/search-transactions.js';
 import { UpdateTransaction } from './application/use-cases/transactions/update-transaction.js';
@@ -161,13 +164,14 @@ export function buildApp(deps: AppDeps): App {
   const deleteTransaction = new DeleteTransaction(uow);
   const listTransactions = new ListTransactions(uow);
   const getTransaction = new GetTransaction(uow);
-  const searchTransactions = new SearchTransactions(uow);
+  const searchTransactions = new SearchTransactions(uow, clock);
+  const getInstallmentPurchase = new GetInstallmentPurchase(uow, clock);
   const listCategories = new ListCategories(uow);
   const getMonthlySummary = new GetMonthlySummary(uow, clock);
   const getSpendingByCategory = new GetSpendingByCategory(uow, clock);
   const setBudget = new SetBudget(uow, ids);
   const getMe = new GetMe(uow);
-  const getHouseholdBalance = new GetHouseholdBalance(uow);
+  const getHouseholdBalance = new GetHouseholdBalance(uow, clock);
   const registerSettlement = new RegisterSettlement(uow, ids);
 
   const api = { prefix: '/api' };
@@ -193,6 +197,8 @@ export function buildApp(deps: AppDeps): App {
       listTransactions,
       getTransaction,
       searchTransactions,
+      getInstallmentPurchase,
+      listInstallmentPurchases: new ListInstallmentPurchases(uow, clock),
     }),
     api,
   );
@@ -219,6 +225,7 @@ export function buildApp(deps: AppDeps): App {
       getCashFlow: new GetCashFlow(uow, clock),
       getTopExpenses: new GetTopExpenses(uow, clock),
       getUpcomingInstallments: new GetUpcomingInstallments(uow, clock),
+      getMonthRange: new GetMonthRange(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),
       getConsolidatedPersonal: new GetConsolidatedPersonal(uow, clock),
       listBudgets: new ListBudgets(uow, clock),
@@ -296,6 +303,7 @@ export function buildApp(deps: AppDeps): App {
         deleteTransaction,
         listTransactions,
         searchTransactions,
+        getInstallmentPurchase,
         getMonthlySummary,
         getSpendingByCategory,
         setBudget,

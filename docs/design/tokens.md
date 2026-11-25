@@ -217,7 +217,8 @@ manchetes com `font-variation-settings: 'opsz' 144`, títulos de bloco `'opsz' 3
   (menu, busca, tooltip) · `sheet` 12 (folha mobile) · `full` (avatar, botão da conta). Aliases
   shadcn no Tailwind: `rounded-xs`=2, `rounded-md`=4, `rounded-lg`=6, `rounded-xl`=12.
 - `--size-icon-sm|md|lg`: 16 · **18** (padrão em menus e botões) · 20 (mobile).
-- `--size-overlay-search` 420 · `--size-overlay-menu` 360 (no mobile, limitar a `100vw − 32px`).
+- `--size-overlay-search` 420 · `--size-overlay-menu` 360 (no mobile, limitar a `100vw − 32px`) ·
+  `--size-overlay-panel` 560 (painel lateral da Fase 6; no mobile vira folha inferior).
   Tailwind: `w-(--size-overlay-menu)`, `size-(--size-icon-md)`.
 - `--size-*`: `target-min` 24 · `control-sm` 32 · `control-md` 36 (desktop) · `control-lg` 40
   (toque, ícones do mobile) · `focus-ring-width` 2 · `focus-ring-offset` 2 · `rule-width` 2 ·

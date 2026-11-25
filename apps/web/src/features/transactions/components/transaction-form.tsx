@@ -119,6 +119,11 @@ export interface TransactionFormProps {
   onCancel: () => void;
   /** Ações extras no rodapé, à esquerda (ex.: "Excluir"). */
   extraActions?: ReactNode;
+  /**
+   * Parcela: o resumo da compra no lugar do aviso simples (Fase 6 — "Parcela 3 de 10 de uma
+   * compra de R$ 3.129,00 · Ver a compra inteira").
+   */
+  installmentNote?: ReactNode;
 }
 
 function initialValues(props: TransactionFormProps): TransactionFormValues {
@@ -145,7 +150,7 @@ function initialValues(props: TransactionFormProps): TransactionFormValues {
  * servidor valida de novo e seus erros voltam para os campos.
  */
 export function TransactionForm(props: TransactionFormProps) {
-  const { me, initial, onSubmit, onCancel, extraActions } = props;
+  const { me, initial, onSubmit, onCancel, extraActions, installmentNote } = props;
   const editing = initial !== undefined;
   const household = activeHousehold(me);
   const activeMembers = household ? byJoinOrder(household.members.filter((m) => !m.former)) : [];
@@ -408,7 +413,9 @@ export function TransactionForm(props: TransactionFormProps) {
         />
       ) : null}
 
-      {initial?.installment ? (
+      {initial?.installment && installmentNote ? (
+        installmentNote
+      ) : initial?.installment ? (
         <p className="text-body-sm text-text-subtle">
           Parcela {initial.installment.number} de {initial.installment.total}: as alterações valem
           só para esta parcela.

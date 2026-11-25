@@ -337,3 +337,32 @@ cor ao editar. Escolha: **16 cores prontas + "Personalizada"** (cor livre) como 
 _Origem: Material 3 (cor dinâmica derivada), GOV.UK (acessibilidade primeiro: contraste garantido
 e nunca só cor), Atlassian (nomenclatura de tokens), skill `dataviz-financeiro` (cor fixa por
 categoria, por id estável)._
+
+## 18. Parcelas e meses futuros — Fase 6 (25/11/2026, escolhas 1A · 2A · 3G1 · 4B · 5C · 6L2)
+
+Fonte: `docs/design/opcoes/fase6-parcelas.pdf` (aprovado pelo usuário). Parecer da revisão em
+`docs/design/review/fase-6/parecer.md`.
+
+- **Token `--size-overlay-panel` = 560px**: painel lateral (ex.: "Compra parcelada"), da família
+  `--size-overlay-*`; do tablet para cima. No celular o mesmo conteúdo abre em **folha
+  inferior**. No escuro, elevação por cor de superfície (Carbon), sem sombra. Foco vai ao título;
+  Esc fecha e devolve o foco a quem abriu.
+- **Mês futuro nos gráficos (G1)**: faixa de fundo (`surface-sunken` no claro, `surface-raised` no
+  escuro), linha "hoje" (`text-subtle`, tracejado 2–3), gasto futuro em **linha tracejada com
+  ponto vazado** ("Gasto lançado") e barras **hachuradas** (contorno + listras a 45° na cor da
+  série, nunca cor nova). Recebido e saldo param em hoje. O texto "meses futuros: só o que já
+  foi lançado" só aparece dentro do gráfico com faixa ≥ 220px; a legenda abaixo sempre o diz.
+  Tabela alternativa marca "(já lançado)". Resumo acessível: "Novembro é o mês atual; dezembro a
+  fevereiro mostram só o que já foi lançado."
+- **KPIs num mês futuro (2A)**: "—" com o motivo numa linha (nunca saldo negativo inventado);
+  "Gasto" vira "Já lançado", sem variação. "Recebido" mostra o valor só se houver receita lançada.
+- **Compacto abaixo de R$ 1.000**: reais inteiros ("R$ 313"), nunca "R$ 312,9"; de R$ 1.000 para
+  cima segue "R$ 1,2 mil" / "R$ 3,4 mi".
+- **Estado de parcela**: ícone + texto (**passou**, **hoje**, **próxima**, **a vencer**) — "passou",
+  não "paga" (o app não controla fatura). Parcela aberta: barra de 3px em `accent` + selo
+  "aberta"; a coluna de valores nunca muda de posição.
+- **Filtro "Só parcelados" (5C)**: pílula de alternar (`aria-pressed`), ligada = preenchida + ✓.
+
+_Origem: Carbon (elevação por cor no escuro; painel lateral), Fluent 2 (Drawer/Sheet), GOV.UK
+(não informar só por cor; linguagem simples), skill `dataviz-financeiro` (tracejado/hachura para
+valores não realizados, mesma escala para todos os meses)._

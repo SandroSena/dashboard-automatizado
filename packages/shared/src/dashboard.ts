@@ -8,6 +8,7 @@ import {
   contextKindSchema,
   contextQuerySchema,
   contextShape,
+  monthStatusSchema,
   periodSchema,
   refineContext,
 } from './context.js';
@@ -16,7 +17,8 @@ import { transactionSchema } from './transactions.js';
 
 /**
  * Query comum dos resumos: contexto + mês (`YYYY-MM`, padrão = mês corrente em São Paulo).
- * Mês em andamento é contado **até hoje** (`isPartialMonth`).
+ * Mês em andamento é contado **até hoje** (`isPartialMonth`); mês passado, inteiro; mês futuro,
+ * inteiro com o que já está lançado (parcelas) — ver `monthStatus`.
  */
 export const dashboardQuerySchema = z
   .object({ ...contextShape, month: yearMonthSchema.optional() })
@@ -28,7 +30,9 @@ const contextFields = {
   householdId: z.uuid().nullable(),
   month: yearMonthSchema,
   period: periodSchema,
+  /** `true` só no mês em andamento (= `monthStatus === 'current'`). */
   isPartialMonth: z.boolean(),
+  monthStatus: monthStatusSchema,
 };
 
 const totalsSchema = z.object({
@@ -43,7 +47,10 @@ const totalsSchema = z.object({
 export const monthlySummarySchema = z.object({
   ...contextFields,
   ...totalsSchema.shape,
-  /** Mês anterior no **mesmo intervalo de dias** quando o mês está em andamento. */
+  /**
+   * Mês anterior no **mesmo intervalo de dias** quando o mês está em andamento. Num mês futuro,
+   * o anterior é contado pela regra dele (até hoje se for o mês corrente; inteiro se futuro).
+   */
   previous: totalsSchema.extend({ month: yearMonthSchema, period: periodSchema }),
   change: z.object({
     incomeCents: centsSchema,
@@ -73,7 +80,9 @@ export type SpendingByCategoryDto = z.infer<typeof spendingByCategorySchema>;
 
 export const monthlyPointSchema = z.object({
   month: yearMonthSchema,
+  /** Dias contados: o mês corrente vai só até hoje, mesmo numa série que chega ao futuro. */
   period: periodSchema,
+  monthStatus: monthStatusSchema,
   incomeCents: centsSchema,
   expenseCents: centsSchema,
   balanceCents: centsSchema,
@@ -83,7 +92,10 @@ export const evolutionQuerySchema = z
   .object({ ...contextShape, month: yearMonthSchema.optional(), categoryId: z.uuid().optional() })
   .superRefine(refineContext);
 
-/** Série mensal (evolução: 12 meses; fluxo de caixa: 6), terminando em `month`. */
+/**
+ * Série mensal (evolução: 12 meses; fluxo de caixa: 6), terminando em `month`. Se `month` é
+ * futuro, a série inclui os meses futuros (só o já lançado) e o corrente até hoje.
+ */
 export const monthlySeriesSchema = z.object({
   context: contextKindSchema,
   householdId: z.uuid().nullable(),
@@ -132,6 +144,7 @@ export const consolidatedSchema = z.object({
   month: yearMonthSchema,
   period: periodSchema,
   isPartialMonth: z.boolean(),
+  monthStatus: monthStatusSchema,
   incomeCents: centsSchema,
   personalExpenseCents: centsSchema,
   householdShareCents: centsSchema,
@@ -158,6 +171,50 @@ export const consolidatedSchema = z.object({
   ),
 });
 export type ConsolidatedDto = z.infer<typeof consolidatedSchema>;
+
+// ─── Até onde vai o seletor de mês ────────────────────────────────────────────────────────
+
+/**
+ * `GET /api/dashboard/month-range` — contexto como na lista de lançamentos: `all` = pessoais do
+ * usuário + casais ativos dele; `personal`; `household` (+ `householdId`, fora do scope → 404).
+ */
+export const monthRangeQuerySchema = z
+  .object({
+    context: z.enum(['all', 'personal', 'household']).default('all'),
+    householdId: z.uuid().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.context === 'household' && !v.householdId) {
+      ctx.addIssue({ code: 'custom', path: ['householdId'], message: 'Informe o casal' });
+    }
+    if (v.context !== 'household' && v.householdId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['householdId'],
+        message: 'householdId só vale para o contexto do casal',
+      });
+    }
+  });
+export type MonthRangeQuery = z.infer<typeof monthRangeQuerySchema>;
+
+/** Quantos meses à frente do corrente o seletor oferece, no máximo. */
+export const MONTH_SELECTOR_MAX_FUTURE_MONTHS = 24;
+
+/**
+ * Primeiro e último mês com lançamento **visível ao usuário** no contexto (`null` sem nenhum)
+ * e o mês corrente (São Paulo). `lastMonth` é o real (sem limite); o seletor vai até
+ * `maxSelectableMonth` = o maior entre o corrente e `lastMonth`, limitado a 24 meses à frente.
+ */
+export const monthRangeResponseSchema = z.object({
+  context: z.enum(['all', 'personal', 'household']),
+  householdId: z.uuid().nullable(),
+  currentMonth: yearMonthSchema,
+  firstMonth: yearMonthSchema.nullable(),
+  lastMonth: yearMonthSchema.nullable(),
+  /** Último mês que o seletor oferece (≥ `currentMonth`, ≤ corrente + 24). */
+  maxSelectableMonth: yearMonthSchema,
+});
+export type MonthRangeDto = z.infer<typeof monthRangeResponseSchema>;
 
 // ─── Orçamentos ───────────────────────────────────────────────────────────────────────────
 
@@ -327,6 +384,8 @@ export const upcomingInstallmentsResponseSchema = z.object({
   items: z.array(
     z.object({
       transactionId: z.uuid(),
+      /** Compra (`installment_group_id`) — abre `GET /api/transactions/installments/:groupId`. */
+      groupId: z.uuid(),
       description: z.string(),
       categoryId: z.uuid().nullable(),
       amountCents: positiveCentsSchema,

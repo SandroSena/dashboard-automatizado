@@ -1,4 +1,4 @@
-import { ArrowLeft, Search, X } from 'lucide-react';
+import { ArrowLeft, Layers, Search, X } from 'lucide-react';
 import {
   Fragment,
   useEffect,
@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CategoryDot, type CategoryColor } from '@/components/ui/data-table';
 import { IconButton } from '@/components/ui/icon-button';
@@ -30,6 +31,19 @@ export interface SearchResult {
   scope: 'personal' | 'couple';
   /** Só no casal: quem pagou, do ponto de vista de quem vê ("você pagou" / "Laura pagou"). */
   paidBy?: { label: string; member: 1 | 2 };
+  /**
+   * Fase 6: as parcelas de uma compra num resultado só (abre a compra inteira). Total, período
+   * e próxima parcela chegam da API depois (ausentes enquanto carregam).
+   */
+  purchase?: {
+    groupId: string;
+    installments: number;
+    /** Total da compra, com sinal (despesa negativa). */
+    totalCents?: Cents;
+    /** "de 08 set a 08 jun/27" (1ª e última parcela, da API). */
+    range?: string;
+    next?: { date: string; number: number; amountCents: Cents };
+  };
 }
 
 export interface SearchResults {
@@ -236,6 +250,7 @@ export function SearchField({
 
   const renderOption = (r: SearchResult) => {
     const isActive = active?.id === r.id;
+    if (r.purchase) return renderPurchase(r, r.purchase, isActive);
     return (
       <div
         key={r.id}
@@ -287,6 +302,92 @@ export function SearchField({
       </div>
     );
   };
+
+  const optionEvents = (r: SearchResult) => ({
+    onMouseDown: (e: { preventDefault: () => void }) => {
+      e.preventDefault(); // mantém o foco no campo
+    },
+    onClick: () => {
+      onSelect(r);
+    },
+    onKeyDown: (e: { key: string }) => {
+      if (e.key === 'Enter') onSelect(r);
+    },
+    onMouseMove: () => {
+      setActiveIndex(options.indexOf(r));
+    },
+  });
+
+  /** Compra parcelada: "Seguro do carro · 10 parcelas", total e a próxima parcela embaixo. */
+  const renderPurchase = (
+    r: SearchResult,
+    p: NonNullable<SearchResult['purchase']>,
+    isActive: boolean,
+  ) => (
+    <div
+      key={r.id}
+      id={optionId(r)}
+      role="option"
+      aria-selected={isActive}
+      tabIndex={-1}
+      {...optionEvents(r)}
+      className={cn(
+        'relative grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-start gap-x-2 gap-y-1 px-4 py-2',
+        isActive &&
+          'bg-interaction-hover before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:bg-accent',
+      )}
+    >
+      <Layers aria-hidden="true" className="mt-0.5 size-4 text-text-subtle" />
+      <span className="flex min-w-0 flex-col leading-tight">
+        {/* flex-wrap: no 360 o selo desce para a linha de baixo em vez de cortar o nome. */}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="truncate text-body text-text">
+            <Highlight text={r.description} term={term} />
+          </span>
+          <Badge>{p.installments} parcelas</Badge>
+        </span>
+        <span className="flex flex-col text-body-sm text-text-subtle tablet:flex-row tablet:flex-wrap tablet:items-center tablet:gap-x-1.5">
+          <span className="inline-flex items-center gap-1.5">
+            {r.paidBy ? (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2 shrink-0 rounded-full',
+                  r.paidBy.member === 1 ? 'bg-member-a' : 'bg-member-b',
+                )}
+              />
+            ) : (
+              <CategoryDot color={r.categoryColor} />
+            )}
+            {r.paidBy ? r.paidBy.label : r.categoryName}
+          </span>
+          {/* No celular o período fica sempre na linha de baixo, sem o "·" puxando a linha
+              (parecer final da Fase 6); do tablet para cima, na mesma linha com "·". */}
+          {p.range ? (
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true" className="hidden tablet:inline">
+                ·{' '}
+              </span>
+              {p.range}
+            </span>
+          ) : null}
+        </span>
+      </span>
+      {p.totalCents !== undefined ? (
+        <MoneyText cents={p.totalCents} tone="semantic" className="text-body" />
+      ) : (
+        <Skeleton className="h-4 w-20" />
+      )}
+      {p.next ? (
+        <span className="col-start-2 col-end-4 flex justify-between gap-2 text-body-sm text-text-subtle">
+          <span>
+            próxima: {formatDateShort(p.next.date)} · {p.next.number}/{p.installments}
+          </span>
+          <MoneyText cents={p.next.amountCents} tone="semantic" />
+        </span>
+      ) : null}
+    </div>
+  );
 
   const group = (key: 'personal' | 'couple', label: string, items: readonly SearchResult[]) => {
     if (items.length === 0) return null;

@@ -19,6 +19,17 @@ const compactCurrency = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 1,
 });
 
+/**
+ * Abaixo de R$ 1.000 o compacto não abrevia ("mil"/"mi"); uma casa decimal viraria "R$ 312,9",
+ * que parece valor cortado. Arredonda para reais inteiros ("R$ 313"). Parecer de design, Fase 6.
+ */
+const compactSmallCurrency = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
 function toBigInt(cents: Cents): bigint {
   if (typeof cents === 'bigint') return cents;
   if (!Number.isSafeInteger(cents)) {
@@ -57,7 +68,9 @@ export function formatMoney(cents: Cents, options: FormatMoneyOptions = {}): str
   const negative = value < 0n;
   const abs = negative ? -value : value;
   const decimal = toDecimalString(abs);
-  const body = compact ? compactCurrency.format(decimal) : currency.format(decimal);
+  const body = compact
+    ? (abs < 100_000n ? compactSmallCurrency : compactCurrency).format(decimal)
+    : currency.format(decimal);
   return `${signPrefix(negative, abs === 0n, sign)}${body}`;
 }
 

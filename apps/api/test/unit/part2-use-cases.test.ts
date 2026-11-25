@@ -194,7 +194,10 @@ describe('Update/Delete/List/Search', () => {
     });
     expect(p2.items).toHaveLength(2);
     expect(p2.nextCursor).toBeNull();
-    const s = await new SearchTransactions(store).execute(sandro, { query: 'ifood', limit: 2 });
+    const s = await new SearchTransactions(store, clock).execute(sandro, {
+      query: 'ifood',
+      limit: 2,
+    });
     expect(s.personal.total).toBe(5);
     expect(s.personal.items).toHaveLength(2);
     expect(s.total).toBe(5);
@@ -393,7 +396,7 @@ describe('Casal: saldo, acertos, convite, sair', () => {
 
   it('saldo do ponto de vista de quem vê; acerto zera', async () => {
     const { store, ids } = await owed();
-    const balance = new GetHouseholdBalance(store);
+    const balance = new GetHouseholdBalance(store, clock);
     expect(await balance.execute(laura, 'casa')).toMatchObject({
       status: 'owed',
       debtorUserId: 'laura',

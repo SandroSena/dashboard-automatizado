@@ -5,11 +5,13 @@ import type {
   CategoryTotal,
   ContextTotals,
   DashboardQueries,
+  DateRange,
+  FutureHouseholdExpense,
   HouseholdShareTotal,
   MemberSpendingRow,
   MonthTotals,
 } from '../../application/ports/repositories.js';
-import type { CivilDate, Period } from '../../domain/civil-date.js';
+import { CivilDate, type Period } from '../../domain/civil-date.js';
 import type { FinancialContext } from '../../domain/context.js';
 import { Money } from '../../domain/money.js';
 import type { Transaction } from '../../domain/transaction.js';
@@ -46,6 +48,37 @@ function assertHousehold(scope: AccessScope, householdId: string): void {
  */
 export class DrizzleDashboardQueries implements DashboardQueries {
   constructor(private readonly tx: DbTransaction) {}
+
+  async dateRange(scope: AccessScope, context?: FinancialContext): Promise<DateRange> {
+    // min/max por contexto usam os índices parciais (contexto, occurred_on); "todos" = cada
+    // contexto do scope separado (evita o OR, que não usa o índice para min/max).
+    const contexts: FinancialContext[] = context
+      ? [context]
+      : [
+          { kind: 'personal', ownerId: scope.userId },
+          ...scope.householdIds.map((householdId) => ({
+            kind: 'household' as const,
+            householdId,
+          })),
+        ];
+    let first: string | null = null;
+    let last: string | null = null;
+    for (const c of contexts) {
+      const [row] = await this.tx
+        .select({
+          first: sql<string | null>`min(${t.occurredOn})::text`,
+          last: sql<string | null>`max(${t.occurredOn})::text`,
+        })
+        .from(t)
+        .where(contextWhere(scope, c));
+      if (row?.first && (!first || row.first < first)) first = row.first;
+      if (row?.last && (!last || row.last > last)) last = row.last;
+    }
+    return {
+      first: first ? CivilDate.parse(first) : null,
+      last: last ? CivilDate.parse(last) : null,
+    };
+  }
 
   async totals(
     scope: AccessScope,
@@ -192,6 +225,7 @@ export class DrizzleDashboardQueries implements DashboardQueries {
     scope: AccessScope,
     householdId: string,
     since: Date | null,
+    until: CivilDate,
   ): Promise<BalanceTotals> {
     assertHousehold(scope, householdId);
     const expenses = await this.tx
@@ -202,7 +236,12 @@ export class DrizzleDashboardQueries implements DashboardQueries {
       })
       .from(t)
       .where(
-        and(eq(t.householdId, householdId), since ? sql`${t.createdAt} > ${since}` : undefined),
+        and(
+          eq(t.householdId, householdId),
+          // Só despesas até hoje (ADR 0024); futuras entram quando a data chegar.
+          lte(t.occurredOn, until.toString()),
+          since ? sql`${t.createdAt} > ${since}` : undefined,
+        ),
       )
       .groupBy(t.paidByUserId);
     const pairs = await this.tx
@@ -236,6 +275,44 @@ export class DrizzleDashboardQueries implements DashboardQueries {
         amount: Money.ofCents(n(p.total)),
       })),
     };
+  }
+
+  async futureHouseholdExpenses(
+    scope: AccessScope,
+    householdId: string,
+    after: CivilDate,
+  ): Promise<FutureHouseholdExpense[]> {
+    assertHousehold(scope, householdId);
+    // Uma linha por compra: parcelas do mesmo grupo juntas; avulsas pelo próprio id.
+    const key = sql`coalesce(${t.installmentGroupId}, ${t.id})`;
+    const rows = await this.tx
+      .select({
+        groupId: sql<string | null>`(array_agg(${t.installmentGroupId}))[1]`,
+        transactionId: sql<string>`(array_agg(${t.id} order by ${t.occurredOn}, ${t.id}))[1]`,
+        description: sql<string>`(array_agg(${t.description} order by ${t.occurredOn}, ${t.id}))[1]`,
+        paidBy: sql<string>`(array_agg(${t.paidByUserId} order by ${t.occurredOn}, ${t.id}))[1]`,
+        count: sql<number>`count(*)::int`,
+        total: sql<string>`sum(${t.amountCents})`,
+        next: sql<string>`min(${t.occurredOn})::text`,
+        last: sql<string>`max(${t.occurredOn})::text`,
+      })
+      .from(t)
+      .where(and(eq(t.householdId, householdId), gt(t.occurredOn, after.toString())))
+      .groupBy(key)
+      .orderBy(
+        sql`min(${t.occurredOn})`,
+        sql`(array_agg(${t.id} order by ${t.occurredOn}, ${t.id}))[1]`,
+      );
+    return rows.map((r) => ({
+      installmentGroupId: r.groupId,
+      transactionId: r.transactionId,
+      description: r.description,
+      paidByUserId: r.paidBy,
+      count: r.count,
+      totalCents: n(r.total),
+      nextDate: CivilDate.parse(r.next),
+      lastDate: CivilDate.parse(r.last),
+    }));
   }
 
   async spendingByMember(

@@ -1,23 +1,22 @@
 import type { CategoryDto } from '@repo/shared';
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi } from '@tanstack/react-router';
-import { Plus, RotateCw, Search, X } from 'lucide-react';
+import { Check, Layers, Plus, RotateCw, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MobileScopeTabs, useScope } from '@/app/layouts/app-shell';
 import { ALL_MONTHS, MonthSelect } from '@/components/layout/month-select';
 import { PageTitle } from '@/components/layout/page-title';
 import { Button } from '@/components/ui/button';
+import { ChoiceGroup } from '@/components/ui/choice-group';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormAlert } from '@/components/ui/form-alert';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { inputClass } from '@/components/ui/text-field';
 import { categoriesQueryOptions } from '@/lib/api/categories';
-import {
-  transactionQueryOptions,
-  transactionsInfiniteOptions,
-  type TransactionFilters,
-} from '@/lib/api/transactions';
+import { useMaxSelectableMonth } from '@/lib/api/month-range';
+import { installmentPurchasesInfiniteOptions } from '@/lib/api/installments';
+import { transactionsInfiniteOptions, type TransactionFilters } from '@/lib/api/transactions';
 import { errorMessage } from '@/lib/api-client';
 import { activeHousehold, PERSONAL_CONTEXT } from '@/lib/finance-context';
 import { civilDateOf, monthOf, monthRange } from '@/lib/format';
@@ -25,7 +24,7 @@ import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@/lib/labels';
 import { meQueryOptions } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { openLaunch } from '@/stores/launch-store';
-import { TransactionEditor } from '../components/transaction-editor';
+import { PurchaseList } from '../components/purchase-list';
 import { TransactionList } from '../components/transaction-list';
 
 const route = getRouteApi('/_autenticado/lancamentos');
@@ -86,13 +85,71 @@ export function TransactionsPage() {
     ...(search.tipo ? { type: search.tipo === 'receita' ? 'income' : 'expense' } : {}),
     ...(search.pagamento ? { paymentMethod: search.pagamento } : {}),
     ...(search.q ? { q: search.q } : {}),
+    ...(search.parcelados ? { installments: 'only' as const } : {}),
   };
   const hasFilters = Boolean(
-    search.mes || search.categoria || search.tipo || search.pagamento || search.q,
+    search.mes ||
+    search.categoria ||
+    search.tipo ||
+    search.pagamento ||
+    search.q ||
+    search.parcelados,
+  );
+  // "Só parcelados" (Fase 6, opção C): por padrão uma linha por compra (L2); "Por dia" volta à
+  // lista de sempre, só com as parcelas.
+  const byPurchase = search.parcelados === true && search.ver !== 'dia';
+  // Meses futuros do seletor no contexto da lista (pessoal, casal ou os dois).
+  const maxMonth = useMaxSelectableMonth(
+    context === 'household' && household
+      ? { context: 'household', householdId: household.id }
+      : { context: context === 'all' ? 'all' : 'personal' },
   );
 
-  const list = useInfiniteQuery(transactionsInfiniteOptions(filters, PAGE_SIZE));
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const txList = useInfiniteQuery({
+    ...transactionsInfiniteOptions(filters, PAGE_SIZE),
+    enabled: !byPurchase,
+  });
+  // "Por compra": uma linha por compra, agregada pela API (sem uma requisição por compra).
+  const purchaseFilters = {
+    context: filters.context,
+    ...(filters.householdId ? { householdId: filters.householdId } : {}),
+    ...(filters.from ? { from: filters.from } : {}),
+    ...(filters.to ? { to: filters.to } : {}),
+    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+    ...(filters.type ? { type: filters.type } : {}),
+    ...(filters.paymentMethod ? { paymentMethod: filters.paymentMethod } : {}),
+    ...(filters.q ? { q: filters.q } : {}),
+  };
+  const purchases = useInfiniteQuery({
+    ...installmentPurchasesInfiniteOptions(purchaseFilters, PAGE_SIZE),
+    enabled: byPurchase,
+  });
+  const items = txList.data?.pages.flatMap((p) => p.items) ?? [];
+  const purchaseItems = purchases.data?.pages.flatMap((p) => p.items) ?? [];
+  const firstPurchasePage = purchases.data?.pages[0];
+  const list = byPurchase
+    ? {
+        isPending: purchases.isPending,
+        isError: purchases.isError,
+        error: purchases.error,
+        isFetching: purchases.isFetching,
+        hasNextPage: purchases.hasNextPage,
+        isFetchingNextPage: purchases.isFetchingNextPage,
+        count: purchaseItems.length,
+        refetch: () => purchases.refetch(),
+        fetchNextPage: () => purchases.fetchNextPage(),
+      }
+    : {
+        isPending: txList.isPending,
+        isError: txList.isError,
+        error: txList.error,
+        isFetching: txList.isFetching,
+        hasNextPage: txList.hasNextPage,
+        isFetchingNextPage: txList.isFetchingNextPage,
+        count: items.length,
+        refetch: () => txList.refetch(),
+        fetchNextPage: () => txList.fetchNextPage(),
+      };
 
   // Categorias para o filtro: do contexto atual (ou dos dois, em "pessoal e casal").
   const personalCats = useQuery({
@@ -130,15 +187,6 @@ export function TransactionsPage() {
     if (q.trim() !== (search.q ?? '')) setQ(search.q ?? '');
   }
 
-  // Edição: o lançamento aberto vive na URL (`?lancamento=`).
-  const openId = search.lancamento;
-  const cached = openId ? items.find((t) => t.id === openId) : undefined;
-  const detail = useQuery({
-    ...transactionQueryOptions(openId ?? ''),
-    enabled: Boolean(openId),
-    ...(cached ? { initialData: cached } : {}),
-  });
-
   const setFilter = (patch: Partial<typeof search>) => {
     void navigate({ search: (prev) => ({ ...prev, ...patch }) });
   };
@@ -152,6 +200,8 @@ export function TransactionsPage() {
         tipo: undefined,
         pagamento: undefined,
         q: undefined,
+        parcelados: undefined,
+        ver: undefined,
       }),
     });
   };
@@ -201,6 +251,7 @@ export function TransactionsPage() {
             allowAll
             value={search.mes ?? ALL_MONTHS}
             currentMonth={monthOf(today)}
+            maxMonth={maxMonth}
             onValueChange={(v) => {
               setFilter({ mes: v === ALL_MONTHS ? undefined : v });
             }}
@@ -259,17 +310,49 @@ export function TransactionsPage() {
             />
           ) : null}
         </div>
-        {hasFilters ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<X aria-hidden="true" />}
-            onClick={clearFilters}
-            className="self-start"
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+          <button
+            type="button"
+            aria-pressed={search.parcelados === true}
+            onClick={() => {
+              setFilter({ parcelados: search.parcelados ? undefined : true, ver: undefined });
+            }}
+            className={cn(
+              'focus-ring transition-fast inline-flex h-(--size-control-sm) cursor-pointer items-center gap-1.5 rounded-full border px-3 text-label font-semibold [&_svg]:size-4',
+              search.parcelados
+                ? 'border-accent bg-accent text-accent-contrast hover:bg-accent-hover'
+                : 'border-border-input bg-surface text-text hover:bg-interaction-hover dark:bg-surface-raised',
+            )}
           >
-            Limpar filtros
-          </Button>
-        ) : null}
+            {search.parcelados ? <Check aria-hidden="true" /> : <Layers aria-hidden="true" />}
+            Só parcelados
+          </button>
+          {hasFilters ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<X aria-hidden="true" />}
+              onClick={clearFilters}
+            >
+              Limpar filtros
+            </Button>
+          ) : null}
+          {search.parcelados ? (
+            <ChoiceGroup
+              legend="Mostrar"
+              legendHidden
+              options={[
+                { value: 'compra', label: 'Por compra' },
+                { value: 'dia', label: 'Por dia' },
+              ]}
+              value={byPurchase ? 'compra' : 'dia'}
+              onValueChange={(v) => {
+                setFilter({ ver: v === 'dia' ? 'dia' : undefined });
+              }}
+              className="w-full tablet:ml-auto tablet:w-56"
+            />
+          ) : null}
+        </div>
       </div>
 
       <div aria-live="polite" aria-busy={list.isFetching || undefined} className="flex flex-col">
@@ -288,11 +371,19 @@ export function TransactionsPage() {
               Tentar de novo
             </Button>
           </div>
-        ) : items.length === 0 ? (
+        ) : list.count === 0 ? (
           hasFilters ? (
             <EmptyState
-              title="Nada encontrado com esses filtros"
-              description="Tente outro período, outra categoria ou um termo diferente."
+              title={
+                search.parcelados
+                  ? 'Nenhuma compra parcelada com esses filtros'
+                  : 'Nada encontrado com esses filtros'
+              }
+              description={
+                search.parcelados
+                  ? 'Compras lançadas “em 10x” aparecem aqui. Tente outro período ou limpe os filtros.'
+                  : 'Tente outro período, outra categoria ou um termo diferente.'
+              }
               action={
                 <Button variant="secondary" onClick={clearFilters}>
                   Limpar filtros
@@ -325,17 +416,33 @@ export function TransactionsPage() {
         ) : (
           <>
             <p className="sr-only" role="status">
-              {items.length} lançamentos carregados{list.hasNextPage ? ', há mais' : ''}.
+              {list.count} {byPurchase ? 'compras carregadas' : 'lançamentos carregados'}
+              {list.hasNextPage ? ', há mais' : ''}.
             </p>
-            <TransactionList
-              items={items}
-              today={today}
-              members={household?.members ?? []}
-              showContext={context === 'all'}
-              onOpen={(t) => {
-                void navigate({ search: (prev) => ({ ...prev, lancamento: t.id }) });
-              }}
-            />
+            {byPurchase ? (
+              <PurchaseList
+                items={purchaseItems}
+                purchaseCount={firstPurchasePage?.purchaseCount}
+                remainingCentsTotal={firstPurchasePage?.remainingCentsTotal}
+                month={search.mes}
+                showContext={context === 'all'}
+                onOpen={(groupId, transactionId) => {
+                  void navigate({
+                    search: (prev) => ({ ...prev, compra: groupId, parcela: transactionId }),
+                  });
+                }}
+              />
+            ) : (
+              <TransactionList
+                items={items}
+                today={today}
+                members={household?.members ?? []}
+                showContext={context === 'all'}
+                onOpen={(t) => {
+                  void navigate({ search: (prev) => ({ ...prev, lancamento: t.id }) });
+                }}
+              />
+            )}
             <div className="flex justify-center pt-6">
               {list.hasNextPage ? (
                 <Button
@@ -354,18 +461,6 @@ export function TransactionsPage() {
           </>
         )}
       </div>
-
-      <TransactionEditor
-        me={me}
-        open={Boolean(openId)}
-        onOpenChange={(open) => {
-          if (!open) void navigate({ search: (prev) => ({ ...prev, lancamento: undefined }) });
-        }}
-        transaction={detail.data}
-        status={detail.isError ? 'error' : detail.data ? 'success' : 'pending'}
-        errorText={detail.isError ? errorMessage(detail.error) : undefined}
-        onRetry={() => void detail.refetch()}
-      />
     </>
   );
 }

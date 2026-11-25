@@ -32,6 +32,8 @@ export interface TransactionFilters {
   /** Só no casal: quem pagou. */
   paidByUserId?: string;
   q?: string;
+  /** `only` = só lançamentos parcelados (Fase 6, filtro "Só parcelados"). */
+  installments?: 'only';
 }
 
 export const transactionKeys = {
@@ -104,6 +106,7 @@ export function matchesFilters(t: TransactionDto, f: TransactionFilters): boolea
   if (f.type && t.type !== f.type) return false;
   if (f.paymentMethod && t.paymentMethod !== f.paymentMethod) return false;
   if (f.paidByUserId && t.paidByUserId !== f.paidByUserId) return false;
+  if (f.installments === 'only' && !t.installment) return false;
   if (f.q && !t.description.toLocaleLowerCase('pt-BR').includes(f.q.toLocaleLowerCase('pt-BR')))
     return false;
   return true;

@@ -1,3 +1,5 @@
+import type { MonthStatus } from '@repo/shared';
+import { useId } from 'react';
 import {
   Bar,
   CartesianGrid,
@@ -9,9 +11,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatMonthAxis } from '@/lib/format';
 import { niceTicks } from '@/lib/series';
 import { gridProps, seriesColor, useChartAnimation, xAxisProps, yAxisProps } from './chart-theme';
+import { hatchedBarShape, HatchPattern, isFuture, monthAxisTick, svgId } from './future-months';
 import { makeMoneyTooltip, moneyTick } from './money-tooltip';
 
 export interface CashFlowPoint {
@@ -19,6 +21,8 @@ export interface CashFlowPoint {
   incomeCents: number;
   expenseCents: number;
   balanceCents: number;
+  /** Da API (Fase 6): meses futuros têm só o que já foi lançado. */
+  monthStatus?: MonthStatus;
 }
 
 const Tip = makeMoneyTooltip(
@@ -33,10 +37,20 @@ const Tip = makeMoneyTooltip(
 /**
  * Fluxo de caixa (dataviz: barras divergentes — receita ↑, despesa ↓ — + linha de saldo).
  * O gasto é desenhado para baixo (sinal só de exibição); o saldo vem pronto da API.
+ *
+ * Meses futuros (Fase 6, G1): barras hachuradas (contorno + listras) e o saldo para em hoje —
+ * mês sem receita lançada não tem saldo. A escala é a mesma para todos os meses, de propósito.
  */
 export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
   const animate = useChartAnimation();
-  const rows = data.map((d) => ({ ...d, outCents: -d.expenseCents }));
+  const id = useId();
+  const hatchIn = svgId(id, 'hachura-recebido');
+  const hatchOut = svgId(id, 'hachura-gasto');
+  const rows = data.map((d) => ({
+    ...d,
+    outCents: -d.expenseCents,
+    balanceCents: isFuture(d) ? null : d.balanceCents,
+  }));
   const axis = niceTicks(
     Math.max(...data.flatMap((d) => [d.incomeCents, d.expenseCents, Math.abs(d.balanceCents)]), 0),
     { symmetric: true, count: 2 },
@@ -49,8 +63,16 @@ export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
           stackOffset="sign"
           margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
         >
+          <defs>
+            <HatchPattern id={hatchIn} color={seriesColor.income} />
+            <HatchPattern id={hatchOut} color={seriesColor.expense} />
+          </defs>
           <CartesianGrid {...gridProps} />
-          <XAxis dataKey="month" tickFormatter={formatMonthAxis} {...xAxisProps} />
+          <XAxis
+            dataKey="month"
+            {...xAxisProps}
+            tick={monthAxisTick(new Set(data.filter(isFuture).map((d) => d.month)))}
+          />
           <YAxis
             tickFormatter={moneyTick}
             ticks={axis.ticks}
@@ -65,6 +87,7 @@ export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
             fill={seriesColor.income}
             maxBarSize={24}
             isAnimationActive={animate}
+            shape={hatchedBarShape(seriesColor.income, hatchIn)}
           />
           <Bar
             dataKey="outCents"
@@ -72,12 +95,14 @@ export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
             fill={seriesColor.expense}
             maxBarSize={24}
             isAnimationActive={animate}
+            shape={hatchedBarShape(seriesColor.expense, hatchOut, 'down')}
           />
           <Line
             type="linear"
             dataKey="balanceCents"
             stroke={seriesColor.balance}
             strokeWidth={2}
+            connectNulls={false}
             dot={{
               r: 4,
               fill: 'var(--color-surface)',

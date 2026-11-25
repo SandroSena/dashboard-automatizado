@@ -92,7 +92,28 @@ px do original). `node docs/manual/tools/recortes.mjs` gera `capturas/recortes/*
 | `criar-conta-1440-claro.png`                                                       | `recortes/criar-conta.png` (formulário)            | Senha mascarada.                                                                                    |
 | `entrar-360-claro.png`, `criar-conta-360-claro.png`, `convite-abrir-360-claro.png` | inteiras                                           | Convite: título real "Sandro convidou você" (texto ajustado).                                       |
 
-## Capturas aprovadas antes, ainda em uso (18, de `docs/design/review/`)
+## Fase 6: parcelas e meses futuros (12 capturas, 25/11/2026)
+
+Feitas pelo teste "fase 6" do `apps/web/e2e/manual.desktop-only.spec.ts` (banco descartável, dados
+do seed; o teste cria um "Sofá" 6x do casal pago pela Laura e apaga no fim). Aprovadas pelo
+designer. As capturas antigas não foram refeitas, com duas exceções: `filtro-mes` (agora com
+"Próximos meses") e `editar-lancamento` (agora com o quadro "Ver a compra inteira").
+
+| Captura (original)                     | Uso no PDF                                       | Observação                                                   |
+| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| `filtro-mes-1440-claro.png`            | `recortes/filtro-mes.png` + destaques            | Grupos Próximos meses / Este mês / Meses anteriores.         |
+| `editar-lancamento-1440-claro.png`     | `recortes/editar-lancamento.png` + destaques     | Quadro "Parcela 3 de 10…" com "Ver a compra inteira".        |
+| `painel-mes-futuro-1440-claro.png`     | `recortes/painel-mes-futuro.png` + destaques     | Fevereiro de 2027: aviso, "—" com motivo, tracejado.         |
+| `proximas-parcelas-1440-claro.png`     | `recortes/proximas-parcelas.png` + destaques     | Bloco da Visão geral.                                        |
+| `compra-parcelada-1440-claro.png`      | `recortes/compra-parcelada.png` + destaques      | Painel lateral (só o painel).                                |
+| `compra-parcelada-360-claro.png`       | inteira                                          | Folha inferior no celular.                                   |
+| `so-parcelados-1440-claro.png`         | `recortes/so-parcelados.png` + destaques         | Por compra, com "Falta pagar, ao todo".                      |
+| `lancamentos-1440-claro.png`           | `recortes/lancamentos-topo.png` e `-cores.png`   | Página inteira; o recorte de cores mostra receita (+) verde. |
+| `busca-compra-1440-claro.png` / `-360` | `recortes/busca-compra.png` + destaque / inteira | A compra num resultado só.                                   |
+| `casal-saldo-ate-hoje-1440-claro.png`  | `recortes/casal-saldo-ate-hoje.png` + destaque   | "Acumulado até hoje (25 nov)… Parcelas futuras…".            |
+| `sair-casal-futuras-1440-claro.png`    | `recortes/sair-casal-futuras.png` + destaques    | 409 de despesas futuras, só "Entendi".                       |
+
+## Capturas aprovadas antes, ainda em uso (15, de `docs/design/review/`)
 
 Entram pelo `data-fallback` e são trocadas sozinhas se um arquivo de mesmo nome for salvo em
 `capturas/`.
@@ -104,8 +125,6 @@ Entram pelo `data-fallback` e são trocadas sozinhas se um arquivo de mesmo nome
 | `visao-geral-petroleo-1440-claro.png`    | `fase-5-final/pessoal-petroleo-1440-claro.png`                  |
 | `preferencias-1440-claro.png`            | `fase-5-final/preferencias-1440-claro.png`                      |
 | `lancar-1440-claro.png` / `-360-claro`   | `fase-5-final/lancar-1440-claro.png` / `lancar-360-claro.png`   |
-| `lancamentos-1440-claro.png`             | `fase-5-final/lancamentos-1440-claro.png`                       |
-| `busca-1440-claro.png` / `-360-claro`    | `fase-5-final/busca-1440-claro.png` / `busca-360-claro.png`     |
 | `categorias-1440-claro.png`              | `fase-5-final/categorias-1440-claro.png`                        |
 | `categoria-personalizada-1440-claro.png` | `fase-5-cores/personalizada-aviso-1440-claro.png`               |
 | `orcamentos-1440-claro.png`              | `fase-5-final/orcamentos-1440-claro.png`                        |

@@ -3,12 +3,14 @@ import {
   type HouseholdMemberDto,
   type MeResponse,
   type SearchResponse,
+  type SearchResultDto,
   type TransactionDto,
 } from '@repo/shared';
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { SearchResult, SearchResults, SearchStatus } from '@/components/layout/search-field';
 import { apiRequest } from '@/lib/api-client';
+import { formatDateShort } from '@/lib/format';
 import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
 
 /** Mínimo do contrato (`searchQuerySchema.q`: 2 caracteres). */
@@ -56,17 +58,59 @@ function toResult(
   };
 }
 
+/**
+ * Fase 6: as parcelas de uma mesma compra chegam da API como **um** resultado (`purchase`,
+ * com total e próxima parcela prontos), que abre o painel da compra; lançamentos avulsos
+ * continuam um por linha. A busca continua só procurando — nada é criado nem interpretado.
+ */
+/** "de 08 set a 08 jun/27": o ano só aparece no fim quando muda. */
+export function purchaseRange(first: string, last: string): string {
+  const year = first.slice(0, 4) === last.slice(0, 4) ? '' : `/${last.slice(2, 4)}`;
+  return `de ${formatDateShort(first)} a ${formatDateShort(last)}${year}`;
+}
+
+function fromResult(r: SearchResultDto, toOne: (t: TransactionDto) => SearchResult): SearchResult {
+  const base = toOne(r.transaction);
+  const p = r.purchase;
+  if (!p) return base;
+  const sign = r.transaction.type === 'expense' ? -1 : 1;
+  return {
+    ...base,
+    id: `compra-${p.groupId}`,
+    description: p.description,
+    purchase: {
+      groupId: p.groupId,
+      installments: p.installmentTotal,
+      totalCents: sign * p.totalCents,
+      range: purchaseRange(p.firstDate, p.lastDate),
+      ...(p.next
+        ? {
+            next: {
+              date: p.next.occurredOn,
+              number: p.next.number,
+              amountCents: sign * p.next.amountCents,
+            },
+          }
+        : {}),
+    },
+  };
+}
+
 /** Resposta da API → grupos do SearchField (o total vem pronto do servidor). */
 export function toSearchResults(data: SearchResponse, me: MeResponse): SearchResults {
   // Uma lista só: a mesma cor não se repete entre categorias diferentes (§16).
   const marks = categoryMarks(
-    [...data.personal.items, ...data.households.flatMap((h) => h.items)].map((t) => t.category),
+    [...data.personal.results, ...data.households.flatMap((h) => h.results)].map(
+      (r) => r.transaction.category,
+    ),
   );
   return {
-    personal: data.personal.items.map((t) => toResult(t, 'personal', [], marks)),
+    personal: data.personal.results.map((r) =>
+      fromResult(r, (t) => toResult(t, 'personal', [], marks)),
+    ),
     couple: data.households.flatMap((h) => {
       const members = me.households.find((x) => x.id === h.householdId)?.members ?? [];
-      return h.items.map((t) => toResult(t, 'couple', members, marks));
+      return h.results.map((r) => fromResult(r, (t) => toResult(t, 'couple', members, marks)));
     }),
     total: data.total,
   };

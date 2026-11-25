@@ -278,7 +278,7 @@ describe('transporte Streamable HTTP stateless', () => {
     const modern = await mcpClient(h.server, token, 'auto');
     open.push(modern);
     expect(modern.getProtocolEra()).toBe('modern');
-    expect((await modern.listTools()).tools).toHaveLength(14);
+    expect((await modern.listTools()).tools).toHaveLength(15);
     const legacy = await mcpClient(h.server, token);
     open.push(legacy);
     expect(legacy.getProtocolEra()).toBe('legacy');

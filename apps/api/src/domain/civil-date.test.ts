@@ -73,3 +73,39 @@ describe('Period', () => {
     expect(p.contains(CivilDate.parse('2026-12-01'))).toBe(false);
   });
 });
+
+describe('meses futuros (Fase 6)', () => {
+  const today = CivilDate.parse('2026-11-24');
+  const ym = (v: string) => YearMonth.parse(v);
+  const iso = (ps: Period[]) => ps.map((p) => [p.start.toString(), p.end.toString()]);
+
+  it('statusAt: passado, corrente e futuro (inclusive na virada do ano)', () => {
+    expect(ym('2026-10').statusAt(today)).toBe('past');
+    expect(ym('2026-11').statusAt(today)).toBe('current');
+    expect(ym('2026-12').statusAt(today)).toBe('future');
+    expect(ym('2027-01').statusAt(today)).toBe('future');
+    expect(ym('2025-12').statusAt(today)).toBe('past');
+  });
+
+  it('spanTo conta os dois lados', () => {
+    expect(ym('2026-11').spanTo(ym('2026-11'))).toBe(1);
+    expect(ym('2026-11').spanTo(ym('2027-02'))).toBe(4);
+  });
+
+  it('counted: passado/corrente igual a antes; atravessando o corrente, ele vai só até hoje', () => {
+    expect(iso(Period.counted(ym('2026-06'), ym('2026-10'), today))).toEqual([
+      ['2026-06-01', '2026-10-31'],
+    ]);
+    expect(iso(Period.counted(ym('2026-06'), ym('2026-11'), today))).toEqual([
+      ['2026-06-01', '2026-11-24'],
+    ]);
+    expect(iso(Period.counted(ym('2026-10'), ym('2027-01'), today))).toEqual([
+      ['2026-10-01', '2026-11-24'],
+      ['2026-12-01', '2027-01-31'],
+    ]);
+    expect(iso(Period.counted(ym('2026-12'), ym('2027-03'), today))).toEqual([
+      ['2026-12-01', '2027-03-31'],
+    ]);
+    expect(() => Period.counted(ym('2027-01'), ym('2026-12'), today)).toThrow(ValidationError);
+  });
+});

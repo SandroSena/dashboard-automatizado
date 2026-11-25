@@ -1,6 +1,6 @@
 import type { BudgetVsActualDto, ConsolidatedDto, MonthlySummaryDto } from '@repo/shared';
 import type { ReactNode } from 'react';
-import { formatMoney, formatPercent } from '@/lib/format';
+import { formatMoney, formatMonthTitle, formatPercent } from '@/lib/format';
 
 const strong = (text: string) => <strong className="font-semibold">{text}</strong>;
 
@@ -25,6 +25,34 @@ export function budgetSentence(budgets: BudgetVsActualDto | undefined): string {
 }
 
 /**
+ * Manchete num mês futuro (Fase 6): "Em março de 2027 já estão lançados R$ 602,81 em gastos."
+ * Sem frase de orçamento nem "guardou": o mês ainda não começou.
+ */
+export function futureLead(
+  month: string,
+  expenseCents: number,
+  incomeCents: number,
+  prefix = '',
+): ReactNode {
+  const name = formatMonthTitle(month);
+  const start = prefix ? `${prefix}em` : 'Em';
+  if (expenseCents === 0 && incomeCents === 0) return `Nada lançado em ${name} ainda.`;
+  if (expenseCents === 0) {
+    return (
+      <>
+        {start} {name} já estão lançados {strong(formatMoney(incomeCents))} em receitas.
+      </>
+    );
+  }
+  return (
+    <>
+      {start} {name} já estão lançados {strong(formatMoney(expenseCents))} em gastos
+      {incomeCents > 0 ? <> e {strong(formatMoney(incomeCents))} em receitas</> : null}.
+    </>
+  );
+}
+
+/**
  * Frase-resposta da manchete (design-system §11): "Você guardou R$ 3.566,53 — 28,6% do que
  * recebeu. Restaurantes passou do orçamento." Só escreve com os números prontos da API.
  */
@@ -33,6 +61,7 @@ export function headlineLead(
   budgets: BudgetVsActualDto | undefined,
 ): ReactNode {
   const { incomeCents, expenseCents, balanceCents, savingsRate } = summary;
+  if (summary.monthStatus === 'future') return futureLead(summary.month, expenseCents, incomeCents);
   const tail = budgetSentence(budgets);
   const withTail = (main: ReactNode) => (
     <>
@@ -70,6 +99,9 @@ export function consolidatedLead(
   c: ConsolidatedDto,
   budgets: BudgetVsActualDto | undefined,
 ): ReactNode {
+  if (c.monthStatus === 'future') {
+    return futureLead(c.month, c.totalExpenseCents, c.incomeCents, 'Com a sua parte do casal, ');
+  }
   const tail = budgetSentence(budgets);
   const withTail = (main: ReactNode) => (
     <>

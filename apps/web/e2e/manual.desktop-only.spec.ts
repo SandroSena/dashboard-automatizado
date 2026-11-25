@@ -234,7 +234,7 @@ test('lançar, parcelas e editar', async ({ browser, playwright }) => {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/lancar-preenchido-1440-claro.png` });
   await dialog.getByRole('button', { name: 'Lançar', exact: true }).click();
-  await expect(page.getByText('Despesa lançada')).toBeVisible();
+  await expect(page.getByText('Despesa lançada', { exact: true })).toBeVisible();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${OUT}/lancar-confirmacao-1440-claro.png` });
   await context.close();
@@ -323,6 +323,171 @@ test('casal: Laura no celular e registrar acerto', async ({ browser }) => {
       await expect(page.getByRole('dialog', { name: 'Registrar acerto' })).toBeVisible();
     },
   });
+});
+
+/**
+ * Fase 6 (parcelas e meses futuros). Dados do seed: "Seguro do carro" 10x (set/26 → jun/27).
+ * Para o casal, cria um "Sofá" 6x pago pela Laura (out/26 → mar/27), mostra o saldo "até hoje",
+ * zera o saldo e mostra o bloqueio de sair com despesas futuras; no fim apaga o Sofá.
+ */
+test('fase 6: parcelas, meses futuros e compra inteira', async ({ browser, playwright }) => {
+  const sandro = await api(playwright, 'sandro');
+  const laura = await api(playwright, 'laura');
+  const list = (await (
+    await sandro.get('/api/transactions?context=personal&installments=only&q=Seguro&limit=20')
+  ).json()) as { items: { installment: { groupId: string } | null }[] };
+  const seguroGroup = list.items[0]?.installment?.groupId ?? '';
+  expect(seguroGroup).not.toBe('');
+
+  await shoot(browser, {
+    file: 'painel-mes-futuro-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?mes=2027-02',
+  });
+  await shoot(browser, {
+    file: 'proximas-parcelas-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+  });
+  await shoot(browser, {
+    file: 'compra-parcelada-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: `/lancamentos?mes=2026-11&compra=${seguroGroup}`,
+    action: async (page) => {
+      await expect(page.getByRole('dialog', { name: 'Seguro do carro' })).toContainText(
+        'Total da compra',
+      );
+    },
+  });
+  await shoot(browser, {
+    file: 'compra-parcelada-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: `/lancamentos?mes=2026-11&compra=${seguroGroup}`,
+    action: async (page) => {
+      await expect(page.getByRole('dialog', { name: 'Seguro do carro' })).toContainText(
+        'Total da compra',
+      );
+    },
+  });
+  await shoot(browser, {
+    file: 'so-parcelados-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?parcelados=true&mes=2026-11',
+    action: async (page) => {
+      await expect(page.getByText(/Falta pagar, ao todo/)).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'lancamentos-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11',
+    // Página inteira: o recorte do manual pega um trecho com receita (verde, +) e despesas.
+    fullPage: true,
+  });
+  const search = async (page: Page) => {
+    const lupa = page.getByRole('button', { name: 'Buscar lançamentos' });
+    if (await lupa.isVisible()) await lupa.click();
+    await page.getByRole('combobox', { name: /Buscar lançamentos/ }).fill('seguro');
+    await expect(page.getByRole('listbox')).toContainText('10 parcelas');
+    await page.waitForTimeout(800);
+  };
+  await shoot(browser, {
+    file: 'busca-compra-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: search,
+  });
+  await shoot(browser, {
+    file: 'busca-compra-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/',
+    action: search,
+  });
+
+  // Casal: compra parcelada paga pela Laura, com parcelas passadas e futuras.
+  const meLaura = await me(laura);
+  const householdId = meLaura.households[0]?.id;
+  if (!householdId) throw new Error('seed sem casal');
+  const cats = (await (
+    await laura.get(`/api/categories?context=household&householdId=${householdId}`)
+  ).json()) as { items: { id: string; name: string; kind: string }[] };
+  const cat =
+    cats.items.find((c) => c.name === 'Contas da casa') ??
+    cats.items.find((c) => c.kind === 'expense');
+  const created = await laura.post('/api/transactions', {
+    data: {
+      context: 'household',
+      householdId,
+      type: 'expense',
+      amountCents: 240_000,
+      categoryId: cat?.id,
+      occurredOn: '2026-10-12',
+      description: 'Sofá',
+      paymentMethod: 'credit',
+      paidByUserId: meLaura.id,
+      installments: 6,
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+
+  await shoot(browser, {
+    file: 'casal-saldo-ate-hoje-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+    fullPage: false,
+  });
+
+  // Saldo zerado (acerto), para o app chegar ao bloqueio por despesas futuras.
+  const balance = (await (await sandro.get(`/api/households/${householdId}/balance`)).json()) as {
+    debtorUserId: string | null;
+    creditorUserId: string | null;
+    amountCents: number;
+  };
+  if (balance.debtorUserId && balance.creditorUserId && balance.amountCents > 0) {
+    const res = await sandro.post(`/api/households/${householdId}/settlements`, {
+      data: {
+        fromUserId: balance.debtorUserId,
+        toUserId: balance.creditorUserId,
+        amountCents: balance.amountCents,
+        settledOn: '2026-11-25',
+        note: 'Acerto de novembro',
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  }
+  await shoot(browser, {
+    file: 'sair-casal-futuras-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+    action: async (page) => {
+      const leave = page.getByRole('button', { name: 'Sair do casal' });
+      await leave.scrollIntoViewIfNeeded();
+      await leave.click();
+      const confirm = page.getByRole('alertdialog', { name: 'Sair do casal?' });
+      await confirm.getByRole('button', { name: 'Sair do casal' }).click();
+      await expect(confirm).toContainText('Ainda não dá para sair do casal');
+    },
+  });
+
+  // O Sofá sai (o teste seguinte precisa sair do casal); o saldo é zerado de novo lá.
+  const sofa = (await (
+    await sandro.get('/api/transactions?context=all&q=Sof%C3%A1&limit=50')
+  ).json()) as { items: { id: string }[] };
+  for (const t of sofa.items) {
+    expect((await sandro.delete(`/api/transactions/${t.id}?scope=this`)).ok()).toBeTruthy();
+  }
+  await sandro.dispose();
+  await laura.dispose();
 });
 
 test('Claude: token criado e lista de tokens', async ({ browser, playwright }) => {

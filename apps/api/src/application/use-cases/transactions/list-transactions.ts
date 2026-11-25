@@ -24,6 +24,8 @@ export interface ListTransactionsInput {
   /** Só com `context = household`: quem pagou (membro, atual ou ex-membro, do casal). */
   readonly paidByUserId?: string | undefined;
   readonly search?: string | undefined;
+  /** `only` = só parcelados (inclusive parcelas futuras). */
+  readonly installments?: 'only' | undefined;
   readonly cursor?: TransactionCursor | undefined;
   readonly limit: number;
 }
@@ -51,6 +53,7 @@ export class ListTransactions {
       ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
       ...(input.paidByUserId ? { paidByUserId: input.paidByUserId } : {}),
       ...(input.search ? { search: input.search } : {}),
+      ...(input.installments === 'only' ? { installmentsOnly: true } : {}),
       ...(input.cursor
         ? {
             cursor: {

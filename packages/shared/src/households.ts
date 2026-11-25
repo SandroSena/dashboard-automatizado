@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { categoryRefSchema } from './categories.js';
-import { periodSchema } from './context.js';
+import { monthStatusSchema, periodSchema } from './context.js';
 import { householdMemberSchema, householdSummarySchema } from './me.js';
 import { centsSchema, isoDateSchema, positiveCentsSchema, yearMonthSchema } from './primitives.js';
 
@@ -115,7 +115,10 @@ export const settlementParamSchema = z.object({
 
 export const spendingByMemberQuerySchema = z
   .object({
-    /** Mês inicial e final (`YYYY-MM`, inclusivos). Padrão: mês corrente. Máx. 24 meses. */
+    /**
+     * Mês inicial e final (`YYYY-MM`, inclusivos). Padrão: mês corrente. Máx. 24 meses. Meses
+     * futuros contam o que já está lançado (parcelas); o mês corrente conta até hoje.
+     */
     from: yearMonthSchema.optional(),
     to: yearMonthSchema.optional(),
     categoryId: z.uuid().optional(),
@@ -153,7 +156,12 @@ export const spendingByMemberSchema = z.object({
     }),
   ),
   byMonth: z.array(
-    z.object({ month: yearMonthSchema, totalCents: centsSchema, members: z.array(memberAmount) }),
+    z.object({
+      month: yearMonthSchema,
+      monthStatus: monthStatusSchema,
+      totalCents: centsSchema,
+      members: z.array(memberAmount),
+    }),
   ),
 });
 export type SpendingByMemberDto = z.infer<typeof spendingByMemberSchema>;

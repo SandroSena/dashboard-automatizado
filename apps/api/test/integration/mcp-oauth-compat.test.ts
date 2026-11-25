@@ -176,7 +176,7 @@ describe('token pessoal no /mcp (comando da tela de tokens)', () => {
     const { token } = await createToken(h, w.sandro, ['read', 'write']);
     expect(token).toMatch(/^fin_pat_/);
     const client = await mcpClient(h.server, token);
-    expect((await client.listTools()).tools).toHaveLength(14);
+    expect((await client.listTools()).tools).toHaveLength(15);
     const r = await client.callTool({ name: 'list_households', arguments: {} });
     expect(r.isError).toBeFalsy();
     await client.close();
@@ -219,7 +219,7 @@ describe('CIMD (client_id = URL do documento de metadados do Claude)', () => {
     });
     expect(token.statusCode, token.body).toBe(200);
     const client = await mcpClient(h.server, token.json<{ access_token: string }>().access_token);
-    expect((await client.listTools()).tools).toHaveLength(14);
+    expect((await client.listTools()).tools).toHaveLength(15);
     await client.close();
   });
 
@@ -265,7 +265,7 @@ describe('CIMD (client_id = URL do documento de metadados do Claude)', () => {
         h.server,
         refreshed.json<{ access_token: string }>().access_token,
       );
-      expect((await client.listTools()).tools).toHaveLength(14);
+      expect((await client.listTools()).tools).toHaveLength(15);
       await client.close();
     }
   });

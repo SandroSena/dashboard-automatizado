@@ -111,6 +111,8 @@ export const sizes = {
   /** Larguras de overlay (desktop; no mobile limitar a 100vw − 32px). */
   'overlay-search': 420,
   'overlay-menu': 360,
+  /** Painel lateral (ex.: "Compra parcelada", Fase 6); no mobile vira folha inferior. */
+  'overlay-panel': 560,
 } as const;
 
 /**

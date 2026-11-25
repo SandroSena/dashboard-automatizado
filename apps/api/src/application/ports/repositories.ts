@@ -93,9 +93,39 @@ export interface TransactionFilter {
   readonly paidByUserId?: string;
   /** Busca por descrição (ILIKE + índice pg_trgm). */
   readonly search?: string;
+  /** Só lançamentos parcelados (`installment_group_id` presente). */
+  readonly installmentsOnly?: boolean;
   readonly limit: number;
   /** Paginação keyset por (occurred_on desc, id desc). */
   readonly cursor?: { readonly occurredOn: CivilDate; readonly id: string };
+}
+
+/** Filtro das compras parceladas agregadas (uma linha por `installment_group_id`). */
+export interface InstallmentPurchaseFilter {
+  /** Sem contexto = tudo que o scope vê (pessoal + casais ativos). */
+  readonly context?: FinancialContext;
+  /** Período (inclusivo): só compras com alguma parcela nele. */
+  readonly from?: CivilDate;
+  readonly to?: CivilDate;
+  /** Categoria / tipo / forma de pagamento / texto da parcela de referência (menor número existente). */
+  readonly categoryId?: string;
+  readonly type?: TransactionType;
+  readonly paymentMethod?: PaymentMethod;
+  readonly search?: string;
+}
+
+/** Chave de ordenação de uma compra: data (do período ou da referência) desc, grupo desc. */
+export interface InstallmentPurchaseKey {
+  readonly groupId: string;
+  readonly sortDate: CivilDate;
+}
+
+/** Busca agrupada: um resultado por compra parcelada (ou por lançamento avulso). */
+export interface SearchHit {
+  /** Lançamento que representa o resultado (parcela encontrada mais recente até hoje, ou a próxima). */
+  readonly transaction: Transaction;
+  /** Quantos lançamentos do resultado bateram com a busca (1 para avulso). */
+  readonly matchedCount: number;
 }
 
 export interface TransactionRepository {
@@ -104,10 +134,47 @@ export interface TransactionRepository {
   update(scope: AccessScope, transaction: Transaction): Promise<void>;
   /** Apaga os ids visíveis ao scope; retorna os apagados. */
   deleteMany(scope: AccessScope, ids: readonly string[]): Promise<string[]>;
-  /** Parcelas de um grupo a partir de `fromNumber` (inclusive). */
+  /** Parcelas **visíveis ao scope** de um grupo a partir de `fromNumber` (inclusive), por número. */
   listInstallments(scope: AccessScope, groupId: string, fromNumber: number): Promise<Transaction[]>;
   list(scope: AccessScope, filter: TransactionFilter): Promise<Transaction[]>;
   count(scope: AccessScope, filter: Omit<TransactionFilter, 'limit' | 'cursor'>): Promise<number>;
+  /** Todas as parcelas visíveis ao scope dos grupos pedidos (por grupo e número). */
+  listByInstallmentGroups(scope: AccessScope, groupIds: readonly string[]): Promise<Transaction[]>;
+  /** Compras que batem com o filtro, paginadas (keyset por `sortDate` desc, `groupId` desc). */
+  listInstallmentPurchaseKeys(
+    scope: AccessScope,
+    filter: InstallmentPurchaseFilter & {
+      readonly limit: number;
+      readonly cursor?: InstallmentPurchaseKey;
+    },
+  ): Promise<InstallmentPurchaseKey[]>;
+  /**
+   * Agregado de **todas** as compras do filtro (sem paginação): quantas são e a soma das
+   * parcelas com data depois de `today` das compras de **despesa** (tipo da referência).
+   */
+  installmentPurchaseTotals(
+    scope: AccessScope,
+    filter: InstallmentPurchaseFilter,
+    today: CivilDate,
+  ): Promise<{ readonly count: number; readonly remainingExpenseCents: number }>;
+  /**
+   * Busca por descrição agrupada (parcelas da mesma compra = 1 resultado), por data do
+   * representante desc (`today` decide o representante), no máximo `limit`.
+   */
+  searchGrouped(
+    scope: AccessScope,
+    input: {
+      readonly context: FinancialContext;
+      readonly search: string;
+      readonly today: CivilDate;
+      readonly limit: number;
+    },
+  ): Promise<SearchHit[]>;
+  /** Quantos resultados agrupados a busca tem. */
+  countSearchGrouped(
+    scope: AccessScope,
+    input: { readonly context: FinancialContext; readonly search: string },
+  ): Promise<number>;
 }
 
 export interface BudgetRepository {
@@ -194,6 +261,20 @@ export interface BalanceTotals {
   readonly settlements: readonly SettlementEntry[];
 }
 
+export interface FutureHouseholdExpense {
+  /** Grupo do parcelamento; `null` = lançamento avulso com data futura. */
+  readonly installmentGroupId: string | null;
+  /** Lançamento da próxima data (o próprio, se avulso). */
+  readonly transactionId: string;
+  readonly description: string;
+  readonly paidByUserId: string;
+  /** Quantos lançamentos futuros (parcelas) e a soma deles. */
+  readonly count: number;
+  readonly totalCents: number;
+  readonly nextDate: CivilDate;
+  readonly lastDate: CivilDate;
+}
+
 export interface MemberSpendingRow {
   readonly month: string;
   readonly categoryId: string;
@@ -202,7 +283,17 @@ export interface MemberSpendingRow {
   readonly count: number;
 }
 
+export interface DateRange {
+  readonly first: CivilDate | null;
+  readonly last: CivilDate | null;
+}
+
 export interface DashboardQueries {
+  /**
+   * Menor e maior `occurred_on` dos lançamentos do contexto (sem contexto = tudo que o scope
+   * vê: pessoal + casais ativos).
+   */
+  dateRange(scope: AccessScope, context?: FinancialContext): Promise<DateRange>;
   totals(scope: AccessScope, context: FinancialContext, period: Period): Promise<ContextTotals>;
   spendingByCategory(
     scope: AccessScope,
@@ -240,12 +331,26 @@ export interface DashboardQueries {
     householdIds: readonly string[],
     period: Period,
   ): Promise<HouseholdShareTotal[]>;
-  /** Totais para o saldo acumulado; `since` filtra por `created_at` (acerto vigente). */
+  /**
+   * Totais para o saldo acumulado; `since` filtra por `created_at` (acerto vigente) e
+   * `until` por `occurred_on` das **despesas** (só até hoje — ADR 0024). Acertos não são
+   * filtrados por data.
+   */
   balanceTotals(
     scope: AccessScope,
     householdId: string,
     since: Date | null,
+    until: CivilDate,
   ): Promise<BalanceTotals>;
+  /**
+   * Despesas do casal com data **depois** de `after`, agrupadas por compra (parcelas do mesmo
+   * grupo juntas; avulsas uma a uma), por data da próxima parcela.
+   */
+  futureHouseholdExpenses(
+    scope: AccessScope,
+    householdId: string,
+    after: CivilDate,
+  ): Promise<FutureHouseholdExpense[]>;
   spendingByMember(
     scope: AccessScope,
     householdId: string,

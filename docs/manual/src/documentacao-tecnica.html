@@ -211,7 +211,7 @@
                   Node 24 + Fastify, hexagonal: domain · application · infra · interfaces
                 </text>
                 <text x="200" y="88">Schemas Zod + tipos: o contrato único front/back/MCP</text>
-                <text x="200" y="114">As 14 tools MCP (SDK v2), montadas na API em /mcp</text>
+                <text x="200" y="114">As 15 tools MCP (SDK v2), montadas na API em /mcp</text>
                 <text x="200" y="140">Design tokens: TS tipado → CSS vars + tema Tailwind v4</text>
                 <text x="200" y="166">tsconfig base compartilhados</text>
                 <text x="200" y="192">
@@ -313,7 +313,7 @@
           <rect class="node soft" x="10" y="20" width="150" height="180" rx="4" />
           <text class="t title" x="22" y="44">interfaces</text>
           <text class="s" x="22" y="66">HTTP /api/* (Fastify)</text>
-          <text class="s" x="22" y="82">MCP /mcp (14 tools)</text>
+          <text class="s" x="22" y="82">MCP /mcp (15 tools)</text>
           <text class="s" x="22" y="98">/.well-known/* (OAuth)</text>
           <text class="s" x="22" y="114">agendador (limpeza)</text>
           <text class="s" x="22" y="140">valida com Zod,</text>
@@ -376,7 +376,7 @@
           <text class="s" x="22" y="87">ou Claude Code</text>
           <rect class="node" x="200" y="35" width="110" height="64" rx="4" />
           <text class="t title" x="212" y="58">/mcp</text>
-          <text class="s" x="212" y="74">14 tools (SDK v2)</text>
+          <text class="s" x="212" y="74">15 tools (SDK v2)</text>
           <text class="s" x="212" y="87">Bearer fin_oat_…</text>
           <rect class="node" x="345" y="35" width="115" height="64" rx="4" />
           <text class="t title" x="357" y="58">API Fastify</text>
@@ -454,7 +454,66 @@
         </li>
       </ol>
 
-      <h3>As 14 tools MCP</h3>
+      <h3>Rotas da API</h3>
+      <p>
+        Todas em <code>/api</code>, com o contrato em <code>packages/shared</code> (OpenAPI em
+        <code>GET /api/openapi.json</code> fora de produção). O contexto vem em
+        <code>context=personal|household&amp;householdId=…</code>; um casal fora do escopo responde
+        404.
+      </p>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 30%">Grupo</th>
+            <th>Rotas</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Conta e tokens</td>
+            <td><code>me</code> (GET/PATCH/DELETE), <code>tokens</code></td>
+          </tr>
+          <tr>
+            <td>Lançamentos</td>
+            <td>
+              <code>transactions</code> (+ filtro <code>installments=only</code>),
+              <code>transactions/installments/:groupId</code> (a compra inteira),
+              <code>transactions/installment-purchases</code> (uma linha por compra, com
+              <code>purchaseCount</code> e <code>remainingCentsTotal</code>),
+              <code>search</code> (compras agrupadas em <code>results</code>)
+            </td>
+          </tr>
+          <tr>
+            <td>Painel</td>
+            <td>
+              <code>dashboard/*</code>: summary, spending-by-category, evolution, cash-flow,
+              top-expenses, budget-vs-actual, consolidated, upcoming-installments, layout e
+              <code>month-range</code> (meses do seletor, até 24 à frente). Respostas com mês trazem
+              <code>monthStatus</code> (<code>past</code>/<code>current</code>/<code>future</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>Organização</td>
+            <td><code>categories</code>, <code>budgets</code></td>
+          </tr>
+          <tr>
+            <td>Casal</td>
+            <td>
+              <code>households/*</code>: members, invites, balance, spending-by-member, settlements,
+              leave (409 <code>household_has_future_expenses</code> com despesas futuras);
+              <code>invites/preview|accept</code>
+            </td>
+          </tr>
+          <tr>
+            <td>OAuth</td>
+            <td>
+              <code>oauth/*</code> e <code>auth/oauth2/{authorize,token,register,revoke}</code>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>As 15 tools MCP</h3>
       <table class="simple">
         <thead>
           <tr>
@@ -473,7 +532,10 @@
           </tr>
           <tr>
             <td>Consultas e orçamento</td>
-            <td><code>get_summary</code>, <code>list_categories</code>, <code>set_budget</code></td>
+            <td>
+              <code>get_summary</code>, <code>get_installment_purchase</code> (a compra parcelada
+              inteira, só leitura), <code>list_categories</code>, <code>set_budget</code>
+            </td>
           </tr>
           <tr>
             <td>Casal</td>
@@ -839,7 +901,7 @@
           <h4>MCP SDK v2 <span class="ver">2.4.0</span></h4>
           <p>
             <span class="k">Para que serve</span>Implementa o protocolo que o Claude usa para chamar
-            as 14 tools do Finanças.
+            as 15 tools do Finanças.
           </p>
           <p>
             <span class="k">Por quê</span>A linha 1.x (<code>@modelcontextprotocol/sdk</code>) virou
@@ -1152,6 +1214,14 @@
             <td>Limpeza diária agendada</td>
             <td>Apaga só o vencido de autenticação, por função <code>SECURITY DEFINER</code>.</td>
           </tr>
+          <tr>
+            <td class="num">0024</td>
+            <td>Parcelas e meses futuros</td>
+            <td>
+              Painel em mês futuro com <code>monthStatus</code>, saldo do acerto até hoje, sair do
+              casal bloqueado com despesas futuras, leituras agregadas por compra. Sem migração.
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -1279,19 +1349,23 @@
         </li>
         <li>
           <b>Casal</b>: só despesas, sempre 50/50, com <code>paid_by</code>. Saldo = (o que cada um
-          pagou − metade do total) − acertos, acumulado desde o início (ou desde a reentrada).
-          Centavo ímpar fica com quem pagou. Acerto não é gasto e não entra em totais.
+          pagou − metade do total) − acertos, acumulado desde o início (ou desde a reentrada) e
+          contando só despesas com data até hoje (ADR 0024). Centavo ímpar fica com quem pagou.
+          Acerto não é gasto e não entra em totais.
         </li>
         <li>
           <b>Consolidado pessoal</b> (só o dono vê) = gastos pessoais + 50% das despesas do casal.
         </li>
         <li>
           <b>Membros</b>: no máximo um casal ativo por pessoa; sair arquiva a participação
-          (<code>left_at</code>) e exige saldo zero; o RLS considera só membros ativos (ADR 0019).
+          (<code>left_at</code>) e exige saldo zero e nenhuma despesa do casal com data futura; o
+          RLS considera só membros ativos (ADR 0019, 0024).
         </li>
         <li>
           <b>Parcelamento</b>: "10x" gera N lançamentos mensais ligados por
-          <code>installment_group_id</code>.
+          <code>installment_group_id</code>. Num mês futuro, o painel mostra só o que já foi
+          lançado; total da compra = soma das parcelas que existem; "falta pagar" = parcelas com
+          data depois de hoje (ADR 0024).
         </li>
         <li>
           <b>Excluir conta</b> apaga os dados pessoais e anonimiza o usuário para manter o histórico
@@ -1896,6 +1970,14 @@
           <h4>Limpeza diária e backup</h4>
           Limpeza agendada pelo Vercel Schedules (ADR 0023, migração 0011 em produção) e backup com
           pg_dump 18 em container.
+        </li>
+        <li>
+          <span class="when">25/11/2026 · Fase 6</span>
+          <h4>Parcelas e meses futuros</h4>
+          Seletor com "Próximos meses", painel num mês futuro (tracejado e hachura), painel "Compra
+          parcelada", "Só parcelados" por compra com "Falta pagar, ao todo", busca agrupando
+          compras, saldo do casal até hoje e bloqueio de saída com despesas futuras (ADR 0024).
+          Escolhas do usuário a partir de um PDF de opções.
         </li>
         <li>
           <span class="when">25/11/2026 · Entrega final</span>

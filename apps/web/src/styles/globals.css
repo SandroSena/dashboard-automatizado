@@ -12,6 +12,8 @@
   --animate-sheet-in: sheet-in var(--motion-duration-slow) var(--motion-easing-enter);
   --animate-sheet-out: sheet-out var(--motion-duration-slow) var(--motion-easing-exit);
   --animate-dialog-in: dialog-in var(--motion-duration-slow) var(--motion-easing-enter);
+  --animate-panel-in: panel-in var(--motion-duration-slow) var(--motion-easing-enter);
+  --animate-panel-out: panel-out var(--motion-duration-slow) var(--motion-easing-exit);
   --animate-skeleton: skeleton-pulse var(--motion-duration-pulse) var(--motion-easing-standard)
     infinite;
 
@@ -33,6 +35,16 @@
   @keyframes sheet-out {
     to {
       transform: translateY(100%);
+    }
+  }
+  @keyframes panel-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes panel-out {
+    to {
+      transform: translateX(100%);
     }
   }
   @keyframes dialog-in {

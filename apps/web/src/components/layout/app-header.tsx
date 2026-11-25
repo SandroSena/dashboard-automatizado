@@ -148,7 +148,9 @@ export function AppHeader({
     <>
       <header className={shell}>
         {searchOpen && search ? (
-          <div className={cn(inner, 'gap-2')}>
+          // Altura mínima (não fixa) e alinhado ao topo: com `h-` fixa + `items-center`, a
+          // lista de resultados transbordava para cima e escondia o campo no 360 (parecer Fase 6).
+          <div className="mx-auto flex min-h-(--layout-masthead-height) max-w-(--layout-max-width) items-start px-(--layout-gutter) py-3">
             <SearchField
               {...search}
               enableShortcut={false}

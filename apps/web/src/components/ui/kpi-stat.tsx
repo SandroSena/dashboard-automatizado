@@ -9,7 +9,9 @@ export type KpiValue =
   | { kind: 'money'; cents: Cents }
   /** Razão (0.286 → "28,6%"); `null` vira "—" (ex.: sem receitas). */
   | { kind: 'percent'; ratio: number | null }
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string }
+  /** Sem valor (ex.: mês futuro): "—" na tela, "sem valor" no leitor de tela. */
+  | { kind: 'empty' };
 
 export interface KpiDelta {
   /**
@@ -45,6 +47,13 @@ function renderValue(value: KpiValue): ReactNode {
       return <span className="tabular-nums">{formatPercent(value.ratio)}</span>;
     case 'text':
       return value.text;
+    case 'empty':
+      return (
+        <>
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">sem valor</span>
+        </>
+      );
   }
 }
 

@@ -11,6 +11,7 @@ import {
   categoryNameSchema,
   createSettlementBodySchema,
   createTransactionBodySchema,
+  installmentGroupParamSchema,
   listCategoriesQuerySchema,
   listTransactionsQuerySchema,
   searchQuerySchema,
@@ -34,6 +35,7 @@ import type { GetHouseholdBalance } from '../../application/use-cases/households
 import type { RegisterSettlement } from '../../application/use-cases/households/register-settlement.js';
 import type { CreateTransaction } from '../../application/use-cases/transactions/create-transaction.js';
 import type { DeleteTransaction } from '../../application/use-cases/transactions/delete-transaction.js';
+import type { GetInstallmentPurchase } from '../../application/use-cases/transactions/get-installment-purchase.js';
 import type { GetTransaction } from '../../application/use-cases/transactions/get-transaction.js';
 import type { ListTransactions } from '../../application/use-cases/transactions/list-transactions.js';
 import type { SearchTransactions } from '../../application/use-cases/transactions/search-transactions.js';
@@ -46,7 +48,9 @@ import {
   encodeCursor,
   householdBalanceDto,
   meDto,
+  installmentPurchaseDto,
   monthlySummaryDto,
+  searchDto,
   settlementDto,
   spendingByCategoryDto,
   transactionDto,
@@ -64,6 +68,7 @@ export interface McpUseCases {
   readonly deleteTransaction: DeleteTransaction;
   readonly listTransactions: ListTransactions;
   readonly searchTransactions: SearchTransactions;
+  readonly getInstallmentPurchase: GetInstallmentPurchase;
   readonly getMonthlySummary: GetMonthlySummary;
   readonly getSpendingByCategory: GetSpendingByCategory;
   readonly setBudget: SetBudget;
@@ -248,6 +253,7 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
           paymentMethod: q.paymentMethod,
           paidByUserId: q.paidByUserId,
           search: q.q,
+          installments: q.installments,
           cursor,
           limit: q.limit,
         });
@@ -257,18 +263,17 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
     searchTransactions: (input) =>
       guard(async () => {
         const q = parse(searchQuerySchema, input);
-        const r = await uc.searchTransactions.execute(scope, { query: q.q, limit: q.limit });
-        return {
-          query: r.query,
-          total: r.total,
-          personal: { total: r.personal.total, items: r.personal.items.map(transactionDto) },
-          households: r.households.map((g) => ({
-            householdId: g.householdId,
-            householdName: g.householdName,
-            total: g.total,
-            items: g.items.map(transactionDto),
-          })),
-        };
+        return searchDto(
+          await uc.searchTransactions.execute(scope, { query: q.q, limit: q.limit }),
+        );
+      }),
+
+    getInstallmentPurchase: (groupId) =>
+      guard(async () => {
+        const valid = parse(installmentGroupParamSchema, { groupId });
+        return installmentPurchaseDto(
+          await uc.getInstallmentPurchase.execute(scope, valid.groupId),
+        );
       }),
 
     getMonthlySummary: (input) =>

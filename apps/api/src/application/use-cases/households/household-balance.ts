@@ -1,3 +1,4 @@
+import type { CivilDate } from '../../../domain/civil-date.js';
 import type { Household } from '../../../domain/household.js';
 import {
   computeMemberBalancesFromAggregates,
@@ -25,15 +26,18 @@ export interface HouseholdBalanceResult {
 
 /**
  * Saldo acumulado do acerto vigente (ADR 0011): desde a saída mais recente de um membro
- * (quando o saldo estava zerado) ou desde o início. Calculado a partir de somas no banco.
+ * (quando o saldo estava zerado) ou desde o início. Só despesas com data **até hoje** entram
+ * (ADR 0024): parcela ou despesa avulsa com data futura só conta quando a data chegar.
+ * Calculado a partir de somas no banco.
  */
 export async function computeHouseholdBalance(
   repos: ScopedRepositories,
   scope: AccessScope,
   household: Household,
+  today: CivilDate,
 ): Promise<HouseholdBalanceResult> {
   const since = household.balanceEpoch;
-  const totals = await repos.queries.balanceTotals(scope, household.id, since);
+  const totals = await repos.queries.balanceTotals(scope, household.id, since, today);
   const active = household.activeMembers.map((m) => m.userId);
 
   const sumSettlements = (userId: string, side: 'fromUserId' | 'toUserId'): number =>

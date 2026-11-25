@@ -15,6 +15,7 @@ const summary = (o: Partial<MonthlySummaryDto>): MonthlySummaryDto => ({
   month: '2026-11',
   period: { from: '2026-11-01', to: '2026-11-24' },
   isPartialMonth: true,
+  monthStatus: 'current',
   incomeCents: 1_248_000,
   expenseCents: 891_347,
   balanceCents: 356_653,
@@ -43,6 +44,7 @@ const budgets = (statuses: ('ok' | 'warning' | 'over')[]): BudgetVsActualDto => 
   month: '2026-11',
   period: { from: '2026-11-01', to: '2026-11-24' },
   isPartialMonth: true,
+  monthStatus: 'current',
   totals: { budgetCents: 0, spentCents: 0 },
   items: statuses.map((status, i) => ({
     budgetId: `0193a000-0000-7000-8000-00000000000${String(i)}`,
@@ -110,6 +112,7 @@ describe('frase-resposta da manchete', () => {
       month: '2026-11',
       period: { from: '2026-11-01', to: '2026-11-24' },
       isPartialMonth: true,
+      monthStatus: 'current' as const,
       incomeCents: 1_248_000,
       personalExpenseCents: 891_347,
       householdShareCents: 77_475,
