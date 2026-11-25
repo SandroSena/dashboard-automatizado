@@ -33,6 +33,7 @@ describe('Conexões do Claude', () => {
     expect(within(region).getByRole('textbox', { name: 'No Claude Code' })).toHaveValue(
       `claude mcp add --transport http financas ${window.location.origin}/mcp`,
     );
-    expect(region).toHaveTextContent('Registrar automaticamente');
+    expect(region).toHaveTextContent('Personalizar → Conectores');
+    expect(region).toHaveTextContent('Usar a identidade publicada do Claude');
   });
 });
