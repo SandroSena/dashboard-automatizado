@@ -16,6 +16,12 @@ describe('Espaço do casal', () => {
     session.user = meCouple;
     const h = renderApp('/?escopo=casal');
     expect(await balanceText(h)).toBe('Laura deve R$ 378,65 para você');
+    // O valor vai em negrito na cor do texto — nunca na cor de destaque (parecia a de um membro).
+    const amount = h.screen.getByTestId('balance-amount');
+    expect(amount.tagName).toBe('STRONG');
+    expect(plain(amount.textContent)).toBe('R$ 378,65');
+    expect(amount).toHaveClass('text-text', 'font-semibold');
+    expect(amount.className).not.toMatch(/\btext-accent\b/);
     const kpis = h.screen.getByLabelText('Gastos do casal');
     await waitFor(() => {
       expect(plain(kpis.textContent)).toContain('Você pagou');

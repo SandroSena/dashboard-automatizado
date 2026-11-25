@@ -51,9 +51,18 @@ export const primitives = {
 export type PrimitiveName = keyof typeof primitives;
 
 /**
- * Paleta categórica (chart-1..8), otimizada para ≥ 3:1 contra a superfície e máxima distância
- * perceptual também sob deuteranopia/protanopia (docs/design/opcoes/tools/optimize.mjs).
- * A categoria mantém a cor em todos os gráficos (atribuição por id estável, não por posição).
+ * Paleta categórica (chart-1..16). A categoria mantém a cor em todos os gráficos (atribuição por
+ * id estável, não por posição).
+ *
+ * - **1–8 (núcleo)**: as 8 cores originais (docs/design/opcoes/tools/optimize.mjs), as mais
+ *   distantes entre si (ΔE ≥ 0,12 típica, ≥ 0,08 com deuteranopia/protanopia). Fase 5, opção C:
+ *   ajuste fino só de luminosidade (claro: 5 e 7; escuro: 6 e 8) para ≥ 3:1 também no fundo da
+ *   página e na janela/menu — a cor continua a mesma aos olhos.
+ * - **9–16 (ampliação, Fase 5 opção C)**: buscadas mantendo as 8 fixas
+ *   (docs/design/opcoes/tools/cores-categorias.mjs): ≥ 3:1 contra bg/surface/raised/overlay,
+ *   mesma matiz nos dois temas, longe do cinza "Sem cor" e do verde/vermelho de dinheiro.
+ *   Com 16 cores a distância mínima cai (ΔE ≥ 0,08 típica, ≥ 0,05 com daltonismo): por isso a
+ *   cor nunca anda sozinha — o nome da categoria está sempre ao lado.
  */
 export const categorical = {
   light: [
@@ -61,10 +70,18 @@ export const categorical = {
     [0.516, 0.17, 73],
     [0.554, 0.159, 166],
     [0.452, 0.135, 7],
-    [0.66, 0.171, 92],
+    [0.642, 0.171, 92],
     [0.379, 0.142, 307],
-    [0.658, 0.02, 222],
+    [0.64, 0.03, 222],
     [0.331, 0.058, 61],
+    [0.509, 0.183, 349],
+    [0.42, 0.089, 86],
+    [0.572, 0.099, 114],
+    [0.627, 0.22, 153],
+    [0.557, 0.12, 214],
+    [0.603, 0.163, 269],
+    [0.599, 0.13, 305],
+    [0.373, 0.155, 343],
   ],
   dark: [
     [0.705, 0.13, 250],
@@ -72,8 +89,16 @@ export const categorical = {
     [0.782, 0.226, 163],
     [0.648, 0.207, 2],
     [0.9, 0.215, 98],
-    [0.55, 0.192, 309],
+    [0.586, 0.192, 309],
     [0.9, 0.038, 228],
-    [0.55, 0.104, 77],
+    [0.568, 0.104, 77],
+    [0.766, 0.146, 349],
+    [0.78, 0.097, 86],
+    [0.692, 0.09, 114],
+    [0.848, 0.22, 153],
+    [0.751, 0.107, 214],
+    [0.786, 0.122, 269],
+    [0.863, 0.097, 305],
+    [0.671, 0.13, 343],
   ],
 } as const satisfies Record<'light' | 'dark', readonly Oklch[]>;

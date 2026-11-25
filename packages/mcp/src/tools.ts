@@ -612,7 +612,11 @@ export async function createCategory(ctx: McpContext, input: CreateCategoryInput
       { created: false, category: c },
     );
   }
-  return ok(`Categoria criada: ${categoryLine(r.category)}`, {
+  const colorHint =
+    r.category.colorIndex === null && r.category.customColor === null
+      ? '. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.'
+      : '';
+  return ok(`Categoria criada: ${categoryLine(r.category)}${colorHint}`, {
     created: true,
     category: r.category,
   });
@@ -799,7 +803,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
       title: 'Criar categoria pessoal',
       description: [
         'Cria uma categoria PESSOAL do usuário que está falando (só dele: a outra pessoa do casal não vê nem é afetada). Use quando o usuário pedir para criar/adicionar uma categoria: "crie uma categoria chamada Card Games" → name "Card Games"; "cria a categoria de receita Freelas" → name "Freelas", kind "income"; "cria categoria Pets, também chamada de cachorro e ração" → aliases ["cachorro", "ração"].',
-        'Tipo: despesa por padrão; "de receita"/"de entrada" → kind "income". A cor é escolhida automaticamente.',
+        'Tipo: despesa por padrão; "de receita"/"de entrada" → kind "income". A categoria nasce sem cor (neutra) e não há como escolher cor por aqui: avise que dá para dar uma cor a ela pela tela Categorias do app.',
         'Se já existir uma categoria com o mesmo nome e tipo, nada é criado e a resposta avisa. Categorias do casal não são criadas pelo Claude: oriente o usuário a usar a tela Categorias do app.',
       ].join('\n'),
       inputSchema: createCategoryInput,

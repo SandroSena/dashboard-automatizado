@@ -389,7 +389,7 @@
           "created": true,
           "category": { "name": "Card Games", "kind": "expense", "context": "personal" }
         },
-        "text": "Categoria criada: Card Games · despesa · Pessoal · sem apelidos"
+        "text": "Categoria criada: Card Games · despesa · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app."
       }
     },
     {
@@ -401,7 +401,7 @@
           "created": true,
           "category": { "name": "Freelas", "kind": "income", "context": "personal" }
         },
-        "text": "Categoria criada: Freelas · receita · Pessoal · sem apelidos"
+        "text": "Categoria criada: Freelas · receita · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app."
       }
     },
     {

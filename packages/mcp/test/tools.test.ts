@@ -374,16 +374,26 @@ describe('categorias pessoais (create/rename/delete_category)', () => {
     const { client, backend } = await open();
     const r = await client.callTool({ name: 'create_category', arguments: { name: 'Card Games' } });
     expect(r.isError, textOf(r)).toBeFalsy();
-    expect(textOf(r)).toBe('Categoria criada: Card Games · despesa · Pessoal · sem apelidos');
+    expect(textOf(r)).toBe(
+      'Categoria criada: Card Games · despesa · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.',
+    );
     expect(r.structuredContent).toMatchObject({
       created: true,
-      category: { name: 'Card Games', kind: 'expense', context: 'personal' },
+      category: {
+        name: 'Card Games',
+        kind: 'expense',
+        context: 'personal',
+        colorIndex: null,
+        customColor: null,
+      },
     });
     const income = await client.callTool({
       name: 'create_category',
       arguments: { name: 'Freelas', kind: 'income', aliases: ['bico'], context: 'household' },
     });
-    expect(textOf(income)).toBe('Categoria criada: Freelas · receita · Pessoal · apelidos: bico');
+    expect(textOf(income)).toBe(
+      'Categoria criada: Freelas · receita · Pessoal · apelidos: bico. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.',
+    );
     // Sempre pessoal: um "context" mandado pelo modelo é descartado pelo schema.
     expect(
       backend.calls.filter((c) => c.method === 'createCategory').map((c) => c.args[0]),

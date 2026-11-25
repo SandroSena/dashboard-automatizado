@@ -42,8 +42,12 @@ describe('/autorizar (consentimento do Claude)', () => {
     ).toBeChecked();
     expect(h.screen.queryByText(/programa no seu computador/)).not.toBeInTheDocument();
     expect(main).toHaveTextContent('Permissão escolhida: Consultar e lançar');
-    // Sem casal, não há o item "não vê os pessoais de…".
-    expect(main).not.toHaveTextContent('Não vê os lançamentos pessoais');
+    // Sem casal, só a primeira lista ("O que ele poderá fazer").
+    expect(h.screen.getByRole('region', { name: 'O que ele poderá fazer' })).toBeInTheDocument();
+    expect(
+      h.screen.queryByRole('region', { name: 'O que fica protegido' }),
+    ).not.toBeInTheDocument();
+    expect(main).not.toHaveTextContent('lançamentos pessoais de');
   });
 
   it('Permitir só leitura envia allowWrite=false e volta ao Claude pela URL da API', async () => {
@@ -74,12 +78,18 @@ describe('/autorizar (consentimento do Claude)', () => {
     expect(fake.decisions[0]?.body).toEqual({ accept: false });
   });
 
-  it('com casal: deixa explícito que não vê os pessoais do(a) parceiro(a)', async () => {
+  it('com casal: duas listas — o que poderá fazer e o que fica protegido', async () => {
     session.user = meCouple;
     const h = renderApp(`/autorizar?pedido=${OAUTH_REQUEST_ID}`);
-    expect(await h.screen.findByText(/Não vê os lançamentos pessoais de/)).toHaveTextContent(
-      'Não vê os lançamentos pessoais de Laura',
+    const protectedList = await h.screen.findByRole('region', { name: 'O que fica protegido' });
+    expect(within(protectedList).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(protectedList).getByRole('listitem')).toHaveTextContent(
+      'Os lançamentos pessoais de Laura: só Laura vê',
     );
+    // A garantia de privacidade não fica sob o título das permissões.
+    const can = h.screen.getByRole('region', { name: 'O que ele poderá fazer' });
+    expect(can).not.toHaveTextContent('Laura');
+    expect(within(can).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
   it('pedido de programa local: aviso, sem nome e sem link inseguro', async () => {

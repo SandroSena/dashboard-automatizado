@@ -578,6 +578,7 @@ function EditableGrid<Id extends string>({
                   columns={columns}
                   sizeLabels={sizeLabels}
                   motion={motion}
+                  desktop={desktop}
                 >
                   {renderBlock(
                     item.id,
@@ -642,6 +643,7 @@ function EditableBlock<Id extends string>({
   columns,
   sizeLabels,
   motion,
+  desktop,
   children,
 }: {
   editor: DashboardEditor<Id>;
@@ -654,6 +656,7 @@ function EditableBlock<Id extends string>({
   columns: GridColumns;
   sizeLabels: Readonly<Record<WidgetSize, string>>;
   motion: { duration: number; easing: string };
+  desktop: boolean;
   children: ReactNode;
 }) {
   const {
@@ -670,6 +673,17 @@ function EditableBlock<Id extends string>({
   const sizes = meta?.sizes ?? [item.size];
   const grabbed = editor.grabbed === item.id;
   const moved = editor.lastMoved === item.id;
+  // No tablet a largura escolhida pode não mudar nada (casal: Metade e Inteira ocupam a linha
+  // toda; pessoal: Médio e Grande). A escolha fica guardada para o computador — e o aviso diz isso.
+  const twin = desktop
+    ? undefined
+    : sizes.find((s) => s !== item.size && columns.tablet[s] === columns.tablet[item.size]);
+  const sizeNote = twin
+    ? `${sizes
+        .filter((s) => s === twin || s === item.size)
+        .map((s) => sizeLabels[s])
+        .join(' e ')} ficam iguais nesta tela; a diferença aparece no computador.`
+    : undefined;
 
   const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (editor.saving) return;
@@ -803,6 +817,7 @@ function EditableBlock<Id extends string>({
             labels={sizeLabels}
             columns={columns.desktop}
             value={item.size}
+            note={sizeNote}
             disabled={editor.saving}
             onChange={(size) => {
               editor.resize(item.id, size, sizeLabels[size]);

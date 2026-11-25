@@ -54,6 +54,7 @@ export function categoryRefDto(c: Category): CategoryRefDto {
     kind: c.kind,
     systemKey: c.systemKey,
     colorIndex: c.props.colorIndex,
+    customColor: c.props.customColor,
   };
 }
 

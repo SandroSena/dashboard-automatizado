@@ -336,12 +336,13 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
   );
 }
 
-/** Quantas categorias o bloco Pequeno mostra antes de juntar o resto em "Outras". */
+/** Quantas categorias o bloco Pequeno mostra antes de juntar o resto em "Mais N categorias". */
 const SMALL_TOP_CATEGORIES = 6;
 
 /**
- * Agrupa o que passa das N maiores em "Outras" (só exibição: soma valores e participações que
- * já vieram da API; a tabela continua com todas).
+ * Agrupa o que passa das N maiores em "Mais N categorias" (só exibição: soma valores e
+ * participações que já vieram da API; a tabela continua com todas). Não se chama "Outras" para
+ * não confundir com a categoria "Outros" (Fase 5, opção 3).
  */
 function groupOthers(items: readonly CategoryBarItem[], top: number): CategoryBarItem[] {
   if (items.length <= top + 1) return [...items];
@@ -349,8 +350,8 @@ function groupOthers(items: readonly CategoryBarItem[], top: number): CategoryBa
   return [
     ...items.slice(0, top),
     {
-      id: 'outras',
-      name: 'Outras',
+      id: 'mais-categorias',
+      name: `Mais ${String(rest.length)} categorias`,
       color: 'other',
       cents: rest.reduce((a, i) => a + Number(i.cents), 0),
       share: rest.reduce((a, i) => a + i.share, 0),
@@ -358,7 +359,7 @@ function groupOthers(items: readonly CategoryBarItem[], top: number): CategoryBa
   ];
 }
 
-/** Para onde foi o dinheiro. Pequeno: 6 maiores + "Outras", sem a coluna de %. */
+/** Para onde foi o dinheiro. Pequeno: 6 maiores + "Mais N categorias", sem a coluna de %. */
 export function CategoriesBlock({
   month,
   monthName,
@@ -380,6 +381,8 @@ export function CategoriesBlock({
         id: i.key,
         name: i.name,
         colorIndex: i.colorIndex,
+        customColor: i.customColor,
+        systemKey: i.systemKey,
         cents: i.totalCents,
         share: i.share,
       }))
@@ -387,6 +390,8 @@ export function CategoriesBlock({
         id: i.category.id,
         name: i.category.name,
         colorIndex: i.category.colorIndex,
+        customColor: i.category.customColor,
+        systemKey: i.category.systemKey,
         cents: i.totalCents,
         share: i.share,
       }));
@@ -640,7 +645,12 @@ export function TopExpensesBlock({
           captionHidden
           columns={topColumns(
             categoryMarks(
-              items.map((t) => ({ id: t.category.id, colorIndex: t.category.colorIndex })),
+              items.map((t) => ({
+                id: t.category.id,
+                colorIndex: t.category.colorIndex,
+                customColor: t.category.customColor,
+                systemKey: t.category.systemKey,
+              })),
             ),
             size !== 'sm',
           )}

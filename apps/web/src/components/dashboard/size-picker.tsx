@@ -12,6 +12,8 @@ export interface SizePickerProps {
   value: WidgetSize;
   onChange: (size: WidgetSize) => void;
   disabled?: boolean;
+  /** Aviso sob o seletor (ex.: no tablet, duas larguras ficam iguais). Descreve o grupo. */
+  note?: string | undefined;
 }
 
 /** Miniatura de quanto o bloco ocupa da linha (3 partes; o casal usa 2). */
@@ -44,19 +46,21 @@ export function SizePicker({
   value,
   onChange,
   disabled = false,
+  note,
 }: SizePickerProps) {
   const id = useId();
   // Partes da linha: 3 no pessoal (P = 4 colunas), 2 no casal (Metade = 6).
   const smallest = Math.min(...sizes.map((s) => columns[s] ?? GRID_COLUMNS), GRID_COLUMNS);
   const parts = Math.max(2, Math.round(GRID_COLUMNS / Math.min(smallest, GRID_COLUMNS / 2)));
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span aria-hidden="true" className="text-label text-text-subtle">
         Largura
       </span>
       <div
         role="radiogroup"
         aria-label={`Largura de ${blockTitle}`}
+        aria-describedby={note ? `${id}-note` : undefined}
         className="inline-flex gap-0.5 rounded-control border border-border-input p-0.5"
       >
         {sizes.map((size) => (
@@ -85,6 +89,11 @@ export function SizePicker({
           </label>
         ))}
       </div>
+      {note ? (
+        <p id={`${id}-note`} className="basis-full text-label text-text-subtle">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }

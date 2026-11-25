@@ -289,6 +289,7 @@ export class DrizzleCategoryRepository implements CategoryRepository {
           name: p.name,
           aliases: [...p.aliases],
           colorIndex: p.colorIndex,
+          customColor: p.customColor,
           archivedAt: p.archivedAt,
         });
       },
@@ -309,6 +310,7 @@ export class DrizzleCategoryRepository implements CategoryRepository {
             name: p.name,
             aliases: [...p.aliases],
             colorIndex: p.colorIndex,
+            customColor: p.customColor,
             archivedAt: p.archivedAt,
             updatedAt: new Date(),
           })

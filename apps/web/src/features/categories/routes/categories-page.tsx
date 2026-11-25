@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChoiceGroup } from '@/components/ui/choice-group';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { chartDotClass } from '@/components/ui/data-table';
+import { CategoryDot } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormAlert } from '@/components/ui/form-alert';
 import { IconButton } from '@/components/ui/icon-button';
@@ -30,10 +30,10 @@ import {
 import { queryRoots } from '@/lib/api/keys';
 import { errorMessage, isApiError } from '@/lib/api-client';
 import { contextBody, contextFor } from '@/lib/finance-context';
-import { toChartColor } from '@/lib/labels';
+import { ownMark } from '@/lib/category-marks';
 import { meQueryOptions } from '@/lib/session';
 import { cn } from '@/lib/utils';
-import { CategoryForm } from '../components/category-form';
+import { CategoryForm, type CategoryFormValues } from '../components/category-form';
 
 const route = getRouteApi('/_autenticado/categorias');
 
@@ -108,14 +108,19 @@ export function CategoriesPage() {
     onSettled: invalidate,
   });
 
-  const save = async (values: { name: string; colorIndex: number; aliases: string[] }) => {
+  const save = async (values: CategoryFormValues) => {
     if (editing?.mode === 'edit') {
       const c = editing.category;
       patchCached(c.id, values);
       try {
         await updateCategory(c.id, values);
       } catch (e) {
-        patchCached(c.id, { name: c.name, colorIndex: c.colorIndex, aliases: c.aliases });
+        patchCached(c.id, {
+          name: c.name,
+          colorIndex: c.colorIndex,
+          customColor: c.customColor,
+          aliases: c.aliases,
+        });
         throw e;
       } finally {
         void invalidate();
@@ -131,10 +136,7 @@ export function CategoriesPage() {
 
   const row = (c: CategoryDto) => (
     <li key={c.id} className="flex items-center gap-3 py-2.5 hairline-b">
-      <span
-        aria-hidden="true"
-        className={cn('size-3 shrink-0 rounded-full', chartDotClass[toChartColor(c.colorIndex)])}
-      />
+      <CategoryDot color={ownMark(c)} className="size-3" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn('truncate text-body', c.archived ? 'text-text-subtle' : 'text-text')}>
@@ -268,7 +270,7 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="grid gap-8 desktop:grid-cols-2 desktop:gap-12">
+        <div className="grid grid-cols-1 gap-8 desktop:grid-cols-2 desktop:gap-12">
           <section
             aria-label={
               kind === 'expense' ? 'Categorias de despesa ativas' : 'Categorias de receita ativas'
@@ -317,6 +319,9 @@ export function CategoriesPage() {
           <CategoryForm
             key={editing.mode === 'edit' ? editing.category.id : 'nova'}
             initial={editing.mode === 'edit' ? editing.category : undefined}
+            neighbors={active.filter(
+              (c) => editing.mode !== 'edit' || c.id !== editing.category.id,
+            )}
             submitLabel={editing.mode === 'edit' ? 'Salvar' : 'Criar categoria'}
             onSubmit={save}
             onCancel={() => {

@@ -28,7 +28,17 @@ export const accentPresets: readonly AccentPreset[] = [
     light: primitives['blue-440'],
     dark: primitives['blue-760'],
   },
-  preset('petroleo', 'Petróleo', 205, 0.1),
+  {
+    // "Petróleo profundo" (Fase 5, escolha 3-2): mesmo nome e matiz, mas separado do membro A
+    // (teal 225) pela luminosidade — mais escuro no claro e mais claro no escuro — para que
+    // botões e links não pareçam "a cor do Sandro" no casal. ΔE OKLab vs member-a ≥ 0,12
+    // (também com daltonismo simulado), testado em accent.test.ts. No claro o sRGB limita o
+    // croma a ~0,061 nessa luminosidade.
+    id: 'petroleo',
+    label: 'Petróleo',
+    light: [0.36, 0.075, 205],
+    dark: [0.86, 0.08, 205],
+  },
   preset('musgo', 'Musgo', 140, 0.1),
   preset('ameixa', 'Ameixa', 315, 0.12),
   preset('vinho', 'Vinho', 355, 0.13),

@@ -2,7 +2,8 @@ import type { BudgetVsActualDto, MonthlySummaryDto } from '@repo/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { meCouple, meSolo, session } from '@/test/api-mocks';
-import { fake, thisMonth } from '@/test/fake-api';
+import { CAT, fake, thisMonth } from '@/test/fake-api';
+import { setMedia } from '@/test/match-media';
 import { addMonths, formatMonthAxis } from '@/lib/format';
 import { currentHref, renderApp } from '@/test/render-app';
 import { plain } from '@/test/text';
@@ -51,6 +52,7 @@ const budgets = (statuses: ('ok' | 'warning' | 'over')[]): BudgetVsActualDto => 
       kind: 'expense',
       systemKey: null,
       colorIndex: 1,
+      customColor: null,
     },
     budgetCents: 100,
     spentCents: 100,
@@ -217,4 +219,77 @@ describe('Visão geral pessoal (dados reais)', () => {
     await h.user.click(retry);
     expect(await within(block).findByTestId('cash-flow-chart')).toBeInTheDocument();
   }, 30_000);
+});
+
+describe('Para onde foi o dinheiro: cores das categorias (Fase 5, opção 3)', () => {
+  /** Um gasto deste mês em cada categoria de despesa pessoal (10 categorias). */
+  const spendInEveryCategory = () => {
+    const base = fake.transactions.find((t) => t.context === 'personal' && t.type === 'expense');
+    if (!base) throw new Error('seed');
+    const expenseCats = fake.categories.filter(
+      (c) => c.context === 'personal' && c.kind === 'expense',
+    );
+    expenseCats.forEach((c, i) => {
+      fake.transactions.push({
+        ...base,
+        id: `0193a000-0000-7000-8000-9100000000${String(i).padStart(2, '0')}`,
+        occurredOn: `${thisMonth()}-01`,
+        description: `Gasto ${c.name}`,
+        amountCents: 10_000 + i * 100,
+        category: {
+          id: c.id,
+          name: c.name,
+          kind: c.kind,
+          systemKey: c.systemKey,
+          colorIndex: c.colorIndex,
+          customColor: c.customColor,
+        },
+      });
+    });
+  };
+
+  const markOfRow = (figure: HTMLElement, name: string) =>
+    within(figure).getByText(name).closest('li')?.querySelector('[data-mark]');
+
+  it('categoria sem cor (null) aparece neutra; cores 9–16 e cor livre nos gráficos', async () => {
+    session.user = meSolo;
+    // Cor livre ("Personalizada") numa categoria: vem como `customColor` da API.
+    const viagem = fake.categories.find((c) => c.id === CAT.travel);
+    if (!viagem) throw new Error('seed');
+    Object.assign(viagem, { colorIndex: null, customColor: '#7a5af8' });
+    spendInEveryCategory();
+    const h = renderApp('/');
+    const figure = await h.screen.findByRole('figure', { name: 'Para onde foi o dinheiro' });
+    await within(figure).findByText('Contas da casa');
+    expect(markOfRow(figure, 'Outros')).toHaveAttribute('data-mark', 'other');
+    expect(markOfRow(figure, 'Contas da casa')).toHaveAttribute('data-mark', 'chart-8');
+    expect(markOfRow(figure, 'Moradia')).toHaveAttribute('data-mark', 'chart-1');
+    expect(markOfRow(figure, 'Pets')).toHaveAttribute('data-mark', 'chart-10');
+    expect(markOfRow(figure, 'Presentes')).toHaveAttribute('data-mark', 'chart-16');
+    expect(markOfRow(figure, 'Presentes')).toHaveClass('bg-chart-16');
+    // Cor livre: classe que lê `--category-color`, com o valor dos dois temas (light-dark).
+    const custom = markOfRow(figure, 'Viagem');
+    expect(custom).toHaveAttribute('data-mark', 'custom');
+    expect(custom).toHaveClass('bg-(--category-color)');
+    expect((custom as HTMLElement).style.getPropertyValue('--category-color')).toMatch(
+      /^light-dark\(oklch\(.+\), oklch\(.+\)\)$/,
+    );
+  });
+
+  it('no tamanho Pequeno, o resto vira "Mais N categorias" (não "Outras")', async () => {
+    // A largura Pequena só aparece no computador (no celular o bloco ocupa a linha toda).
+    setMedia('(min-width: 64rem)', true);
+    setMedia('(min-width: 40rem)', true);
+    session.user = meSolo;
+    spendInEveryCategory();
+    // Painel padrão: no computador o bloco fica Pequeno, ao lado da Evolução.
+    const h = renderApp('/');
+    const figure = await h.screen.findByRole('figure', { name: 'Para onde foi o dinheiro' });
+    const group = await within(figure).findByText(/^Mais \d+ categorias$/);
+    const shown = fake.categories.filter((c) => c.context === 'personal' && c.kind === 'expense');
+    // 6 maiores + o resto agrupado.
+    expect(group).toHaveTextContent(`Mais ${String(shown.length - 6)} categorias`);
+    expect(within(figure).queryByText('Outras')).not.toBeInTheDocument();
+    expect(group.closest('li')?.querySelector('[data-mark]')).toHaveAttribute('data-mark', 'other');
+  });
 });

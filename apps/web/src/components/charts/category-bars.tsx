@@ -1,4 +1,10 @@
-import { CategoryDot, categoryBarClass, type CategoryColor } from '@/components/ui/data-table';
+import {
+  CategoryDot,
+  categoryBarClass,
+  categoryColorStyle,
+  categoryMarkName,
+  type CategoryColor,
+} from '@/components/ui/data-table';
 import { MoneyText } from '@/components/ui/money-text';
 import { formatPercent, type Cents } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -6,7 +12,7 @@ import { cn } from '@/lib/utils';
 export interface CategoryBarItem {
   id: string;
   name: string;
-  /** Marca da categoria: cor fixa (por id estável) ou vazada se repetiria cor (§16). */
+  /** Marca da categoria: cor fixa (por id estável) ou vazada se "Sem cor" ou repetiria cor (§16). */
   color: CategoryColor;
   cents: Cents;
   /** Participação no total, calculada pela API (0.32 = 32,0%). */
@@ -31,7 +37,7 @@ export function CategoryBars({ items, showShare = true, className }: CategoryBar
       {items.map((item) => (
         <li
           key={item.id}
-          data-mark={typeof item.color === 'number' ? `chart-${String(item.color)}` : item.color}
+          data-mark={categoryMarkName(item.color)}
           className={cn(
             'grid items-center gap-x-3 py-1.5',
             showShare
@@ -55,7 +61,10 @@ export function CategoryBars({ items, showShare = true, className }: CategoryBar
           >
             <span
               className={cn('block h-full rounded-sm', categoryBarClass(item.color))}
-              style={{ width: `${String((item.share / max) * 100)}%` }}
+              style={{
+                ...categoryColorStyle(item.color),
+                width: `${String((item.share / max) * 100)}%`,
+              }}
             />
           </span>
           <MoneyText cents={item.cents} className="text-right text-body font-medium text-text" />

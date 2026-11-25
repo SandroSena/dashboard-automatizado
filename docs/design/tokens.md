@@ -97,10 +97,11 @@ Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atla
   membro (iniciais do avatar) usa `on-member`.
 - **Sobre `negative`** (botão danger, selo de erro): texto/ícone em `on-negative` (≥ 4.5:1 testado).
 - **Categoria sem cor própria**: `--color-chart-other` (= tom do texto sutil, ≥ 3:1), sempre
-  **vazada** (contorno 1,5px, sem preenchimento; bolinha vazada nas listas). Usada a partir da 9ª
-  categoria ou quando duas categorias do mesmo gráfico teriam a mesma cor.
-- **Gráficos**: `--color-chart-1..8` (alias `--chart-1..8`); cor fixa por categoria
-  (`system_key`/id estável), nunca por posição. ≥ 3:1 contra a superfície nos dois temas.
+  **vazada** (contorno 1,5px, sem preenchimento; bolinha vazada nas listas). Usada na categoria
+  "Sem cor" (Outros, Outras receitas) ou quando duas categorias do mesmo gráfico teriam a mesma cor.
+- **Gráficos**: `--color-chart-1..16` (alias `--chart-1..16`); cor fixa por categoria
+  (`system_key`/id estável), nunca por posição. ≥ 3:1 contra `bg`, `surface`, `surface-raised` e
+  `surface-overlay` nos dois temas. Cor livre ("Personalizada"): ver seção própria abaixo.
 
 ## Cor de destaque personalizável
 
@@ -112,30 +113,77 @@ presets e para qualquer matiz (passo de 15°) nos dois temas.
 | Preset     | id           | Claro                          | Escuro                         |
 | ---------- | ------------ | ------------------------------ | ------------------------------ |
 | Azul-tinta | `azul-tinta` | #1e5099 · oklch(44% 0.13 258)  | #85b4f0 · oklch(76% 0.1 255)   |
-| Petróleo   | `petroleo`   | #005e66 · oklch(44% 0.075 205) | #70c0c9 · oklch(76% 0.08 205)  |
+| Petróleo   | `petroleo`   | #01464c · oklch(36% 0.061 205) | #90e1ea · oklch(86% 0.08 205)  |
 | Musgo      | `musgo`      | #325f27 · oklch(44% 0.1 140)   | #96be8e · oklch(76% 0.08 140)  |
 | Ameixa     | `ameixa`     | #6b3a7f · oklch(44% 0.12 315)  | #c89fdb · oklch(76% 0.096 315) |
 | Vinho      | `vinho`      | #862c56 · oklch(44% 0.13 355)  | #e695b4 · oklch(76% 0.104 355) |
 | Grafite    | `grafite`    | #4d535e · oklch(44% 0.02 262)  | #acb1bc · oklch(76% 0.016 262) |
 
-Petróleo fica com croma menor que o pedido (0,075) porque o sRGB não comporta mais nessa
-luminosidade; o valor exibido é o real.
+**Petróleo profundo** (Fase 5, escolha 3-2, 25/11/2026): o nome exibido continua "Petróleo", mas
+o tom saiu de L 44% / 76% para **36% no claro e 86% no escuro**. O motivo: o Petróleo antigo
+(#005e66 / #70c0c9) ficava a ΔE OKLab 0,07 / 0,04 do `member-a` (#036e8b / #5cb8da), e no casal
+botões e links pareciam "a cor do 1º membro". Agora a distância é 0,146 no claro e 0,126 no escuro
+(deuteranopia 0,142 / 0,129 · protanopia 0,153 / 0,122), testada (≥ 0,12 contra `member-a` e
+`member-b`, normal e com daltonismo simulado). A separação vem da luminosidade, que se mantém
+para daltônicos. Contraste também melhora: texto sobre o destaque 10,3:1 (claro) / 12,6:1
+(escuro); destaque sobre a superfície menos favorável 9,8:1 / 9,5:1. O anel de foco não muda
+(`--color-focus` com offset de 2px, desenhado sobre a superfície). No claro o croma fica em 0,061
+(pedido 0,075) porque o sRGB não comporta mais nessa luminosidade; o valor exibido é o real.
+Junto com essa troca, o valor do saldo do casal passa a usar a cor do texto em negrito, não a
+cor de destaque.
+
+Ainda ficam perto do `member-a` (ΔE < 0,10): **Azul-tinta no escuro** (0,055) e, com daltonismo
+simulado, Ameixa e Grafite no escuro. Por isso nenhuma tela do casal usa o destaque para
+identificar pessoa (sempre `member-a/b` + rótulo), e o saldo vai na cor do texto.
 
 ## Paleta categórica
 
-| Token             | Claro   | Escuro  |
-| ----------------- | ------- | ------- |
-| `--color-chart-1` | #376296 | #5ca5ed |
-| `--color-chart-2` | #8d5c00 | #f78507 |
-| `--color-chart-3` | #008763 | #00d998 |
-| `--color-chart-4` | #902c49 | #ec4685 |
-| `--color-chart-5` | #b08e00 | #ffde11 |
-| `--color-chart-6` | #56257b | #9247c4 |
-| `--color-chart-7` | #85959a | #c5e4f2 |
-| `--color-chart-8` | #4b2e14 | #93681c |
+16 cores (Fase 5, opção C, design-system-v0 §17). Nomes em `categoryColorNames` (rótulo visível
+e do leitor de tela).
 
-ΔE OKLab mínimo entre pares — claro: 0,148 (deuteranopia 0,092 · protanopia 0,094); escuro:
-0,196 (0,121 · 0,124). Testes exigem ≥ 0,12 normal e ≥ 0,08 com daltonismo simulado.
+| Token              | Nome      | Claro   | Escuro  |
+| ------------------ | --------- | ------- | ------- |
+| `--color-chart-1`  | Azul      | #376296 | #5ca5ed |
+| `--color-chart-2`  | Ocre      | #8d5c00 | #f78507 |
+| `--color-chart-3`  | Verde     | #008763 | #00d998 |
+| `--color-chart-4`  | Vinho     | #902c49 | #ec4685 |
+| `--color-chart-5`  | Mostarda  | #a98902 | #ffde11 |
+| `--color-chart-6`  | Roxo      | #56257b | #9d53d0 |
+| `--color-chart-7`  | Cinza     | #799199 | #c5e4f2 |
+| `--color-chart-8`  | Marrom    | #4b2e14 | #996e23 |
+| `--color-chart-9`  | Framboesa | #ab2776 | #f68ac2 |
+| `--color-chart-10` | Bronze    | #624900 | #d3b36c |
+| `--color-chart-11` | Oliva     | #777e33 | #9ba260 |
+| `--color-chart-12` | Esmeralda | #02a356 | #03f484 |
+| `--color-chart-13` | Turquesa  | #058296 | #4dc0d8 |
+| `--color-chart-14` | Anil      | #5a78e2 | #9db6ff |
+| `--color-chart-15` | Lavanda   | #926abe | #dfc5ff |
+| `--color-chart-16` | Amora     | #720655 | #cc73aa |
+
+ΔE OKLab mínimo entre pares (visão típica · deuteranopia · protanopia):
+
+- **8 principais (1–8)**: claro 0,133 · 0,092 · 0,086; escuro 0,182 · 0,114 · 0,125. Testes
+  exigem ≥ 0,12 típica e ≥ 0,08 com daltonismo.
+- **16 cores**: claro 0,088 · 0,055 · 0,058; escuro 0,089 · 0,052 · 0,055. Testes exigem ≥ 0,08
+  típica e ≥ 0,05 com daltonismo. Por isso o nome da categoria acompanha sempre a cor.
+
+## Cor livre de categoria ("Personalizada")
+
+API em `packages/tokens/src/category-colors.ts` (assinaturas estáveis, usadas pelo backend e
+pelo frontend):
+
+- `deriveCategoryColor(hex | oklch, theme)`: mantém a matiz e ajusta só a luminosidade até ≥ 3:1
+  em todas as superfícies; devolve `{ theme, color, hex, css, adjusted }`.
+- `customCategoryColorCss(hex)`: `light-dark(<claro>, <escuro>)` para uma variável inline
+  (`--category-color`).
+- `resolveCategoryColor(ref, theme)`: OKLCH de `{ index: 1..16 }` ou `{ custom: '#rrggbb' }`.
+- `categoryColorWarnings(hex, others)`: avisos `adjusted` / `grayish` / `similar` (não impedem
+  salvar); `categoryColorWarningText(warning)` dá o texto pt-BR.
+- `categoryColorNames` (nomes das 16), `CUSTOM_CATEGORY_COLOR_LABEL` (`'Personalizada'`),
+  `CATEGORY_PALETTE_SIZE` (16) e `hexToOklch` (em `color.ts`).
+
+Limiares: contraste ≥ 3:1 (WCAG 1.4.11); "muito parecida" se ΔE < 0,06 (típica) ou < 0,04 (com
+daltonismo); "quase cinza" se croma < 0,035.
 
 ## Tipografia
 

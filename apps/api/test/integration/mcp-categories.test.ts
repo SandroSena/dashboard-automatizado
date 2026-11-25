@@ -42,20 +42,22 @@ interface Row {
   household_id: string | null;
   name: string;
   kind: string;
-  color_index: number;
+  color_index: number | null;
+  custom_color: string | null;
   aliases: string[];
 }
 
 /** Categorias criadas pelo usuário (sem system_key), lidas como dono do schema (sem RLS). */
 async function customCategories(): Promise<Row[]> {
   const { rows } = await h.owner.pool.query<Row>(
-    'select id, owner_id, household_id, name, kind, color_index, aliases from categories where system_key is null order by name, owner_id',
+    'select id, owner_id, household_id, name, kind, color_index, custom_color, aliases from categories where system_key is null order by name, owner_id',
   );
   return rows;
 }
 
 const created = (r: { data: Record<string, unknown> }) =>
-  (r.data as { category: { id: string; colorIndex: number } }).category;
+  (r.data as { category: { id: string; colorIndex: number | null; customColor: string | null } })
+    .category;
 
 describe('create_category / rename_category / delete_category via MCP', () => {
   it('Laura e Sandro criam "Card Games": as duas coexistem, cada uma do seu dono', async () => {
@@ -63,7 +65,9 @@ describe('create_category / rename_category / delete_category via MCP', () => {
     const sandro = await asUser(w.sandro);
     const a = await callTool(laura, 'create_category', { name: 'Card Games' });
     expect(a.isError, a.text).toBe(false);
-    expect(a.text).toBe('Categoria criada: Card Games · despesa · Pessoal · sem apelidos');
+    expect(a.text).toBe(
+      'Categoria criada: Card Games · despesa · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.',
+    );
     const b = await callTool(sandro, 'create_category', { name: 'Card Games' });
     expect(b.isError, b.text).toBe(false);
     const rows = await customCategories();
@@ -74,10 +78,9 @@ describe('create_category / rename_category / delete_category via MCP', () => {
         ['Card Games', w.sandro.id, null, 'expense'],
       ]),
     );
-    // Cor escolhida no servidor, dentro da paleta.
-    for (const r of rows) expect(r.color_index).toBeGreaterThanOrEqual(1);
-    for (const r of rows) expect(r.color_index).toBeLessThanOrEqual(8);
-    expect(created(a).colorIndex).toBe(rows.find((r) => r.owner_id === w.laura.id)?.color_index);
+    // Criada pelo Claude nasce sem cor (neutra; Fase 5, opção C).
+    for (const r of rows) expect([r.color_index, r.custom_color]).toEqual([null, null]);
+    expect(created(a)).toMatchObject({ colorIndex: null, customColor: null });
 
     // Nome repetido (sem diferenciar maiúsculas) → "já existe", nada criado.
     const dup = await callTool(laura, 'create_category', { name: 'card games' });
@@ -93,7 +96,7 @@ describe('create_category / rename_category / delete_category via MCP', () => {
       aliases: ['Bico', 'freela extra'],
     });
     expect(income.text).toBe(
-      'Categoria criada: Freelas · receita · Pessoal · apelidos: bico, freela extra',
+      'Categoria criada: Freelas · receita · Pessoal · apelidos: bico, freela extra. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app.',
     );
   });
 

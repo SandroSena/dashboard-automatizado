@@ -8,7 +8,7 @@ import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { blockActionClass } from '@/components/ui/text-link';
 import { categoriesQueryOptions } from '@/lib/api/categories';
-import { categoryMarks, markOf } from '@/lib/category-marks';
+import { categoryMarks, colorFields, markOf } from '@/lib/category-marks';
 import { PERSONAL_CONTEXT } from '@/lib/finance-context';
 import { baseDescription } from '@/lib/labels';
 import { addMonths, formatDateShort, formatMoney, formatMonthAxis, monthOf } from '@/lib/format';
@@ -41,7 +41,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
   const marks = categoryMarks(
     items.flatMap((i) => {
       const c = i.categoryId ? byId.get(i.categoryId) : undefined;
-      return c ? [{ id: c.id, colorIndex: c.colorIndex }] : [];
+      return c ? [{ id: c.id, ...colorFields(c), systemKey: c.systemKey }] : [];
     }),
   );
   const detailed = size !== 'sm';
@@ -100,8 +100,11 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
                   key={`${i.transactionId}-${String(number)}`}
                   className={cn(
                     'grid items-center gap-x-3 py-1.5 hairline-b',
+                    // No celular (< 640 px) o bloco ocupa a tela toda mas mede ~330 px: a coluna
+                    // da barra espremia o nome ("Seg…") e sobrepunha "parcela 4 de 10" a
+                    // "termina em". Ali a barra sai; "parcela N de M" já diz quanto falta.
                     detailed
-                      ? 'grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]'
+                      ? 'grid-cols-[3.5rem_minmax(0,1fr)_auto] tablet:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]'
                       : 'grid-cols-[3.5rem_minmax(0,1fr)_auto]',
                   )}
                 >
@@ -118,7 +121,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
                     </span>
                   </span>
                   {detailed ? (
-                    <span className="flex w-24 flex-col gap-1 tablet:w-32">
+                    <span className="hidden w-32 flex-col gap-1 tablet:flex">
                       <span
                         aria-hidden="true"
                         className="h-1.5 rounded-sm bg-surface-sunken dark:bg-surface-raised"

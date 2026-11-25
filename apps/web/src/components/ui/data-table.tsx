@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { customCategoryColorCss } from '@repo/tokens';
+import { useMemo, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export type SortDirection = 'asc' | 'desc';
@@ -218,37 +219,93 @@ export const chartDotClass = {
   6: 'bg-chart-6',
   7: 'bg-chart-7',
   8: 'bg-chart-8',
+  9: 'bg-chart-9',
+  10: 'bg-chart-10',
+  11: 'bg-chart-11',
+  12: 'bg-chart-12',
+  13: 'bg-chart-13',
+  14: 'bg-chart-14',
+  15: 'bg-chart-15',
+  16: 'bg-chart-16',
 } as const;
 
 export type ChartColorIndex = keyof typeof chartDotClass;
 
-/** Marca de categoria (§16): cor da paleta, vazada (`chart-other`) ou receita (`positive`). */
-export type CategoryColor = ChartColorIndex | 'other' | 'income';
+/**
+ * Marca de categoria (§16): cor pronta (1–16), cor livre (`{ custom: '#rrggbb' }`), vazada
+ * (`chart-other`) ou receita (`positive`).
+ */
+export type CategoryColor = ChartColorIndex | { custom: string } | 'other' | 'income';
 
 /** Contorno de 1,5 fio para marcas vazadas (categoria que repetiria cor). */
 const hollowClass =
   'border-[calc(var(--size-hairline-width)*1.5)] border-chart-other bg-transparent';
 
-/** Bolinha da categoria: cheia na cor da paleta, vazada em `chart-other` ou `positive` (receita). */
+/** Cor livre: o valor vem da variável inline `--category-color` (ver `categoryColorStyle`). */
+const customClass = 'bg-(--category-color)';
+
+const customCssCache = new Map<string, string | null>();
+
+/**
+ * `light-dark(<claro>, <escuro>)` da cor livre, ajustada pelos tokens para ≥ 3:1 nos dois
+ * temas. `null` se o hex for inválido (a marca cai para vazada).
+ */
+export function customColorCss(hex: string): string | null {
+  const key = hex.toLowerCase();
+  let css = customCssCache.get(key);
+  if (css === undefined) {
+    try {
+      css = customCategoryColorCss(key);
+    } catch {
+      css = null;
+    }
+    customCssCache.set(key, css);
+  }
+  return css;
+}
+
+/** Normaliza uma cor livre inválida para vazada. */
+const resolved = (color: CategoryColor): CategoryColor =>
+  typeof color === 'object' && customColorCss(color.custom) === null ? 'other' : color;
+
+/** Valor de `data-mark` (testes e capturas): `chart-N`, `custom`, `other` ou `income`. */
+export function categoryMarkName(color: CategoryColor): string {
+  const c = resolved(color);
+  if (typeof c === 'number') return `chart-${String(c)}`;
+  if (typeof c === 'object') return 'custom';
+  return c;
+}
+
+/** Estilo inline da marca: só a cor livre precisa (`--category-color`); as demais, nenhum. */
+export function categoryColorStyle(color: CategoryColor): CSSProperties | undefined {
+  if (typeof color !== 'object') return undefined;
+  const css = customColorCss(color.custom);
+  return css === null ? undefined : ({ '--category-color': css } as CSSProperties);
+}
+
+/** Preenchimento de barra/bolinha de categoria (vazada = só contorno). */
+export function categoryBarClass(color: CategoryColor): string {
+  const c = resolved(color);
+  if (c === 'other') return hollowClass;
+  if (c === 'income') return 'bg-positive';
+  if (typeof c === 'object') return customClass;
+  return chartDotClass[c];
+}
+
+/** Bolinha da categoria: cheia na cor pronta ou livre, vazada em `chart-other` ou `positive` (receita). */
 export function CategoryDot({ color, className }: { color: CategoryColor; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      data-mark={typeof color === 'number' ? `chart-${String(color)}` : color}
+      data-mark={categoryMarkName(color)}
+      style={categoryColorStyle(color)}
       className={cn(
         'inline-block size-2 shrink-0 rounded-full',
-        color === 'other' ? hollowClass : color === 'income' ? 'bg-positive' : chartDotClass[color],
+        categoryBarClass(color),
         className,
       )}
     />
   );
-}
-
-/** Preenchimento de barra de categoria (vazada = só contorno). */
-export function categoryBarClass(color: CategoryColor): string {
-  if (color === 'other') return hollowClass;
-  if (color === 'income') return 'bg-positive';
-  return chartDotClass[color];
 }
 
 /** Bolinha de categoria + nome (nunca só a cor). */

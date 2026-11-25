@@ -9,7 +9,8 @@ export interface ConsolidatedItem {
   readonly key: string;
   readonly systemKey: string | null;
   readonly name: string;
-  readonly colorIndex: number;
+  readonly colorIndex: number | null;
+  readonly customColor: string | null;
   readonly origin: 'shared_key' | 'personal' | 'household';
   readonly personalCents: number;
   readonly householdShareCents: number;
@@ -66,7 +67,7 @@ export class GetConsolidatedPersonal {
             key,
             systemKey: category.systemKey,
             name: category.name,
-            colorIndex: category.props.colorIndex,
+            ...category.color,
             origin: category.systemKey ? 'shared_key' : isPersonal ? 'personal' : 'household',
             personalCents,
             householdShareCents: shareCents,
@@ -80,9 +81,7 @@ export class GetConsolidatedPersonal {
         const useThis = isPersonal && !prev.personalName;
         groups.set(key, {
           ...prev,
-          ...(useThis
-            ? { name: category.name, colorIndex: category.props.colorIndex, personalName: true }
-            : {}),
+          ...(useThis ? { name: category.name, ...category.color, personalName: true } : {}),
           personalCents: prev.personalCents + personalCents,
           householdShareCents: prev.householdShareCents + shareCents,
           totalCents: prev.totalCents + personalCents + shareCents,
