@@ -1487,3 +1487,240 @@ dl.terms dd {
   font-size: 0.92em;
   color: var(--color-text-subtle);
 }
+
+/* ── Celular desenhado: atalho na tela inicial (Safari no iPhone, Chrome no Android) ─────── */
+/* Telas do sistema viram desenho genérico (sem logos): barra, menus, folha de compartilhar,
+   tela inicial com ícones neutros. O ícone do Finanças é o PNG real (apps/web/public). */
+.mock.phone-mock.sm {
+  width: 100%;
+  max-width: 50mm;
+  border-width: 1mm;
+  border-radius: 5mm;
+  font-size: 7pt;
+}
+.m-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 78mm;
+  background: var(--color-surface-raised);
+}
+.m-screen.dim > .m-page {
+  background: var(--color-surface-sunken);
+}
+.m-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4mm;
+  padding: 3mm;
+}
+.m-line {
+  display: block;
+  height: 1.5mm;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+.m-line.strong {
+  height: 2.4mm;
+  background: var(--color-border-input);
+}
+.m-urlbar {
+  display: flex;
+  align-items: center;
+  gap: 1.6mm;
+  padding: 1.6mm 2mm 2.4mm;
+  background: var(--color-surface-sunken);
+  border-top: 1px solid var(--color-border);
+}
+.m-urlbar.top {
+  padding: 1.6mm 2mm;
+  border-top: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.m-pill {
+  flex: 1;
+  min-width: 0;
+  padding: 0.8mm 2mm;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  font-size: 6.5pt;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.m-urlbar.top .m-pill {
+  text-align: left;
+}
+.m-glyph {
+  flex: none;
+  min-width: 4mm;
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-text-subtle);
+}
+/* Menu suspenso e folha que sobe de baixo. */
+.m-pop {
+  position: absolute;
+  z-index: 1;
+  width: 74%;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-overlay);
+  background: var(--color-surface-raised);
+  box-shadow: var(--elevation-shadow-overlay);
+  font-size: 6.8pt;
+}
+.m-pop > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5mm;
+  padding: 1.3mm 2.4mm;
+  border-bottom: 1px solid var(--color-border);
+}
+.m-pop > div:last-child {
+  border-bottom: 0;
+}
+.m-pop .m-k {
+  color: var(--color-text-subtle);
+}
+.chap > h4,
+.chap > .keep > h4 {
+  margin-top: 5mm;
+  margin-bottom: 1.5mm;
+}
+.m-sheet {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2.4mm 2.4mm 3mm;
+  border-top: 1px solid var(--color-border-input);
+  border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
+  background: var(--color-surface-raised);
+  box-shadow: var(--elevation-shadow-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: 1.8mm;
+}
+.m-sheet .m-pop {
+  position: static;
+  width: auto;
+  box-shadow: none;
+}
+.m-site {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  font-size: 6.5pt;
+}
+.m-site b {
+  display: block;
+  font-size: 7pt;
+}
+.m-icon {
+  flex: none;
+  display: block;
+  width: 7mm;
+  height: 7mm;
+  border-radius: 1.7mm;
+}
+.m-icon.lg {
+  width: 10mm;
+  height: 10mm;
+  border-radius: 2.4mm;
+}
+.m-circles {
+  display: flex;
+  justify-content: space-between;
+}
+.m-circles i {
+  width: 7mm;
+  height: 7mm;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+/* Elemento tocado no passo: contorno de tinta com anel de papel (como o .hl das capturas). */
+.m-hit {
+  position: relative;
+}
+.m-hit::after {
+  content: '';
+  position: absolute;
+  inset: 0.2mm;
+  border: 0.6mm solid var(--color-text);
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 0.4mm var(--color-surface-raised),
+    inset 0 0 0 0.3mm var(--color-surface-raised);
+  pointer-events: none;
+}
+.m-hit.in::after {
+  inset: -0.9mm -1.4mm;
+}
+.m-hit > b {
+  font-weight: 700;
+}
+.phone-mock.sm .mark {
+  width: 5.6mm;
+  height: 5.6mm;
+  font-size: 8pt;
+}
+/* Tela inicial: grade de ícones neutros, o do Finanças com o nome embaixo. */
+.m-home {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  row-gap: 3mm;
+  padding: 5mm 2.5mm 3mm;
+  justify-items: center;
+}
+.m-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8mm;
+  font-size: 5.8pt;
+  line-height: 1;
+}
+.m-app > i {
+  display: block;
+  width: 8.5mm;
+  height: 8.5mm;
+  border-radius: 2.1mm;
+  background: var(--color-border);
+}
+.m-app > img {
+  display: block;
+  width: 8.5mm;
+  height: 8.5mm;
+  border-radius: 2.1mm;
+}
+.m-app > .m-line {
+  width: 7mm;
+  height: 1.2mm;
+}
+.m-dock {
+  margin: auto 2.5mm 2.5mm;
+  padding: 2mm;
+  border-radius: var(--radius-overlay);
+  background: var(--color-surface-sunken);
+  display: flex;
+  justify-content: space-around;
+}
+.m-dock > i {
+  display: block;
+  width: 8.5mm;
+  height: 8.5mm;
+  border-radius: 2.1mm;
+  background: var(--color-border);
+}
+/* Lista curta dentro de caixa estreita. */
+.box ul.tight {
+  margin: 0;
+  padding-left: 3.5mm;
+}
+.box ul.tight li + li {
+  margin-top: 1.2mm;
+}
