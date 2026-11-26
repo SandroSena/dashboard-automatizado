@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Finanças</title>
+    <!-- Ícone do app: opção B, cor fixa (gerado por scripts/gen-icons.mjs — design-system-v0 §20). -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Barra do navegador no celular = --color-bg de cada tema (packages/tokens). -->
+    <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0f18" media="(prefers-color-scheme: dark)" />
     <!--
       O script anti-flash (tema e destaque salvos) é injetado neste <head> (síncrono, antes do primeiro paint) pelo
       plugin `financas:theme-boot` do vite.config.ts, a partir de src/app/theme-boot.ts (fonte
