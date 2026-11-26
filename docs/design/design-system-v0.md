@@ -394,3 +394,28 @@ gastos ocultos no padrão. Parecer em `docs/design/review/fase-7/parecer.md`.
 _Origem: GOV.UK (não informar só por cor; linguagem simples), Carbon (escala sequencial e
 elevação por cor no escuro), Material 3 (escala derivada da cor dinâmica), skill
 `dataviz-financeiro` (estimativa marcada, mesma escala, tabela alternativa)._
+
+## 20. Marca: ícone do app — opção B (25/11/2026, escolhida pelo usuário)
+
+Fonte: `docs/design/opcoes/icone-do-app.pdf`. "F" itálico cor de papel (`#fdfcf8`) sobre
+Azul-tinta (`#1e5099`, o destaque padrão do tema claro).
+
+- **Cor fixa**: o ícone não acompanha a cor de destaque escolhida pela pessoa (o navegador e o
+  celular guardam a imagem; no atalho ela é copiada na hora em que é criado).
+- **Dois desenhos**: 16 px na grade de pixels (favicon.svg e favicon.ico 16 + 32) e o desenho
+  grande para 180/192/512 (fundo cheio no `apple-touch-icon`, cantos arredondados no "any",
+  desenho a 78% na zona segura do "maskable").
+- **Fontes**: `docs/design/opcoes/src/icone/opcao-b-{favicon,apple,grande,maskable}.svg`.
+  Os arquivos em `apps/web/public/` (favicon.svg/.ico, apple-touch-icon.png, icon-192/512.png,
+  icon-maskable-512.png, manifest.webmanifest) são **gerados** — não editar à mão.
+- **Regerar**: `pnpm --filter @repo/web icons` (script `scripts/gen-icons.mjs`; rasteriza com o
+  Edge via Playwright, monta o .ico sem dependência e lê `--color-bg` de
+  `packages/tokens/dist/tokens.css` para as cores do manifest). Se `--color-bg` mudar, atualize
+  também os `<meta name="theme-color">` do `apps/web/index.html` (o script imprime os valores).
+- **Manifest**: nome e nome curto "Finanças", `pt-BR`, `standalone`, `theme_color` e
+  `background_color` = papel (`--color-bg` claro). `theme-color` no HTML: papel no claro, tinta
+  (`--color-bg` escuro) no escuro, por `prefers-color-scheme`. Limite conhecido: segue o tema
+  do sistema, não a escolha manual em Preferências (sincronizar exigiria mexer no script
+  anti-flash e no hash do CSP — fica para depois, se incomodar).
+- **Prova**: `docs/design/review/icone/` (folha com 16/32 ampliados, cantos, zona segura do
+  maskable e a aba do navegador claro/escuro).
