@@ -28,12 +28,13 @@ export function bandOf(cents: number): DayBand {
 }
 
 // Classes literais (o Tailwind só gera o que aparece no código). Número: `text` nas faixas
-// claras e `accent-contrast` nas duas mais fortes (contraste ≥ 4,5:1 testado nos tokens).
+// claras e `accent-contrast` nas mais fortes — no escuro o nível médio (3) fica num azul fundo
+// e usa texto normal (contraste ≥ 4,5:1 testado nos tokens, `sequentialMix`).
 const BAND_CLASS: Readonly<Record<DayBand, string>> = {
   0: 'bg-surface-sunken text-text dark:bg-surface-raised',
   1: 'bg-seq-1 text-text',
   2: 'bg-seq-2 text-text',
-  3: 'bg-seq-3 text-accent-contrast',
+  3: 'bg-seq-3 text-accent-contrast dark:text-text',
   4: 'bg-seq-4 text-accent-contrast',
 };
 
@@ -240,7 +241,7 @@ export function DaysCalendar({
                     }}
                     data-band={notYet ? 'future' : band}
                     className={cn(
-                      'focus-ring transition-fast flex min-h-10 w-full cursor-pointer flex-col items-center justify-center rounded-sm px-0.5 py-1 leading-tight tabular-nums @min-[21rem]:min-h-12',
+                      'focus-ring transition-fast press-strong flex min-h-10 w-full cursor-pointer flex-col items-center justify-center rounded-sm px-0.5 py-1 leading-tight tabular-nums @min-[21rem]:min-h-12',
                       notYet
                         ? 'border border-dashed border-border-input text-text-subtle hover:bg-interaction-hover'
                         : BAND_CLASS[band],
@@ -276,8 +277,10 @@ export function DaysCalendar({
 }
 
 /**
- * Legenda das faixas (escrita em reais, com a amostra de cor) e, quando há, a amostra tracejada
- * dos dias que ainda não chegaram ("ainda não chegou" no mês atual, "nada lançado" no futuro).
+ * Escala do calendário (redesenho premium, Fase 2): "menos ▢▢▢▢▢ mais" — a cor nunca anda
+ * sozinha (o valor está em cada dia e no nome acessível); o leitor de tela ouve as faixas em
+ * reais. Quando há, a amostra tracejada dos dias que ainda não chegaram ("ainda não chegou" no
+ * mês atual, "nada lançado" no futuro).
  */
 export function DaysLegend({
   notYetLabel = null,
@@ -285,36 +288,45 @@ export function DaysLegend({
   className,
 }: {
   notYetLabel?: string | null;
-  /** Mês futuro: nenhum dia usa a cor "sem gasto" — ela sai da legenda. */
+  /** Mês futuro: nenhum dia usa a cor "sem gasto" — ela sai da escala. */
   showNoSpend?: boolean;
   className?: string;
 }) {
+  const bands = DAY_BANDS.filter((b) => showNoSpend || b.band !== 0);
   return (
-    <ul
-      aria-label="Legenda das cores"
+    <div
       className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-text-subtle',
+        'flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-text-subtle',
         className,
       )}
     >
-      {DAY_BANDS.filter((b) => showNoSpend || b.band !== 0).map((b) => (
-        <li key={b.band} className="inline-flex items-center gap-1.5">
+      <p className="sr-only">Legenda das cores: {bands.map((b) => b.label).join(', ')}.</p>
+      <span aria-hidden="true" className="inline-flex items-center gap-1">
+        menos
+        {bands.map((b) => (
           <span
-            aria-hidden="true"
-            className={cn('inline-block size-2.5 rounded-xs', BAND_SWATCH[b.band])}
+            key={b.band}
+            data-band={b.band}
+            title={b.label}
+            className={cn(
+              'inline-block h-2.5 w-3.5 rounded-xs',
+              BAND_SWATCH[b.band],
+              // No escuro a amostra "sem gasto" quase some no fundo (1,18:1): vira contorno.
+              b.band === 0 && 'dark:border dark:border-border-input dark:bg-transparent',
+            )}
           />
-          {b.label}
-        </li>
-      ))}
+        ))}
+        mais
+      </span>
       {notYetLabel ? (
-        <li className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"
             className="inline-block size-2.5 rounded-xs border border-dashed border-border-input"
           />
           {notYetLabel}
-        </li>
+        </span>
       ) : null}
-    </ul>
+    </div>
   );
 }

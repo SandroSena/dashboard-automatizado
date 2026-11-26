@@ -224,7 +224,7 @@ export function MembersPanel({
 
       {active.length < 2 ? (
         <p className="text-body-sm text-text-subtle">
-          Só você no casal por enquanto: o link de convite fica no topo desta página.
+          Só você no casal por enquanto: o link de convite fica logo abaixo do topo desta página.
         </p>
       ) : null}
 

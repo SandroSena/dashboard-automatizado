@@ -8,7 +8,8 @@ export const SheetClose = SheetPrimitive.Close;
 
 /**
  * Folha inferior (mobile): Radix Dialog ancorado embaixo, raio 12 no topo, alça 36×4,
- * `scrim`, entrada em 250ms (`enter`), foco preso e Esc fecha.
+ * `scrim`, curva de gaveta (entra 420ms, sai 260ms; só fade com menos movimento), foco preso e
+ * Esc fecha.
  */
 export function SheetContent({
   className,
@@ -17,7 +18,7 @@ export function SheetContent({
 }: ComponentProps<typeof SheetPrimitive.Content>) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
+      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-scrim-sheet-out" />
       <SheetPrimitive.Content
         data-slot="overlay"
         className={cn(

@@ -72,24 +72,29 @@ const withProjection = (d: DailyBreakdownDto): DailyBreakdownDto => ({
 });
 
 describe('Cabeçalho: manchete, setas do mês e régua', () => {
-  it('"Sobram … até agora", régua no ritmo e setas ‹ › dentro do que há', async () => {
+  it('"Sobram até agora", medidor no ritmo e setas ‹ › dentro do que há', async () => {
     desktop();
     session.user = meSolo;
     const h = renderApp('/');
-    const headline = (await h.screen.findByRole('heading', { level: 1, name: /, Sandro$/ }))
-      .parentElement;
+    const hero = await h.screen.findByRole('region', { name: /, Sandro$/ });
     await waitFor(() => {
-      expect(plain(headline?.textContent ?? '')).toMatch(
-        /Sobram R\$ [\d.,]+ até agora: entrou R\$ 11\.000,00 e saiu R\$ [\d.,]+ em \S+\./,
+      expect(plain(hero.textContent)).toMatch(
+        /Sobram até agora.*Entrou R\$ 11\.000,00 e saiu R\$ [\d.,]+ até agora em \S+\./,
       );
     });
 
     const ruler = await h.screen.findByTestId('month-ruler');
     expect(within(ruler).getByRole('heading', { name: 'O mês até aqui' })).toBeInTheDocument();
+    // Marca "hoje · dia N" e o leitor de tela ouve "dia N de M".
+    expect(plain(ruler.textContent)).toContain(`hoje · dia ${String(Number(today().slice(8)))}`);
     expect(plain(ruler.textContent)).toContain(
-      `dia ${String(Number(today().slice(8)))} de ${String(Number(monthRange(m).to.slice(8)))}`,
+      `Hoje é o dia ${String(Number(today().slice(8)))} de ${String(Number(monthRange(m).to.slice(8)))}`,
     );
-    expect(plain(ruler.textContent)).toMatch(/No ritmo\. Já saiu [\d,]+% do que entrou/);
+    expect(plain(ruler.textContent)).toMatch(/[\d,]+%do que entrou já saiu/);
+    expect(plain(ruler.textContent)).toMatch(
+      /No ritmo\. O mês está em [\d,]+% e o gasto, em [\d,]+% do que entrou\./,
+    );
+    expect(plain(ruler.textContent)).toMatch(/atualizado hoje, \d{2}:\d{2}/);
 
     // Seta da frente parada no mês corrente (sem meses futuros); a de trás vai para o anterior.
     expect(
@@ -107,12 +112,16 @@ describe('Cabeçalho: manchete, setas do mês e régua', () => {
         name: `Mês anterior: ${formatMonthTitle(addMonths(prev, -1))}`,
       }),
     ).toBeDisabled();
-    // Mês fechado: a régua vira "Saiu X% do que entrou", sem o dia nem a opinião.
+    // Mês fechado: "Mês fechado. Saíram X% do que entrou", sem a marca de hoje nem a opinião.
     const closed = await h.screen.findByTestId('month-ruler');
     await waitFor(() => {
       expect(plain(closed.textContent)).toContain(`${formatMonthName(prev)} inteiro`);
     });
-    expect(plain(closed.textContent)).toMatch(/Saiu[\d,]+% do que entrou/);
+    expect(plain(closed.textContent)).toMatch(/Mês fechado\. Saíram [\d,]+% do que entrou\./);
+    expect(plain(closed.textContent)).toContain(
+      `mês fechado em ${String(Number(monthRange(prev).to.slice(8)))} de ${formatMonthName(prev)}`,
+    );
+    expect(within(closed).queryByTestId('gauge-today')).toBeNull();
     expect(plain(closed.textContent)).not.toMatch(/No ritmo|calendário/);
   });
 
@@ -151,7 +160,7 @@ describe('Cabeçalho: manchete, setas do mês e régua', () => {
       expect(plain(ruler.textContent)).toContain('sem receita lançada');
     });
     expect(plain(ruler.textContent)).toContain(
-      'Quando você lançar o que entrou no mês, esta régua mostra quanto disso já saiu.',
+      'Quando você lançar o que entrou no mês, este medidor mostra quanto disso já saiu.',
     );
   });
 });
@@ -169,8 +178,10 @@ describe('KPIs no 1º mês', () => {
     const text = plain(strip.textContent);
     expect(text).not.toMatch(/vs \w{3}\/\d{2}/);
     expect(within(strip).queryByText(/favorável/)).toBeNull();
-    expect(text).toMatch(/6 lançamentos · R\$ [\d.,]+ por dia/);
+    expect(text).toContain('6 lançamentos · 1º mês no app');
     expect(text).toContain('1 lançamento');
+    // Média por dia (da API, `daily`) sem comparação, com os dias contados.
+    expect(text).toMatch(/Média por diaR\$ [\d.,]+R\$ [\d.,]+em \d+ dias? até hoje/);
     expect(text).toContain('do que entrou até agora');
     expect(
       h.screen.getByText(
@@ -290,19 +301,19 @@ describe('Dias do mês', () => {
     if (after) {
       expect(after).toHaveAccessibleName(/ainda não chegou$/);
       // P2: a legenda ganha a amostra tracejada.
-      expect(
-        within(within(days).getByRole('list', { name: 'Legenda das cores' })).getByText(
-          'ainda não chegou',
-        ),
-      ).toBeInTheDocument();
+      expect(within(days).getByText('ainda não chegou')).toBeInTheDocument();
+      // Escala "menos ↔ mais": o leitor de tela ouve as faixas em reais.
+      expect(within(days).getByText(/^Legenda das cores:/)).toHaveTextContent('até R$ 100');
     }
     // P3: dia sem gasto tem um "–" (não só a cor) — no celular é tudo o que a célula mostra.
     const noSpend = within(grid)
       .getAllByRole('button')
       .find((b) => /, sem gasto/.test(b.getAttribute('aria-label') ?? ''));
     if (noSpend) expect(noSpend).toHaveTextContent('–');
-    // Legenda em reais (não só cor) e a frase do dia que mais pesou.
-    expect(within(days).getByText('mais de R$ 1 mil')).toBeInTheDocument();
+    // Escala "menos ↔ mais" (as faixas em reais vão para o leitor de tela e o `title` das
+    // amostras) e a frase do dia que mais pesou.
+    expect(plain(days.textContent)).toMatch(/menos.*mais/);
+    expect(within(days).getByText(/^Legenda das cores:/)).toHaveTextContent('mais de R$ 1 mil');
     expect(plain(days.textContent)).toContain('O dia que mais pesou foi');
     expect(plain(days.textContent)).toContain('(Aluguel)');
 
@@ -585,7 +596,7 @@ describe('Régua com a minha parte do casal (P4)', () => {
       within(ruler).getByRole('heading', { name: 'O mês até aqui · com a sua parte do casal' }),
     ).toBeInTheDocument();
     await waitFor(() => {
-      expect(plain(ruler.textContent)).toMatch(/No ritmo\. Já saiu [\d,]+% do que entrou/);
+      expect(plain(ruler.textContent)).toMatch(/No ritmo\. O mês está em [\d,]+% e o gasto/);
     });
     expect(ruler.querySelector('[data-pace="ok"]')).not.toBeNull();
     expect(plain(ruler.textContent)).toContain('contando a sua parte do casal');
@@ -614,7 +625,7 @@ describe('Régua com a minha parte do casal (P4)', () => {
     expect(ruler.querySelector('.text-negative')).toBeNull();
   });
 
-  it('mês fechado sem receita: com a parte do casal a régua não aparece', async () => {
+  it('mês fechado sem receita: com a parte do casal o medidor só diz que não há o que comparar', async () => {
     desktop();
     session.user = meCouple;
     fake.transactions = fake.transactions.filter(
@@ -625,6 +636,10 @@ describe('Régua com a minha parte do casal (P4)', () => {
     await waitFor(() => {
       expect(plain(strip.textContent)).toContain('Sua parte do casal');
     });
-    expect(h.screen.queryByTestId('month-ruler')).not.toBeInTheDocument();
+    const ruler = h.screen.getByTestId('month-ruler');
+    expect(plain(ruler.textContent)).toContain(
+      `Sem receita lançada em ${formatMonthName(prev)}: não há o que comparar.`,
+    );
+    expect(ruler.querySelector('[data-enter="fill"]')).toBeNull();
   });
 });

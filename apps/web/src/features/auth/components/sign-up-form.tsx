@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, Circle } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Button } from '@/components/ui/button';
+import { MorphButton } from '@/components/ui/morph-button';
 import { FormAlert } from '@/components/ui/form-alert';
 import { PasswordField, TextField } from '@/components/ui/text-field';
 import { textLinkClass } from '@/components/ui/text-link';
@@ -66,6 +66,9 @@ export interface SignUpFormProps {
 /** Formulário "Criar conta": nome de exibição, e-mail e senha com dicas de requisito. */
 export function SignUpForm({ onSubmit, inviteToken }: SignUpFormProps) {
   const [alert, setAlert] = useState<AuthAlert | null>(null);
+  // "Pronto" só depois do sucesso real (o `catch` engole o erro: `isSubmitSuccessful` seria
+  // verdadeiro também depois de uma senha errada). Com erro, o botão volta ao texto.
+  const [done, setDone] = useState(false);
   const alertRef = useRef<HTMLDivElement>(null);
   const {
     register,
@@ -86,6 +89,7 @@ export function SignUpForm({ onSubmit, inviteToken }: SignUpFormProps) {
 
   const submit = handleSubmit(async (values) => {
     setAlert(null);
+    setDone(false);
     try {
       await onSubmit({
         name: values.name.trim(),
@@ -93,6 +97,7 @@ export function SignUpForm({ onSubmit, inviteToken }: SignUpFormProps) {
         password: values.password,
         ...(inviteToken ? { inviteToken } : {}),
       });
+      setDone(true);
     } catch (error) {
       if (applyServerFieldErrors(error, setError, FIELDS, CODE_TO_FIELD)) return;
       setAlert(signUpAlert(error));
@@ -149,14 +154,13 @@ export function SignUpForm({ onSubmit, inviteToken }: SignUpFormProps) {
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button
+      <MorphButton
         type="submit"
         size="lg"
-        loading={isSubmitting}
-        className="w-full tablet:w-auto tablet:self-start"
-      >
-        {isSubmitting ? 'Criando conta…' : 'Criar conta'}
-      </Button>
+        state={isSubmitting ? 'loading' : done ? 'done' : 'idle'}
+        labels={{ idle: 'Criar conta', loading: 'Criando conta', done: 'Pronto' }}
+        className="w-full"
+      />
     </form>
   );
 }

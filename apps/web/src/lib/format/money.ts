@@ -78,3 +78,27 @@ export function formatMoney(cents: Cents, options: FormatMoneyOptions = {}): str
 export function formatMoneyCompact(cents: Cents, sign: SignMode = 'auto'): string {
   return formatMoney(cents, { compact: true, sign });
 }
+
+export interface MoneyParts {
+  /** "−" (U+2212), "+" ou vazio. */
+  sign: string;
+  /** "R$". */
+  currency: string;
+  /** Parte inteira com separador de milhar: "3.566". */
+  integer: string;
+  /** Centavos com a vírgula: ",53". */
+  decimal: string;
+}
+
+/**
+ * Partes do valor para o número em destaque (topo do painel, faixa de KPIs), onde "R$" e os
+ * centavos aparecem menores: `356653` → `{ sign: '', currency: 'R$', integer: '3.566',
+ * decimal: ',53' }`. Mesmo texto de `formatMoney`, só separado.
+ */
+export function moneyParts(cents: Cents, sign: SignMode = 'auto'): MoneyParts {
+  const full = formatMoney(cents, { sign });
+  const match = /^([−+]?)(R\$)\s(.+)(,\d{2})$/u.exec(full);
+  if (!match) return { sign: '', currency: '', integer: full, decimal: '' };
+  const [, s = '', currencySymbol = '', integer = '', decimal = ''] = match;
+  return { sign: s, currency: currencySymbol, integer, decimal };
+}

@@ -20,8 +20,11 @@ describe('Espaço do casal', () => {
     // O valor vai em negrito na cor do texto — nunca na cor de destaque (parecia a de um membro).
     const amount = h.screen.getByTestId('balance-amount');
     expect(amount.tagName).toBe('STRONG');
-    expect(plain(amount.textContent)).toBe('R$ 378,65');
+    // Número grande (MoneyFigure): "R$" e centavos menores; o valor exato vem da API.
+    expect(amount.querySelector('[data-cents]')).toHaveAttribute('data-cents', '37865');
     expect(amount).toHaveClass('text-text', 'font-semibold');
+    // Rótulo do ponto de vista de quem vê, com o avatar da Laura.
+    expect(h.screen.getByText('Laura deve para você')).toBeVisible();
     expect(amount.className).not.toMatch(/\btext-accent\b/);
     const kpis = h.screen.getByLabelText('Gastos do casal');
     await waitFor(() => {
@@ -45,6 +48,17 @@ describe('Espaço do casal', () => {
     };
     const h = renderApp('/?escopo=casal');
     expect(await balanceText(h)).toBe('Você deve R$ 378,65 para Sandro');
+    // Do ponto de vista de quem vê, com o avatar de Sandro (1º membro, cor member-a).
+    const label = h.screen.getByText('Você deve para Sandro');
+    expect(label.querySelector('.bg-member-a')).toHaveTextContent('S');
+    // "Quem pagou": cada parte com nome (nunca só cor) e a marca da metade.
+    const paid = h.screen.getByRole('region', { name: /Quem pagou/ });
+    await waitFor(() => {
+      expect(plain(paid.textContent)).toContain('Sandro pagou');
+    });
+    expect(plain(paid.textContent)).toContain('Você pagou');
+    expect(plain(paid.textContent)).toContain('metade');
+    expect(plain(paid.textContent)).toContain('Seus gastos pessoais continuam só seus.');
   });
 
   it('registrar acerto (sugestão do saldo) zera e lista o acerto', async () => {
@@ -61,13 +75,19 @@ describe('Espaço do casal', () => {
     await waitFor(async () => {
       expect(await balanceText(h)).toBe('Vocês estão quites');
     });
+    // Quites: o rótulo visível diz isso e o número grande vai a zero.
+    expect(h.screen.getByText('Vocês estão quites', { selector: 'p[aria-hidden]' })).toBeVisible();
+    expect(h.screen.getByTestId('balance-amount').querySelector('[data-cents]')).toHaveAttribute(
+      'data-cents',
+      '0',
+    );
     expect(fake.settlements.at(-1)).toMatchObject({
       fromUserId: LAURA_ID,
       toUserId: SANDRO_ID,
       amountCents: 37865,
     });
     const acertos = h.screen.getByRole('region', { name: 'Acertos' });
-    expect(within(acertos).getAllByText(/Laura → você/).length).toBe(2);
+    expect(within(acertos).getAllByText(/Laura pagou você/).length).toBe(2);
   });
 
   it('"ver despesas" de uma pessoa lista só o que ela pagou', async () => {

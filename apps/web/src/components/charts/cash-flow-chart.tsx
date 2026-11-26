@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { niceTicks } from '@/lib/series';
-import { gridProps, seriesColor, useChartAnimation, xAxisProps, yAxisProps } from './chart-theme';
+import { gridProps, seriesColor, xAxisProps, yAxisProps } from './chart-theme';
 import { hatchedBarShape, HatchPattern, isFuture, monthAxisTick, svgId } from './future-months';
 import { makeMoneyTooltip, moneyTick } from './money-tooltip';
 
@@ -42,7 +42,6 @@ const Tip = makeMoneyTooltip(
  * mês sem receita lançada não tem saldo. A escala é a mesma para todos os meses, de propósito.
  */
 export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
-  const animate = useChartAnimation();
   const id = useId();
   const hatchIn = svgId(id, 'hachura-recebido');
   const hatchOut = svgId(id, 'hachura-gasto');
@@ -86,7 +85,7 @@ export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
             stackId="flow"
             fill={seriesColor.income}
             maxBarSize={24}
-            isAnimationActive={animate}
+            isAnimationActive={false}
             shape={hatchedBarShape(seriesColor.income, hatchIn)}
           />
           <Bar
@@ -94,7 +93,7 @@ export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
             stackId="flow"
             fill={seriesColor.expense}
             maxBarSize={24}
-            isAnimationActive={animate}
+            isAnimationActive={false}
             shape={hatchedBarShape(seriesColor.expense, hatchOut, 'down')}
           />
           <Line
@@ -105,11 +104,11 @@ export function CashFlowChart({ data }: { data: readonly CashFlowPoint[] }) {
             connectNulls={false}
             dot={{
               r: 4,
-              fill: 'var(--color-surface)',
+              fill: 'var(--color-bg)',
               stroke: seriesColor.balance,
               strokeWidth: 2,
             }}
-            isAnimationActive={animate}
+            isAnimationActive={false}
           />
         </ComposedChart>
       </ResponsiveContainer>

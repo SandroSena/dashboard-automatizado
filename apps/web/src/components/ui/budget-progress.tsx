@@ -66,14 +66,17 @@ export function BudgetProgress({
         ? 'perto do limite'
         : 'dentro do orçamento';
   const valueText = `${formatMoney(spentCents)} de ${formatMoney(budgetCents)} (${pct}), ${restText}; ${statusText}`;
+  // Passou de 100%: a barra enche e uma marca mostra onde fica o limite (1 ÷ razão da API).
   const width = `${String(Math.min(Math.max(ratio, 0), 1) * 100)}%`;
+  const limitAt = ratio > 1 ? `${String((1 / ratio) * 100)}%` : null;
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)} data-status={status} {...props}>
-      <div className="flex items-baseline justify-between gap-3">
+      {/* Celular: o nome numa linha própria e "R$ X de R$ Y" embaixo (o nome não é cortado). */}
+      <div className="flex flex-col gap-0.5 tablet:flex-row tablet:items-baseline tablet:justify-between tablet:gap-3">
         <span
           id={labelId}
-          className="min-w-0 line-clamp-2 leading-tight font-medium text-text"
+          className="min-w-0 leading-tight font-medium text-text tablet:line-clamp-2"
           title={label}
         >
           {label}
@@ -90,14 +93,22 @@ export function BudgetProgress({
         aria-valuemax={100}
         aria-valuenow={Math.round(Math.min(ratio, 1) * 1000) / 10}
         aria-valuetext={valueText}
-        className="h-2 w-full overflow-hidden rounded-sm bg-surface-sunken dark:bg-surface-raised"
+        className="relative h-1.5 w-full rounded-xs bg-interaction-pressed"
       >
         <div
           data-slot="budget-fill"
           data-tone={status}
-          className={cn('h-full rounded-sm transition-fast', fillClass[status])}
+          className={cn('h-full rounded-xs transition-fast', fillClass[status])}
           style={{ width }}
         />
+        {limitAt ? (
+          <span
+            data-slot="budget-limit"
+            aria-hidden="true"
+            className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-text"
+            style={{ left: limitAt }}
+          />
+        ) : null}
       </div>
       <div className="flex items-baseline justify-between gap-3 text-body-sm" aria-hidden="true">
         <span

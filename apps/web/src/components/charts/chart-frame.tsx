@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { SectionHeader } from '@/components/ui/section-header';
+import { BlockFooter, SectionHeader } from '@/components/ui/section-header';
 import {
   SkeletonBars,
   SkeletonCalendar,
@@ -41,9 +41,14 @@ export interface ChartFrameProps {
   onRetry?: () => void;
   /** Ações extras à direita do título (ex.: alça de arraste). */
   actions?: ReactNode;
-  /** Onde a legenda aparece: no cabeçalho (padrão) ou abaixo do gráfico. */
-  legendPlacement?: 'header' | 'bottom';
+  /**
+   * Onde a legenda aparece: no cabeçalho (padrão), logo acima do gráfico (`top`, Fase 2
+   * premium) ou abaixo dele.
+   */
+  legendPlacement?: 'header' | 'top' | 'bottom';
   defaultView?: 'chart' | 'table';
+  /** Rodapé (frase de apoio): desce até o fim do bloco, alinhado com os vizinhos da linha. */
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -121,7 +126,8 @@ const skeletons = {
 /**
  * Moldura de gráfico: título (SectionHeader), legenda, "ver tabela" e resumo acessível.
  * Estados: carregando (skeleton com a forma do gráfico), vazio (EmptyState), erro (retry).
- * No escuro o bloco vira painel `surface` (elevação por tom).
+ * Sem fundo nos dois temas (régua + fios — redesenho premium, Fase 2). A legenda fica no topo
+ * (`header`, abaixo do título) ou embaixo (`bottom`).
  */
 export function ChartFrame({
   title,
@@ -138,6 +144,7 @@ export function ChartFrame({
   actions,
   legendPlacement = 'header',
   defaultView = 'chart',
+  footer,
   children,
   className,
 }: ChartFrameProps) {
@@ -205,13 +212,15 @@ export function ChartFrame({
   } else {
     body = (
       <>
+        {legend && legendPlacement === 'top' ? <ChartLegend items={legend} /> : null}
         <div className="w-full">{children}</div>
-        {legend ? (
+        {legend && legendPlacement !== 'top' ? (
           <ChartLegend
             items={legend}
             className={cn('mt-3', legendPlacement === 'header' && 'tablet:hidden')}
           />
         ) : null}
+        {footer ? <BlockFooter>{footer}</BlockFooter> : null}
       </>
     );
   }
@@ -220,10 +229,7 @@ export function ChartFrame({
     <figure
       aria-labelledby={titleId}
       aria-describedby={summaryId}
-      className={cn(
-        'm-0 flex min-w-0 flex-col gap-4 rule-t dark:bg-surface dark:px-6 dark:pb-6',
-        className,
-      )}
+      className={cn('m-0 flex min-w-0 flex-col gap-4 rule-t', className)}
     >
       <SectionHeader
         title={title}

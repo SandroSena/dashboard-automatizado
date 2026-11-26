@@ -11,6 +11,8 @@ import { addMonths } from '@/lib/format';
 import { installmentsText } from './components/purchase-panel';
 
 const DESKTOP = '(min-width: 64rem)';
+/** Computador largo (≥ 1280px): a busca do cabeçalho é o campo inteiro, não só a lupa. */
+const WIDE_HEADER = '(min-width: 80rem)';
 
 /** Seguro do carro, 10x de R$ 312,90, começou 2 meses atrás (dia 08). */
 function seedSeguro(skip?: number[]) {
@@ -39,6 +41,7 @@ const panel = (h: AppHarness) => h.screen.findByRole('dialog', { name: 'Seguro d
 describe('Compra parcelada (Fase 6, opção B)', () => {
   it('editor de uma parcela → "Ver a compra inteira" → total, falta pagar, estados e volta', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meSolo;
     const g = seedSeguro();
     const third = idOf(g, 3);
@@ -255,10 +258,21 @@ describe('Filtro "Só parcelados" (opção C) e lista por compra (L2)', () => {
       /Falta pagar, ao todo: R\$ [\d.,]+/,
     );
 
-    await h.user.click(h.screen.getByRole('radio', { name: 'Por dia' }));
+    // "Agrupar por" (segmentado com nome único; o do topo é "Mostrar").
+    expect(h.screen.getAllByRole('group', { name: 'Mostrar' })).toHaveLength(1);
+    const groupBy = h.screen.getByRole('group', { name: 'Agrupar por' });
+    expect(within(groupBy).getByRole('button', { name: 'Por compra' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await h.user.click(within(groupBy).getByRole('button', { name: 'Por dia' }));
     await waitFor(() => {
       expect(currentHref(h.history)).toContain('ver=dia');
     });
+    expect(within(groupBy).getByRole('button', { name: 'Por dia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(h.screen.queryByRole('list', { name: 'Compras parceladas' })).not.toBeInTheDocument();
     expect(await h.screen.findAllByRole('button', { name: /Seguro do carro/ })).toHaveLength(1);
 
@@ -311,6 +325,7 @@ describe('Filtro "Só parcelados" (opção C) e lista por compra (L2)', () => {
 describe('Busca: parcelas de uma compra viram um resultado', () => {
   it('um resultado por compra (abre o painel); avulsos continuam um por linha', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meSolo;
     const g = seedSeguro();
     const parcels = fake.transactions.filter((t) => t.installment?.groupId === g).slice(0, 4);
@@ -392,6 +407,7 @@ describe('Busca: parcelas de uma compra viram um resultado', () => {
 describe('Sair do casal com despesas futuras (409 household_has_future_expenses)', () => {
   it('mostra o motivo e as compras pendentes; "Ver a compra inteira" abre o painel', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     // Saldo zerado: o 409 de despesas futuras vem antes do saldo.
     fake.settlements = [];

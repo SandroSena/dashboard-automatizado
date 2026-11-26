@@ -82,7 +82,7 @@ export interface SearchFieldProps {
 
 export const SEARCH_DEBOUNCE_MS = 200;
 
-function isEditableTarget(target: EventTarget | null): boolean {
+export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);

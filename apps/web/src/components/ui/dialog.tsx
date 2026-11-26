@@ -37,7 +37,7 @@ export function DialogContent({
         className={cn(
           'fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-var(--space-400))] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4',
           'rounded-overlay border border-border bg-surface-overlay p-6 text-text shadow-overlay',
-          'data-[state=open]:animate-dialog-in data-[state=closed]:animate-fade-out',
+          'data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out',
           className,
         )}
         {...props}

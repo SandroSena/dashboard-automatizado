@@ -5,7 +5,7 @@ import { Tooltip } from './tooltip';
 
 export const iconButtonVariants = cva(
   [
-    'focus-ring transition-fast inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control text-text',
+    'focus-ring transition-fast press inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control text-text',
     'disabled:cursor-not-allowed disabled:opacity-50',
     '[&_svg]:pointer-events-none [&_svg]:shrink-0',
   ],

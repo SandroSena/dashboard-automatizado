@@ -10,6 +10,7 @@ import {
   type Cents,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { MoneyFigure } from './money-figure';
 import { MoneyText } from './money-text';
 import { SkeletonKpi } from './skeleton';
 
@@ -47,18 +48,31 @@ export interface KpiStatProps extends Omit<ComponentProps<'dl'>, 'children'> {
   goodWhen?: 'up' | 'down';
   /** Série curta opcional para a sparkline (valores na mesma unidade). */
   sparkline?: readonly number[];
-  size?: 'lg' | 'sm';
+  /**
+   * `stat` (padrão — faixa de KPIs, Fase 2 premium): `text-stat` com centavos menores;
+   * `lg`: o número grande de antes (`text-kpi`); `sm`: `text-kpi-sm`.
+   */
+  size?: 'stat' | 'lg' | 'sm';
   loading?: boolean;
   /** Linha de apoio abaixo do valor (ex.: "metade de cada um: R$ 2.118,40"). */
   hint?: ReactNode;
 }
 
-function renderValue(value: KpiValue): ReactNode {
+function renderValue(value: KpiValue, figure: boolean): ReactNode {
   switch (value.kind) {
     case 'money':
-      return <MoneyText cents={value.cents} />;
-    case 'percent':
-      return <span className="tabular-nums">{formatPercent(value.ratio)}</span>;
+      // Faixa de KPIs (Fase 2 premium): centavos menores; o leitor de tela ouve o valor inteiro.
+      return figure ? <MoneyFigure cents={value.cents} /> : <MoneyText cents={value.cents} />;
+    case 'percent': {
+      const text = formatPercent(value.ratio);
+      if (!figure || !text.endsWith('%')) return <span className="tabular-nums">{text}</span>;
+      return (
+        <span className="tabular-nums">
+          {text.slice(0, -1)}
+          <span className="text-[0.55em] font-medium text-text-subtle">%</span>
+        </span>
+      );
+    }
     case 'text':
       return value.text;
     case 'empty':
@@ -187,7 +201,7 @@ export function KpiStat({
   delta,
   goodWhen = 'up',
   sparkline,
-  size = 'lg',
+  size = 'stat',
   loading = false,
   hint,
   className,
@@ -205,10 +219,10 @@ export function KpiStat({
       <dd
         className={cn(
           'font-sans text-text tabular-nums opsz-kpi',
-          size === 'lg' ? 'text-kpi' : 'text-kpi-sm',
+          size === 'stat' ? 'mt-1.5 mb-1 text-stat' : size === 'lg' ? 'text-kpi' : 'text-kpi-sm',
         )}
       >
-        {renderValue(value)}
+        {renderValue(value, size === 'stat')}
       </dd>
       {delta ? (
         <dd>
@@ -226,17 +240,22 @@ export function KpiStat({
 }
 
 /**
- * Faixa de KPIs entre régua (topo) e fio (base), colunas separadas por fios verticais.
- * No escuro vira painel `surface` (elevação por tom).
+ * Faixa de KPIs (redesenho premium, Fase 2): régua de 2px em cima, fio embaixo e fios
+ * verticais entre os itens — sem fundo, nos dois temas. Celular e tablet: 2 colunas (fio
+ * horizontal a partir da 2ª linha); desktop: 4 em linha (ou o que `className` pedir).
  */
 export function KpiStrip({ className, children, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'grid grid-cols-1 rule-t hairline-b tablet:grid-cols-2 desktop:grid-cols-4 dark:bg-surface',
-        '[&>*]:py-4 [&>*]:px-0 dark:[&>*]:px-4 tablet:[&>*]:px-6 tablet:dark:[&>*]:px-6',
-        'desktop:[&>*:first-child]:pl-0 desktop:dark:[&>*:first-child]:pl-6',
-        'divide-y divide-border tablet:divide-y-0 desktop:divide-x',
+        'grid grid-cols-2 rule-t hairline-b desktop:grid-cols-4',
+        '*:min-w-0 *:border-border *:py-3.5 *:pl-3.5 desktop:*:px-5 desktop:*:pt-4 desktop:*:pb-4.5',
+        // 2 colunas (só abaixo do desktop): fio vertical à esquerda dos pares e fio em cima da 2ª
+        // linha em diante. Limitado com `max-desktop` para não disputar com o padding do desktop.
+        'max-desktop:[&>*:nth-child(odd)]:pl-0 [&>*:nth-child(even)]:border-l',
+        'max-desktop:[&>*:nth-child(n+3)]:border-t',
+        // Desktop: uma linha só, fio entre todos.
+        'desktop:[&>*:first-child]:pl-0 desktop:[&>*:nth-child(n+2)]:border-l',
         className,
       )}
       {...props}

@@ -1,6 +1,9 @@
+import type { HeroFigure } from '@/components/dashboard/overview-hero';
 import type { BudgetVsActualDto, ConsolidatedDto, MonthlySummaryDto } from '@repo/shared';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { formatMoney, formatMonthTitle, formatPercent } from '@/lib/format';
+import { inlineLinkClass } from '@/components/ui/text-link';
+import { formatMoney, formatMonthName, formatMonthTitle } from '@/lib/format';
 
 const strong = (text: string) => <strong className="font-semibold">{text}</strong>;
 
@@ -52,32 +55,100 @@ export function futureLead(
   );
 }
 
+// ─── Topo do painel (redesenho premium, Fase 2) ────────────────────────────────────────────
+
 /**
- * Frase-resposta da manchete (Fase 7, opção A): "Sobram R$ 6.224,89 até agora: entrou
- * R$ 13.000,00 e saiu R$ 6.775,11 em novembro." Num mês fechado, "Sobraram … em outubro". Segue
- * a frase de orçamento, se houver. Só escreve com os números prontos da API.
+ * Frase de orçamento com o nome da categoria como link para os lançamentos dela no mês (quando
+ * é uma categoria só). As faixas (`over`/`warning`) vêm da API.
  */
-export function headlineLead(
+export function budgetTail(budgets: BudgetVsActualDto | undefined, month: string): ReactNode {
+  if (!budgets) return null;
+  const over = budgets.items.filter((i) => i.status === 'over');
+  const warning = budgets.items.filter((i) => i.status === 'warning');
+  const list = over.length > 0 ? over : warning;
+  const [only] = list;
+  if (!only) return null;
+  if (list.length > 1) return budgetSentence(budgets);
+  return (
+    <>
+      <Link
+        to="/lancamentos"
+        search={{ mes: month, categoria: only.category.id, tipo: 'despesa' }}
+        className={inlineLinkClass}
+      >
+        {only.category.name}
+      </Link>{' '}
+      {over.length > 0 ? 'passou do orçamento.' : 'está perto do limite.'}
+    </>
+  );
+}
+
+export type { HeroFigure };
+
+/**
+ * Número principal do topo: o saldo do mês (da API). Mês futuro: o já lançado em gastos (o saldo
+ * só faz sentido quando o mês começar — Fase 6).
+ */
+export function heroFigure(summary: MonthlySummaryDto): HeroFigure {
+  const name = formatMonthName(summary.month);
+  if (summary.monthStatus === 'future') {
+    return { label: `Já lançado em ${name}`, cents: summary.expenseCents, negative: false };
+  }
+  const open = summary.isPartialMonth;
+  const b = summary.balanceCents;
+  if (b < 0 || summary.incomeCents === 0) {
+    return {
+      label: open ? 'Saldo até agora' : `Saldo de ${name}`,
+      cents: b,
+      negative: b < 0,
+    };
+  }
+  return { label: open ? 'Sobram até agora' : `Sobraram em ${name}`, cents: b, negative: false };
+}
+
+/** Com a parte do casal ligada (P4): o saldo consolidado da API. */
+export function consolidatedHeroFigure(c: ConsolidatedDto): HeroFigure {
+  const name = formatMonthName(c.month);
+  if (c.monthStatus === 'future') {
+    return {
+      label: `Já lançado em ${name}, com a sua parte do casal`,
+      cents: c.totalExpenseCents,
+      negative: false,
+    };
+  }
+  const b = c.balanceCents;
+  if (b < 0 || c.incomeCents === 0) {
+    return { label: 'Saldo com a sua parte do casal', cents: b, negative: b < 0 };
+  }
+  return {
+    label: c.isPartialMonth
+      ? 'Sobram com a sua parte do casal'
+      : `Sobraram em ${name}, com a sua parte do casal`,
+    cents: b,
+    negative: false,
+  };
+}
+
+const withTail = (main: ReactNode, tail: ReactNode) => (
+  <>
+    {main}
+    {tail ? <> {tail}</> : null}
+  </>
+);
+
+/**
+ * Frase de apoio do topo (o saldo já está no número grande): "Entrou R$ 12.480,00 e saiu
+ * R$ 8.913,47 em novembro. <Restaurantes e delivery> passou do orçamento." Só números da API.
+ */
+export function heroLede(
   summary: MonthlySummaryDto,
   budgets: BudgetVsActualDto | undefined,
 ): ReactNode {
-  const { incomeCents, expenseCents, balanceCents } = summary;
+  const { incomeCents, expenseCents } = summary;
   if (summary.monthStatus === 'future') return futureLead(summary.month, expenseCents, incomeCents);
-  const tail = budgetSentence(budgets);
-  const withTail = (main: ReactNode) => (
-    <>
-      {main}
-      {tail ? ` ${tail}` : null}
-    </>
-  );
-  const name = formatMonthTitle(summary.month).replace(/ de \d{4}$/, '');
+  const name = formatMonthName(summary.month);
   const open = summary.isPartialMonth;
-  const flows = (
-    <>
-      entrou {formatMoney(incomeCents)} e saiu {formatMoney(expenseCents)}
-    </>
-  );
-
+  const tail = budgetTail(budgets, summary.month);
   if (incomeCents === 0 && expenseCents === 0) return 'Seu mês em números vai aparecer aqui.';
   if (incomeCents === 0) {
     return withTail(
@@ -85,70 +156,37 @@ export function headlineLead(
         Saiu {strong(formatMoney(expenseCents))} {open ? `até agora em ${name}` : `em ${name}`}, sem
         receita lançada.
       </>,
-    );
-  }
-  if (balanceCents < 0) {
-    return withTail(
-      <>
-        Saiu {strong(formatMoney(-balanceCents))} a mais do que entrou
-        {open ? ' até agora' : ` em ${name}`}: {flows}.
-      </>,
+      tail,
     );
   }
   return withTail(
-    open ? (
-      <>
-        Sobram {strong(formatMoney(balanceCents))} até agora: {flows} em {name}.
-      </>
-    ) : (
-      <>
-        Sobraram {strong(formatMoney(balanceCents))} em {name}: {flows}.
-      </>
-    ),
+    <>
+      Entrou {strong(formatMoney(incomeCents))} e saiu {strong(formatMoney(expenseCents))}{' '}
+      {open ? `até agora em ${name}` : `em ${name}`}.
+    </>,
+    tail,
   );
 }
 
-/**
- * Frase-resposta com o consolidado ligado (§16: tudo muda junto): "Com a sua parte do casal,
- * sobraram R$ 2.791,78 — 22,4% do que você recebeu." O percentual é o saldo consolidado (da API)
- * sobre o recebido (da API), só para exibir.
- */
-export function consolidatedLead(
+/** Frase de apoio com a parte do casal: pessoais + metade do casal, tudo da API. */
+export function consolidatedHeroLede(
   c: ConsolidatedDto,
   budgets: BudgetVsActualDto | undefined,
 ): ReactNode {
   if (c.monthStatus === 'future') {
     return futureLead(c.month, c.totalExpenseCents, c.incomeCents, 'Com a sua parte do casal, ');
   }
-  const tail = budgetSentence(budgets);
-  const withTail = (main: ReactNode) => (
-    <>
-      {main}
-      {tail ? ` ${tail}` : null}
-    </>
-  );
-  const { incomeCents, totalExpenseCents, balanceCents } = c;
-  if (incomeCents === 0 && totalExpenseCents === 0) return 'Seu mês em números vai aparecer aqui.';
-  if (incomeCents === 0) {
-    return withTail(
-      <>
-        Com a sua parte do casal, você gastou {strong(formatMoney(totalExpenseCents))}
-        {c.isPartialMonth ? ' até agora' : ' no mês'}.
-      </>,
-    );
-  }
-  if (balanceCents < 0) {
-    return withTail(
-      <>
-        Com a sua parte do casal, você gastou {strong(formatMoney(-balanceCents))} a mais do que
-        recebeu.
-      </>,
-    );
+  const name = formatMonthName(c.month);
+  const tail = budgetTail(budgets, c.month);
+  if (c.incomeCents === 0 && c.totalExpenseCents === 0) {
+    return 'Seu mês em números vai aparecer aqui.';
   }
   return withTail(
     <>
-      Com a sua parte do casal, sobraram {strong(formatMoney(balanceCents))} —{' '}
-      {strong(formatPercent(balanceCents / incomeCents))} do que você recebeu.
+      Entrou {strong(formatMoney(c.incomeCents))} e saiu {strong(formatMoney(c.totalExpenseCents))}{' '}
+      {c.isPartialMonth ? 'até agora ' : ''}em {name}: {formatMoney(c.personalExpenseCents)}{' '}
+      pessoais e {formatMoney(c.householdShareCents)} da sua parte do casal.
     </>,
+    tail,
   );
 }

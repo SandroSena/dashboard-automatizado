@@ -1,16 +1,22 @@
 import { Users } from 'lucide-react';
 import { Tabs as TabsPrimitive } from 'radix-ui';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
+import { useSlidingIndicator } from '@/hooks/use-sliding-indicator';
 import { cn } from '@/lib/utils';
 
 export type Scope = 'personal' | 'couple';
 
 export interface ScopeTabsProps {
-  value: Scope;
+  /**
+   * Escopo atual; `null` = estado neutro (nenhuma aba marcada, indicador escondido) — ex.:
+   * Lançamentos com o contexto "Pessoal e casal", que não é nenhum dos dois.
+   */
+  value: Scope | null;
   onValueChange: (scope: Scope) => void;
   /**
-   * `underline`: texto com sublinhado de 2px em `accent` (cabeçalho desktop).
+   * `underline`: texto com sublinhado de 2px em `accent` que desliza entre as abas (cabeçalho
+   * desktop; 240ms `in-out`, sem animar ao carregar — Fase 3 premium).
    * `segmented`: largura total, ativo em `accent`/`accent-contrast` (mobile).
    */
   variant?: 'underline' | 'segmented';
@@ -42,21 +48,27 @@ export function ScopeTabs({
   const segmented = variant === 'segmented';
   const hintId = useId();
   const coupleDisabled = coupleDisabledReason !== undefined;
+  const listRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useSlidingIndicator(
+    listRef,
+    segmented ? '[data-none]' : '[data-state="active"]',
+    `${variant}:${value ?? 'neutro'}`,
+  );
   const trigger = cn(
-    'focus-ring transition-fast inline-flex cursor-pointer items-center justify-center gap-1.5 font-sans whitespace-nowrap',
+    'focus-ring transition-fast press inline-flex cursor-pointer items-center justify-center gap-1.5 font-sans whitespace-nowrap',
     segmented
       ? [
           'h-(--size-control-lg) flex-1 rounded-control text-body font-semibold text-text',
           'hover:bg-interaction-hover data-[state=active]:bg-accent data-[state=active]:text-accent-contrast',
         ]
       : [
-          'h-(--size-control-md) border-b-(length:--size-rule-width) border-transparent px-0.5 text-body font-medium text-text-subtle',
-          'hover:text-text data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-text',
+          'h-(--size-control-md) px-0.5 text-body font-medium text-text-subtle',
+          'hover:text-text data-[state=active]:font-semibold data-[state=active]:text-text',
         ],
   );
   return (
     <TabsPrimitive.Root
-      value={value}
+      value={value ?? ''}
       onValueChange={(v) => {
         if (!isScope(v) || (v === 'couple' && coupleDisabled)) return;
         onValueChange(v);
@@ -65,9 +77,10 @@ export function ScopeTabs({
       className={className}
     >
       <TabsPrimitive.List
+        ref={listRef}
         aria-label="Escopo"
         className={cn(
-          'flex items-center',
+          'relative flex items-center',
           segmented
             ? 'w-full gap-1 rounded-control border border-border-input bg-surface p-1 dark:bg-surface-raised'
             : 'gap-4',
@@ -97,6 +110,14 @@ export function ScopeTabs({
             {segmented ? <Users aria-hidden="true" className="size-4" /> : null}
             {labels.couple}
           </TabsPrimitive.Trigger>
+        )}
+        {segmented ? null : (
+          <span
+            ref={indicatorRef}
+            aria-hidden="true"
+            data-slide-indicator=""
+            className="pointer-events-none absolute bottom-0 left-0 h-(--size-rule-width) bg-accent opacity-0"
+          />
         )}
       </TabsPrimitive.List>
       {coupleDisabled ? (

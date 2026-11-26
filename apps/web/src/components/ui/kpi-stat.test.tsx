@@ -68,7 +68,8 @@ describe('KpiStat', () => {
     );
     const dl = screen.getByRole('term').closest('dl');
     if (!dl) throw new Error('dl ausente');
-    expect(within(dl).getByText('28,6%')).toBeInTheDocument();
+    // Faixa de KPIs (Fase 2 premium): o "%" vem menor, num span à parte — o texto é o mesmo.
+    expect(within(dl).getAllByRole('definition')[0]).toHaveTextContent(/^28,6%$/);
     expect(within(dl).getByText('−5,5 p.p.', { exact: false })).toBeInTheDocument();
   });
 
@@ -144,5 +145,16 @@ describe('KpiStat', () => {
       );
       expect(screen.getByText('+250,0%', { exact: false })).toBeInTheDocument();
     });
+  });
+});
+
+describe('MoneyFigure na faixa de KPIs', () => {
+  it('centavos menores, mas o leitor de tela ouve o valor inteiro', () => {
+    render(<KpiStat label="Gasto" value={{ kind: 'money', cents: 891_347 }} />);
+    const dd = screen.getAllByRole('definition')[0];
+    if (!dd) throw new Error('dd ausente');
+    // Visual: "R$ 8.913" + ",47" (aria-hidden); acessível: "R$ 8.913,47" inteiro.
+    expect(within(dd).getByText(',47')).toHaveClass('text-text-subtle');
+    expect(within(dd).getByText(/^R\$\s8\.913,47$/)).toHaveClass('sr-only');
   });
 });

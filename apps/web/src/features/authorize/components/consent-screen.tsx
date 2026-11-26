@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import { AuthLayout } from '@/components/layout/auth-layout';
 import { Button } from '@/components/ui/button';
 import { FormAlert } from '@/components/ui/form-alert';
+import { MorphButton } from '@/components/ui/morph-button';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { textLinkClass } from '@/components/ui/text-link';
 import { ACCESS_HINT, ACCESS_LABEL } from '@/lib/labels';
@@ -178,15 +179,14 @@ function Ready({ view }: { view: Extract<ConsentView, { kind: 'ready' }> }) {
       ) : null}
 
       <div className="flex flex-col gap-3 tablet:flex-row-reverse tablet:justify-end">
-        <Button
+        <MorphButton
           size="lg"
-          loading={deciding === 'accept'}
+          state={deciding === 'accept' ? 'loading' : 'idle'}
+          labels={{ idle: 'Permitir', loading: 'Permitindo', done: 'Pronto' }}
           disabled={busy}
           onClick={view.onAccept}
           className="w-full tablet:w-auto"
-        >
-          Permitir
-        </Button>
+        />
         <Button
           size="lg"
           variant="secondary"

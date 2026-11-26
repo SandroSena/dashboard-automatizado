@@ -5,57 +5,192 @@
 @import '@fontsource-variable/fraunces/opsz.css';
 @import '@fontsource-variable/fraunces/opsz-italic.css';
 
-/* Animações do app: durações e curvas só pelos tokens --motion-* (zeram com prefers-reduced-motion). */
-@theme {
-  --animate-fade-in: fade-in var(--motion-duration-fast) var(--motion-easing-enter);
-  --animate-fade-out: fade-out var(--motion-duration-fast) var(--motion-easing-exit);
-  --animate-sheet-in: sheet-in var(--motion-duration-slow) var(--motion-easing-enter);
-  --animate-sheet-out: sheet-out var(--motion-duration-slow) var(--motion-easing-exit);
-  --animate-dialog-in: dialog-in var(--motion-duration-slow) var(--motion-easing-enter);
-  --animate-panel-in: panel-in var(--motion-duration-slow) var(--motion-easing-enter);
-  --animate-panel-out: panel-out var(--motion-duration-slow) var(--motion-easing-exit);
-  --animate-skeleton: skeleton-pulse var(--motion-duration-pulse) var(--motion-easing-standard)
-    infinite;
+/*
+ * Movimento (ADR 0026): durações, curvas e escalas só pelos tokens --motion-*.
+ * Radix anima a saída por `data-state` + keyframes (espera o `animationend` para desmontar),
+ * por isso os overlays usam keyframes. Deslocamento e escala vão nas propriedades individuais
+ * (`translate`/`scale`), que compõem com as classes de centramento do Tailwind.
+ */
 
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
+/* Menos movimento: a media query do sistema ou a emulação das stories (`data-reduced-motion`). */
+@custom-variant reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
   }
-  @keyframes fade-out {
-    to {
-      opacity: 0;
-    }
+  &:where([data-reduced-motion], [data-reduced-motion] *) {
+    @slot;
   }
-  @keyframes sheet-in {
-    from {
-      transform: translateY(100%);
-    }
+}
+
+@theme {
+  /* Véu (scrim) e telas cheias: só opacidade. */
+  --animate-fade-in: fade-in var(--motion-duration-dialog) var(--motion-easing-gentle);
+  --animate-fade-out: fade-out var(--motion-duration-dialog-exit) var(--motion-easing-gentle)
+    forwards;
+  /* Diálogo central: escala 0,96 → 1 a partir do centro; sai mais curto. */
+  --animate-dialog-in: dialog-in var(--motion-duration-dialog) var(--motion-easing-out);
+  --animate-dialog-out: dialog-out var(--motion-duration-dialog-exit) var(--motion-easing-out)
+    forwards;
+  /* Menu, select, popover e tooltip: nascem do gatilho (transform-origin do Radix). */
+  --animate-popover-in: popover-in var(--motion-duration-popover) var(--motion-easing-out);
+  --animate-popover-out: popover-out var(--motion-duration-popover-exit) var(--motion-easing-out)
+    forwards;
+  /* Folha mobile e painel lateral: curva de gaveta; sai mais curto. */
+  --animate-sheet-in: sheet-in var(--motion-duration-sheet) var(--motion-easing-drawer);
+  --animate-sheet-out: sheet-out var(--motion-duration-sheet-exit) var(--motion-easing-drawer)
+    forwards;
+  --animate-panel-in: panel-in var(--motion-duration-sheet) var(--motion-easing-drawer);
+  --animate-panel-out: panel-out var(--motion-duration-sheet-exit) var(--motion-easing-drawer)
+    forwards;
+  /* Véu atrás da folha e do painel lateral: some junto com eles (mesma duração e curva). */
+  --animate-scrim-sheet-out: fade-out var(--motion-duration-sheet-exit) var(--motion-easing-drawer)
+    forwards;
+  /* Toast: vem da borda onde mora (embaixo no desktop, em cima no celular) e volta para ela. */
+  --animate-toast-in: toast-in var(--motion-duration-toast) var(--motion-easing-gentle);
+  --animate-toast-out: toast-out var(--motion-duration-toast-exit) var(--motion-easing-out) forwards;
+  --animate-toast-in-top: toast-in-top var(--motion-duration-toast) var(--motion-easing-gentle);
+  --animate-toast-out-top: toast-out-top var(--motion-duration-toast-exit) var(--motion-easing-out)
+    forwards;
+  /* Fim do arraste: continua de onde o dedo soltou. */
+  --animate-toast-swipe-out: toast-swipe-out var(--motion-duration-toast-exit)
+    var(--motion-easing-out) forwards;
+  --animate-skeleton: skeleton-pulse var(--motion-duration-pulse) var(--motion-easing-gentle)
+    infinite;
+}
+
+/* Fora do @theme: emitidos mesmo quando só o modo "menos movimento" os referencia. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
-  @keyframes sheet-out {
-    to {
-      transform: translateY(100%);
-    }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
-  @keyframes panel-in {
-    from {
-      transform: translateX(100%);
-    }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: var(--motion-scale-dialog);
   }
-  @keyframes panel-out {
-    to {
-      transform: translateX(100%);
-    }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    scale: var(--motion-scale-dialog);
   }
-  @keyframes dialog-in {
-    from {
-      opacity: 0;
-      transform: translate(-50%, -48%);
-    }
+}
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    scale: var(--motion-scale-popover);
   }
-  @keyframes skeleton-pulse {
-    50% {
-      opacity: 0.55;
+}
+@keyframes popover-out {
+  to {
+    opacity: 0;
+    scale: var(--motion-scale-popover);
+  }
+}
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
+@keyframes panel-in {
+  from {
+    translate: 100% 0;
+  }
+}
+@keyframes panel-out {
+  to {
+    translate: 100% 0;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+@keyframes toast-in-top {
+  from {
+    opacity: 0;
+    translate: 0 -100%;
+  }
+}
+@keyframes toast-out-top {
+  to {
+    opacity: 0;
+    translate: 0 -100%;
+  }
+}
+@keyframes toast-swipe-out {
+  from {
+    translate: var(--radix-toast-swipe-end-x) 0;
+  }
+  to {
+    opacity: 0;
+    translate: 100% 0;
+  }
+}
+@keyframes toast-swipe-fade {
+  from {
+    translate: var(--radix-toast-swipe-end-x) 0;
+  }
+  to {
+    opacity: 0;
+    translate: var(--radix-toast-swipe-end-x) 0;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/*
+ * Menos movimento = mais suave, não zero: os overlays só aparecem/somem em fade (as durações
+ * longas já caem para 200ms nos tokens), sem translate nem scale; o pulso do Skeleton para.
+ */
+@layer base {
+  :root {
+    @variant reduced-motion {
+      --animate-dialog-in: fade-in var(--motion-duration-dialog) var(--motion-easing-gentle);
+      --animate-dialog-out: fade-out var(--motion-duration-dialog-exit) var(--motion-easing-gentle)
+        forwards;
+      --animate-popover-in: fade-in var(--motion-duration-popover) var(--motion-easing-gentle);
+      --animate-popover-out: fade-out var(--motion-duration-popover-exit)
+        var(--motion-easing-gentle) forwards;
+      --animate-sheet-in: fade-in var(--motion-duration-sheet) var(--motion-easing-gentle);
+      --animate-sheet-out: fade-out var(--motion-duration-sheet-exit) var(--motion-easing-gentle)
+        forwards;
+      --animate-panel-in: fade-in var(--motion-duration-sheet) var(--motion-easing-gentle);
+      --animate-panel-out: fade-out var(--motion-duration-sheet-exit) var(--motion-easing-gentle)
+        forwards;
+      --animate-scrim-sheet-out: fade-out var(--motion-duration-sheet-exit)
+        var(--motion-easing-gentle) forwards;
+      --animate-toast-in: fade-in var(--motion-duration-toast) var(--motion-easing-gentle);
+      --animate-toast-out: fade-out var(--motion-duration-toast-exit) var(--motion-easing-gentle)
+        forwards;
+      --animate-toast-in-top: fade-in var(--motion-duration-toast) var(--motion-easing-gentle);
+      --animate-toast-out-top: fade-out var(--motion-duration-toast-exit)
+        var(--motion-easing-gentle) forwards;
+      --animate-toast-swipe-out: toast-swipe-fade var(--motion-duration-toast-exit)
+        var(--motion-easing-gentle) forwards;
+      --animate-skeleton: none;
     }
   }
 }
@@ -123,22 +258,68 @@
 }
 
 /* Halo nos rótulos de gráfico (Fase 7): o texto não se perde quando cruza linhas ("hoje",
-   "Entrou"). Contorno na cor do fundo do bloco, desenhado por baixo do texto. */
+   "Entrou"). Contorno na cor do fundo (os blocos ficam no `bg` nos dois temas — Fase 2 premium),
+   desenhado por baixo do texto. */
 @utility chart-label-halo {
   paint-order: stroke;
   stroke: var(--color-bg);
   stroke-width: 3px;
   stroke-linejoin: round;
-  &:where([data-theme='dark'] *) {
-    stroke: var(--color-surface);
+}
+
+/* Transições curtas por token: cor/fundo/borda/opacidade com `ease` (150ms); escala e
+   deslocamento de resposta com ease-out forte (160ms). Nunca `transition: all`. */
+@utility transition-fast {
+  transition-property:
+    color, background-color, border-color, opacity, box-shadow, scale, translate, transform;
+  transition-duration:
+    var(--motion-duration-hover), var(--motion-duration-hover), var(--motion-duration-hover),
+    var(--motion-duration-hover), var(--motion-duration-hover), var(--motion-duration-press),
+    var(--motion-duration-press), var(--motion-duration-press);
+  transition-timing-function:
+    var(--motion-easing-gentle), var(--motion-easing-gentle), var(--motion-easing-gentle),
+    var(--motion-easing-gentle), var(--motion-easing-gentle), var(--motion-easing-out),
+    var(--motion-easing-out), var(--motion-easing-out);
+}
+
+/* Movimento na tela (thumb do switch): ease-in-out forte; a cor segue com `ease`. Com menos
+   movimento a bolinha não desliza (troca de lado na hora): só a cor muda (ADR 0026 §5). */
+@utility transition-move {
+  transition-property: translate, transform, background-color;
+  transition-duration:
+    var(--motion-duration-move), var(--motion-duration-move), var(--motion-duration-hover);
+  transition-timing-function:
+    var(--motion-easing-in-out), var(--motion-easing-in-out), var(--motion-easing-gentle);
+  @variant reduced-motion {
+    transition-property: background-color;
+    transition-duration: var(--motion-duration-hover);
+    transition-timing-function: var(--motion-easing-gentle);
   }
 }
 
-/* Transições curtas por token (Lightning kinetics). */
-@utility transition-fast {
-  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
-  transition-duration: var(--motion-duration-fast);
-  transition-timing-function: var(--motion-easing-standard);
+/* Clique: o alvo afunda um pouco no :active (a transição vem do `transition-fast`). Desabilitado
+   não afunda; com menos movimento, nada escala. */
+@utility press {
+  &:active:not(:disabled, [aria-disabled='true'], :has(:disabled)) {
+    scale: var(--motion-scale-press);
+  }
+  @variant reduced-motion {
+    &:active:not(:disabled, [aria-disabled='true'], :has(:disabled)) {
+      scale: none;
+    }
+  }
+}
+
+/* Alvos pequenos (células do calendário): afunda um pouco mais. */
+@utility press-strong {
+  &:active:not(:disabled, [aria-disabled='true'], :has(:disabled)) {
+    scale: var(--motion-scale-press-strong);
+  }
+  @variant reduced-motion {
+    &:active:not(:disabled, [aria-disabled='true'], :has(:disabled)) {
+      scale: none;
+    }
+  }
 }
 
 /* Hachura discreta (régua do mês sem receita lançada — Fase 7): listras finas do contorno. */
@@ -148,4 +329,200 @@
     var(--color-border-input) 0 var(--size-hairline-width),
     transparent var(--size-hairline-width) var(--space-050)
   );
+}
+
+/*
+ * ─── Painel (redesenho premium, Fase 2 — ADR 0026) ──────────────────────────────────────────
+ * Fora de @layer de propósito: estas regras precisam vencer os utilitários `animate-*`.
+ */
+
+/* Tooltip: quando o próximo abre na hora (`instant-open`), o anterior fecha sem animar. */
+body:has([data-slot='tooltip'][data-state='instant-open'])
+  [data-slot='tooltip'][data-state='closed'] {
+  animation: none;
+}
+
+/*
+ * Entrada do painel no 1º carregamento da sessão: uma entrada por contêiner (`data-enter`), com
+ * atraso curto e não uniforme (`--enter-delay`, posto por quem monta). Nada bloqueia clique.
+ * Com menos movimento: só opacidade, 200ms, sem atraso.
+ */
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--enter-y, 8px);
+  }
+}
+@keyframes enter-figure {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    filter: blur(6px);
+  }
+}
+@keyframes enter-fill {
+  from {
+    scale: 0 1;
+  }
+}
+[data-entering] [data-enter] {
+  animation: enter-rise var(--motion-duration-entrance) var(--motion-easing-out) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+[data-entering] [data-enter='fade'] {
+  animation-name: fade-in;
+}
+[data-entering] [data-enter='figure'] {
+  animation-name: enter-figure;
+  animation-duration: var(--motion-duration-entrance-figure);
+}
+[data-entering] [data-enter='fill'] {
+  transform-origin: left;
+  animation-name: enter-fill;
+  animation-duration: var(--motion-duration-entrance-fill);
+}
+/* Marca das telas de entrada (Fase 3): revelada de baixo para cima por clip-path. */
+@keyframes enter-reveal {
+  from {
+    clip-path: inset(-10% -10% 100% -10%);
+    translate: 0 18px;
+  }
+  to {
+    clip-path: inset(-10% -10% -10% -10%);
+  }
+}
+[data-entering] [data-enter='reveal'] {
+  animation-name: enter-reveal;
+  animation-duration: var(--motion-duration-reveal);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-entering] [data-enter],
+  [data-entering] [data-enter='fill'] {
+    animation-name: fade-in;
+    animation-duration: var(--motion-duration-swap);
+    animation-delay: 0ms;
+  }
+}
+:where([data-reduced-motion]) [data-entering] [data-enter] {
+  animation-name: fade-in;
+  animation-duration: var(--motion-duration-swap);
+  animation-delay: 0ms;
+}
+
+/*
+ * Lançamento novo em "Lançamentos recentes": a linha abre espaço (altura + opacidade, 260ms) e
+ * acende por ~1,4s. `@starting-style`: só anima quando a linha nasce. Menos movimento: a altura
+ * entra na hora e fica só o fade (e o realce, que é cor).
+ */
+@keyframes row-flash {
+  from {
+    background-color: var(--color-accent-subtle);
+  }
+}
+[data-fresh] {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--motion-duration-dialog) var(--motion-easing-out),
+    opacity var(--motion-duration-dialog) var(--motion-easing-out);
+  @starting-style {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+[data-fresh] > * {
+  min-height: 0;
+  overflow: hidden;
+  animation: row-flash var(--motion-duration-highlight) var(--motion-easing-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-fresh] {
+    transition-property: opacity;
+  }
+}
+:where([data-reduced-motion]) [data-fresh] {
+  transition-property: opacity;
+}
+
+/*
+ * ─── Fase 3 premium ─────────────────────────────────────────────────────────────────────────
+ * Indicador deslizante (aba ativa do menu, Pessoal/Casal, pílula do segmentado): posição posta
+ * pelo `useSlidingIndicator`; só anima depois da 1ª medida (`data-ready`), então nada desliza ao
+ * carregar. Menos movimento: troca de lugar na hora.
+ */
+[data-slide-indicator] {
+  transform-origin: left;
+}
+[data-slide-indicator][data-ready] {
+  transition:
+    transform var(--motion-duration-indicator) var(--motion-easing-in-out),
+    width var(--motion-duration-indicator) var(--motion-easing-in-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slide-indicator][data-ready] {
+    transition: none;
+  }
+}
+:where([data-reduced-motion]) [data-slide-indicator][data-ready] {
+  transition: none;
+}
+
+/*
+ * Botão com troca de estado (`MorphButton`): os rótulos dividem a mesma célula; o atual aparece,
+ * os outros somem com desfoque de 2px e 4px de deslocamento (`swap`). Menos movimento: só fade.
+ */
+[data-morph] > [data-morph-layer] {
+  transition:
+    opacity var(--motion-duration-swap) var(--motion-easing-gentle),
+    filter var(--motion-duration-swap) var(--motion-easing-gentle),
+    translate var(--motion-duration-swap) var(--motion-easing-out);
+}
+[data-morph] > [data-morph-layer][aria-hidden='true'] {
+  opacity: 0;
+  filter: blur(2px);
+  translate: 0 4px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-morph] > [data-morph-layer][aria-hidden='true'] {
+    filter: none;
+    translate: none;
+  }
+}
+:where([data-reduced-motion]) [data-morph] > [data-morph-layer][aria-hidden='true'] {
+  filter: none;
+  translate: none;
+}
+
+/*
+ * Lista de Lançamentos ao trocar de filtro (protótipo `.tx-list.swapping`): a lista anterior
+ * apaga com desfoque de 2px (`swap-exit`) enquanto a nova não chega e a nova entra em `swap`.
+ * Na busca digitada é mais leve (ver `data-stale='search'`).
+ * Transição, não keyframes: um clique no meio continua de onde estava. Menos movimento: só fade.
+ */
+[data-list-swap] {
+  transition:
+    opacity var(--motion-duration-swap) var(--motion-easing-out),
+    filter var(--motion-duration-swap) var(--motion-easing-out);
+}
+[data-list-swap][data-stale='filter'] {
+  opacity: 0.35;
+  filter: blur(2px);
+  transition-duration: var(--motion-duration-swap-exit);
+}
+/* Busca digitada: só apaga um pouco, sem desfoque, e depois de ~150ms (respostas rápidas nem
+   chegam a mexer na lista). */
+[data-list-swap][data-stale='search'] {
+  opacity: 0.6;
+  transition-duration: var(--motion-duration-swap-exit);
+  transition-delay: var(--motion-duration-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-list-swap][data-stale='filter'] {
+    filter: none;
+  }
+}
+:where([data-reduced-motion]) [data-list-swap][data-stale='filter'] {
+  filter: none;
 }

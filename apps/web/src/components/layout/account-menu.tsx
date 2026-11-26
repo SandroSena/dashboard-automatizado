@@ -118,7 +118,7 @@ function Identity({
 }
 
 const segmentClass = cn(
-  'inline-flex h-7 cursor-pointer items-center rounded-sm px-2 text-body-sm font-medium text-text outline-none transition-fast',
+  'inline-flex h-7 cursor-pointer items-center rounded-sm px-2 text-body-sm font-medium text-text outline-none transition-fast press',
   'hover:bg-interaction-hover data-[highlighted]:bg-interaction-hover focus-visible:bg-interaction-hover',
   'aria-checked:bg-accent aria-checked:text-accent-contrast data-[state=checked]:bg-accent data-[state=checked]:text-accent-contrast',
 );
@@ -306,7 +306,7 @@ export function AccountMenu(props: AccountMenuProps) {
           className={cn(
             'z-50 w-(--size-overlay-menu) max-w-[calc(100vw-var(--space-400))] overflow-hidden rounded-overlay border border-border',
             'bg-surface-overlay text-text shadow-overlay',
-            'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out',
+            'origin-(--radix-dropdown-menu-content-transform-origin) data-[state=open]:animate-popover-in data-[state=closed]:animate-popover-out',
           )}
         >
           <Menu.Label asChild>

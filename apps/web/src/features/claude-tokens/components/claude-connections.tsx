@@ -1,12 +1,12 @@
 import type { OAuthConnectionDto } from '@repo/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Laptop, MessageSquare, RotateCw } from 'lucide-react';
+import { Laptop, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyField } from '@/components/ui/copy-field';
-import { FormAlert } from '@/components/ui/form-alert';
+import { LoadError } from '@/components/ui/load-error';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
@@ -98,18 +98,11 @@ export function ClaudeConnections() {
           <Skeleton className="h-12 w-full" />
         </div>
       ) : list.isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <FormAlert tone="error" title="Não foi possível carregar as conexões">
-            {errorMessage(list.error)}
-          </FormAlert>
-          <Button
-            variant="secondary"
-            icon={<RotateCw aria-hidden="true" />}
-            onClick={() => void list.refetch()}
-          >
-            Tentar de novo
-          </Button>
-        </div>
+        <LoadError
+          message="Não foi possível carregar as conexões."
+          detail={errorMessage(list.error)}
+          onRetry={() => void list.refetch()}
+        />
       ) : items.length === 0 ? (
         <>
           <p className="text-body text-text-subtle">

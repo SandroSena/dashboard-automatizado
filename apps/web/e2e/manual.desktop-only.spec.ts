@@ -1,3 +1,6 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   expect,
   test,
@@ -35,11 +38,19 @@ test.beforeEach(({}, testInfo) => {
   test.skip(FIRST_MONTH !== firstMonthTest, 'teste da outra rodada (MANUAL_MODE)');
 });
 const PASSWORD = 'senha-dev-financas';
+/**
+ * `MANUAL_BOXES=<pasta fora do repo>`: grava, ao lado de cada captura, as caixas (px da imagem,
+ * escala 2) dos elementos com nome — base para os recortes (`tools/recortes.json`) e para os
+ * destaques do HTML, em vez de medir a olho.
+ */
+const BOXES = process.env.MANUAL_BOXES;
 const AUTH = { sandro: 'e2e/.auth/manual-sandro.json', laura: 'e2e/.auth/manual-laura.json' };
 type Who = keyof typeof AUTH;
 
 const SIZES = {
   desktop: { width: 1440, height: 1000 },
+  /** Abaixo de 1280px a busca do cabeçalho vira lupa (redesenho premium, Fase 3). */
+  tablet: { width: 1024, height: 768 },
   mobile: { width: 360, height: 760 },
 } as const;
 type Size = keyof typeof SIZES;
@@ -66,8 +77,51 @@ async function settle(page: Page) {
   await expect(
     page.locator('[aria-busy="true"], [role="status"] [data-slot="skeleton"]'),
   ).toHaveCount(0, { timeout: 15_000 });
+  // Entradas (ADR 0026: painel na 1ª carga, telas de entrada a cada abertura) terminam antes.
+  await expect(page.locator('[data-entering]')).toHaveCount(0, { timeout: 5_000 });
   // Animações (Recharts, Motion) terminam antes da captura.
   await page.waitForTimeout(1800);
+}
+
+/** Caixas dos elementos com nome (ver `BOXES`), nas coordenadas da imagem salva. */
+async function dumpBoxes(page: Page, file: string, fullPage: boolean) {
+  if (!BOXES) return;
+  const boxes = await page.evaluate((full) => {
+    const sel =
+      'h1,h2,h3,p,button,a,input,label,[role=combobox],[role=dialog],[role=alertdialog],' +
+      '[role=menu],[role=menuitemradio],[role=listbox],[role=option],[role=radiogroup],' +
+      '[role=radio],[role=tablist],[role=tab],[role=grid],[role=status],figure,section,' +
+      '[data-testid],header,nav,main,form,dl,dt,dd,li,table,ol,ul,[data-slot]';
+    const dx = full ? window.scrollX : 0;
+    const dy = full ? window.scrollY : 0;
+    return [...document.querySelectorAll(sel)].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return [];
+      const name = (el.getAttribute('aria-label') ?? el.textContent)
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 70);
+      const role = el.getAttribute('role') ?? el.tagName.toLowerCase();
+      const testid = el.getAttribute('data-testid') ?? undefined;
+      const k = (v: number) => Math.round(v * 2);
+      return [
+        {
+          role,
+          name,
+          testid,
+          box: [k(r.left + dx), k(r.top + dy), k(r.right + dx), k(r.bottom + dy)],
+        },
+      ];
+    });
+  }, fullPage);
+  mkdirSync(BOXES, { recursive: true });
+  writeFileSync(join(BOXES, file.replace(/\.png$/, '.json')), JSON.stringify(boxes, null, 0));
+}
+
+/** Captura avulsa (fora do `shoot`), com as caixas. */
+async function snap(page: Page, file: string, fullPage = false) {
+  await page.screenshot({ path: `${OUT}/${file}`, fullPage });
+  await dumpBoxes(page, file, fullPage);
 }
 
 interface Shot {
@@ -99,9 +153,9 @@ async function shoot(browser: Browser, s: Shot) {
     // No celular, `fullPage` deixa a barra fixa (Menu/Lançar) no meio da imagem e os gráficos
     // fora da janela sem desenhar: a janela cresce até a altura da página antes da captura.
     await growViewportToPage(page);
-    await page.screenshot({ path: `${OUT}/${s.file}` });
+    await snap(page, s.file);
   } else {
-    await page.screenshot({ path: `${OUT}/${s.file}`, fullPage });
+    await snap(page, s.file, fullPage);
   }
   await context.close();
 }
@@ -251,11 +305,11 @@ test('lançar, parcelas e editar', async ({ browser, playwright }) => {
   await dialog.getByLabel('Descrição').fill('iFood');
   await pick(page, 'Categoria', 'Restaurantes e delivery');
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${OUT}/lancar-preenchido-1440-claro.png` });
+  await snap(page, 'lancar-preenchido-1440-claro.png');
   await dialog.getByRole('button', { name: 'Lançar', exact: true }).click();
   await expect(page.getByText('Despesa lançada', { exact: true })).toBeVisible();
   await page.waitForTimeout(900);
-  await page.screenshot({ path: `${OUT}/lancar-confirmacao-1440-claro.png` });
+  await snap(page, 'lancar-confirmacao-1440-claro.png');
   await context.close();
 
   await shoot(browser, {
@@ -323,6 +377,145 @@ test('categorias: nova categoria com a grade de cores', async ({ browser }) => {
     path: '/categorias',
     action,
   });
+});
+
+/**
+ * Redesenho premium (Fase 4 do premium): as telas que o manual ainda tirava de
+ * `docs/design/review/fase-5-*` — Preferências, Lançar, Categorias (e a cor personalizada),
+ * Orçamentos, Membros com saldo pendente e Autorizar —, o cabeçalho com a lupa (1024) e
+ * Lançamentos em "Pessoal e casal" rolado (dia fixo com a soma "saiu · entrou").
+ */
+test('premium: telas que vinham da revisão da fase 5', async ({ browser, playwright }) => {
+  await shoot(browser, {
+    file: 'preferencias-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/preferencias',
+    fullPage: true,
+  });
+  for (const size of ['desktop', 'mobile'] as const) {
+    await shoot(browser, {
+      file: `lancar-${size === 'desktop' ? '1440' : '360'}-claro.png`,
+      size,
+      who: 'sandro',
+      path: '/',
+      fullPage: false,
+      action: async (page) => {
+        await openLaunch(page);
+      },
+    });
+  }
+  await shoot(browser, {
+    file: 'categorias-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/categorias',
+    fullPage: false,
+  });
+  await shoot(browser, {
+    file: 'categoria-personalizada-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/categorias',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Nova categoria' }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Nova categoria' });
+      await dialog.getByLabel('Nome').fill('Jardim');
+      // Pelo teclado: com o ponteiro, "Personalizada" abre o seletor nativo do sistema.
+      await dialog.getByRole('radio', { name: 'Personalizada' }).focus();
+      await page.keyboard.press('Space');
+      await dialog.getByLabel('Escolher a cor personalizada').fill('#3a86ff');
+      await expect(dialog.getByText(/Muito parecida com/)).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'orcamentos-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/orcamentos',
+    fullPage: false,
+  });
+  await shoot(browser, {
+    file: 'sair-casal-bloqueado-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/?escopo=casal',
+    fullPage: true,
+    action: async (page) => {
+      await expect(page.getByRole('button', { name: 'Sair do casal' })).toBeDisabled();
+    },
+  });
+  await shoot(browser, {
+    file: 'cabecalho-1024-claro.png',
+    size: 'tablet',
+    who: 'sandro',
+    path: '/',
+    fullPage: false,
+    action: async (page) => {
+      await expect(page.getByRole('button', { name: 'Buscar lançamentos' })).toBeVisible();
+    },
+  });
+  // Pessoal e casal: a nota do casal no alto da lista e as somas "saiu · entrou" de cada dia.
+  await shoot(browser, {
+    file: 'lancamentos-dia-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&contexto=todos',
+    fullPage: false,
+    action: async (page) => {
+      // Nota única no alto da lista (antes era "(casal pelo total)" em cada dia).
+      await expect(
+        page.getByText('Somas de cada dia: despesas do casal pelo valor total.'),
+      ).toBeVisible();
+    },
+  });
+
+  // Autorizar: cliente OAuth "Claude" (callback do claude.ai) e um pedido pendente por captura.
+  const anon = await playwright.request.newContext({
+    baseURL: ORIGIN,
+    extraHTTPHeaders: { origin: ORIGIN },
+  });
+  const reg = await anon.post('/api/auth/oauth2/register', {
+    data: {
+      client_name: 'Claude',
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    },
+  });
+  expect(reg.ok(), await reg.text()).toBeTruthy();
+  const clientId = ((await reg.json()) as { client_id: string }).client_id;
+  await anon.dispose();
+  const authorizePath = () => {
+    const challenge = createHash('sha256')
+      .update(randomBytes(32).toString('base64url'))
+      .digest()
+      .toString('base64url');
+    return `/api/auth/oauth2/authorize?${new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+      scope: 'mcp:read mcp:write offline_access',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      state: 'manual',
+      resource: `${ORIGIN}/mcp`,
+    }).toString()}`;
+  };
+  for (const size of ['desktop', 'mobile'] as const) {
+    await shoot(browser, {
+      file: `autorizar-${size === 'desktop' ? '1440' : '360'}-claro.png`,
+      size,
+      who: 'sandro',
+      path: authorizePath(),
+      fullPage: true,
+      action: async (page) => {
+        await expect(page.getByRole('heading', { level: 1 })).toContainText('Conectar Claude');
+        await expect(page.locator('[data-entering]')).toHaveCount(0, { timeout: 5_000 });
+      },
+    });
+  }
 });
 
 test('casal: Laura no celular e registrar acerto', async ({ browser }) => {
@@ -414,9 +607,13 @@ test('fase 7: o painel Mês em foco (com histórico)', async ({ browser }) => {
   });
   await page.goto('/');
   await settle(page);
-  await page
-    .getByTestId('month-ruler')
-    .screenshot({ path: `${OUT}/regua-na-frente-1440-claro.png` });
+  // Com folga em volta: o recorte justo do elemento cortava o "%" e o "30" da borda direita.
+  const ruler = await page.getByTestId('month-ruler').boundingBox();
+  if (!ruler) throw new Error('medidor do mês não encontrado');
+  await page.screenshot({
+    path: `${OUT}/regua-na-frente-1440-claro.png`,
+    clip: { x: ruler.x - 24, y: ruler.y - 16, width: ruler.width + 48, height: ruler.height + 32 },
+  });
   await context.close();
 
   // Cor de destaque Petróleo (fica no aparelho): escolhida no menu da conta.
@@ -430,7 +627,7 @@ test('fase 7: o painel Mês em foco (com histórico)', async ({ browser }) => {
   await p2.keyboard.press('Escape');
   await p2.reload();
   await settle(p2);
-  await p2.screenshot({ path: `${OUT}/visao-geral-petroleo-1440-claro.png`, fullPage: true });
+  await snap(p2, 'visao-geral-petroleo-1440-claro.png', true);
   await ctx.close();
 });
 
@@ -482,7 +679,7 @@ test('fase 7: o painel no primeiro mês', async ({ browser }) => {
   await page.goto('/');
   await settle(page);
   await expect(page.getByTestId('new-blocks-notice')).toBeVisible();
-  await page.screenshot({ path: `${OUT}/selo-novo-1440-claro.png`, fullPage: true });
+  await snap(page, 'selo-novo-1440-claro.png', true);
   await context.close();
 });
 
@@ -655,11 +852,11 @@ test('Claude: token criado e lista de tokens', async ({ browser, playwright }) =
   const created = page.getByRole('dialog', { name: 'Token criado' });
   await expect(created).toBeVisible();
   await page.waitForTimeout(700);
-  await page.screenshot({ path: `${OUT}/token-criado-1440-claro.png` });
+  await snap(page, 'token-criado-1440-claro.png');
   await created.getByRole('button', { name: 'Já copiei' }).click();
   await expect(created).toHaveCount(0);
   await page.waitForTimeout(700);
-  await page.screenshot({ path: `${OUT}/claude-tokens-1440-claro.png`, fullPage: true });
+  await snap(page, 'claude-tokens-1440-claro.png', true);
   await context.close();
 
   // Revoga o token criado (o banco é descartável, mas nenhum token fica valendo).

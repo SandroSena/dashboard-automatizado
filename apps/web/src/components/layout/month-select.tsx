@@ -96,6 +96,11 @@ export interface MonthStepperProps extends Omit<MonthSelectProps, 'allowAll' | '
   minMonth?: YearMonth | null | undefined;
   className?: string;
   selectClassName?: string;
+  /**
+   * Ponteiro ou foco numa seta: o mês de destino pode ser pré-carregado (o painel já busca os
+   * números antes do clique).
+   */
+  onPreview?: (month: YearMonth) => void;
 }
 
 /**
@@ -112,6 +117,7 @@ export function MonthStepper({
   count = 13,
   className,
   selectClassName,
+  onPreview,
   ...rest
 }: MonthStepperProps) {
   const oldestListed = addMonths(currentMonth, -(count - 1));
@@ -130,6 +136,8 @@ export function MonthStepper({
         onClick={() => {
           onValueChange(prev);
         }}
+        onPointerEnter={() => onPreview?.(prev)}
+        onFocus={() => onPreview?.(prev)}
       />
       <MonthSelect
         value={value}
@@ -148,6 +156,8 @@ export function MonthStepper({
         onClick={() => {
           onValueChange(next);
         }}
+        onPointerEnter={() => onPreview?.(next)}
+        onFocus={() => onPreview?.(next)}
       />
     </div>
   );

@@ -67,7 +67,7 @@ export function SizePicker({
           <label
             key={size}
             className={cn(
-              'transition-fast relative inline-flex h-(--size-control-sm) cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-label text-text',
+              'transition-fast press relative inline-flex h-(--size-control-sm) cursor-pointer items-center gap-1.5 rounded-sm px-2.5 text-label text-text',
               'hover:bg-interaction-hover has-checked:bg-accent has-checked:text-accent-contrast',
               'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
               'has-disabled:cursor-not-allowed has-disabled:opacity-50',

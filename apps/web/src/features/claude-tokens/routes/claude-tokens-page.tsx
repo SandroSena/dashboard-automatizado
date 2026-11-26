@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createTokenBodySchema, type CreateTokenBody, type PersonalTokenDto } from '@repo/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link } from '@tanstack/react-router';
-import { ArrowLeft, KeyRound, RotateCw, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, KeyRound, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { ChoiceGroup } from '@/components/ui/choice-group';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyField } from '@/components/ui/copy-field';
 import { FormAlert } from '@/components/ui/form-alert';
+import { LoadError } from '@/components/ui/load-error';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Select } from '@/components/ui/select';
@@ -314,18 +315,11 @@ export function ClaudeTokensPage() {
               <Skeleton className="h-12 w-full" />
             </div>
           ) : list.isError ? (
-            <div className="flex flex-col items-start gap-3">
-              <FormAlert tone="error" title="Não foi possível carregar os tokens">
-                {errorMessage(list.error)}
-              </FormAlert>
-              <Button
-                variant="secondary"
-                icon={<RotateCw aria-hidden="true" />}
-                onClick={() => void list.refetch()}
-              >
-                Tentar de novo
-              </Button>
-            </div>
+            <LoadError
+              message="Não foi possível carregar os tokens."
+              detail={errorMessage(list.error)}
+              onRetry={() => void list.refetch()}
+            />
           ) : active.length === 0 ? (
             <p className="text-body text-text-subtle">
               Nenhum token ativo. Crie um ao lado para conectar o Claude.

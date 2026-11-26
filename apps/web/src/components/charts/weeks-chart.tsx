@@ -13,11 +13,12 @@ import {
 } from 'recharts';
 import { MoneyText } from '@/components/ui/money-text';
 import { formatDayRange, formatMoneyCompact } from '@/lib/format';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useRef } from 'react';
 import { niceTicks } from '@/lib/series';
-import { gridProps, seriesColor, useChartAnimation, xAxisProps, yAxisProps } from './chart-theme';
+import { gridProps, seriesColor, xAxisProps, yAxisProps } from './chart-theme';
 import { ChartTooltipCard, type ChartTooltipRow } from './chart-tooltip';
 import { moneyTick } from './money-tooltip';
+import { useElementWidth } from './use-element-width';
 
 /** Semana do mês como vem da API (`daily.weeks`). */
 export interface WeekPoint {
@@ -37,13 +38,20 @@ export interface WeekSeries {
 
 /** Barra "cortada no topo" só quando a mais alta passa deste tanto da 2ª série mais alta. */
 const CLIP_RATIO = 2.5;
-const PLOT_TOP = 20;
-/** Faixa `tablet` dos tokens (640px): abaixo dela, rótulos curtos no eixo. */
-const TABLET_QUERY = '(min-width: 40rem)';
+/**
+ * Margem de cima da área do gráfico: cabe o rótulo da barra cortada ("R$ 11 mil ↑") **acima** do
+ * corte, sem encostar no rótulo do topo do eixo (parecer da Fase 4).
+ */
+const PLOT_TOP = 32;
+/** Distância entre o rótulo da barra cortada e o corte. */
+const CLIP_LABEL_GAP = 12;
+/** Abaixo disto (px por semana), o eixo mostra só os dias ("1–7"), sem o mês. */
+const COMPACT_WEEK_PX = 64;
 
 /**
- * Rótulo do eixo X de uma semana: "1–7 nov"; a semana de hoje ganha "até hoje" e as que ainda
- * não chegaram, "ainda não chegou" em itálico (sinal que não depende de cor).
+ * Rótulo do eixo X de uma semana: "1–7 nov"; embaixo, em itálico (sinal que não depende de cor),
+ * "hoje" na semana de hoje e "a vir" nas que ainda não chegaram — curtos para caber num bloco de
+ * 1/3 sem se sobrepor (parecer da Fase 4). A tabela e o leitor de tela dizem por extenso.
  */
 function weekTick(weeks: readonly WeekPoint[], compact: boolean) {
   return function WeekTick(props: {
@@ -53,17 +61,8 @@ function weekTick(weeks: readonly WeekPoint[], compact: boolean) {
   }) {
     const week = weeks.find((w) => w.index === Number(props.payload?.value));
     if (!week) return <g />;
-    const note =
-      week.status === 'current'
-        ? compact
-          ? 'hoje'
-          : 'até hoje'
-        : week.status === 'future'
-          ? compact
-            ? 'falta'
-            : 'ainda não chegou'
-          : '';
-    // No celular, só os dias ("1–7"): o mês está no título e na tabela.
+    const note = week.status === 'current' ? 'hoje' : week.status === 'future' ? 'a vir' : '';
+    // Estreito (celular ou bloco pequeno): só os dias ("1–7"); o mês está no título e na tabela.
     const range = formatDayRange(week.from, week.to);
     const label = compact ? range.replace(/\s\S+$/, '') : range;
     return (
@@ -72,6 +71,7 @@ function weekTick(weeks: readonly WeekPoint[], compact: boolean) {
         y={Number(props.y)}
         dy="0.71em"
         textAnchor="middle"
+        fill="var(--color-text-subtle)"
         className="fill-text-subtle text-axis"
       >
         <tspan x={Number(props.x)}>{label}</tspan>
@@ -101,8 +101,9 @@ export function WeeksChart({
   data: readonly ({ index: number } & Record<string, number>)[];
   series: readonly WeekSeries[];
 }) {
-  const animate = useChartAnimation();
-  const wide = useMediaQuery(TABLET_QUERY, true);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(boxRef, 640);
+  const compact = width / Math.max(weeks.length, 1) < COMPACT_WEEK_PX;
   const future = new Set(weeks.filter((w) => w.status === 'future').map((w) => w.index));
   const rows = weeks.map((w) => {
     const point = data.find((d) => d.index === w.index);
@@ -150,8 +151,8 @@ export function WeeksChart({
     return (
       <text
         x={Number(props.x) + Number(props.width) / 2}
-        // A barra cortada encosta no topo da área do gráfico (margem de cima = 20px).
-        y={Math.max(Number(props.y), PLOT_TOP) - 4}
+        // A barra cortada encosta no topo da área do gráfico; o rótulo fica acima do corte.
+        y={Math.max(Number(props.y), PLOT_TOP) - CLIP_LABEL_GAP}
         textAnchor="middle"
         className="fill-text text-axis font-semibold"
       >
@@ -161,14 +162,14 @@ export function WeeksChart({
   };
 
   return (
-    <div className="h-60 w-full" data-testid="weeks-chart">
+    <div ref={boxRef} className="h-60 w-full" data-testid="weeks-chart">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: PLOT_TOP, right: 8, bottom: 8, left: 0 }} barGap={2}>
           <CartesianGrid {...gridProps} />
           <XAxis
             dataKey="index"
             {...xAxisProps}
-            tick={weekTick(weeks, !wide)}
+            tick={weekTick(weeks, compact)}
             interval={0}
             height={40}
           />
@@ -187,7 +188,7 @@ export function WeeksChart({
               name={s.label}
               fill={s.color}
               maxBarSize={20}
-              isAnimationActive={animate}
+              isAnimationActive={false}
             >
               <LabelList dataKey={s.key} content={clippedLabel} />
             </Bar>

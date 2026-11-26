@@ -16,13 +16,7 @@ import {
   type TooltipContentProps,
   type TooltipValueType,
 } from 'recharts';
-import {
-  gridProps,
-  seriesColor,
-  useChartAnimation,
-  xAxisProps,
-  yAxisProps,
-} from '@/components/charts/chart-theme';
+import { gridProps, seriesColor, xAxisProps, yAxisProps } from '@/components/charts/chart-theme';
 import { ChartTooltipCard } from '@/components/charts/chart-tooltip';
 import { MoneyText } from '@/components/ui/money-text';
 import { formatMoneyCompact, formatMonthAxis } from '@/lib/format';
@@ -65,7 +59,6 @@ const moneyTick = (v: number) => formatMoneyCompact(Math.round(v));
 
 /** Linha "Recebido" + área "Gasto", 12 meses, rótulo direto no último ponto. */
 export function MonthlyEvolutionChart() {
-  const animate = useChartAnimation();
   const last = monthlyEvolution[monthlyEvolution.length - 1];
   return (
     <div className="h-64 w-full">
@@ -90,7 +83,7 @@ export function MonthlyEvolutionChart() {
             strokeWidth={2}
             fill={seriesColor.expense}
             fillOpacity={0.1}
-            isAnimationActive={animate}
+            isAnimationActive={false}
             dot={false}
             activeDot={{ r: 4, fill: seriesColor.expense, stroke: 'var(--color-surface)' }}
             label={(props: { index?: number; x?: number | string; y?: number | string }) =>
@@ -110,7 +103,7 @@ export function MonthlyEvolutionChart() {
             dataKey="received"
             stroke={seriesColor.income}
             strokeWidth={2}
-            isAnimationActive={animate}
+            isAnimationActive={false}
             dot={false}
             activeDot={{ r: 4, fill: seriesColor.income, stroke: 'var(--color-surface)' }}
             label={(props: { index?: number; x?: number | string; y?: number | string }) =>
@@ -159,7 +152,6 @@ function EndLabel({
 
 /** Barras divergentes (recebido ↑, gasto ↓) + linha de saldo. */
 export function CashFlowChart() {
-  const animate = useChartAnimation();
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -183,14 +175,14 @@ export function CashFlowChart() {
             stackId="flow"
             fill={seriesColor.income}
             barSize={22}
-            isAnimationActive={animate}
+            isAnimationActive={false}
           />
           <Bar
             dataKey="spent"
             stackId="flow"
             fill={seriesColor.expense}
             barSize={22}
-            isAnimationActive={animate}
+            isAnimationActive={false}
           />
           <Line
             type="linear"
@@ -203,7 +195,7 @@ export function CashFlowChart() {
               stroke: seriesColor.balance,
               strokeWidth: 2,
             }}
-            isAnimationActive={animate}
+            isAnimationActive={false}
           />
         </ComposedChart>
       </ResponsiveContainer>

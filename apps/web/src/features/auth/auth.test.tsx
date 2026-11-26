@@ -13,6 +13,27 @@ async function signInAs({ user, screen }: AppHarness, password = 'senha-dev-fina
 }
 
 describe('Entrar', () => {
+  it('layout editorial: linha de edição com a data de hoje em São Paulo, a marca e o slogan', async () => {
+    const app = renderApp('/entrar');
+    await app.screen.findByRole('heading', { level: 1, name: 'Entrar' });
+    const today = new Intl.DateTimeFormat('pt-BR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'America/Sao_Paulo',
+    }).format(new Date());
+    expect(app.screen.getByText(`Edição de ${today}`)).toBeInTheDocument();
+    expect(app.screen.getByText('São Paulo')).toBeInTheDocument();
+    expect(app.screen.getByText('Finanças')).toHaveClass('inline-block');
+    expect(app.screen.getByText(/uma boa página de jornal/)).toBeInTheDocument();
+    // O botão troca de estado (texto → girando → "Pronto"); começa no texto.
+    expect(app.screen.getByRole('button', { name: 'Entrar' })).toHaveAttribute(
+      'data-morph',
+      'idle',
+    );
+  });
+
   it('entra com e-mail e senha e chega na visão geral com a saudação do usuário', async () => {
     const app = renderApp('/entrar');
     await signInAs(app);
@@ -56,6 +77,34 @@ describe('Entrar', () => {
     });
     expect(app.screen.getByLabelText('Senha')).toHaveValue('');
     expect(app.screen.getByLabelText('E-mail')).toHaveValue('sandro@exemplo.com');
+  });
+
+  it('a marca é revelada só na 1ª tela de entrada da sessão (Entrar → Criar conta não repete)', async () => {
+    window.sessionStorage.clear();
+    const app = renderApp('/entrar');
+    await app.screen.findByRole('heading', { level: 1, name: 'Entrar' });
+    expect(app.screen.getByText('Finanças')).toHaveAttribute('data-enter', 'reveal');
+    await app.user.click(app.screen.getByRole('link', { name: 'Criar conta' }));
+    await app.screen.findByRole('heading', { level: 1, name: 'Criar conta' });
+    expect(app.screen.getByText('Finanças')).not.toHaveAttribute('data-enter');
+    // Só o formulário faz um fade curto.
+    expect(app.screen.getByRole('main')).toHaveAttribute('data-enter', 'fade');
+  });
+
+  it('depois de um erro o botão volta a "Entrar", habilitado, e a nova tentativa entra', async () => {
+    const app = renderApp('/entrar');
+    await signInAs(app, 'errada-errada');
+    await app.screen.findByRole('alert');
+    // Nada de "Pronto" depois de um erro: o botão volta ao texto e aceita outra tentativa.
+    const button = app.screen.getByRole('button', { name: 'Entrar' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('data-morph', 'idle');
+    expect(app.screen.queryByRole('button', { name: 'Pronto' })).not.toBeInTheDocument();
+    await app.user.type(app.screen.getByLabelText('Senha'), 'senha-dev-financas');
+    await app.user.click(button);
+    expect(
+      await app.screen.findByRole('heading', { level: 1, name: GREETING }),
+    ).toBeInTheDocument();
   });
 
   it('rate limit: explica a pausa com o tempo do Retry-After', async () => {
@@ -179,6 +228,10 @@ describe('Criar conta', () => {
     await waitFor(() => {
       expect(notice).toHaveFocus();
     });
+    // O botão não fica em "Pronto": volta ao texto, habilitado.
+    const button = app.screen.getByRole('button', { name: 'Criar conta' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('data-morph', 'idle');
   });
 
   it('repassa o token de #convite= ao cadastro e abre o casal', async () => {

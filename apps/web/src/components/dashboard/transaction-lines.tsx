@@ -19,6 +19,11 @@ export interface TransactionLinesProps {
   label: string;
   /** Antes de abrir o lançamento (ex.: fechar a lista do dia). */
   onOpen?: () => void;
+  /**
+   * Lançamentos que acabaram de aparecer (Fase 2 premium): a linha abre espaço e acende por um
+   * instante (`data-fresh`, globals.css). No primeiro render, nenhum.
+   */
+  freshIds?: ReadonlySet<string>;
   className?: string;
 }
 
@@ -35,6 +40,7 @@ export function TransactionLines({
   payerText,
   label,
   onOpen,
+  freshIds,
   className,
 }: TransactionLinesProps) {
   const navigate = useNavigate();
@@ -60,7 +66,7 @@ export function TransactionLines({
       : t.description;
     const payer = payerText?.(t);
     return (
-      <li key={t.id} className="hairline-b">
+      <li key={t.id} className="hairline-b" data-fresh={freshIds?.has(t.id) ? '' : undefined}>
         <button
           type="button"
           aria-label={`${formatDateShort(t.occurredOn)}, ${name}, ${t.category.name}${payer ? `, ${payer}` : ''}, ${formatMoney(signed(t), { sign: 'always' })}. Abrir lançamento`}

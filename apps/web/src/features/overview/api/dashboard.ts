@@ -1,12 +1,10 @@
 import {
   consolidatedSchema,
   monthlySeriesSchema,
-  monthlySummarySchema,
   upcomingInstallmentsResponseSchema,
   type UpcomingInstallmentsDto,
   type ConsolidatedDto,
   type MonthlySeriesDto,
-  type MonthlySummaryDto,
 } from '@repo/shared';
 import { queryOptions } from '@tanstack/react-query';
 import type { z } from 'zod';
@@ -15,6 +13,7 @@ import { apiRequest } from '@/lib/api-client';
 import { contextKey, contextParams, toSearch, type FinanceContext } from '@/lib/finance-context';
 
 export {
+  summaryQueryOptions,
   dailyQueryOptions,
   spendingByCategoryQueryOptions,
   topExpensesQueryOptions,
@@ -25,18 +24,6 @@ const key = (kind: string, ctx: FinanceContext, month: string) =>
 
 const get = <S extends z.ZodType>(path: string, schema: S, signal: AbortSignal) =>
   apiRequest(path, { schema, signal });
-
-/** Resumo do mês: recebido, gasto, saldo, taxa de poupança e variação (tudo da API). */
-export const summaryQueryOptions = (ctx: FinanceContext, month: string) =>
-  queryOptions({
-    queryKey: key('summary', ctx, month),
-    queryFn: ({ signal }): Promise<MonthlySummaryDto> =>
-      get(
-        `/api/dashboard/summary${toSearch({ ...contextParams(ctx), month })}`,
-        monthlySummarySchema,
-        signal,
-      ),
-  });
 
 /** 12 meses terminando em `month`. */
 export const evolutionQueryOptions = (ctx: FinanceContext, month: string) =>

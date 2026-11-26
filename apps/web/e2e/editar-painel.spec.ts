@@ -50,7 +50,8 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
   await expect(
     page
       .getByRole('region', { name: 'Próximas parcelas' })
-      .getByText(/parcela \d+ de 10/)
+      // Lista ("parcela 4 de 10") ou linha do tempo por mês ("Seguro do carro · 4 de 10").
+      .getByText(/(parcela|·) \d+ de 10/)
       .first(),
   ).toBeVisible();
 

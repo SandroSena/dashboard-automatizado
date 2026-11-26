@@ -10,15 +10,18 @@ export function centsOf(text: string): number {
   return (negative ? -1 : 1) * Number(digits);
 }
 
-/** Valor de um KPI ("Gasto") na faixa de resumo, já carregado. */
+/**
+ * Valor de um KPI ("Gasto") na faixa de resumo, já carregado. O número tem a parte visual
+ * (centavos menores) e o texto do leitor de tela; lê os centavos do `data-cents`.
+ */
 export async function kpiCents(page: Page, label: string): Promise<number> {
   const value = page
     .getByLabel('Resumo do mês')
     .locator('dl', { hasText: label })
-    .locator('dd')
+    .locator('dd [data-cents]')
     .first();
   await expect(value).toContainText('R$');
-  return centsOf((await value.textContent()) ?? '');
+  return Number(await value.getAttribute('data-cents'));
 }
 
 export async function openLaunch(page: Page) {

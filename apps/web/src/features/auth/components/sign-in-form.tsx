@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { signInBodySchema, type SignInBody } from '@repo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Button } from '@/components/ui/button';
+import { MorphButton } from '@/components/ui/morph-button';
 import { FormAlert } from '@/components/ui/form-alert';
 import { PasswordField, TextField } from '@/components/ui/text-field';
 import { fieldErrorMap } from '@/lib/form';
@@ -23,6 +23,9 @@ export interface SignInFormProps {
 /** Formulário "Entrar": e-mail + senha, erro geral genérico, rate limit e estado de envio. */
 export function SignInForm({ onSubmit, defaultEmail = '' }: SignInFormProps) {
   const [alert, setAlert] = useState<AuthAlert | null>(null);
+  // "Pronto" só depois do sucesso real (o `catch` engole o erro: `isSubmitSuccessful` seria
+  // verdadeiro também depois de uma senha errada). Com erro, o botão volta ao texto.
+  const [done, setDone] = useState(false);
   const alertRef = useRef<HTMLDivElement>(null);
   const {
     register,
@@ -41,8 +44,10 @@ export function SignInForm({ onSubmit, defaultEmail = '' }: SignInFormProps) {
 
   const submit = handleSubmit(async (values) => {
     setAlert(null);
+    setDone(false);
     try {
       await onSubmit({ email: values.email.trim(), password: values.password });
+      setDone(true);
     } catch (error) {
       setAlert(signInAlert(error));
       resetField('password');
@@ -72,14 +77,13 @@ export function SignInForm({ onSubmit, defaultEmail = '' }: SignInFormProps) {
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button
+      <MorphButton
         type="submit"
         size="lg"
-        loading={isSubmitting}
-        className="w-full tablet:w-auto tablet:self-start"
-      >
-        {isSubmitting ? 'Entrando…' : 'Entrar'}
-      </Button>
+        state={isSubmitting ? 'loading' : done ? 'done' : 'idle'}
+        labels={{ idle: 'Entrar', loading: 'Entrando', done: 'Pronto' }}
+        className="w-full"
+      />
     </form>
   );
 }

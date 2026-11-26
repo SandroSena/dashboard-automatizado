@@ -102,13 +102,25 @@ export function useSignOut() {
 export function useScope() {
   const { data: me } = useSuspenseQuery(meQueryOptions);
   const { escopo } = route.useSearch();
+  // Lançamentos com o contexto "Pessoal e casal" (`?contexto=todos`): não é nenhum dos dois, então
+  // as abas ficam neutras (nenhuma marcada).
+  const allContexts = useLocation({
+    select: (l) =>
+      l.pathname === '/lancamentos' && 'contexto' in l.search && l.search.contexto === 'todos',
+  });
   const navigate = useNavigate();
   return {
     scope: scopeFromParam(escopo),
+    /** O que as abas mostram: `null` = neutro ("Pessoal e casal"). */
+    tabsValue: allContexts ? null : scopeFromParam(escopo),
     coupleDisabledReason: hasHousehold(me) ? undefined : COUPLE_DISABLED_REASON,
     onScopeChange: (next: Scope) => {
-      // `to: '.'` sem `from`: fica na página atual e só troca o escopo na URL.
-      void navigate({ to: '.', search: (prev) => ({ ...prev, escopo: paramFromScope(next) }) });
+      // `to: '.'` sem `from`: fica na página atual e só troca o escopo na URL (e sai do
+      // "Pessoal e casal", se estava nele).
+      void navigate({
+        to: '.',
+        search: (prev) => ({ ...prev, escopo: paramFromScope(next), contexto: undefined }),
+      });
     },
   };
 }
@@ -119,12 +131,12 @@ export function useScope() {
  */
 export function MobileScopeTabs() {
   const desktop = useMediaQuery(DESKTOP_QUERY, true);
-  const { scope, onScopeChange, coupleDisabledReason } = useScope();
+  const { tabsValue, onScopeChange, coupleDisabledReason } = useScope();
   if (desktop) return null;
   return (
     <ScopeTabs
       variant="segmented"
-      value={scope}
+      value={tabsValue}
       onValueChange={onScopeChange}
       controls={MAIN_ID}
       coupleDisabledReason={coupleDisabledReason}
@@ -139,7 +151,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const { theme, setTheme, accent, setAccent } = useTheme();
   const signOutMutation = useSignOut();
-  const { scope, onScopeChange, coupleDisabledReason } = useScope();
+  const { scope, tabsValue, onScopeChange, coupleDisabledReason } = useScope();
   const search = useTransactionSearch(me);
   const tokens = useQuery({ ...tokensQueryOptions, retry: false });
   const connections = useQuery({ ...oauthConnectionsQueryOptions, retry: false });
@@ -165,7 +177,7 @@ export function AppShell() {
       <AppHeader
         displayName={me.displayName}
         email={me.email}
-        scope={scope}
+        scope={tabsValue}
         onScopeChange={onScopeChange}
         scopeControls={MAIN_ID}
         coupleDisabledReason={coupleDisabledReason}

@@ -212,7 +212,7 @@ export function MonthPaceBlock({ ctx, month, variant, size, compare }: MonthPace
       subtitle={subtitle}
       summary={summary}
       legend={legend}
-      legendPlacement="bottom"
+      legendPlacement="top"
       state={
         q.isPending ? 'loading' : q.isError ? 'error' : d?.expenseCents === 0 ? 'empty' : 'ready'
       }
@@ -262,6 +262,16 @@ export function MonthPaceBlock({ ctx, month, variant, size, compare }: MonthPace
           />
         ) : undefined
       }
+      footer={
+        later || d?.projection?.exceedsIncome ? (
+          <>
+            {later}
+            {d?.projection?.exceedsIncome
+              ? 'Nesse ritmo, o gasto passa do que entrou até agora.'
+              : null}
+          </>
+        ) : undefined
+      }
     >
       {d ? (
         <>
@@ -269,6 +279,7 @@ export function MonthPaceBlock({ ctx, month, variant, size, compare }: MonthPace
             points={d.days.map((x) => ({
               day: dayOf(x.date),
               cumulativeCents: x.cumulativeExpenseCents,
+              dayCents: x.expenseCents,
             }))}
             daysInMonth={d.daysInMonth}
             todayDay={current ? dayOf(d.today) : null}
@@ -290,12 +301,6 @@ export function MonthPaceBlock({ ctx, month, variant, size, compare }: MonthPace
             monthShort={formatMonthAxis(month).slice(0, 3)}
             future={future}
           />
-          {later ? <p className="mt-2 text-body-sm text-text-subtle">{later}</p> : null}
-          {d.projection?.exceedsIncome ? (
-            <p className="mt-2 text-body-sm text-text-subtle">
-              Nesse ritmo, o gasto passa do que entrou até agora.
-            </p>
-          ) : null}
         </>
       ) : null}
     </ChartFrame>
@@ -366,6 +371,7 @@ export function MonthDaysBlock({ ctx, month, variant, payerText }: MonthDaysBloc
         }
         onRetry={() => void q.refetch()}
         empty={emptyOf(d, month, variant)}
+        footer={sentence || undefined}
         table={
           d ? (
             <DataTable
@@ -419,7 +425,6 @@ export function MonthDaysBlock({ ctx, month, variant, payerText }: MonthDaysBloc
               }
               showNoSpend={!future}
             />
-            {sentence ? <p className="text-body-sm text-text-subtle">{sentence}</p> : null}
           </div>
         ) : null}
       </ChartFrame>

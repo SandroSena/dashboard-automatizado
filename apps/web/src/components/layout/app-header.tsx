@@ -1,13 +1,23 @@
 import { Menu as MenuIcon, Plus, Search } from 'lucide-react';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/use-media-query';
+import { useScrolled } from '@/hooks/use-scrolled';
+import { useSlidingIndicator } from '@/hooks/use-sliding-indicator';
 import { cn } from '@/lib/utils';
 import { AccountMenu, type AccountMenuProps } from './account-menu';
 import { ScopeTabs, type Scope } from './scope-tabs';
-import { SearchField, type SearchFieldProps } from './search-field';
+import { isEditableTarget, SearchField, type SearchFieldProps } from './search-field';
+
+/**
+ * Abaixo disto (1280px) o campo de busca do cabeçalho vira só a lupa: com o campo inteiro,
+ * "Visão geral" quebrava em duas linhas e, em 1200px, o texto de exemplo aparecia cortado
+ * (pareceres das Fases 2 e 3 premium). A lupa abre o mesmo campo, na hora (sem animação), e
+ * `/`/Ctrl+K continuam.
+ */
+export const ROOMY_HEADER_QUERY = '(min-width: 80rem)';
 
 export interface NavItem {
   label: string;
@@ -24,7 +34,8 @@ export interface AppHeaderProps {
   /** `display_name` de quem está logado (vem da sessão). */
   displayName: string;
   email: string;
-  scope: Scope;
+  /** `null` = abas neutras (Lançamentos em "Pessoal e casal"). */
+  scope: Scope | null;
   onScopeChange: (scope: Scope) => void;
   /** id da região principal afetada pelo escopo. */
   scopeControls?: string;
@@ -62,25 +73,38 @@ function NavLinks({
   Link: HeaderLinkComponent;
   vertical?: boolean;
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const current = nav.find((item) => item.current)?.href ?? null;
+  // Fio de 2px que desliza sob o item ativo (só no desktop; a folha do celular usa o fundo).
+  const indicatorRef = useSlidingIndicator(listRef, '[aria-current="page"]', current);
   return (
-    <ul className={cn('flex', vertical ? 'flex-col' : 'items-center gap-6')}>
+    <ul ref={listRef} className={cn('relative flex', vertical ? 'flex-col' : 'items-center gap-6')}>
       {nav.map((item) => (
         <li key={item.href}>
           <Link
             href={item.href}
             aria-current={item.current ? 'page' : undefined}
             className={cn(
-              'focus-ring transition-fast inline-flex items-center text-body text-text-subtle hover:text-text',
+              'focus-ring transition-fast inline-flex items-center text-body whitespace-nowrap text-text-subtle hover:text-text',
               'aria-[current=page]:font-medium aria-[current=page]:text-text',
               vertical
                 ? 'h-11 w-full px-4 aria-[current=page]:bg-interaction-hover'
-                : 'h-(--size-control-md) border-b-(length:--size-rule-width) border-transparent aria-[current=page]:border-rule',
+                : 'h-(--size-control-md)',
             )}
           >
             {item.label}
           </Link>
         </li>
       ))}
+      {vertical ? null : (
+        <span
+          ref={indicatorRef}
+          aria-hidden="true"
+          data-slide-indicator=""
+          data-testid="nav-indicator"
+          className="pointer-events-none absolute bottom-0 left-0 h-(--size-rule-width) bg-rule opacity-0"
+        />
+      )}
     </ul>
   );
 }
@@ -107,22 +131,79 @@ export function AppHeader({
 }: AppHeaderProps) {
   const isDesktopQuery = useMediaQuery(DESKTOP_QUERY, true);
   const desktop = layout === 'auto' ? isDesktopQuery : layout === 'desktop';
+  const roomy = useMediaQuery(ROOMY_HEADER_QUERY, true);
   const [searchOpen, setSearchOpen] = useState(false);
+  // Desktop estreito: a busca é só a lupa; `/` e Ctrl+K abrem o campo (como o inline faria).
+  const compactSearch = desktop && !roomy && Boolean(search);
+  useEffect(() => {
+    if (!compactSearch || searchOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const cmdK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k';
+      if ((!slash && !cmdK) || isEditableTarget(e.target)) return;
+      e.preventDefault();
+      setSearchOpen(true);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [compactSearch, searchOpen]);
 
-  const shell = cn('hairline-b bg-bg dark:bg-surface', className);
+  // Fio inferior só depois de rolar (protótipo `.mast.scrolled`); o cabeçalho fica preso no topo.
+  const scrolled = useScrolled();
+  const shell = cn(
+    'sticky top-0 z-30 border-b-(length:--size-hairline-width) bg-bg transition-fast dark:bg-surface',
+    scrolled ? 'border-border' : 'border-transparent',
+    className,
+  );
   const inner =
     'mx-auto flex h-(--layout-masthead-height) max-w-(--layout-max-width) items-center px-(--layout-gutter)';
 
-  if (desktop) {
+  if (desktop && compactSearch && searchOpen && search) {
     return (
       <header className={shell}>
         <div className={cn(inner, 'gap-8')}>
           <Brand Link={Link} />
+          <div className="flex min-w-0 flex-1 items-center">
+            <SearchField
+              {...search}
+              enableShortcut={false}
+              layout="expanded"
+              focusOnMount
+              onBack={() => {
+                setSearchOpen(false);
+              }}
+            />
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  if (desktop) {
+    return (
+      <header className={shell}>
+        {/* Entre 1024 e 1280px a calha encolhe (32 → 24px) e a conta vira só o avatar: nada é cortado. */}
+        <div className={cn(inner, roomy ? 'gap-8' : 'gap-6')}>
+          <Brand Link={Link} />
           <nav aria-label="Principal">
             <NavLinks nav={nav} Link={Link} />
           </nav>
+          {search && compactSearch ? (
+            // A lupa segue o menu, com o mesmo espaço entre itens (24px até o texto de
+            // "Categorias": a calha de 24px, menos 8px, mais a folga de 9px do ícone ≈ 25px).
+            <IconButton
+              label="Buscar lançamentos"
+              icon={<Search />}
+              className="-ml-2"
+              onClick={() => {
+                setSearchOpen(true);
+              }}
+            />
+          ) : null}
           <div className="ml-auto flex min-w-0 flex-1 justify-end">
-            {search ? <SearchField {...search} layout="inline" /> : null}
+            {search && !compactSearch ? <SearchField {...search} layout="inline" /> : null}
           </div>
           <ScopeTabs
             value={scope}
@@ -138,6 +219,8 @@ export function AppHeader({
             displayName={displayName}
             email={email}
             presentation="dropdown"
+            // Abaixo de 1280px só o avatar (o nome segue no topo do menu): o cabeçalho cabe em 1024.
+            compact={!roomy}
           />
         </div>
       </header>
