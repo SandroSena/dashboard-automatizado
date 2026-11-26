@@ -198,7 +198,7 @@ docs/manual       Guia de instalação, manual do usuário e documentação téc
 | Front-end  | React 19, Vite, TanStack Router e Query, React Hook Form, Zustand, Radix UI, Tailwind v4, Recharts, dnd-kit |
 | Back-end   | Node 24, Fastify 5, Zod + OpenAPI, Drizzle ORM, Better Auth (argon2id, OAuth 2.1 com PKCE)                  |
 | IA         | Model Context Protocol (SDK v2, Streamable HTTP)                                                            |
-| Banco      | PostgreSQL 18 (Docker no dev, Neon em São Paulo na produção)                                                |
+| Banco      | PostgreSQL 17 no Docker (dev) e 18 no Neon em São Paulo (produção)                                          |
 | Hospedagem | Vercel (web + API na mesma origem, função em `gru1`) e Vercel Schedules para a limpeza diária               |
 | Qualidade  | Vitest, Testing Library, MSW, Playwright, ESLint 10 (com jsx-a11y), Prettier, commitlint                    |
 
