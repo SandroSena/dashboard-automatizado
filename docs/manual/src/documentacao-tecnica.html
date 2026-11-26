@@ -490,8 +490,9 @@
               top-expenses, budget-vs-actual, consolidated, upcoming-installments, layout,
               <code>month-range</code> (meses do seletor, até 24 à frente) e
               <code>daily</code> (Fase 7: dias, semanas, dia que mais pesou, média por dia e a
-              estimativa do fim do mês, só no mês corrente a partir do dia 5). Respostas com mês
-              trazem
+              estimativa do fim do mês, só no mês corrente a partir do dia 5; P4: variação da média
+              por dia contra o mês anterior inteiro, só a partir do 3º mês de uso). Respostas com
+              mês trazem
               <code>monthStatus</code> (<code>past</code>/<code>current</code>/<code>future</code>).
               O <code>summary</code> ganhou
               <code>count</code>/<code>incomeCount</code>/<code>expenseCount</code>,
@@ -1934,6 +1935,11 @@
         </li>
         <li>Componentes usam só tokens semânticos; tela nova passa pelo parecer de design.</li>
         <li>
+          Ícone do app: os arquivos de <code>apps/web/public</code> são gerados. Mude os SVGs em
+          <code>docs/design/opcoes/src/icone/</code> e rode
+          <code>pnpm --filter @repo/web icons</code>.
+        </li>
+        <li>
           Mudou o script anti-flash? Atualize o hash do CSP no <code>vercel.json</code> (<code
             >node scripts/check-csp.mjs --print</code
           >).
@@ -2013,6 +2019,20 @@
           semanas no lugar da evolução no 1º mês; o mesmo no casal; selo "Novo" para quem já tinha
           arrumado o painel; escala <code>--color-seq-1..4</code> (ADR 0025). Opção A escolhida a
           partir de um PDF com três composições.
+        </li>
+        <li>
+          <span class="when">25/11/2026 · P4</span>
+          <h4>Média por dia comparada e régua no consolidado</h4>
+          Variação da média por dia nos Destaques contra o mês anterior inteiro (pessoal e casal, a
+          partir do 3º mês de uso), "N vezes" a partir de +100% e a régua do mês também com "Com a
+          minha parte do casal" (ADR 0025).
+        </li>
+        <li>
+          <span class="when">25/11/2026 · Ícone do app</span>
+          <h4>Favicon e atalho no celular</h4>
+          "F" claro sobre o Azul-tinta, cor fixa, escolhido a partir de um PDF com quatro opções;
+          ícones e <code>manifest.webmanifest</code> em <code>apps/web/public</code>, gerados por
+          <code>scripts/gen-icons.mjs</code> (design system §20).
         </li>
         <li>
           <span class="when">25/11/2026 · Entrega final</span>
