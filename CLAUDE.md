@@ -36,7 +36,8 @@ definir `NODE_ENV` nem `DATABASE_URL_MIGRATOR` na Vercel. Mudou o script anti-fl
 atualizar o hash do CSP no `vercel.json` (`node scripts/check-csp.mjs --print`).
 
 Filtrar um pacote: `pnpm --filter @repo/api test`. `db:status` e `db:generate` (drizzle-kit) só
-no filtro da API.
+no filtro da API. Ícone do app (favicon, atalho, manifest em `apps/web/public`) é gerado:
+`pnpm --filter @repo/web icons` a partir de `docs/design/opcoes/src/icone/opcao-b-*.svg` (§20).
 
 `pnpm check` não depende de Docker (roda só os unitários). Ao fim de cada fase que mexa na API,
 rode também `pnpm db:up && pnpm test:integration` (migrações, auth, RLS e isolamento — ADR 0014).
