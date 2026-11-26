@@ -65,20 +65,39 @@ v2 aprovada._
 
 ## 5. Elevação
 
-| Tema   | Como                                                                                                                                                                                                                                              | Origem     |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Claro  | Sem sombra nos blocos: régua de 2px + fios de 1px + `surface-sunken` para agrupar. **Sombra sutil só em overlays** (menu, busca, tooltip, widget sendo arrastado).                                                                                | Atlassian  |
-| Escuro | **Por tom, sem sombras**: 0 `bg` L17% → 1 `surface` L20,5% (masthead, faixa de KPIs, blocos) → 2 `surface-raised` L24,5% (trilhas, botões, busca) → 3 `surface-overlay` L29% + borda (menu, busca, tooltip, folha). Nada mais escuro que o fundo. | IBM Carbon |
+| Tema   | Como                                                                                                                                                                                                                                                                                                                                  | Origem     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Claro  | Sem sombra nos blocos: régua de 2px + fios de 1px + `surface-sunken` para agrupar. **Sombra sutil só em overlays** (menu, busca, tooltip, widget sendo arrastado).                                                                                                                                                                    | Atlassian  |
+| Escuro | **Blocos sem fundo, como no claro**: régua de 2px (`rule`) + fios de 1px. **Tom só no que flutua ou se toca, sem sombras**: 1 `surface` L20,5% (masthead) → 2 `surface-raised` L24,5% (botões, campos, busca) → 3 `surface-overlay` L29% + borda (menu, busca aberta, tooltip, folha, painel, diálogo). Nada mais escuro que o fundo. | IBM Carbon |
 
-No escuro os blocos viram painéis em `surface` com padding interno (a régua continua no topo,
-em `rule`), porque sem fios claros a separação precisa vir do tom.
+Redesenho premium, Fase 2 (decisão do usuário): no escuro os blocos **deixaram de ser cartões**
+em `surface`. Painel, faixa de KPIs, topo e medidor do mês ficam no `bg` e se separam pela régua
+e pelos fios, exatamente como no claro — a página continua sendo "uma página de jornal" nos dois
+temas. Os overlays continuam com tom (é o que diz "isto está por cima").
 
 ## 6. Motion
 
-150ms (hover, foco, abrir menu) · 200ms (troca de número em fade, tooltip de gráfico) · 250ms
-(folha, diálogo, reordenar widget); curvas `standard`/`enter`/`exit`. Nada de bounce; números
-não "contam" animando. Com `prefers-reduced-motion`, durações viram 0. _Origem: Salesforce
-Lightning Kinetics (durações curtas, por tamanho do elemento)._
+Rápido onde o sistema responde, um pouco mais lento só onde explica algo (redesenho premium,
+Fase 1 — [ADR 0026](../adr/0026-movimento.md); valores em [tokens.md](tokens.md#motion)).
+
+- **Curvas**: `out` (0.23, 1, 0.32, 1) para entrar, sair e responder; `in-out` (0.77, 0, 0.175, 1)
+  para o que se move na tela (thumb do switch, reordenar bloco); `drawer` (0.32, 0.72, 0, 1) para
+  folha e painel; `gentle` (`ease`) para cor/fundo e toast. **Nunca ease-in.**
+- **Durações**: clique 160 · hover/cor 150 · menu/select/popover/tooltip 180 (sai 130) · troca
+  220 · indicador deslizante 240 · diálogo 260 (sai 130) · folha e painel 420 (saem 260) · toast
+  400 (sai 200) · pulso do Skeleton 1200. Só para telas vistas raramente: revelação da marca 900
+  (telas de entrada). **A saída é sempre mais curta que a entrada.**
+- **Física**: botões, abas, segmentados e chips afundam para 0,97 no `:active` (células do
+  calendário, 0,95); menus e tooltips nascem do gatilho (`transform-origin` do Radix) em escala
+  0,97 + opacidade; o diálogo surge do centro em 0,96; nada nasce de `scale(0)`; o toast entra e
+  sai pela borda onde mora. Só o primeiro tooltip espera e anima; os seguintes abrem na hora.
+- **Não anima**: busca pelo teclado (`/`, Ctrl+K), números contando, gráficos se desenhando,
+  parallax/cursor/rolagem sequestrada, linhas da lista no hover (só a cor muda). Nada de bounce.
+- **Menos movimento** (`prefers-reduced-motion`): mais suave, não zero — overlays só em fade
+  (até 200ms), sem deslocamento nem escala, sem afundar no clique, Skeleton parado.
+
+_Origem: critério de Emil Kowalski (skills `emil-design-eng`/`review-animations`); antes,
+Salesforce Lightning Kinetics (substituído em 2026-11-26)._
 
 ## 7. Iconografia
 
@@ -178,9 +197,11 @@ Restaurantes passou do orçamento."). À direita: seletor de mês e "atualizado 
 
 ### KPIs
 
-Faixa entre régua de 2px (topo) e fio (base), 4 colunas separadas por fios verticais: sobretítulo,
-valor `--text-kpi` tabular, variação com seta + cor semântica + "vs out/26". No escuro, a faixa é
-um painel `surface`.
+Faixa entre régua de 2px (topo) e fio (base), 4 colunas separadas por fios verticais (2 no
+celular): sobretítulo, valor `--text-stat` tabular com centavos menores, variação com seta + cor
+semântica + "vs out/26". Sem fundo nos dois temas. No painel pessoal (redesenho premium, Fase 2)
+o saldo saiu da faixa e virou o número principal do topo (`--text-hero`); a faixa mostra Gasto,
+Recebido, Taxa de poupança e Média por dia (variação vs o mês anterior **inteiro**, da API).
 
 ### Mobile (360px)
 
@@ -373,7 +394,10 @@ Fonte: `docs/design/opcoes/fase7-painel-primeiro-mes.pdf`. O usuário escolheu a
 casal completo, estimativa só a partir do dia 5, aviso com margem de 5 p.p., e Fluxo e Maiores
 gastos ocultos no padrão. Parecer em `docs/design/review/fase-7/parecer.md`.
 
-- **Régua do mês** (cabeçalho, não é bloco móvel): duas barras na mesma escala ("Já saiu X% do
+- **Régua do mês** (cabeçalho, não é bloco móvel — **substituída pelo medidor do mês** no
+  redesenho premium, Fase 2: uma barra com "% do que entrou já saiu", a marca "hoje · dia N", a
+  escala de dias embaixo, o status e "atualizado hoje, HH:MM"; mesma regra e mesmos dados da
+  API): duas barras na mesma escala ("Já saiu X% do
   que entrou" e "dia N de M"), com um tracejado onde estaria o ritmo do calendário. "Na frente
   do calendário" usa o ícone de atenção (`--color-warning`) e texto neutro; nunca vermelho.
   Some quando "Com a minha parte do casal" está ligado: a régua é do pessoal, e mostrá-la ao
@@ -419,3 +443,32 @@ Azul-tinta (`#1e5099`, o destaque padrão do tema claro).
   anti-flash e no hash do CSP — fica para depois, se incomodar).
 - **Prova**: `docs/design/review/icone/` (folha com 16/32 ampliados, cantos, zona segura do
   maskable e a aba do navegador claro/escuro).
+
+## 21. Redesenho premium — Fase 3, demais telas (26/11/2026)
+
+Revisão do designer em 26/11/2026 (capturas em `docs/design/review/premium-fase-3/`). Movimento
+detalhado no [ADR 0026](../adr/0026-movimento.md#fase-3-demais-telas--o-que-entrou).
+
+- **Indicador deslizante** (aba ativa do menu em `rule`, Pessoal/Casal em `accent`, pílula do
+  segmentado): `indicator` 240ms `in-out`, não anima ao carregar, troca na hora com menos
+  movimento. _Origem: Emil Kowalski (movimento na tela = in-out, < 300ms); Apple HIG
+  (segmented control)._
+- **Filtro segmentado** (`SegmentedFilter`): botões `aria-pressed` num `group` com nome; o ativo
+  tem texto `text`, pílula com contorno `border-input` (≥ 3:1) — nunca só o fundo. Para escolha
+  dentro de formulário, `ChoiceGroup` (rádios). Um único estilo de segmentado por tela.
+  _Origem: Spectrum (Action group), WCAG 1.4.11._
+- **Tipo `masthead`**: só a marca "Finanças" nas telas de entrada (Fraunces itálica, fluida pelo
+  contêiner). Nunca número nem título de página. O `h1` da tela continua sendo o título do
+  formulário. _Origem: protótipo premium; GOV.UK (um `h1` por página)._
+- **Avisos de formulário sem fundo** (`FormAlert`): fio vertical na cor do tom + ícone + título em
+  `text` semibold; erro recebe foco e é anunciado (`role="alert"`). Título fica em `text` (texto
+  longo em vermelho cansa a leitura); a cor do tom vai no fio e no ícone (≥ 3:1 nos dois temas:
+  `negative` 6,0:1 claro / 7,6:1 escuro sobre o papel). _Origem: GOV.UK Error summary (foco e
+  posição no topo), Carbon Inline notification (fio + ícone)._
+- **Erro ao carregar** (`LoadError`): frase + "Tentar de novo", direto no papel, como os vazios.
+  Precisa de um sinal além do texto para não se confundir com um estado vazio (ícone de alerta
+  em `negative`). _Origem: GOV.UK (erro claro), skill `dataviz-financeiro` (erro com retry)._
+- **Skeleton com tempo mínimo**: quem aparece depois de 300ms fica pelo menos 300ms (evita o
+  piscar). O tempo mínimo é decidido na **camada de exibição** das consultas da troca de mês,
+  nunca atrasando respostas de outras telas ou da busca. _Origem: padrão "delay + duração
+  mínima" de indicadores de carregamento (Material, Carbon Loading)._

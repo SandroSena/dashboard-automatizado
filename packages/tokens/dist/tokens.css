@@ -106,6 +106,14 @@
   --text-display--line-height: 2.25rem;
   --text-display--font-weight: 400;
   --text-display--letter-spacing: -0.02em;
+  --text-hero: clamp(3rem, 19cqi, 4.5rem);
+  --text-hero--line-height: 0.86;
+  --text-hero--font-weight: 620;
+  --text-hero--letter-spacing: -0.05em;
+  --text-masthead: clamp(4rem, 26cqi, 6.5rem);
+  --text-masthead--line-height: 0.86;
+  --text-masthead--font-weight: 600;
+  --text-masthead--letter-spacing: -0.045em;
   --text-title: 1.75rem;
   --text-title--line-height: 2.125rem;
   --text-title--font-weight: 400;
@@ -121,6 +129,10 @@
   --text-kpi--line-height: 2.25rem;
   --text-kpi--font-weight: 600;
   --text-kpi--letter-spacing: -0.025em;
+  --text-stat: 1.375rem;
+  --text-stat--line-height: 1.75rem;
+  --text-stat--font-weight: 600;
+  --text-stat--letter-spacing: -0.035em;
   --text-kpi-sm: 1.625rem;
   --text-kpi-sm--line-height: 2rem;
   --text-kpi-sm--font-weight: 600;
@@ -168,6 +180,7 @@
   --size-focus-ring-width: 2px;
   --size-focus-ring-offset: 2px;
   --size-rule-width: 2px;
+  --size-alert-bar: 3px;
   --size-hairline-width: 1px;
   --size-icon-sm: 16px;
   --size-icon-md: 18px;
@@ -179,13 +192,34 @@
   --layout-gutter-mobile: 16px;
   --layout-gutter-desktop: 48px;
   --layout-masthead-height: 64px;
-  --motion-duration-fast: 150ms;
-  --motion-duration-medium: 200ms;
-  --motion-duration-slow: 250ms;
+  --motion-duration-press: 160ms;
+  --motion-duration-hover: 150ms;
+  --motion-duration-popover: 180ms;
+  --motion-duration-popover-exit: 130ms;
+  --motion-duration-move: 200ms;
+  --motion-duration-indicator: 240ms;
+  --motion-duration-swap: 220ms;
+  --motion-duration-swap-exit: 120ms;
+  --motion-duration-entrance: 480ms;
+  --motion-duration-entrance-figure: 640ms;
+  --motion-duration-entrance-fill: 700ms;
+  --motion-duration-reveal: 900ms;
+  --motion-duration-dialog: 260ms;
+  --motion-duration-dialog-exit: 130ms;
+  --motion-duration-sheet: 420ms;
+  --motion-duration-sheet-exit: 260ms;
+  --motion-duration-toast: 400ms;
+  --motion-duration-toast-exit: 200ms;
   --motion-duration-pulse: 1200ms;
-  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --motion-easing-enter: cubic-bezier(0, 0, 0.2, 1);
-  --motion-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-duration-highlight: 1400ms;
+  --motion-easing-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-easing-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --motion-easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-easing-gentle: ease;
+  --motion-scale-press: 0.97;
+  --motion-scale-press-strong: 0.95;
+  --motion-scale-popover: 0.97;
+  --motion-scale-dialog: 0.96;
   --layout-gutter: var(--layout-gutter-mobile);
 }
 
@@ -218,9 +252,9 @@
   --color-interaction-hover: color-mix(in oklch, var(--color-text) 8%, transparent);
   --color-interaction-pressed: color-mix(in oklch, var(--color-text) 14%, transparent);
   --color-scrim: color-mix(in oklch, var(--color-bg) 70%, transparent);
-  --color-seq-1: color-mix(in oklab, var(--color-accent) 25%, var(--color-surface));
-  --color-seq-2: color-mix(in oklab, var(--color-accent) 45%, var(--color-surface));
-  --color-seq-3: color-mix(in oklab, var(--color-accent) 85%, var(--color-surface));
+  --color-seq-1: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface));
+  --color-seq-2: color-mix(in oklab, var(--color-accent) 32%, var(--color-surface));
+  --color-seq-3: color-mix(in oklab, var(--color-accent) 46%, var(--color-surface));
   --color-seq-4: color-mix(in oklab, var(--color-accent) 75%, var(--color-text));
   --color-chart-1: oklch(70.5% 0.13 250);
   --color-chart-2: oklch(72.9% 0.175 57);
@@ -272,9 +306,9 @@
     --color-interaction-hover: color-mix(in oklch, var(--color-text) 8%, transparent);
     --color-interaction-pressed: color-mix(in oklch, var(--color-text) 14%, transparent);
     --color-scrim: color-mix(in oklch, var(--color-bg) 70%, transparent);
-    --color-seq-1: color-mix(in oklab, var(--color-accent) 25%, var(--color-surface));
-    --color-seq-2: color-mix(in oklab, var(--color-accent) 45%, var(--color-surface));
-    --color-seq-3: color-mix(in oklab, var(--color-accent) 85%, var(--color-surface));
+    --color-seq-1: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface));
+    --color-seq-2: color-mix(in oklab, var(--color-accent) 32%, var(--color-surface));
+    --color-seq-3: color-mix(in oklab, var(--color-accent) 46%, var(--color-surface));
     --color-seq-4: color-mix(in oklab, var(--color-accent) 75%, var(--color-text));
     --color-chart-1: oklch(70.5% 0.13 250);
     --color-chart-2: oklch(72.9% 0.175 57);
@@ -301,6 +335,10 @@
   :root {
     --text-display: 2.875rem;
     --text-display--line-height: 3rem;
+    --text-hero: clamp(4rem, 8.6cqi, 8.25rem);
+    --text-hero--line-height: 0.86;
+    --text-masthead: clamp(5.25rem, 13cqi, 12.25rem);
+    --text-masthead--line-height: 0.86;
     --text-title: 2.125rem;
     --text-title--line-height: 2.5rem;
     --text-section: 1.3125rem;
@@ -309,6 +347,8 @@
     --text-lead--line-height: 1.625rem;
     --text-kpi: 2.625rem;
     --text-kpi--line-height: 3rem;
+    --text-stat: 1.875rem;
+    --text-stat--line-height: 2.125rem;
     --text-kpi-sm: 1.875rem;
     --text-kpi-sm--line-height: 2.25rem;
     --text-body: 0.875rem;
@@ -327,9 +367,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-duration-fast: 0ms;
-    --motion-duration-medium: 0ms;
-    --motion-duration-slow: 0ms;
-    --motion-duration-pulse: 0ms;
+    --motion-duration-indicator: 200ms;
+    --motion-duration-swap: 200ms;
+    --motion-duration-entrance: 200ms;
+    --motion-duration-entrance-figure: 200ms;
+    --motion-duration-entrance-fill: 200ms;
+    --motion-duration-reveal: 200ms;
+    --motion-duration-dialog: 200ms;
+    --motion-duration-sheet: 200ms;
+    --motion-duration-sheet-exit: 200ms;
+    --motion-duration-toast: 200ms;
   }
 }
