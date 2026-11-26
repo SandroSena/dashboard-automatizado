@@ -136,28 +136,26 @@ antigas foram mantidas.
 As capturas do painel, do casal, do Editar painel, do tema escuro e do Petróleo deixaram de vir
 de `docs/design/review/fase-5-*` (a tabela abaixo vale para o que sobrou).
 
-## Capturas aprovadas antes, ainda em uso (15, de `docs/design/review/`)
+## Redesenho premium (26/11/2026): tudo recapturado
 
-Entram pelo `data-fallback` e são trocadas sozinhas se um arquivo de mesmo nome for salvo em
-`capturas/`.
+O redesenho premium (ADR 0026, design system §5, §6 e §21) mudou quase todas as telas, então
+**todas as capturas do app foram refeitas** pelo `manual.desktop-only.spec.ts` (as duas rodadas)
+e os recortes, destaques e textos do manual foram revistos. O spec agora espera as entradas
+(`[data-entering]`) antes de capturar e, com `MANUAL_BOXES=<pasta fora do repo>`, grava as caixas
+dos elementos de cada captura (px da imagem), usadas para calcular `tools/recortes.json` e as
+posições dos destaques em vez de medir a olho.
 
-| Nome no manual                           | Vem de                                                          |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `visao-geral-1440-claro.png`             | `fase-5-cores/pessoal-1440-claro.png` (sem o balão)             |
-| `visao-geral-1440-escuro.png`            | `fase-5-cores/pessoal-1440-escuro.png`                          |
-| `visao-geral-petroleo-1440-claro.png`    | `fase-5-final/pessoal-petroleo-1440-claro.png`                  |
-| `preferencias-1440-claro.png`            | `fase-5-final/preferencias-1440-claro.png`                      |
-| `lancar-1440-claro.png` / `-360-claro`   | `fase-5-final/lancar-1440-claro.png` / `lancar-360-claro.png`   |
-| `categorias-1440-claro.png`              | `fase-5-final/categorias-1440-claro.png`                        |
-| `categoria-personalizada-1440-claro.png` | `fase-5-cores/personalizada-aviso-1440-claro.png`               |
-| `orcamentos-1440-claro.png`              | `fase-5-final/orcamentos-1440-claro.png`                        |
-| `casal-1440-claro.png`                   | `fase-5-final/casal-1440-claro.png`                             |
-| `sair-casal-bloqueado-1440-claro.png`    | `fase-5-final/casal-1440-claro.png` (recorte de Membros)        |
-| `editar-painel-1440-claro.png` / `-360`  | `fase-5-final/pessoal-edicao-1440-claro.png` / `-360-claro.png` |
-| `autorizar-1440-claro.png` / `-360`      | `fase-5-final/autorizar-1440-claro.png` / `-360-claro.png`      |
+**Novas capturas** (antes vinham de `docs/design/review/fase-5-*` pelo `data-fallback`, que saiu
+dos três HTML): `preferencias`, `lancar-1440`/`-360`, `categorias`, `categoria-personalizada`,
+`orcamentos`, `sair-casal-bloqueado`, `autorizar-1440`/`-360` (pedido do claude.ai, sem o aviso
+de programa local); e duas para o que é novo: `cabecalho-1024-claro` (a busca vira lupa abaixo de
+1280px) e `lancamentos-dia-1440-claro` (Pessoal e casal: nenhuma aba marcada, a nota única do casal no alto da lista e
+as somas "saiu · entrou"). As capas do guia e da técnica usam `capturas/visao-geral-1440-*.png`.
 
-As capas usam `fase-5-cores/pessoal-1440-claro.png`, `fase-5-final/casal-1440-claro.png` e
-`fase-5-cores/pessoal-1440-escuro.png`.
+**Recortes novos:** `preferencias`, `autorizar`, `sair-casal-bloqueado`, `lancamentos-dia`,
+`criar-conta-360` (o formulário, abaixo da marca) e `categoria-personalizada` (só o diálogo). Os
+diálogos são recortados exatamente na borda (sem o véu nas laterais). A régua "na frente do
+calendário" é capturada com folga de 24/16px em volta do medidor.
 
 ## Ilustrações feitas no próprio HTML (15)
 
