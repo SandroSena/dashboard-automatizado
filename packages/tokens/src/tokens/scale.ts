@@ -14,6 +14,12 @@ export interface TypeStyle {
   weight: number;
   tracking?: string;
   family: keyof typeof fontFamilies;
+  /**
+   * Tamanho fluido (redesenho premium, Fase 2): `clamp()` com unidades de contêiner (`cqi`) no
+   * lugar do tamanho fixo; `mobile`/`desktop` acima ficam como referência (mínimo de cada faixa).
+   * A altura de linha é uma proporção (sem unidade), igual nas duas faixas.
+   */
+  fluid?: { mobile: string; desktop: string; lineHeight: string };
 }
 
 /**
@@ -29,6 +35,40 @@ export const typeScale = {
     weight: 400,
     tracking: '-0.02em',
     family: 'display',
+  },
+  /**
+   * Número principal do topo do painel (saldo do mês — redesenho premium, Fase 2): grande e
+   * responsivo, relativo à largura do contêiner `hero` (`cqi`); "R$" e centavos vão menores
+   * (0,3em/0,4em) em `text-subtle`. Sempre tabular.
+   */
+  hero: {
+    mobile: [56, 48],
+    desktop: [64, 56],
+    weight: 620,
+    tracking: '-0.05em',
+    family: 'sans',
+    fluid: {
+      mobile: 'clamp(3rem, 19cqi, 4.5rem)',
+      desktop: 'clamp(4rem, 8.6cqi, 8.25rem)',
+      lineHeight: '0.86',
+    },
+  },
+  /**
+   * Marca "Finanças" enorme nas telas de entrada (Entrar, Criar conta, Autorizar, Convite —
+   * redesenho premium, Fase 3, protótipo `.masthead-big`): Fraunces itálica, relativa à largura
+   * da coluna da marca (`@container`).
+   */
+  masthead: {
+    mobile: [72, 62],
+    desktop: [128, 110],
+    weight: 600,
+    tracking: '-0.045em',
+    family: 'display',
+    fluid: {
+      mobile: 'clamp(4rem, 26cqi, 6.5rem)',
+      desktop: 'clamp(5.25rem, 13cqi, 12.25rem)',
+      lineHeight: '0.86',
+    },
   },
   /** Título de página: "Espaço do casal" */
   title: {
@@ -50,6 +90,14 @@ export const typeScale = {
   lead: { mobile: [16, 24], desktop: [18, 26], weight: 400, family: 'sans' },
   /** Valor de KPI — sempre tabular */
   kpi: { mobile: [32, 36], desktop: [42, 48], weight: 600, tracking: '-0.025em', family: 'sans' },
+  /** Valor da faixa de KPIs abaixo do topo (Gasto, Recebido, Taxa, Média por dia — Fase 2). */
+  stat: {
+    mobile: [22, 28],
+    desktop: [30, 34],
+    weight: 600,
+    tracking: '-0.035em',
+    family: 'sans',
+  },
   /** KPI secundário (casal, mobile) */
   'kpi-sm': {
     mobile: [26, 32],
@@ -104,6 +152,7 @@ export const sizes = {
   'focus-ring-width': 2,
   'focus-ring-offset': 2,
   'rule-width': 2,
+  'alert-bar': 3, // fio do aviso de erro (FormAlert tom error): mais pesado que a régua
   'hairline-width': 1,
   'icon-sm': 16,
   'icon-md': 18,
@@ -127,20 +176,68 @@ export const elevation = {
   },
 } as const satisfies Record<string, Record<Theme, string>>;
 
-/** Motion (Lightning kinetics): curto e com propósito; zerado em prefers-reduced-motion. */
+/**
+ * Motion (ADR 0026, critério Emil Kowalski): rápido onde o sistema responde, um pouco mais
+ * lento só onde explica algo. Entrar/sair e resposta ao toque usam `out`; movimento na tela
+ * (thumb do switch, reordenar bloco) usa `in-out`; folha e painel usam `drawer`; cor/fundo e
+ * toast usam `gentle` (`ease`). **Nenhum ease-in na UI.** A saída é sempre mais curta que a
+ * entrada (quem fecha já decidiu).
+ */
 export const motion = {
   duration: {
-    fast: 150, // hover, foco, abrir menu/tooltip
-    medium: 200, // troca de número (fade), tooltip de gráfico
-    slow: 250, // folha mobile, diálogo, reordenar widget
+    press: 160, // :active scale (utilitário `press`)
+    hover: 150, // cor, fundo, borda, opacidade
+    popover: 180, // menu, select, popover, tooltip (entrar)
+    'popover-exit': 130, // menu, select, popover, tooltip (sair)
+    move: 200, // movimento na tela: thumb do switch, reordenar bloco
+    indicator: 240, // indicador deslizante (aba ativa, Pessoal/Casal, pílula do segmentado)
+    swap: 220, // troca/crossfade de conteúdo (troca de mês: o novo entra)
+    'swap-exit': 120, // troca de mês: o mês que sai
+    entrance: 480, // entrada do painel no 1º carregamento da sessão (cada contêiner)
+    'entrance-figure': 640, // entrada do número principal (desfoque 6px → 0)
+    'entrance-fill': 700, // barra do medidor do mês crescendo (scaleX)
+    reveal: 900, // marca "Finanças" revelada por clip-path (telas de entrada, vistas raramente)
+    dialog: 260, // diálogo central e véu (entrar)
+    'dialog-exit': 130, // diálogo central e véu (sair)
+    sheet: 420, // folha mobile e painel lateral (entrar)
+    'sheet-exit': 260, // folha mobile e painel lateral (sair)
+    toast: 400, // toast (entrar, à la Sonner)
+    'toast-exit': 200, // toast (sair)
     pulse: 1200, // ciclo do pulso do Skeleton
+    highlight: 1400, // linha nova acendendo em "Lançamentos recentes" (só cor)
   },
   easing: {
-    standard: 'cubic-bezier(0.2, 0, 0, 1)',
-    enter: 'cubic-bezier(0, 0, 0.2, 1)',
-    exit: 'cubic-bezier(0.4, 0, 1, 1)',
+    out: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    'in-out': 'cubic-bezier(0.77, 0, 0.175, 1)',
+    drawer: 'cubic-bezier(0.32, 0.72, 0, 1)',
+    gentle: 'ease',
   },
+  /** Escala de partida/pressão (nunca de 0: nada surge do nada). */
+  scale: {
+    press: 0.97, // botões, abas, segmentados
+    'press-strong': 0.95, // alvos pequenos (células do calendário)
+    popover: 0.97, // menu, select, popover, tooltip
+    dialog: 0.96, // diálogo central
+  },
+  /**
+   * `prefers-reduced-motion: reduce` = menos movimento, não zero: os overlays só aparecem em
+   * fade (sem translate/scale — globals.css), nenhuma duração passa de `fadeMax` e o pulso do
+   * Skeleton para (`--animate-skeleton: none` na variante `reduced-motion` do globals.css).
+   */
+  reduced: { fadeMax: 200 },
 } as const;
+
+export type MotionDuration = keyof typeof motion.duration;
+
+/**
+ * Durações que encurtam com "menos movimento" (nome → ms): as que passam do fade, menos o pulso
+ * e o realce de linha nova (só mudam cor, não deslocam nada).
+ */
+export function reducedMotionDurations(): [name: MotionDuration, ms: number][] {
+  return (Object.entries(motion.duration) as [MotionDuration, number][])
+    .filter(([name, ms]) => name !== 'pulse' && name !== 'highlight' && ms > motion.reduced.fadeMax)
+    .map(([name]) => [name, motion.reduced.fadeMax]);
+}
 
 export const layout = {
   'max-width': 1440,

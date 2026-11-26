@@ -12,7 +12,7 @@ import {
   type CategoryPaletteIndex,
   type Theme,
 } from '@repo/tokens';
-import { Pipette } from 'lucide-react';
+import { Pipette, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { categoryBarClass, chartDotClass, type ChartColorIndex } from '@/components/ui/data-table';
 import { isCustomColor, isPaletteColor } from '@/lib/category-marks';
@@ -312,13 +312,20 @@ export function CategoryColorField({ value, onChange, neighbors, error }: Catego
 
       <div aria-live="polite" className="empty:hidden">
         {warnings.length > 0 ? (
-          <ul className="flex flex-col gap-1 border-l-(length:--size-rule-width) border-warning bg-surface-sunken p-3 dark:bg-surface-raised">
-            {warnings.map((w) => (
-              <li key={w} className="text-body-sm text-text">
-                {w}
-              </li>
-            ))}
-          </ul>
+          // Sem fundo (§21): o fio em `warning` e o ícone, como o `FormAlert`.
+          <div className="flex gap-3 border-l-(length:--size-rule-width) border-warning py-1 pl-3">
+            <TriangleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-(--size-icon-md) shrink-0 text-warning"
+            />
+            <ul className="flex flex-col gap-1">
+              {warnings.map((w) => (
+                <li key={w} className="text-body-sm text-text">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </div>
 

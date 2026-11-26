@@ -42,16 +42,20 @@ describe('Painel num mês futuro (Fase 6, opção A)', () => {
     expect(notice).toBeVisible();
     const strip = await h.screen.findByLabelText('Resumo do mês (mês futuro)');
     const text = plain(strip.textContent);
-    expect(text).toContain('Saldo do mês—sem valorAparece quando o mês começar');
     expect(text).toContain('Já lançadoR$ 602,81');
+    expect(text).toContain('Média por dia—sem valorAparece quando o mês começar');
     expect(text).toMatch(/Sem comparação com \w+/);
     expect(text).toContain('Recebido—sem valorNada lançado ainda');
     expect(text).toContain('Taxa de poupança—sem valorSem receitas lançadas');
     // Sem seta de variação (favorável/desfavorável) em nenhum número.
     expect(within(strip).queryByText(/favorável/)).not.toBeInTheDocument();
-    expect(
-      plain(h.screen.getByRole('heading', { level: 1 }).parentElement?.textContent ?? ''),
-    ).toContain(`Em ${formatMonthTitle(future())} já estão lançados R$ 602,81 em gastos.`);
+    // Topo: o número principal é o já lançado (o saldo só existe quando o mês começar).
+    const hero = h.screen.getByRole('region', { name: /, Sandro$/ });
+    expect(plain(hero.textContent)).toContain(
+      `Em ${formatMonthTitle(future())} já estão lançados R$ 602,81 em gastos.`,
+    );
+    expect(plain(within(hero).getByTestId('hero-figure').textContent)).toContain('R$ 602,81');
+    expect(plain(hero.textContent)).toMatch(/Já lançado em \S+/);
     // Outros blocos falam de "já lançado".
     expect(
       await h.screen.findByRole('figure', { name: 'Para onde vai o dinheiro' }),
@@ -68,9 +72,10 @@ describe('Painel num mês futuro (Fase 6, opção A)', () => {
     expect(within(pace).getAllByText('Gasto já lançado (mês futuro)').length).toBeGreaterThan(0);
     // P2: legenda do calendário com "nada lançado" (tracejado) e sem "sem gasto".
     const days = h.screen.getByRole('figure', { name: 'Dias do mês' });
-    const legend = await within(days).findByRole('list', { name: 'Legenda das cores' });
-    expect(within(legend).getByText('nada lançado')).toBeInTheDocument();
-    expect(within(legend).queryByText('sem gasto')).toBeNull();
+    // Escala "menos ↔ mais": o leitor de tela ouve as faixas em reais (sem "sem gasto" no futuro).
+    const legend = await within(days).findByText(/^Legenda das cores:/);
+    expect(legend).not.toHaveTextContent('sem gasto');
+    expect(within(days).getByText('nada lançado')).toBeInTheDocument();
     const highlights = h.screen.getByRole('region', { name: 'Destaques' });
     expect(await within(highlights).findByText('Maior gasto')).toBeVisible();
     expect(within(highlights).queryByText('Fim do mês, se seguir assim')).toBeNull();
@@ -152,9 +157,9 @@ describe('Painel num mês futuro (Fase 6, opção A)', () => {
       'Resumo do mês com a sua parte do casal (mês futuro)',
     );
     await waitFor(() => {
-      expect(plain(strip.textContent)).toContain('Saldo com o casal—sem valor');
+      expect(plain(strip.textContent)).toContain('Já lançadoR$ 602,81');
     });
-    expect(plain(strip.textContent)).toContain('Já lançadoR$ 602,81');
+    expect(plain(strip.textContent)).toContain('Sua parte do casal');
   });
 });
 
@@ -181,8 +186,8 @@ describe('Casal num mês futuro', () => {
       expect(plain(kpis.textContent)).toContain('Gastos do casal · já lançados');
     });
     expect(plain(kpis.textContent)).toContain('R$ 400,00');
-    expect(h.screen.getByText(/Não muda com o mês escolhido\./)).toBeVisible();
-    expect(h.screen.getByText(/Acumulado até hoje/)).toBeVisible();
+    expect(h.screen.getByText(/o saldo não muda com o mês escolhido\./)).toBeVisible();
+    expect(h.screen.getByText(/Saldo acumulado desde o início até hoje/)).toBeVisible();
   });
 
   it('o saldo do acerto conta só despesas até hoje (parcelas futuras não entram)', async () => {

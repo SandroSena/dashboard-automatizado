@@ -17,6 +17,8 @@ const twMerge = extendTailwindMerge({
             'lead',
             'kpi',
             'kpi-sm',
+            'hero',
+            'stat',
             'body',
             'body-sm',
             'label',

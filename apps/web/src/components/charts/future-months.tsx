@@ -89,6 +89,7 @@ export function monthAxisTick(futureMonths: ReadonlySet<string>) {
         dy="0.71em"
         textAnchor="middle"
         data-future={futureMonths.has(value) || undefined}
+        fill="var(--color-text-subtle)"
         className={cn('fill-text-subtle text-axis', futureMonths.has(value) && 'italic')}
       >
         {formatMonthAxis(value)}

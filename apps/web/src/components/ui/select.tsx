@@ -51,7 +51,7 @@ export function SelectContent({
         className={cn(
           'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden',
           'rounded-overlay border border-border bg-surface-overlay text-text shadow-overlay',
-          'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out',
+          'origin-(--radix-select-content-transform-origin) data-[state=open]:animate-popover-in data-[state=closed]:animate-popover-out',
           className,
         )}
         {...props}

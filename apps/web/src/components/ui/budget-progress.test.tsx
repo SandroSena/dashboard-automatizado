@@ -72,4 +72,33 @@ describe('BudgetProgress', () => {
     expect(fill(bar)).toHaveClass('bg-accent');
     expect(bar.getAttribute('aria-valuetext')).toContain('dentro do orçamento');
   });
+
+  it('passou de 100%: a barra enche e a marca do limite fica em 1 ÷ razão (Fase 2 premium)', () => {
+    render(
+      <BudgetProgress
+        label="Restaurantes"
+        spentCents={91_235}
+        budgetCents={70_000}
+        ratio={1.25}
+        remainingCents={-21_235}
+      />,
+    );
+    const bar = screen.getByRole('progressbar', { name: 'Restaurantes' });
+    expect(fill(bar)).toHaveStyle({ width: '100%' });
+    expect(bar.querySelector('[data-slot="budget-limit"]')).toHaveStyle({ left: '80%' });
+  });
+
+  it('dentro do orçamento: sem marca de limite', () => {
+    render(
+      <BudgetProgress
+        label="Mercado"
+        spentCents={50_000}
+        budgetCents={100_000}
+        ratio={0.5}
+        remainingCents={50_000}
+      />,
+    );
+    const bar = screen.getByRole('progressbar', { name: 'Mercado' });
+    expect(bar.querySelector('[data-slot="budget-limit"]')).toBeNull();
+  });
 });

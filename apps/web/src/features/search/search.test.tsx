@@ -15,10 +15,13 @@ import { renderApp } from '@/test/render-app';
 import { paidByLabel, toSearchResults } from './api/search';
 
 const DESKTOP = '(min-width: 64rem)';
+/** Computador largo (≥ 1280px): a busca do cabeçalho é o campo inteiro, não só a lupa. */
+const WIDE_HEADER = '(min-width: 80rem)';
 
 describe('Busca do cabeçalho', () => {
   it('busca na API e mostra grupos Pessoal e Casal, com quem pagou do ponto de vista de quem vê', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     const { user, screen } = renderApp('/');
     const input = await screen.findByRole('combobox', { name: /Buscar lançamentos/ });
@@ -36,6 +39,7 @@ describe('Busca do cabeçalho', () => {
 
   it('não busca com menos de 2 caracteres', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     const { user, screen } = renderApp('/');
     await user.type(await screen.findByRole('combobox', { name: /Buscar lançamentos/ }), 'i');
@@ -45,6 +49,7 @@ describe('Busca do cabeçalho', () => {
 
   it('erro na busca oferece tentar de novo', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     server.use(http.get('*/api/search', () => problem(500, 'internal_error')));
     const { user, screen } = renderApp('/');

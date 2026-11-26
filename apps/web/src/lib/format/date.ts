@@ -173,3 +173,19 @@ export function weekdayOf(iso: string): number {
 export function formatMonthName(iso: string): string {
   return formatMonthTitle(iso).replace(/ de \d{4}$/, '');
 }
+
+const editionDate = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: APP_TIME_ZONE,
+});
+
+/**
+ * Linha de edição das telas de entrada (Fase 3 premium): "Edição de quinta-feira, 26 de
+ * novembro de 2026" — o dia de hoje em São Paulo.
+ */
+export function formatEditionDate(instant: Date): string {
+  return `Edição de ${editionDate.format(instant)}`;
+}

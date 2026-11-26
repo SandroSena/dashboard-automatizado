@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Bloco de carregamento: `surface-sunken` no claro, `surface-raised` no escuro (nada mais
- * escuro que o fundo). Pulso de opacidade só com `motion-safe`.
+ * escuro que o fundo). Pulso de opacidade, parado com "menos movimento" (globals.css).
  */
 export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -11,7 +11,7 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
       aria-hidden="true"
       data-slot="skeleton"
       className={cn(
-        'rounded-sm bg-surface-sunken motion-safe:animate-skeleton dark:bg-surface-raised',
+        'rounded-sm bg-surface-sunken animate-skeleton dark:bg-surface-raised',
         className,
       )}
       {...props}

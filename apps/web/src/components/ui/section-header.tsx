@@ -35,7 +35,7 @@ export function SectionHeader({
   const badge = use(SectionBadgeContext);
   return (
     <header
-      className={cn('flex items-start justify-between gap-4 pt-3', rule && 'rule-t', className)}
+      className={cn('flex items-start justify-between gap-4 pt-3.5', rule && 'rule-t', className)}
       {...props}
     >
       <div className="min-w-0">
@@ -57,17 +57,33 @@ export interface SectionBlockProps extends Omit<ComponentProps<'section'>, 'titl
   subtitle?: ReactNode;
   as?: 'h2' | 'h3';
   actions?: ReactNode;
+  /** Rodapé do bloco: desce até o fim (`margin-top: auto`) e alinha os blocos da mesma linha. */
+  footer?: ReactNode;
+}
+
+/** Rodapé comum de bloco (frase de apoio): empurrado para baixo, alinhado entre vizinhos. */
+export function BlockFooter({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      data-block-footer=""
+      className={cn('mt-auto text-body-sm text-text-subtle tabular-nums', className)}
+    >
+      {children}
+    </div>
+  );
 }
 
 /**
- * Bloco de conteúdo editorial: régua de 2px + SectionHeader + corpo. No claro é só fio;
- * no escuro vira painel `surface` com respiro interno (elevação por tom, Carbon).
+ * Bloco de conteúdo editorial: régua de 2px + SectionHeader + corpo (+ rodapé alinhado). Sem
+ * fundo nos dois temas: no escuro a separação também vem da régua e dos fios (redesenho
+ * premium, Fase 2 — só os overlays ganham tom).
  */
 export function SectionBlock({
   title,
   subtitle,
   as = 'h2',
   actions,
+  footer,
   className,
   children,
   ...props
@@ -76,10 +92,7 @@ export function SectionBlock({
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(
-        'flex min-w-0 flex-col gap-4 rule-t dark:bg-surface dark:px-6 dark:pb-6',
-        className,
-      )}
+      className={cn('flex min-w-0 flex-col gap-4 rule-t', className)}
       {...props}
     >
       <SectionHeader
@@ -91,6 +104,7 @@ export function SectionBlock({
         rule={false}
       />
       {children}
+      {footer ? <BlockFooter>{footer}</BlockFooter> : null}
     </section>
   );
 }

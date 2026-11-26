@@ -14,6 +14,7 @@ import {
   formatPoints,
   formatTime,
   MINUS,
+  moneyParts,
   parseCivilDate,
   weekdayOf,
 } from '.';
@@ -140,5 +141,24 @@ describe('formatChangeAsTimes', () => {
     expect(formatChangeAsTimes(-0.5)).toBeNull();
     expect(formatChangeAsTimes(null)).toBeNull();
     expect(formatChangeAsTimes(Number.POSITIVE_INFINITY)).toBeNull();
+  });
+});
+
+describe('moneyParts', () => {
+  it('separa "R$", parte inteira e centavos do mesmo texto de formatMoney', () => {
+    expect(moneyParts(356653)).toEqual({
+      sign: '',
+      currency: 'R$',
+      integer: '3.566',
+      decimal: ',53',
+    });
+    expect(moneyParts(-218097)).toEqual({
+      sign: MINUS,
+      currency: 'R$',
+      integer: '2.180',
+      decimal: ',97',
+    });
+    expect(moneyParts(4590, 'always').sign).toBe('+');
+    expect(moneyParts(0)).toEqual({ sign: '', currency: 'R$', integer: '0', decimal: ',00' });
   });
 });

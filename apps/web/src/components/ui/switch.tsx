@@ -24,7 +24,8 @@ export function Switch({
   const id = useId();
   const descId = `${id}-desc`;
   return (
-    <div className={cn('flex items-start gap-3', className)}>
+    // Só o rótulo (sem descrição): rótulo centrado com a trilha. Com descrição, alinhado ao topo.
+    <div className={cn('flex gap-3', description ? 'items-start' : 'items-center', className)}>
       <SwitchPrimitive.Root
         id={id}
         checked={checked}
@@ -32,13 +33,14 @@ export function Switch({
         disabled={disabled}
         aria-describedby={description ? descId : undefined}
         className={cn(
-          'focus-ring transition-fast relative mt-0.5 inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border border-border-input bg-surface-sunken',
+          description ? 'mt-0.5' : null,
+          'focus-ring transition-fast relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border border-border-input bg-surface-sunken',
           'disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent data-[state=checked]:bg-accent dark:bg-surface-raised dark:data-[state=checked]:bg-accent',
         )}
       >
         <SwitchPrimitive.Thumb
           className={cn(
-            'transition-fast block size-4 translate-x-1 rounded-full bg-text-subtle',
+            'transition-move block size-4 translate-x-1 rounded-full bg-text-subtle',
             'data-[state=checked]:translate-x-5 data-[state=checked]:bg-accent-contrast',
           )}
         />

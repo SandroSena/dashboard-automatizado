@@ -5,8 +5,11 @@ import { CAT, fake, today } from '@/test/fake-api';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp, type AppHarness } from '@/test/render-app';
 import { plain } from '@/test/text';
+import { formatDayHeading, formatMoney, formatMonthName } from '@/lib/format';
 
 const DESKTOP = '(min-width: 64rem)';
+/** Computador largo (≥ 1280px): a busca do cabeçalho é o campo inteiro, não só a lupa. */
+const WIDE_HEADER = '(min-width: 80rem)';
 
 async function pickOption(h: AppHarness, label: string, option: string | RegExp) {
   await h.user.click(h.screen.getByRole('combobox', { name: label }));
@@ -21,6 +24,7 @@ async function openLaunch(h: AppHarness) {
 describe('Lançar (formulário completo)', () => {
   it('lança despesa pessoal: valor pt-BR vira centavos, data de hoje por padrão', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meSolo;
     const h = renderApp('/lancamentos');
     await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
@@ -60,6 +64,7 @@ describe('Lançar (formulário completo)', () => {
 
   it('no casal: só despesa, "quem pagou" e parcelas vão no corpo', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     const h = renderApp('/?escopo=casal');
     await h.screen.findByRole('heading', { level: 1, name: 'Espaço do casal' });
@@ -97,10 +102,20 @@ describe('Lançamentos (lista)', () => {
     expect((await h.screen.findAllByRole('button', { name: /Seguro do carro/ })).length).toBe(2);
     expect(h.screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(1);
 
-    await pickOption(h, 'Tipo', 'Receitas');
+    // Segmentado "Mostrar" do topo (pílula deslizante): Receitas vai para ?tipo=receita.
+    const show = h.screen.getByRole('group', { name: 'Mostrar' });
+    expect(within(show).getByRole('button', { name: 'Todos' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await h.user.click(within(show).getByRole('button', { name: 'Receitas' }));
     await waitFor(() => {
       expect(currentHref(h.history)).toContain('tipo=receita');
     });
+    expect(within(show).getByRole('button', { name: 'Receitas' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await waitFor(() => {
       expect(h.screen.queryByRole('button', { name: /Aluguel/ })).not.toBeInTheDocument();
     });
@@ -110,6 +125,90 @@ describe('Lançamentos (lista)', () => {
     await waitFor(() => {
       expect(currentHref(h.history)).toBe('/lancamentos');
     });
+  });
+
+  it('topo: sobretítulo, título Fraunces e frase do mês com os números da API', async () => {
+    session.user = meSolo;
+    const h = renderApp('/lancamentos');
+    const title = await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    expect(title).toHaveClass('font-display');
+    const header = title.closest('[data-page-title]');
+    expect(plain(header?.textContent ?? '')).toContain('Todo o período · Pessoal');
+    // "Todo o período": a API não tem o total do período, então a frase é a do mês corrente com
+    // o rótulo "Este mês:" (sem dizer "em novembro" como se fosse a lista inteira).
+    await waitFor(() => {
+      expect(plain(header?.textContent ?? '')).toMatch(
+        /Este mês: \d+ lançamentos? até hoje\. Saiu R\$ [\d.,]+ e entrou R\$ [\d.,]+\./,
+      );
+    });
+    expect(plain(header?.textContent ?? '')).not.toContain(
+      `em ${formatMonthName(today().slice(0, 7))}`,
+    );
+  });
+
+  it('com um mês escolhido, a frase fala daquele mês (sem o rótulo "Este mês")', async () => {
+    session.user = meSolo;
+    const month = today().slice(0, 7);
+    const h = renderApp(`/lancamentos?mes=${month}`);
+    const title = await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    const header = title.closest('[data-page-title]');
+    await waitFor(() => {
+      expect(plain(header?.textContent ?? '')).toContain(`até hoje em ${formatMonthName(month)}.`);
+    });
+    expect(plain(header?.textContent ?? '')).not.toContain('Este mês:');
+  });
+
+  it('"Pessoal e casal": as abas Pessoal/Casal ficam neutras; escolher uma sai desse contexto', async () => {
+    setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
+    session.user = meCouple;
+    const h = renderApp('/lancamentos?contexto=todos');
+    await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    const tabs = within(h.screen.getByRole('tablist', { name: 'Escopo' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'false']);
+    const indicator = h.screen
+      .getByRole('tablist', { name: 'Escopo' })
+      .querySelector<HTMLElement>('[data-slide-indicator]');
+    expect(indicator?.style.opacity).toBe('0');
+    await h.user.click(
+      within(h.screen.getByRole('tablist', { name: 'Escopo' })).getByRole('tab', { name: 'Casal' }),
+    );
+    await waitFor(() => {
+      expect(currentHref(h.history)).toBe('/lancamentos?escopo=casal');
+    });
+    expect(
+      within(h.screen.getByRole('tablist', { name: 'Escopo' })).getByRole('tab', { name: 'Casal' }),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('cabeçalho de cada dia fica fixo ao rolar e traz a soma das linhas do dia', async () => {
+    session.user = meSolo;
+    // O dia (até hoje) com mais lançamentos pessoais do seed.
+    const byDay = new Map<string, number[]>();
+    for (const t of fake.transactions) {
+      if (t.context !== 'personal' || t.occurredOn > today()) continue;
+      const cents = t.type === 'income' ? t.amountCents : -t.amountCents;
+      byDay.set(t.occurredOn, [...(byDay.get(t.occurredOn) ?? []), cents]);
+    }
+    const [day, values] = [...byDay.entries()].sort((a, b) => b[1].length - a[1].length)[0] ?? [];
+    if (!day || !values) throw new Error('seed');
+    const out = -values.filter((v) => v < 0).reduce((a, b) => a + b, 0);
+    const inc = values.filter((v) => v > 0).reduce((a, b) => a + b, 0);
+    // "Todos": "saiu R$ X · entrou R$ Y" (ou só o tipo que houver), nunca um líquido sem nome.
+    const expected = [
+      out > 0 ? `saiu ${formatMoney(out)}` : null,
+      inc > 0 ? `entrou ${formatMoney(inc)}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · , ');
+    const h = renderApp('/lancamentos');
+    const heading = await h.screen.findByRole('heading', {
+      level: 2,
+      name: formatDayHeading(day, Number(today().slice(0, 4))),
+    });
+    const bar = heading.closest('[data-day-header]');
+    expect(bar).toHaveClass('sticky', 'top-(--layout-masthead-height)');
+    expect(plain(bar?.textContent ?? '')).toContain(plain(`Soma do dia: ${expected}`));
   });
 
   it('valor da receita em verde com "+" e da despesa em vermelho com "−"', async () => {
@@ -167,6 +266,8 @@ describe('Lançamentos (lista)', () => {
       await h.screen.findByRole('heading', { name: 'Nada encontrado com esses filtros' }),
     ).toBeVisible();
     expect(currentHref(h.history)).toBe('/lancamentos?q=xyzzy');
+    // Um "Limpar filtros" só: o do estado vazio.
+    expect(h.screen.getAllByRole('button', { name: 'Limpar filtros' })).toHaveLength(1);
   });
 
   it('sem lançamentos: vazio com "Lançar o primeiro gasto"', async () => {
@@ -194,14 +295,25 @@ describe('Lançamentos (lista)', () => {
       name: /Café|Uber|Aluguel|iFood|Salário|Seguro|Pão|Coco|Mercado/,
     }).length;
     expect(before).toBe(50);
+    // Com mais páginas, o último dia carregado pode estar incompleto: ele não mostra soma.
+    const days = h.screen.getAllByRole('heading', { level: 2 });
+    const lastBar = days.at(-1)?.closest('[data-day-header]');
+    expect(lastBar?.textContent).not.toMatch(/Soma do dia/);
     await h.user.click(h.screen.getByRole('button', { name: 'Carregar mais' }));
     await waitFor(() => {
       expect(h.screen.getByText('Isso é tudo.')).toBeInTheDocument();
     });
+    // Tudo carregado: o mesmo dia agora mostra a soma.
+    const sameDay = h.screen.getByRole('heading', {
+      level: 2,
+      name: days.at(-1)?.textContent ?? '',
+    });
+    expect(sameDay.closest('[data-day-header]')?.textContent).toMatch(/Soma do dia/);
   });
 
   it('edita um lançamento (PATCH só com o que mudou)', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meSolo;
     const h = renderApp('/lancamentos');
     await h.user.click(await h.screen.findByRole('button', { name: /^Uber/ }));
@@ -223,6 +335,7 @@ describe('Lançamentos (lista)', () => {
 
   it('exclui parcela: "esta e as próximas" com confirmação', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meSolo;
     const h = renderApp('/lancamentos');
     const [row] = await h.screen.findAllByRole('button', { name: /Seguro do carro.*3\/10/ });
@@ -246,6 +359,7 @@ describe('Lançamentos (lista)', () => {
 
   it('resultado da busca do cabeçalho abre o lançamento (sem toast provisório)', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     fake.transactions.push({
       ...(fake.transactions[0] ??
@@ -276,6 +390,7 @@ describe('Lançamentos (lista)', () => {
 
   it('"Ver todos" da busca abre a lista com o termo, pessoal e casal', async () => {
     setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
     session.user = meCouple;
     const h = renderApp('/');
     await h.user.type(

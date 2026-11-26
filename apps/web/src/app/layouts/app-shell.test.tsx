@@ -1,4 +1,4 @@
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { sessionKeys } from '@/lib/session';
@@ -164,6 +164,46 @@ describe('Shell autenticado', () => {
     expect(
       heading.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('cabeçalho: preso no topo, fio só depois de rolar e indicador sob o item ativo', async () => {
+    setMedia(DESKTOP, true);
+    session.user = meCouple;
+    const { screen } = renderApp('/lancamentos');
+    await screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    const banner = screen.getByRole('banner');
+    expect(banner).toHaveClass('sticky', 'border-transparent');
+    const nav = screen.getByRole('navigation', { name: 'Principal' });
+    expect(within(nav).getByRole('link', { name: 'Lançamentos' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(nav).getByTestId('nav-indicator')).toHaveAttribute('data-slide-indicator');
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(banner).toHaveClass('border-border');
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(banner).toHaveClass('border-transparent');
+  });
+
+  it('computador estreito (< 1280px): a busca vira lupa; ela e "/" abrem o campo na hora', async () => {
+    setMedia(DESKTOP, true);
+    session.user = meCouple;
+    const { screen, user } = renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: /, Sandro$/ });
+    expect(screen.queryByRole('combobox', { name: /Buscar/ })).not.toBeInTheDocument();
+    const lupa = screen.getByRole('button', { name: 'Buscar lançamentos' });
+    await user.keyboard('/');
+    expect(await screen.findByRole('combobox', { name: /Buscar/ })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(lupa).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Buscar lançamentos' }));
+    expect(await screen.findByRole('combobox', { name: /Buscar/ })).toHaveFocus();
   });
 
   it('Lançar do cabeçalho abre o formulário (Dialog no desktop)', async () => {

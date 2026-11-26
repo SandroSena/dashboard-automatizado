@@ -15,6 +15,8 @@ export {
   layout,
   motion,
   radius,
+  reducedMotionDurations,
+  type MotionDuration,
   sizes,
   space,
   typeScale,

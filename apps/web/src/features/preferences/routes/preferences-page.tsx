@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { LayoutDashboard, Plug } from 'lucide-react';
 import { useTheme } from '@/app/providers/theme-provider';
 import { accentSwatchClass } from '@/components/layout/account-menu';
+import { PageTitle } from '@/components/layout/page-title';
 import { SectionBlock } from '@/components/ui/section-header';
 import { buttonVariants } from '@/components/ui/button';
 import { textLinkClass } from '@/components/ui/text-link';
@@ -33,13 +34,11 @@ export function PreferencesPage() {
   return (
     <>
       <title>Preferências · Finanças</title>
-      <div>
-        <p className="text-overline text-text-subtle uppercase">Sua conta</p>
-        <h1 className="mt-1 font-display text-display text-text opsz-display">Preferências</h1>
-        <p className="mt-2 text-body text-text-subtle">
-          Tema e cor de destaque ficam salvos neste navegador.
-        </p>
-      </div>
+      <PageTitle
+        overline={`Sua conta · ${me.displayName}`}
+        title="Preferências"
+        lead="Tema e cor de destaque ficam salvos neste navegador; o nome vale em qualquer lugar onde você entrar."
+      />
 
       <div className="grid max-w-3xl gap-8 desktop:gap-10">
         <SectionBlock title="Aparência">

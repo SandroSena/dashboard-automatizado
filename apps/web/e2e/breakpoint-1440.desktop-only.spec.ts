@@ -3,10 +3,10 @@ import { SANDRO } from './helpers';
 
 test.use({ storageState: SANDRO });
 
-/** Largura do SVG do Ritmo do mês e da moldura (figure) que o contém. */
+/** Largura do SVG do Ritmo do mês (desenhado na largura real — Fase 2 premium) e da moldura. */
 async function sizes(page: Page) {
   const figure = page.getByRole('figure', { name: 'Ritmo do mês' });
-  const svg = page.getByTestId('month-pace-chart').locator('svg.recharts-surface');
+  const svg = page.getByTestId('month-pace-chart').locator('svg').first();
   const [f, s] = await Promise.all([figure.boundingBox(), svg.boundingBox()]);
   if (!f || !s) throw new Error('gráfico não renderizado');
   return { figure: Math.round(f.width), svg: Math.round(s.width) };
@@ -19,7 +19,7 @@ test('resize atravessando 1440: o Ritmo do mês (2/3) re-mede e acompanha a mold
 }) => {
   await page.setViewportSize({ width: 1500, height: 1000 });
   await page.goto('/');
-  await expect(page.getByTestId('month-pace-chart').locator('svg.recharts-surface')).toBeVisible();
+  await expect(page.getByTestId('month-pace-chart').locator('svg').first()).toBeVisible();
   const wide = await sizes(page);
   expect(wide.svg).toBeLessThanOrEqual(wide.figure);
 

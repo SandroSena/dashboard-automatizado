@@ -1,19 +1,19 @@
 import type { CategoryDto, TransactionType } from '@repo/shared';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi } from '@tanstack/react-router';
-import { Archive, ArchiveRestore, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { MobileScopeTabs, useScope } from '@/app/layouts/app-shell';
 import { PageTitle } from '@/components/layout/page-title';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChoiceGroup } from '@/components/ui/choice-group';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CategoryDot } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FormAlert } from '@/components/ui/form-alert';
+import { LoadError } from '@/components/ui/load-error';
 import { IconButton } from '@/components/ui/icon-button';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
+import { SegmentedFilter } from '@/components/ui/segmented-filter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
@@ -138,8 +138,14 @@ export function CategoriesPage() {
     <li key={c.id} className="flex items-center gap-3 py-2.5 hairline-b">
       <CategoryDot color={ownMark(c)} className="size-3" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className={cn('truncate text-body', c.archived ? 'text-text-subtle' : 'text-text')}>
+        {/* O nome quebra em duas linhas no celular em vez de ser cortado (parecer da Fase 4). */}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span
+            className={cn(
+              'min-w-0 text-body break-words',
+              c.archived ? 'text-text-subtle' : 'text-text',
+            )}
+          >
             {c.name}
           </span>
           {c.systemKey ? <Badge>padrão</Badge> : null}
@@ -184,6 +190,7 @@ export function CategoriesPage() {
     <>
       <title>Categorias · Finanças</title>
       <PageTitle
+        mobileBetween={<MobileScopeTabs />}
         overline={`Categorias · ${couple ? 'Casal' : 'Pessoal'}`}
         title="Categorias"
         lead={
@@ -203,15 +210,13 @@ export function CategoriesPage() {
           </Button>
         }
       />
-      <MobileScopeTabs />
 
-      <div className="flex flex-col gap-4 tablet:flex-row tablet:items-end tablet:justify-between">
+      <div className="-mt-2 flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between desktop:-mt-4">
         {couple ? (
           <p className="text-body-sm text-text-subtle">O casal só tem categorias de despesa.</p>
         ) : (
-          <ChoiceGroup
-            legend="Tipo"
-            legendHidden
+          <SegmentedFilter
+            label="Tipo"
             options={[
               { value: 'expense', label: 'Despesas' },
               { value: 'income', label: 'Receitas' },
@@ -222,7 +227,7 @@ export function CategoriesPage() {
                 search: (prev) => ({ ...prev, tipo: v === 'income' ? 'receita' : undefined }),
               });
             }}
-            className="tablet:w-72"
+            className="self-start"
           />
         )}
         <Switch
@@ -235,25 +240,18 @@ export function CategoriesPage() {
       </div>
 
       {list.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
+        <div role="status" className="flex flex-col gap-3 rule-t pt-4">
           <span className="sr-only">Carregando categorias…</span>
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-8 w-full" />
           ))}
         </div>
       ) : list.isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <FormAlert tone="error" title="Não foi possível carregar as categorias">
-            {errorMessage(list.error)}
-          </FormAlert>
-          <Button
-            variant="secondary"
-            icon={<RotateCw aria-hidden="true" />}
-            onClick={() => void list.refetch()}
-          >
-            Tentar de novo
-          </Button>
-        </div>
+        <LoadError
+          message="Não foi possível carregar as categorias."
+          detail={errorMessage(list.error)}
+          onRetry={() => void list.refetch()}
+        />
       ) : active.length === 0 && archived.length === 0 ? (
         <EmptyState
           title="Nenhuma categoria"
@@ -270,13 +268,21 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-8 desktop:grid-cols-2 desktop:gap-12">
+        <div className="-mt-2 grid grid-cols-1 gap-8 rule-t desktop:-mt-4 desktop:grid-cols-2 desktop:gap-12">
           <section
             aria-label={
               kind === 'expense' ? 'Categorias de despesa ativas' : 'Categorias de receita ativas'
             }
+            className={showArchived ? undefined : 'desktop:col-span-2'}
           >
-            <ul>{active.map(row)}</ul>
+            {/* Sem as arquivadas ao lado, a lista ocupa as duas colunas da grade. */}
+            <ul
+              className={
+                showArchived ? undefined : 'desktop:grid desktop:grid-cols-2 desktop:gap-x-12'
+              }
+            >
+              {active.map(row)}
+            </ul>
             {active.length === 0 ? (
               <p className="py-3 text-body text-text-subtle">Todas arquivadas.</p>
             ) : null}
@@ -285,7 +291,7 @@ export function CategoriesPage() {
             <section aria-labelledby="arquivadas-titulo">
               <h2
                 id="arquivadas-titulo"
-                className="pb-1.5 text-overline font-semibold text-text-subtle uppercase hairline-b"
+                className="pt-4 pb-2 text-overline font-semibold text-text-subtle uppercase hairline-b"
               >
                 Arquivadas · {archived.length}
               </h2>

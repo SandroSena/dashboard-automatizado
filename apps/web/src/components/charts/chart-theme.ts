@@ -1,10 +1,12 @@
-import { usePrefersReducedMotion } from '@/hooks/use-media-query';
-
 /**
  * Props de eixo/grade para Recharts: cores só por `var(--color-*)` e classes de token.
  * Grade só horizontal em `border`; eixos sem linha, rótulos em `--text-axis`.
+ *
+ * `fill` explícito: o Recharts 3 grava `fill="#666"` (atributo/estilo) no tick, por cima da
+ * classe — no escuro isso dava 3,34:1 (reprovado no AA). Com a variável, o rótulo segue o tema.
  */
-export const axisTick = { className: 'fill-text-subtle text-axis' } as const;
+export const AXIS_TEXT_FILL = 'var(--color-text-subtle)';
+export const axisTick = { className: 'fill-text-subtle text-axis', fill: AXIS_TEXT_FILL } as const;
 
 export const xAxisProps = {
   tick: axisTick,
@@ -33,8 +35,3 @@ export const seriesColor = {
   memberA: 'var(--color-member-a)',
   memberB: 'var(--color-member-b)',
 } as const;
-
-/** Recharts anima em JS: desliga com `prefers-reduced-motion`. */
-export function useChartAnimation(): boolean {
-  return !usePrefersReducedMotion();
-}

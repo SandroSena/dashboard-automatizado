@@ -60,6 +60,7 @@ import {
   type GridColumns,
   type LayoutItem,
 } from '@/lib/dashboard-layout/layout';
+import { enter, type EnterKind } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { SizePicker } from './size-picker';
 import type { DashboardEditor } from './use-dashboard-editor';
@@ -79,20 +80,23 @@ const DESKTOP_SPAN: Readonly<Record<number, string>> = {
   12: 'desktop:col-span-12',
 };
 
-/** Mesmos respiros de antes: 32px (48px de calha no desktop) e 40px entre linhas. */
+/** Calha de 32px (48px no desktop); entre linhas 44px no celular e 64px no desktop (Fase 2 premium). */
 const GRID_CLASS =
-  'grid grid-cols-1 gap-x-8 gap-y-8 tablet:grid-cols-12 desktop:gap-x-12 desktop:gap-y-10';
+  'grid grid-cols-1 gap-x-8 gap-y-11 tablet:grid-cols-12 desktop:gap-x-12 desktop:gap-y-16';
 
 const ordinal = (n: number) => `${String(n)}º`;
 
-/** Duração/curva dos tokens `--motion-*` (zeram com "reduzir movimento"). */
+/**
+ * Reordenar bloco é movimento na tela: `--motion-duration-move` + `--motion-easing-in-out`.
+ * Com "menos movimento" os blocos trocam de lugar sem deslizar (duração 0).
+ */
 function useMotionToken(): { duration: number; easing: string } {
   const reduced = usePrefersReducedMotion();
   const [token] = useState(() => {
     if (typeof window === 'undefined') return { duration: 0, easing: 'linear' };
     const css = window.getComputedStyle(document.documentElement);
-    const ms = Number.parseFloat(css.getPropertyValue('--motion-duration-medium'));
-    const easing = css.getPropertyValue('--motion-easing-standard').trim();
+    const ms = Number.parseFloat(css.getPropertyValue('--motion-duration-move'));
+    const easing = css.getPropertyValue('--motion-easing-in-out').trim();
     return { duration: Number.isFinite(ms) ? ms : 0, easing: easing || 'linear' };
   });
   return reduced ? { duration: 0, easing: token.easing } : token;
@@ -124,10 +128,19 @@ export interface DashboardBoardProps<Id extends string> {
   edit: DashboardEditTexts;
   /** Conteúdo fixo antes dos blocos (ex.: convite do casal). */
   before?: ReactNode;
-  /** Bloco fixo no topo, que não se move nem se oculta (ex.: Saldo do acerto). */
-  pinnedTop?: { title: string; content: ReactNode };
+  /**
+   * Bloco fixo no topo, que não se move nem se oculta (ex.: Saldo do acerto). `inHeader`: fora
+   * da edição ele já mora no cabeçalho (o acerto no topo do casal — Fase 3 premium), então só
+   * aparece aqui, congelado, no modo edição.
+   */
+  pinnedTop?: { title: string; content: ReactNode; inHeader?: boolean };
   /** Conteúdo fixo no fim (ex.: Membros e "Sair do casal"). */
   after?: ReactNode;
+  /**
+   * Entrada de cada bloco no 1º carregamento da sessão (só anima com `data-entering` num
+   * ancestral — ver `useSessionEntrance`): tipo e atraso por bloco.
+   */
+  entrance?: (id: Id, index: number) => { kind: EnterKind; delay: number; y?: number } | undefined;
 }
 
 /**
@@ -146,6 +159,7 @@ export function DashboardBoard<Id extends string>({
   before,
   pinnedTop,
   after,
+  entrance,
 }: DashboardBoardProps<Id>) {
   const tabletUp = useMediaQuery(TABLET_QUERY, true);
   const desktop = useMediaQuery(DESKTOP_QUERY, true);
@@ -197,6 +211,7 @@ export function DashboardBoard<Id extends string>({
         renderBlock={renderBlock}
         desktop={desktop}
         tabletUp={tabletUp}
+        entrance={entrance}
       />
     );
   }
@@ -214,7 +229,7 @@ export function DashboardBoard<Id extends string>({
           <PinnedFrame title={pinnedTop.title}>
             <Frozen>{pinnedTop.content}</Frozen>
           </PinnedFrame>
-        ) : (
+        ) : pinnedTop.inHeader ? null : (
           pinnedTop.content
         )
       ) : null}
@@ -287,6 +302,7 @@ function ViewGrid<Id extends string>({
   renderBlock,
   desktop,
   tabletUp,
+  entrance,
 }: {
   items: readonly LayoutItem<Id>[];
   newIds: ReadonlySet<Id>;
@@ -294,6 +310,7 @@ function ViewGrid<Id extends string>({
   renderBlock: (id: Id, size: WidgetSize) => ReactNode;
   desktop: boolean;
   tabletUp: boolean;
+  entrance: DashboardBoardProps<Id>['entrance'];
 }) {
   const onDesktop = packRows(items, columns.desktop);
   const onTablet = packRows(items, columns.tablet);
@@ -302,11 +319,21 @@ function ViewGrid<Id extends string>({
       {items.map((item, i) => {
         const d = onDesktop[i]?.span ?? 12;
         const t = onTablet[i]?.span ?? 12;
+        const e = entrance?.(item.id, i);
         return (
+          // `data-swap`: o bloco sai e entra na troca de mês. O filho cresce até o fim da linha
+          // (blocos alinhados; o rodapé de cada um desce com `margin-top: auto`) — menos o vazio
+          // compacto (`data-compact`), que fica logo abaixo da régua.
           <div
             key={item.id}
             data-block={item.id}
-            className={cn('flex min-w-0 flex-col', TABLET_SPAN[t], DESKTOP_SPAN[d])}
+            data-swap=""
+            {...(e ? enter(e.kind, e.delay, e.y) : {})}
+            className={cn(
+              'flex min-w-0 flex-col [&>*:not([data-compact])]:flex-1',
+              TABLET_SPAN[t],
+              DESKTOP_SPAN[d],
+            )}
           >
             {/* O conteúdo segue a largura real (o último da linha estica). */}
             <SectionBadgeContext value={newIds.has(item.id) ? <NewBadge /> : null}>

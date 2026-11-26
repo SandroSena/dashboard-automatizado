@@ -1,25 +1,25 @@
 import type { MonthStatus } from '@repo/shared';
+import { useId } from 'react';
 import {
-  Area,
+  Bar,
+  BarChart,
   CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceArea,
-  ReferenceLine,
+  Rectangle,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
+  type BarShapeProps,
   type TooltipContentProps,
   type TooltipValueType,
 } from 'recharts';
 import { MoneyText } from '@/components/ui/money-text';
-import { formatMoneyCompact, formatMonthAxis } from '@/lib/format';
+import { formatMonthAxis } from '@/lib/format';
 import { niceTicks } from '@/lib/series';
 import { cn } from '@/lib/utils';
-import { gridProps, seriesColor, useChartAnimation, xAxisProps, yAxisProps } from './chart-theme';
+import { gridProps, seriesColor, xAxisProps, yAxisProps } from './chart-theme';
 import { ChartTooltipCard, type ChartTooltipRow } from './chart-tooltip';
-import { FUTURE_BAND_FILL, FUTURE_BAND_VARS, isFuture, monthAxisTick } from './future-months';
+import { HatchPattern, isFuture, monthAxisTick, MIN_HATCH_HEIGHT, svgId } from './future-months';
 import { moneyTick } from './money-tooltip';
 
 export interface EvolutionPoint {
@@ -31,184 +31,164 @@ export interface EvolutionPoint {
   monthStatus?: MonthStatus;
 }
 
+/**
+ * Tom do mês em andamento: 72% da cor da série sobre o fundo — mais leve que os meses fechados e
+ * ainda ≥ 3:1 contra o `bg` nos dois temas (claro 3,38/3,63; escuro 5,31/4,38 — recebido/gasto;
+ * a 55% o claro ficava em 2,4/2,6, abaixo do WCAG 1.4.11).
+ */
+const CURRENT_MONTH_OPACITY = 0.72;
+
 interface Row {
   month: string;
-  future: boolean;
-  /** Recebido para em hoje: mês futuro sem receita lançada não é zero (null = sem ponto). */
+  status: MonthStatus | undefined;
+  /** Recebido para em hoje: mês futuro sem receita lançada não é zero (null = sem barra). */
   income: number | null;
-  /** Gasto até o mês atual (área). */
-  expense: number | null;
-  /** Gasto lançado nos meses futuros (tracejado), ligado ao último mês não futuro. */
-  expenseFuture: number | null;
+  expense: number;
 }
 
-function toRows(data: readonly EvolutionPoint[]): Row[] {
-  return data.map((d, i) => {
-    const future = isFuture(d);
-    const next = data[i + 1];
-    const bridge = !future && next !== undefined && isFuture(next);
-    return {
-      month: d.month,
-      future,
-      income: future ? null : d.incomeCents,
-      expense: future ? null : d.expenseCents,
-      expenseFuture: future || bridge ? d.expenseCents : null,
-    };
-  });
+/** Barra de gasto: sólida (mês fechado), mais leve + estimativa tracejada (mês em andamento) ou
+ *  hachurada (mês futuro, só o já lançado). */
+function expenseShape(hatchId: string, estimateCents: number | null) {
+  return function ExpenseBar(props: BarShapeProps) {
+    const row = props.payload as Row | undefined;
+    const { x, y, width } = props;
+    const height = Math.abs(props.height);
+    if (row?.status === 'future') {
+      const short = height > 0 && height < MIN_HATCH_HEIGHT;
+      return (
+        <Rectangle
+          {...props}
+          {...(short ? { height: MIN_HATCH_HEIGHT, y: y + height - MIN_HATCH_HEIGHT } : {})}
+          fill={`url(#${hatchId})`}
+          stroke={seriesColor.expense}
+          strokeWidth={1}
+        />
+      );
+    }
+    if (row?.status === 'current') {
+      // A estimativa (da API) é desenhada na mesma escala: altura proporcional ao gasto.
+      const perCent = row.expense > 0 ? height / row.expense : 0;
+      const extra =
+        estimateCents !== null && estimateCents > row.expense
+          ? (estimateCents - row.expense) * perCent
+          : 0;
+      return (
+        <g data-current-month="">
+          <Rectangle {...props} fill={seriesColor.expense} fillOpacity={CURRENT_MONTH_OPACITY} />
+          {extra > 0 ? (
+            <rect
+              data-testid="evolution-estimate"
+              x={x + 0.5}
+              y={y - extra}
+              width={Math.max(0, width - 1)}
+              height={extra}
+              fill="none"
+              stroke={seriesColor.expense}
+              strokeDasharray="3 3"
+            />
+          ) : null}
+        </g>
+      );
+    }
+    return <Rectangle {...props} fill={seriesColor.expense} />;
+  };
 }
 
-function Tip({ active, payload, label }: TooltipContentProps<TooltipValueType, string | number>) {
-  const row = payload[0]?.payload as Row | undefined;
-  if (!active || !row) return null;
-  const rows: ChartTooltipRow[] = row.future
-    ? [
-        {
-          key: 'expenseFuture',
-          label: 'Gasto lançado',
-          color: seriesColor.expense,
-          value: <MoneyText cents={row.expenseFuture ?? 0} />,
-        },
-      ]
-    : [
-        {
-          key: 'income',
-          label: 'Recebido',
-          color: seriesColor.income,
-          value: <MoneyText cents={row.income ?? 0} />,
-        },
-        {
-          key: 'expense',
-          label: 'Gasto',
-          color: seriesColor.expense,
-          value: <MoneyText cents={row.expense ?? 0} />,
-        },
-      ];
-  return <ChartTooltipCard title={formatMonthAxis(String(label))} rows={rows} />;
-}
-
-function EndLabel({
-  x,
-  y,
-  title,
-  cents,
-  color,
-  hollow = false,
-}: {
-  x: number;
-  y: number;
-  title: string;
-  cents: number;
-  color: string;
-  hollow?: boolean;
-}) {
+/** Recebido: sólido; no mês em andamento, mais leve (ainda pode entrar mais). */
+function IncomeBar(props: BarShapeProps) {
+  const row = props.payload as Row | undefined;
   return (
-    <g>
-      <circle
-        cx={x}
-        cy={y}
-        r={4}
-        fill={hollow ? 'var(--color-surface)' : color}
-        stroke={color}
-        strokeWidth={hollow ? 2 : 0}
-      />
-      <text x={x + 10} y={y - 2} className="text-axis font-semibold" fill={color}>
-        {title}
-      </text>
-      <text x={x + 10} y={y + 12} className="fill-text text-axis font-semibold">
-        {formatMoneyCompact(cents)}
-      </text>
-    </g>
+    <Rectangle
+      {...props}
+      fill={seriesColor.income}
+      fillOpacity={row?.status === 'current' ? CURRENT_MONTH_OPACITY : 1}
+    />
   );
 }
 
-/** Largura mínima da faixa (px) para o texto caber sem cruzar a linha "hoje". */
-const BAND_LABEL_MIN_WIDTH = 220;
-
 /**
- * "meses futuros: só o que já foi lançado" no topo da faixa. Em faixas estreitas (celular,
- * poucos meses futuros) o texto some do gráfico; a legenda "Tracejado: …" abaixo já diz o mesmo.
- */
-function BandLabel(props: { viewBox?: unknown }) {
-  const box = props.viewBox as { x?: number; y?: number; width?: number } | undefined;
-  const { x = 0, y = 0, width = 0 } = box ?? {};
-  if (width < BAND_LABEL_MIN_WIDTH) return <g />;
-  return (
-    <text
-      x={x + width / 2}
-      y={y + 14}
-      textAnchor="middle"
-      className="fill-text-subtle text-axis italic"
-    >
-      meses futuros: só o que já foi lançado
-    </text>
-  );
-}
-
-type LabelProps = { index?: number; x?: number | string; y?: number | string };
-
-/**
- * Evolução mensal (dataviz: linha/área até 13 meses): "Recebido" em linha e "Gasto" em área,
- * rótulo direto no último ponto em vez de legenda. Valores em centavos vindos da API.
- *
- * Meses futuros (Fase 6, G1): faixa de fundo com "meses futuros: só o que já foi lançado",
- * linha "hoje" no mês atual, gasto lançado em linha tracejada com ponto vazado e Recebido
- * parando em hoje.
+ * Evolução mensal (redesenho premium, Fase 2 — protótipo `drawEvo`): barras agrupadas por mês,
+ * Recebido × Gasto. O mês em andamento vem num tom mais leve, com a estimativa do fim do mês
+ * (da API) tracejada em cima do gasto; meses futuros (Fase 6, G1) só com o gasto já lançado,
+ * hachurado, e o rótulo do eixo em itálico. Valores em centavos vindos da API; só desenha.
  */
 export function EvolutionChart({
   data,
   tickEvery,
+  estimateCents = null,
 }: {
   data: readonly EvolutionPoint[];
   /** Mostra 1 mês a cada N no eixo (bloco Pequeno); padrão: todos que couberem. */
   tickEvery?: number;
+  /** Estimativa do fim do mês em andamento (`daily.projection`); `null` sem estimativa. */
+  estimateCents?: number | null;
 }) {
-  const animate = useChartAnimation();
-  const rows = toRows(data);
-  const lastIndex = rows.length - 1;
-  const hasFuture = rows.some((r) => r.future);
-  const firstFuture = rows.findIndex((r) => r.future);
-  // Faixa a partir da linha "hoje" (mês atual); se a janela já começa no futuro, do 1º mês.
-  const bandStart = firstFuture > 0 ? rows[firstFuture - 1]?.month : rows[0]?.month;
-  const current = data.find((d) => d.monthStatus === 'current')?.month;
-  const lastPresent = hasFuture ? firstFuture - 1 : lastIndex;
-  // Passos redondos (R$ 5 mil, R$ 10 mil…) a partir do maior valor exibido.
-  const axis = niceTicks(Math.max(...data.flatMap((d) => [d.incomeCents, d.expenseCents]), 0));
-  const label =
-    (title: string, at: number, value: (r: Row) => number | null, color: string, hollow = false) =>
-    (props: LabelProps) => {
-      const row = rows[at];
-      const cents = row ? value(row) : null;
-      return props.index === at && cents !== null ? (
-        <EndLabel
-          x={Number(props.x)}
-          y={Number(props.y)}
-          title={title}
-          cents={cents}
-          color={color}
-          hollow={hollow}
-        />
-      ) : null;
-    };
+  const id = useId();
+  const hatchId = svgId(id, 'hachura-gasto');
+  const rows: Row[] = data.map((d) => ({
+    month: d.month,
+    status: d.monthStatus,
+    income: isFuture(d) ? null : d.incomeCents,
+    expense: d.expenseCents,
+  }));
+  const axis = niceTicks(
+    Math.max(...data.flatMap((d) => [d.incomeCents, d.expenseCents]), estimateCents ?? 0, 0),
+  );
+  const current = rows.find((r) => r.status === 'current');
+
+  function Tip({ active, payload, label }: TooltipContentProps<TooltipValueType, string | number>) {
+    const row = payload[0]?.payload as Row | undefined;
+    if (!active || !row) return null;
+    const out: ChartTooltipRow[] = [];
+    if (row.income !== null) {
+      out.push({
+        key: 'income',
+        label: 'Recebido',
+        color: seriesColor.income,
+        value: <MoneyText cents={row.income} />,
+      });
+    }
+    out.push({
+      key: 'expense',
+      label: row.status === 'future' ? 'Gasto lançado' : 'Gasto',
+      color: seriesColor.expense,
+      value: <MoneyText cents={row.expense} />,
+    });
+    if (row.status === 'current' && estimateCents !== null) {
+      out.push({
+        key: 'estimate',
+        label: 'Estimativa',
+        color: 'transparent',
+        value: <MoneyText cents={estimateCents} />,
+      });
+    }
+    return (
+      <ChartTooltipCard
+        title={`${formatMonthAxis(String(label))}${row.status === 'current' ? ' · em andamento' : ''}`}
+        rows={out}
+      />
+    );
+  }
 
   return (
-    <div className={cn('h-64 w-full', FUTURE_BAND_VARS)} data-testid="evolution-chart">
+    <div className={cn('h-60 w-full')} data-testid="evolution-chart">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={rows} margin={{ top: 8, right: 88, bottom: 0, left: 0 }}>
-          {hasFuture && bandStart ? (
-            <ReferenceArea
-              x1={bandStart}
-              x2={rows[lastIndex]?.month}
-              fill={FUTURE_BAND_FILL}
-              fillOpacity={1}
-              ifOverflow="extendDomain"
-              label={BandLabel}
-            />
-          ) : null}
+        <BarChart
+          data={rows}
+          barGap={2}
+          barCategoryGap="28%"
+          margin={{ top: 12, right: 4, bottom: 0, left: 0 }}
+        >
+          <defs>
+            <HatchPattern id={hatchId} color={seriesColor.expense} />
+          </defs>
           <CartesianGrid {...gridProps} />
           <XAxis
             dataKey="month"
             {...xAxisProps}
-            tick={monthAxisTick(new Set(rows.filter((r) => r.future).map((r) => r.month)))}
+            tick={monthAxisTick(
+              new Set(rows.filter((r) => r.status === 'future').map((r) => r.month)),
+            )}
             interval={tickEvery ? tickEvery - 1 : 'preserveStartEnd'}
           />
           <YAxis
@@ -216,72 +196,24 @@ export function EvolutionChart({
             ticks={axis.ticks}
             domain={axis.domain}
             {...yAxisProps}
+            width={64}
           />
-          {hasFuture && current ? (
-            <ReferenceLine
-              x={current}
-              stroke="var(--color-text-subtle)"
-              strokeDasharray="2 3"
-              label={{
-                value: 'hoje',
-                position: 'insideBottomRight',
-                className: 'fill-text-subtle text-axis',
-              }}
-            />
-          ) : null}
-          <Tooltip
-            content={Tip}
-            cursor={{ stroke: 'var(--color-text-subtle)', strokeDasharray: '3 3' }}
-          />
-          <Area
-            type="linear"
-            dataKey="expense"
-            stroke={seriesColor.expense}
-            strokeWidth={2}
-            fill={seriesColor.expense}
-            fillOpacity={0.1}
-            isAnimationActive={animate}
-            connectNulls={false}
-            dot={false}
-            activeDot={{ r: 4, fill: seriesColor.expense, stroke: 'var(--color-surface)' }}
-            label={
-              hasFuture
-                ? undefined
-                : label('Gasto', lastIndex, (r) => r.expense, seriesColor.expense)
-            }
-          />
-          {hasFuture ? (
-            <Line
-              type="linear"
-              dataKey="expenseFuture"
-              stroke={seriesColor.expense}
-              strokeWidth={2}
-              strokeDasharray="5 4"
-              isAnimationActive={animate}
-              connectNulls={false}
-              dot={false}
-              activeDot={{ r: 4, fill: 'var(--color-surface)', stroke: seriesColor.expense }}
-              label={label(
-                'Gasto lançado',
-                lastIndex,
-                (r) => r.expenseFuture,
-                seriesColor.expense,
-                true,
-              )}
-            />
-          ) : null}
-          <Line
-            type="linear"
+          <Tooltip content={Tip} cursor={{ fill: 'var(--color-interaction-hover)' }} />
+          <Bar
             dataKey="income"
-            stroke={seriesColor.income}
-            strokeWidth={2}
-            isAnimationActive={animate}
-            connectNulls={false}
-            dot={false}
-            activeDot={{ r: 4, fill: seriesColor.income, stroke: 'var(--color-surface)' }}
-            label={label('Recebido', lastPresent, (r) => r.income, seriesColor.income)}
+            fill={seriesColor.income}
+            maxBarSize={44}
+            isAnimationActive={false}
+            shape={IncomeBar}
           />
-        </ComposedChart>
+          <Bar
+            dataKey="expense"
+            fill={seriesColor.expense}
+            maxBarSize={44}
+            isAnimationActive={false}
+            shape={expenseShape(hatchId, current ? estimateCents : null)}
+          />
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );

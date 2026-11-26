@@ -102,7 +102,7 @@ export function EditPanelButton({ onClick, buttonRef, disabled, className }: Edi
           }}
           className={cn(
             'z-40 flex w-72 flex-col gap-2 rounded-overlay border border-border bg-surface-overlay p-4 text-text shadow-overlay',
-            'data-[state=open]:animate-fade-in',
+            'origin-(--radix-popover-content-transform-origin) data-[state=open]:animate-popover-in data-[state=closed]:animate-popover-out',
           )}
         >
           <p className="text-overline text-text-subtle uppercase">Novo</p>

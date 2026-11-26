@@ -56,7 +56,7 @@
       </ul>
       <div class="cover-shot">
         <img
-          src="../../design/review/fase-5-cores/pessoal-1440-escuro.png"
+          src="../capturas/visao-geral-1440-escuro.png"
           alt="Painel do Finanças no tema escuro"
         />
       </div>
@@ -1244,6 +1244,14 @@
               <code>newWidgetIds</code>. Sem migração.
             </td>
           </tr>
+          <tr>
+            <td class="num">0026</td>
+            <td>Movimento (redesenho premium)</td>
+            <td>
+              Curvas fortes e nenhum ease-in, saída sempre mais curta que a entrada, clique que
+              afunda (0,97), "menos movimento" vira fade em vez de zero. Sem biblioteca de animação.
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -1576,7 +1584,13 @@
           <b>Cor de destaque</b> escolhida pelo usuário (6 opções), derivada em OKLCH com contraste
           garantido (texto ≥ 4,5:1, gráficos ≥ 3:1) nos dois temas.
         </li>
-        <li><b>Escuro</b>: elevação por cor de superfície mais clara, não por sombra (Carbon).</li>
+        <li>
+          <b>Sem cards no escuro</b> (redesenho premium): nos dois temas os blocos ficam direto no
+          papel, separados pela régua de 2px e por fios de 1px, como uma página de jornal. O tom
+          mais claro (Carbon) fica só para o que flutua ou se toca: campos e botões
+          (<code>surface-raised</code>), menus, diálogos e folhas (<code>surface-overlay</code>).
+          Nada de sombra no escuro.
+        </li>
         <li>
           <b>Casal</b>: cores fixas por pessoa (ordem de entrada), iguais para os dois, sempre com
           rótulo.
@@ -1591,11 +1605,35 @@
           <code>text</code> nas faixas 1–2 e <code>accent-contrast</code> nas 3–4, com ≥ 4,5:1
           testado para qualquer destaque; o valor sempre vem escrito ao lado da cor.
         </li>
-        <li><b>Tipografia</b>: Fraunces (títulos) e Inter (texto), números tabulares.</li>
+        <li>
+          <b>Tipografia</b>: Fraunces (títulos) e Inter (texto), números tabulares. O redesenho
+          premium trouxe três tamanhos: <code>hero</code> (o saldo grande do painel, fluido pela
+          largura do bloco, com "R$" e centavos menores), <code>stat</code> (faixa de KPIs) e
+          <code>masthead</code> (a marca "Finanças" enorme nas telas de entrada).
+        </li>
+        <li>
+          <b>Movimento</b> (ADR 0026, critério de Emil Kowalski): tokens
+          <code>--motion-duration-*</code> por função (<code>press</code> 160,
+          <code>popover</code> 180/130, <code>indicator</code> 240, <code>swap</code> 220/120,
+          <code>dialog</code> 260/130, <code>sheet</code> 420/260, <code>entrance</code> 480,
+          <code>reveal</code> 900…) e quatro curvas (<code>out</code>, <code>in-out</code>,
+          <code>drawer</code>, <code>gentle</code>). Animam: o clique, menus e diálogos, o indicador
+          deslizante do menu e dos segmentados, a troca de mês e a entrada do painel na primeira
+          carga. Não animam: a busca pelo teclado, números e gráficos.
+        </li>
+        <li>
+          <b>Componentes novos</b>: <code>SegmentedFilter</code> (o "Todos / Despesas / Receitas /
+          Só parcelados" de Lançamentos), <code>MoneyFigure</code> (número grande com centavos
+          menores), <code>MorphButton</code> (Entrar → girando → Pronto), <code>LoadError</code>
+          (erro com "Tentar de novo") e o medidor do mês. Outros tokens novos:
+          <code>--size-alert-bar</code> (fio do aviso de erro) e a escala sequencial do escuro mais
+          suave.
+        </li>
         <li>
           <b>Acessibilidade</b> WCAG 2.2 AA: foco visível de 2px, alvos ≥ 24px, nada só por cor
-          (receita/despesa com sinal), gráficos com "ver tabela", movimento respeita
-          <code>prefers-reduced-motion</code>.
+          (receita/despesa com sinal), gráficos com "ver tabela". Com
+          <code>prefers-reduced-motion</code> nada some de repente: os overlays aparecem só com fade
+          de até 200ms, sem deslocamento nem escala.
         </li>
         <li>
           Componentes base shadcn/ui (Radix) adaptados aos tokens, com stories claro/escuro no
@@ -1649,7 +1687,6 @@
             class="shot frame crop"
             style="aspect-ratio: 1440/900"
             data-cap="visao-geral-1440-claro.png"
-            data-fallback="../../design/review/fase-5-cores/pessoal-1440-claro.png"
             data-src="app"
             data-alt="Painel no tema claro"
           ></div>
@@ -1660,7 +1697,6 @@
             class="shot frame crop"
             style="aspect-ratio: 1440/900"
             data-cap="visao-geral-1440-escuro.png"
-            data-fallback="../../design/review/fase-5-cores/pessoal-1440-escuro.png"
             data-src="app"
             data-alt="Painel no tema escuro"
           ></div>
@@ -2040,6 +2076,17 @@
           Guia de instalação, manual do usuário e documentação técnica, gerados em HTML/CSS com o
           Edge.
         </li>
+        <li>
+          <span class="when">26/11/2026 · Redesenho premium, Fases 1 a 4</span>
+          <h4>O mesmo Tinta &amp; Papel, com mais acabamento</h4>
+          A partir de um protótipo aprovado pelo usuário: <b>1</b> movimento (ADR 0026, tokens
+          novos); <b>2</b> painel com o saldo grande no topo, medidor do mês, faixa de KPIs,
+          gráficos novos e sem cards no escuro; <b>3</b> demais telas: telas de entrada com a marca
+          grande, cabeçalho com indicador deslizante e lupa abaixo de 1280px, Lançamentos com o
+          segmentado e o dia fixo com "saiu · entrou", topo do casal, novo cabeçalho de página;
+          <b>4</b> estes documentos refeitos com as capturas novas e uma revisão final do conjunto.
+          Cada fase com parecer do designer.
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2073,6 +2120,18 @@
         <code>node-clean-architecture</code>, <code>database</code>, <code>auth-security</code>,
         <code>dominio-financeiro</code>, <code>mcp-integration</code> e as de TanStack Router/Query.
       </p>
+      <p class="mt-2">
+        Para o redesenho premium foram instaladas, com a autorização do usuário, as skills de
+        movimento e acabamento de <b>Emil Kowalski</b>, também em <code>.claude/skills/</code>:
+        <code>emil-design-eng</code> e <code>review-animations</code> (o critério usado no ADR 0026
+        e nos pareceres), <code>animate</code>, <code>choreograph</code>,
+        <code>improve-animations</code>, <code>find-animation-opportunities</code>,
+        <code>remove-animations</code>, <code>animation-performance</code>,
+        <code>animation-vocabulary</code>, <code>apple-design</code>, <code>gestures</code>,
+        <code>mobile-native</code>, <code>break-ui</code>, <code>prototype</code>,
+        <code>pick-ui-library</code>, <code>learn-taste</code>, <code>ask-sonner</code> e
+        <code>ask-emil</code> (que indica qual usar).
+      </p>
 
       <h3>Decisões tomadas com o usuário</h3>
       <ul>
@@ -2091,6 +2150,11 @@
           tela.
         </li>
         <li>Busca só procura; criar é só pelo botão Lançar ou pelo Claude.</li>
+        <li>
+          Redesenho premium (26/11/2026): manter Tinta &amp; Papel, blocos sem cartão também no
+          escuro, soma do dia em Lançamentos como "saiu · entrou" (nunca um líquido sem nome) e, em
+          "Pessoal e casal", o casal pelo total, explicado numa nota única no alto da lista.
+        </li>
         <li>
           Fluxo de publicação: branch → PR → preview → <code>db:migrate:prod</code> → merge; commits
           e deploy só com autorização.

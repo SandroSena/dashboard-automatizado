@@ -1,3 +1,4 @@
+import { reducedMotionDurations } from '@repo/tokens';
 import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import { fn } from 'storybook/test';
 import type { AppHeaderProps } from '@/components/layout/app-header';
@@ -58,26 +59,22 @@ export function useStoryHeaderProps(initialScope: Scope = 'personal'): AppHeader
   };
 }
 
-const MOTION_TOKENS = [
-  '--motion-duration-fast',
-  '--motion-duration-medium',
-  '--motion-duration-slow',
-  '--motion-duration-pulse',
-] as const;
-
 /**
- * Emula `prefers-reduced-motion: reduce` no canvas: zera os mesmos tokens `--motion-*` que os
- * tokens zeram na media query (o Storybook não consegue ligar a media query do sistema).
- * Para conferir a media query real: DevTools → Rendering → "prefers-reduced-motion: reduce".
+ * Emula `prefers-reduced-motion: reduce` no canvas (o Storybook não liga a media query do
+ * sistema): `data-reduced-motion` no `<html>` ativa a variante `reduced-motion` do globals.css
+ * (overlays só em fade, sem scale/translate, Skeleton parado) e as durações longas caem para o
+ * fade, como nos tokens. Para a media query real: DevTools → Rendering → "prefers-reduced-motion".
  */
 export function ReducedMotion({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-reduced-motion', 'emulado');
-    for (const token of MOTION_TOKENS) root.style.setProperty(token, '0s');
+    const reduced = reducedMotionDurations();
+    for (const [name, ms] of reduced)
+      root.style.setProperty(`--motion-duration-${name}`, `${String(ms)}ms`);
     return () => {
       root.removeAttribute('data-reduced-motion');
-      for (const token of MOTION_TOKENS) root.style.removeProperty(token);
+      for (const [name] of reduced) root.style.removeProperty(`--motion-duration-${name}`);
     };
   }, []);
   return children;

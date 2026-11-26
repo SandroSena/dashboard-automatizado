@@ -1,7 +1,7 @@
 import type { BudgetDto, CategoryDto } from '@repo/shared';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi, Link } from '@tanstack/react-router';
-import { Pencil, RotateCw, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { MobileScopeTabs, useScope } from '@/app/layouts/app-shell';
 import { MonthSelect } from '@/components/layout/month-select';
@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CategoryTag } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FormAlert } from '@/components/ui/form-alert';
 import { IconButton } from '@/components/ui/icon-button';
+import { LoadError } from '@/components/ui/load-error';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -305,9 +305,20 @@ export function BudgetsPage() {
     <>
       <title>Orçamentos · Finanças</title>
       <PageTitle
+        mobileBetween={<MobileScopeTabs />}
         overline={`${capitalize(formatMonthTitle(month))} · ${label}`}
         title="Orçamentos"
-        lead="Um limite por categoria de despesa no mês. A barra muda de cor perto do limite (80%) e quando passa dele."
+        lead={
+          vsActual.data && vsActual.data.items.length > 0 ? (
+            <>
+              <strong>{formatMoney(vsActual.data.totals.spentCents)}</strong> gastos de{' '}
+              <strong>{formatMoney(vsActual.data.totals.budgetCents)}</strong> orçados nas
+              categorias com limite. A barra muda de cor perto do limite (80%) e quando passa dele.
+            </>
+          ) : (
+            'Um limite por categoria de despesa no mês. A barra muda de cor perto do limite (80%) e quando passa dele.'
+          )
+        }
         aside={
           <MonthSelect
             value={month}
@@ -320,40 +331,24 @@ export function BudgetsPage() {
           />
         }
       />
-      <MobileScopeTabs />
-
-      {vsActual.data && vsActual.data.items.length > 0 ? (
-        <p className="text-lead text-text">
-          <strong className="font-semibold">{formatMoney(vsActual.data.totals.spentCents)}</strong>{' '}
-          gastos de{' '}
-          <strong className="font-semibold">{formatMoney(vsActual.data.totals.budgetCents)}</strong>{' '}
-          orçados nas categorias com limite.
-        </p>
-      ) : null}
 
       {pending ? (
-        <div role="status" className="flex flex-col gap-4">
+        <div role="status" className="flex flex-col gap-4 rule-t pt-4">
           <span className="sr-only">Carregando orçamentos…</span>
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
           ))}
         </div>
       ) : failed ? (
-        <div className="flex flex-col items-start gap-3">
-          <FormAlert tone="error" title="Não foi possível carregar os orçamentos">
-            {errorMessage(categories.error ?? budgets.error)}
-          </FormAlert>
-          <Button
-            variant="secondary"
-            icon={<RotateCw aria-hidden="true" />}
-            onClick={() => {
-              void categories.refetch();
-              void budgets.refetch();
-            }}
-          >
-            Tentar de novo
-          </Button>
-        </div>
+        <LoadError
+          size="page"
+          message="Não foi possível carregar os orçamentos."
+          detail={errorMessage(categories.error ?? budgets.error)}
+          onRetry={() => {
+            void categories.refetch();
+            void budgets.refetch();
+          }}
+        />
       ) : expenseCats.length === 0 ? (
         <EmptyState
           title="Nenhuma categoria de despesa"

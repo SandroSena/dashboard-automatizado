@@ -1,4 +1,6 @@
 import {
+  monthlySummarySchema,
+  type MonthlySummaryDto,
   dailyBreakdownSchema,
   spendingByCategorySchema,
   topExpensesSchema,
@@ -20,6 +22,20 @@ export type TopExpensesDto = z.infer<typeof topExpensesSchema>;
 
 const key = (kind: string, ctx: FinanceContext, month: string) =>
   [...queryRoots.dashboard, kind, contextKey(ctx), month] as const;
+
+/**
+ * Resumo do mês: recebido, gasto, saldo, taxa de poupança e variação (tudo da API). Usado pelo
+ * painel e pela frase do topo de Lançamentos.
+ */
+export const summaryQueryOptions = (ctx: FinanceContext, month: string) =>
+  queryOptions({
+    queryKey: key('summary', ctx, month),
+    queryFn: ({ signal }): Promise<MonthlySummaryDto> =>
+      apiRequest(`/api/dashboard/summary${toSearch({ ...contextParams(ctx), month })}`, {
+        schema: monthlySummarySchema,
+        signal,
+      }),
+  });
 
 /** `GET /api/dashboard/daily`: o mês dia a dia, semanas, dia que mais pesou e estimativa. */
 export const dailyQueryOptions = (ctx: FinanceContext, month: string) =>

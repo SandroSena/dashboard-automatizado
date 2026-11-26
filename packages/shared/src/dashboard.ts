@@ -504,9 +504,9 @@ export interface DefaultLayoutEntry<Id extends WidgetId = WidgetId> {
 }
 
 /**
- * Layout padrão do painel pessoal (opção A "Mês em foco", Fase 7): Resumo G · Ritmo M +
- * Para onde foi P · Dias do mês, Destaques e Recentes P · Evolução M + Orçamento P · Próximas
- * parcelas P. Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
+ * Layout padrão do painel pessoal (opção A "Mês em foco", Fase 7; redesenho premium, Fase 2):
+ * Resumo G · Ritmo M + Para onde foi P · Dias do mês, Destaques e Recentes P · Evolução P +
+ * Orçamento M (em duas colunas) · Próximas parcelas P (sozinha na linha, estica). Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
  */
 export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidgetId>[] = [
   { id: 'summary', visible: true, size: 'lg' },
@@ -515,8 +515,8 @@ export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidget
   { id: 'month-days', visible: true, size: 'sm' },
   { id: 'highlights', visible: true, size: 'sm' },
   { id: 'recent-transactions', visible: true, size: 'sm' },
-  { id: 'evolution', visible: true, size: 'md' },
-  { id: 'budget-vs-actual', visible: true, size: 'sm' },
+  { id: 'evolution', visible: true, size: 'sm' },
+  { id: 'budget-vs-actual', visible: true, size: 'md' },
   { id: 'upcoming-installments', visible: true, size: 'sm' },
   { id: 'cash-flow', visible: false, size: 'sm' },
   { id: 'top-expenses', visible: false, size: 'sm' },

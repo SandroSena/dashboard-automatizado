@@ -1,7 +1,6 @@
 import {
   DEFAULT_HOUSEHOLD_LAYOUT,
   widgetAllowedSizes,
-  type HouseholdBalanceDto,
   type HouseholdSummaryDto,
   type HouseholdWidgetId,
   type MeResponse,
@@ -9,16 +8,10 @@ import {
   type TransactionDto,
   type WidgetSize,
 } from '@repo/shared';
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeftRight, Plus, RotateCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { ArrowLeftRight, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { futureSummary, isFuture, monthCell } from '@/components/charts/future-months';
 import {
@@ -27,6 +20,7 @@ import {
   type MemberSeries,
 } from '@/components/charts/member-charts';
 import { DashboardBoard } from '@/components/dashboard/dashboard-board';
+import { OverviewHero } from '@/components/dashboard/overview-hero';
 import { EditPanelButton } from '@/components/dashboard/edit-panel-button';
 import {
   MonthDaysBlock,
@@ -41,8 +35,10 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadError } from '@/components/ui/load-error';
 import { IconButton } from '@/components/ui/icon-button';
 import { KpiStrip } from '@/components/ui/kpi-stat';
+import { MoneyFigure } from '@/components/ui/money-figure';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Select } from '@/components/ui/select';
@@ -63,13 +59,14 @@ import {
   formatDateShort,
   formatMoney,
   formatMonthAxis,
+  formatMonthName,
   formatMonthTitle,
   formatPercent,
   monthOf,
   monthRange,
 } from '@/lib/format';
 import { MIN_MONTHS_FOR_SERIES, trimLeadingMonths } from '@/lib/series';
-import { formatGreeting } from '@/lib/greeting';
+import { useMonthSwap } from '@/lib/motion';
 import {
   byJoinOrder,
   findMember,
@@ -90,7 +87,7 @@ import {
   spendingByMemberQueryOptions,
   type PendingBalance,
 } from '../api/household';
-import { balanceSentence } from '../lib/balance';
+import { BalanceFigure, BalanceLine, balanceLede, WhoPaid } from './couple-hero';
 import { InvitePanel, MembersPanel } from './members-panel';
 import { PersonTransactions } from './person-transactions';
 import { SettleDialog } from './settle-dialog';
@@ -177,22 +174,6 @@ function capitalize(s: string): string {
   return s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1);
 }
 
-function BlockError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col items-start gap-3 py-4">
-      <p className="text-body text-text">{message}</p>
-      <Button
-        variant="secondary"
-        size="sm"
-        icon={<RotateCw aria-hidden="true" />}
-        onClick={onRetry}
-      >
-        Tentar de novo
-      </Button>
-    </div>
-  );
-}
-
 /**
  * Espaço do casal (v2, p. 5): saldo do acerto (fixo no topo), blocos editáveis por pessoa
  * (Fase 5: cada um arruma o seu) e Membros/"Sair do casal" fixos no fim. Só dados do casal.
@@ -213,6 +194,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
   } = props;
   const hid = household.id;
   const ctx: FinanceContext = { kind: 'household', householdId: hid };
+  const rootRef = useRef<HTMLDivElement>(null);
   const today = civilDateOf(now);
   const members = byJoinOrder(household.members);
   const createdMonth = members[0] ? monthOf(civilDateOf(new Date(members[0].joinedAt))) : undefined;
@@ -243,6 +225,14 @@ export function CoupleSpace(props: CoupleSpaceProps) {
       to: month,
       ...(categoryId ? { categoryId } : {}),
     }),
+  );
+  // Troca de mês com movimento (Fase 2 premium): os blocos saem e o mês novo entra quando os
+  // números dele chegam.
+  const { changeMonth } = useMonthSwap(
+    rootRef,
+    month,
+    onMonthChange,
+    selected.isSuccess && !selected.isPlaceholderData,
   );
   const isFutureMonth = selected.data?.byMonth.at(-1)?.monthStatus === 'future';
   const { editor, headingRef, editButtonRef } = useDashboardEditor({
@@ -337,9 +327,13 @@ export function CoupleSpace(props: CoupleSpaceProps) {
   };
 
   const monthTitle = capitalize(formatMonthTitle(month));
+  // "Sandro e Laura" — membros ativos, na ordem de entrada (nomes da sessão/API).
+  const coupleNames = activeMembers.map((m) => m.displayName).join(' e ');
+  const alone = activeMembers.length < 2;
+  const whoPaidPeriod = n === 1 ? formatMonthName(month) : periodLabel;
 
   return (
-    <>
+    <div ref={rootRef} className="contents">
       <DashboardBoard
         editor={editor}
         headingRef={headingRef}
@@ -368,69 +362,99 @@ export function CoupleSpace(props: CoupleSpaceProps) {
           ),
         }}
         header={
-          // Mobile (v2): saudação → abas Pessoal/Casal → filtros; desktop: filtros à direita.
-          <div className="flex flex-col gap-4 desktop:grid desktop:grid-cols-[minmax(0,1fr)_auto] desktop:items-end desktop:gap-6">
-            <div className="min-w-0">
-              <p className="text-overline text-text-subtle uppercase">
-                {formatGreeting(me.displayName, now)} · {monthTitle}
-              </p>
-              <h1 className="mt-1 font-display text-display text-text opsz-display">
-                Espaço do casal
-              </h1>
-              <p className="mt-2 flex items-start gap-2 text-body-sm text-text-subtle">
-                <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                Aqui aparecem só as despesas do casal. Seus gastos pessoais continuam só seus.
-              </p>
-            </div>
-            <div
-              role="group"
-              aria-label="Filtros do casal"
-              className="order-3 grid grid-cols-[minmax(0,1fr)_auto] gap-3 tablet:flex tablet:flex-wrap tablet:items-end desktop:order-none desktop:justify-end"
-            >
-              <MonthStepper
-                value={month}
-                currentMonth={currentMonth}
-                maxMonth={maxMonth}
-                minMonth={monthBounds?.firstMonth}
-                onValueChange={onMonthChange}
-                className="min-w-0"
-                selectClassName="tablet:w-52 tablet:flex-none"
-              />
-              <EditPanelButton
-                onClick={editor.start}
-                buttonRef={editButtonRef}
-                className="tablet:order-first"
-              />
-              <Select
-                label="Período"
-                labelHidden
-                options={COUPLE_PERIODS.map((p) => ({ value: String(p.value), label: p.label }))}
-                value={String(period)}
-                onValueChange={(v) => {
-                  const found = COUPLE_PERIODS.find((p) => String(p.value) === v);
-                  if (found) onPeriodChange(found.value);
-                }}
-                className="col-span-2 tablet:w-44"
-              />
-              <Select
-                label="Categoria"
-                labelHidden
-                options={[
-                  { value: ALL, label: 'Todas as categorias' },
-                  ...categoriesOfKind(categories.data ?? [], 'expense').map((c) => ({
-                    value: c.id,
-                    label: c.name,
-                  })),
-                ]}
-                value={categoryId ?? ALL}
-                onValueChange={(v) => {
-                  onCategoryChange(v === ALL ? undefined : v);
-                }}
-                className="col-span-2 tablet:w-48"
-              />
-            </div>
-            {scopeTabs ? <div className="order-2 desktop:hidden">{scopeTabs}</div> : null}
-          </div>
+          <OverviewHero
+            displayName={me.displayName}
+            now={now}
+            heading="Espaço do casal"
+            overline={`${monthTitle} · Casal${coupleNames ? ` · ${coupleNames}` : ''}`}
+            mobileBetween={scopeTabs}
+            animateGreeting={false}
+            figure={undefined}
+            figureSwaps={false}
+            figureSlot={<BalanceFigure balance={balance} alone={alone} />}
+            lede={balanceLede(balance.data, today, month !== currentMonth, alone)}
+            actions={
+              <>
+                {!alone ? (
+                  <Button
+                    variant={viewerPending ? 'primary' : 'secondary'}
+                    icon={<ArrowLeftRight aria-hidden="true" />}
+                    onClick={() => {
+                      openSettle();
+                    }}
+                  >
+                    Registrar acerto
+                  </Button>
+                ) : null}
+                <Button
+                  variant={!alone && viewerPending ? 'secondary' : 'primary'}
+                  icon={<Plus aria-hidden="true" />}
+                  onClick={() => {
+                    openLaunch({ type: 'expense', scope: 'couple' });
+                  }}
+                >
+                  Despesa do casal
+                </Button>
+              </>
+            }
+            aside={<WhoPaid spending={selected} periodLabel={whoPaidPeriod} />}
+            controls={
+              <>
+                <EditPanelButton
+                  onClick={editor.start}
+                  buttonRef={editButtonRef}
+                  className="order-3 desktop:order-1"
+                />
+                <div className="order-1 flex w-full items-center gap-2 desktop:order-2 desktop:w-auto">
+                  <MonthStepper
+                    value={month}
+                    currentMonth={currentMonth}
+                    maxMonth={maxMonth}
+                    minMonth={monthBounds?.firstMonth}
+                    onValueChange={changeMonth}
+                    className="min-w-0 flex-1 desktop:flex-none"
+                    selectClassName="desktop:w-52 desktop:flex-none"
+                  />
+                </div>
+                <div
+                  role="group"
+                  aria-label="Filtros do casal"
+                  className="order-2 grid w-full grid-cols-1 gap-2 tablet:grid-cols-2 desktop:order-3 desktop:flex desktop:w-auto"
+                >
+                  <Select
+                    label="Período"
+                    labelHidden
+                    options={COUPLE_PERIODS.map((p) => ({
+                      value: String(p.value),
+                      label: p.label,
+                    }))}
+                    value={String(period)}
+                    onValueChange={(v) => {
+                      const found = COUPLE_PERIODS.find((p) => String(p.value) === v);
+                      if (found) onPeriodChange(found.value);
+                    }}
+                    className="min-w-0 desktop:w-44"
+                  />
+                  <Select
+                    label="Categoria"
+                    labelHidden
+                    options={[
+                      { value: ALL, label: 'Todas as categorias' },
+                      ...categoriesOfKind(categories.data ?? [], 'expense').map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                      })),
+                    ]}
+                    value={categoryId ?? ALL}
+                    onValueChange={(v) => {
+                      onCategoryChange(v === ALL ? undefined : v);
+                    }}
+                    className="min-w-0 desktop:w-48"
+                  />
+                </div>
+              </>
+            }
+          />
         }
         before={
           <>
@@ -438,7 +462,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
               <FutureMonthNotice
                 currentMonth={currentMonth}
                 onGoToCurrent={() => {
-                  onMonthChange(currentMonth);
+                  changeMonth(currentMonth);
                 }}
               />
             ) : null}
@@ -454,12 +478,11 @@ export function CoupleSpace(props: CoupleSpaceProps) {
         }
         pinnedTop={{
           title: 'Saldo do acerto',
+          inHeader: true,
           content: (
-            <BalanceBlock
+            <BalanceLine
               balance={balance}
-              today={today}
-              otherMonth={month !== currentMonth}
-              canSettle={activeMembers.length >= 2}
+              canSettle={!alone}
               onSettle={() => {
                 openSettle();
               }}
@@ -504,94 +527,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
         categoryId={categoryId}
         members={household.members}
       />
-    </>
-  );
-}
-
-// ─── Saldo ──────────────────────────────────────────────────────────────────────────────
-
-function BalanceBlock({
-  balance,
-  today,
-  otherMonth,
-  canSettle,
-  onSettle,
-}: {
-  balance: UseQueryResult<HouseholdBalanceDto>;
-  /** Hoje (dia civil): o saldo conta só despesas até hoje (ADR 0024). */
-  today: string;
-  /** Outro mês escolhido no seletor: o saldo não muda com ele. */
-  otherMonth: boolean;
-  canSettle: boolean;
-  onSettle: () => void;
-}) {
-  const titleId = useId();
-  const b = balance.data;
-  const sentence = b ? balanceSentence(b, formatMoney) : undefined;
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-3 rule-t pt-3 pb-4 hairline-b dark:bg-surface dark:px-6"
-    >
-      <h2 id={titleId} className="text-overline text-text-subtle uppercase">
-        Saldo do acerto
-      </h2>
-      {balance.isPending ? (
-        <div role="status">
-          <span className="sr-only">Carregando o saldo…</span>
-          <Skeleton className="h-8 w-72 max-w-full" />
-        </div>
-      ) : balance.isError || !sentence ? (
-        <BlockError
-          message="Não foi possível carregar o saldo."
-          onRetry={() => void balance.refetch()}
-        />
-      ) : (
-        <div className="flex flex-col gap-3 desktop:flex-row desktop:items-end desktop:justify-between">
-          <div>
-            <p
-              className="font-display text-title text-text opsz-display"
-              data-testid="balance-sentence"
-            >
-              {sentence.kind === 'settled' ? (
-                sentence.text
-              ) : (
-                <>
-                  {sentence.before}{' '}
-                  {/* Cor do texto, em negrito: a cor de destaque podia parecer a de um membro. */}
-                  <strong
-                    className="font-sans font-semibold text-text tabular-nums"
-                    data-testid="balance-amount"
-                  >
-                    {formatMoney(sentence.amountCents ?? 0)}
-                  </strong>{' '}
-                  {sentence.after}
-                </>
-              )}
-            </p>
-            <p className="mt-1 text-body-sm text-text-subtle">
-              {b?.since
-                ? `Desde ${formatDateShort(civilDateOf(new Date(b.since)))} até hoje (${formatDateShort(today)}), já descontados os acertos registrados.`
-                : `Acumulado até hoje (${formatDateShort(today)}), já descontados os acertos registrados.`}{' '}
-              {otherMonth
-                ? 'Não muda com o mês escolhido.'
-                : 'Parcelas futuras entram no dia de cada uma.'}
-            </p>
-          </div>
-          {canSettle ? (
-            <Button
-              size="lg"
-              variant={sentence.kind === 'owed' ? 'primary' : 'secondary'}
-              icon={<ArrowLeftRight aria-hidden="true" />}
-              onClick={onSettle}
-              className="w-full tablet:w-auto"
-            >
-              Registrar acerto
-            </Button>
-          ) : null}
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -643,7 +579,7 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
     <div className="flex flex-col gap-8 desktop:gap-10">
       {spending.isError ? (
         <KpiStrip aria-label="Gastos do casal">
-          <BlockError
+          <LoadError
             message="Não foi possível carregar os gastos do casal."
             onRetry={() => void spending.refetch()}
           />
@@ -656,8 +592,8 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
                 Gastos do casal · {future && single ? 'já lançados' : periodLabel}
                 {future && !single ? ' · já lançados' : ''}
               </dt>
-              <dd className="font-sans text-kpi text-text tabular-nums opsz-kpi">
-                <MoneyText cents={data.totalCents} />
+              <dd className="mt-1.5 mb-1 font-sans text-stat text-text tabular-nums opsz-kpi">
+                <MoneyFigure cents={data.totalCents} />
               </dd>
               <dd className="text-body-sm text-text-subtle">
                 {data.count === 1 ? '1 despesa' : `${String(data.count)} despesas`}
@@ -682,8 +618,8 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
                       />
                       {m.isCurrentUser ? 'Você pagou' : `${memberName(m)} pagou`}
                     </dt>
-                    <dd className="font-sans text-kpi text-text tabular-nums opsz-kpi">
-                      <MoneyText cents={m.paidCents} />
+                    <dd className="mt-1.5 mb-1 font-sans text-stat text-text tabular-nums opsz-kpi">
+                      <MoneyFigure cents={m.paidCents} />
                     </dd>
                     <dd className="flex flex-wrap items-baseline gap-x-3 text-body-sm text-text-subtle">
                       <span>{formatPercent(m.share)} do total</span>
@@ -952,7 +888,7 @@ function SettlementsBlock({
   };
   const items = q.data ?? [];
   return (
-    <SectionBlock title="Acertos" subtitle="Não contam como gasto">
+    <SectionBlock title="Acertos" subtitle="Transferências entre vocês. Não contam como gasto">
       {q.isPending ? (
         <div role="status" className="flex flex-col gap-3">
           <span className="sr-only">Carregando acertos…</span>
@@ -960,39 +896,36 @@ function SettlementsBlock({
           <Skeleton className="h-6 w-full" />
         </div>
       ) : q.isError ? (
-        <BlockError
+        <LoadError
           message="Não foi possível carregar os acertos."
           onRetry={() => void q.refetch()}
         />
       ) : items.length === 0 ? (
-        <p className="py-2 text-body text-text-subtle">Nenhum acerto registrado ainda.</p>
+        <p className="py-2 text-body text-text-subtle">
+          Nenhum acerto registrado ainda. Quando um pagar o outro, registre pelo botão “Registrar
+          acerto”, no topo.
+        </p>
       ) : (
         <ul className="flex flex-col">
           {items.map((s) => (
             <li
               key={s.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5 hairline-b tablet:grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 hairline-b py-3 first:pt-0.5 last:border-b-0"
             >
-              {/* < 640px: linha 1 "Laura → você" + valor; linha 2 data · observação (sem cortar). */}
-              <span className="hidden text-body-sm text-text-subtle tabular-nums tablet:inline">
-                {formatDateShort(s.settledOn)}
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="inline-flex items-center gap-1.5 text-body text-text">
-                  <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0 text-text-subtle" />
-                  <span>
-                    {capitalize(name(s.fromUserId))} → {name(s.toUserId)}
-                  </span>
+              {/* Protótipo `casalHTML`: data · observação, o valor e quem pagou a quem. */}
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-body-sm text-text-subtle tabular-nums">
+                  {formatDateShort(s.settledOn)}
+                  {s.note ? ` · ${s.note}` : ''}
                 </span>
-                <span className="text-body-sm text-text-subtle">
-                  <span className="tabular-nums tablet:hidden">
-                    {formatDateShort(s.settledOn)}
-                    {s.note ? ' · ' : ''}
-                  </span>
-                  {s.note}
+                <span className="text-kpi-sm text-text tabular-nums opsz-kpi">
+                  <MoneyFigure cents={s.amountCents} />
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-body-sm text-text-subtle">
+                  <ArrowLeftRight aria-hidden="true" className="size-4 shrink-0" />
+                  {capitalize(name(s.fromUserId))} pagou {name(s.toUserId)}
                 </span>
               </span>
-              <MoneyText cents={s.amountCents} className="text-body text-text" />
               <IconButton
                 label={`Excluir acerto de ${formatDateShort(s.settledOn)}, ${formatMoney(s.amountCents)}`}
                 icon={<Trash2 />}
@@ -1067,7 +1000,7 @@ function LatestExpenses({
           <Skeleton className="h-6 w-full" />
         </div>
       ) : q.isError ? (
-        <BlockError
+        <LoadError
           message="Não foi possível carregar as despesas."
           onRetry={() => void q.refetch()}
         />

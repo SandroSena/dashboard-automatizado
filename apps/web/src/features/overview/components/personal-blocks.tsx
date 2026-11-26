@@ -3,6 +3,7 @@ import {
   widgetAllowedSizes,
   type BudgetVsActualDto,
   type ConsolidatedDto,
+  type DailyBreakdownDto,
   type MonthlySummaryDto,
   type PersonalWidgetId,
   type TransactionDto,
@@ -47,6 +48,7 @@ import { cn } from '@/lib/utils';
 import { openLaunch } from '@/stores/launch-store';
 import {
   cashFlowQueryOptions,
+  dailyQueryOptions,
   evolutionQueryOptions,
   spendingByCategoryQueryOptions,
   topExpensesQueryOptions,
@@ -57,7 +59,10 @@ const ctx = PERSONAL_CONTEXT;
 const PERSONAL_BLOCK_TEXT: Readonly<
   Record<PersonalWidgetId, { title: string; description: string }>
 > = {
-  summary: { title: 'Resumo do mês', description: 'Saldo, gasto, recebido e taxa de poupança' },
+  summary: {
+    title: 'Resumo do mês',
+    description: 'Gasto, recebido, taxa de poupança e média por dia',
+  },
   'month-pace': {
     title: 'Ritmo do mês',
     description: 'Gasto somado dia a dia e a estimativa do fim do mês',
@@ -88,7 +93,7 @@ const PERSONAL_BLOCK_TEXT: Readonly<
 /**
  * Catálogo dos blocos do painel pessoal na ordem, largura e visibilidade do padrão do contrato
  * (`DEFAULT_PERSONAL_LAYOUT`, opção A "Mês em foco", Fase 7): Resumo G · Ritmo M + Para onde foi
- * P · Dias, Destaques e Recentes P · Evolução M + Orçamento P · Próximas parcelas P; Fluxo de
+ * P · Dias, Destaques e Recentes P · Evolução P + Orçamento M · Próximas parcelas P; Fluxo de
  * caixa e Maiores gastos ficam ocultos (no catálogo de "Editar painel").
  */
 export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = DEFAULT_PERSONAL_LAYOUT.map(
@@ -158,7 +163,8 @@ export function CompactEmpty({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex items-center justify-between gap-3 rule-t pt-3 pb-1 dark:bg-surface dark:px-6 dark:pb-4"
+      data-compact=""
+      className="flex items-center justify-between gap-3 rule-t pt-3 pb-1"
     >
       <div className="min-w-0">
         <h2 id={titleId} className="font-display text-body font-semibold text-text opsz-section">
@@ -177,27 +183,44 @@ export type SummaryQuery = UseQueryResult<MonthlySummaryDto>;
 export type ConsolidatedQuery = UseQueryResult<ConsolidatedDto>;
 export type BudgetQuery = UseQueryResult<BudgetVsActualDto>;
 
+/** Média por dia (da API, `daily`) e a variação dela vs o mês anterior inteiro (P4). */
+export interface DailyAverage {
+  cents: number | null;
+  previous: DailyBreakdownDto['previousAverage'];
+  elapsedDays: number;
+}
+
+const daysText = (n: number) => (n === 1 ? '1 dia' : `${String(n)} dias`);
+
+/**
+ * Faixa de KPIs abaixo do topo (redesenho premium, Fase 2 — protótipo `kpisHTML`): o saldo
+ * foi para o número principal; aqui ficam Gasto, Recebido, Taxa de poupança e Média por dia,
+ * com as variações vs mês anterior que a API já dá. Com a parte do casal ligada: Gasto total,
+ * pessoais, a sua parte do casal e o recebido (do consolidado).
+ */
 export function Kpis({
   summary,
   consolidated,
   firstMonth,
-  averageDailyCents,
+  average,
 }: {
   summary: SummaryQuery;
   consolidated: ConsolidatedQuery | undefined;
   /** Primeiro mês com lançamento (`month-range`): diz se é o "1º mês no app". */
   firstMonth?: string | null | undefined;
-  /** Gasto médio por dia (`daily`), para "25 lançamentos · R$ 271,00 por dia". */
-  averageDailyCents?: number | null | undefined;
+  /** Média por dia (`daily`); `undefined` enquanto carrega. */
+  average?: DailyAverage | undefined;
 }) {
   const active = consolidated ?? summary;
   if (active.isError) {
     return (
       <KpiStrip aria-label="Resumo do mês">
-        <BlockError
-          message={`Não foi possível carregar o resumo. ${errorMessage(active.error)}`}
-          onRetry={() => void active.refetch()}
-        />
+        <div className="col-span-full">
+          <BlockError
+            message={`Não foi possível carregar o resumo. ${errorMessage(active.error)}`}
+            onRetry={() => void active.refetch()}
+          />
+        </div>
       </KpiStrip>
     );
   }
@@ -214,24 +237,21 @@ export function Kpis({
     return (
       <KpiStrip aria-label="Resumo do mês com a sua parte do casal">
         <KpiStat
-          label="Saldo com o casal"
-          value={c ? { kind: 'money', cents: c.balanceCents } : undefined}
-        />
-        <KpiStat
           label="Gasto total"
           value={c ? { kind: 'money', cents: c.totalExpenseCents } : undefined}
-          hint={
-            c
-              ? `${formatMoney(c.personalExpenseCents)} pessoais + ${formatMoney(c.householdShareCents)} do casal`
-              : undefined
-          }
+          hint="Pessoais + a sua parte do casal"
         />
-        <KpiStat label="Recebido" value={c ? { kind: 'money', cents: c.incomeCents } : undefined} />
+        <KpiStat
+          label="Pessoais"
+          value={c ? { kind: 'money', cents: c.personalExpenseCents } : undefined}
+          hint="Só os seus lançamentos"
+        />
         <KpiStat
           label="Sua parte do casal"
           value={c ? { kind: 'money', cents: c.householdShareCents } : undefined}
           hint="Metade das despesas do casal"
         />
+        <KpiStat label="Recebido" value={c ? { kind: 'money', cents: c.incomeCents } : undefined} />
       </KpiStrip>
     );
   }
@@ -239,7 +259,7 @@ export function Kpis({
   const s = summary.data;
   // Sem lançamento no mês anterior (1º mês de uso): nada de "+R$ X vs out" — contexto no lugar.
   if (s && !s.previous.hasTransactions) {
-    return <FirstMonthKpis s={s} firstMonth={firstMonth} averageDailyCents={averageDailyCents} />;
+    return <FirstMonthKpis s={s} firstMonth={firstMonth} average={average} />;
   }
   const comparison = s ? `vs ${formatMonthAxis(s.previous.month)}` : '';
   const savingsDelta =
@@ -248,11 +268,6 @@ export function Kpis({
       : null;
   return (
     <KpiStrip aria-label="Resumo do mês">
-      <KpiStat
-        label="Saldo do mês"
-        value={s ? { kind: 'money', cents: s.balanceCents } : undefined}
-        {...(s ? { delta: { value: s.change.balanceCents, unit: 'money', comparison } } : {})}
-      />
       <KpiStat
         label="Gasto"
         value={s ? { kind: 'money', cents: s.expenseCents } : undefined}
@@ -289,7 +304,42 @@ export function Kpis({
           ? { delta: { value: savingsDelta, unit: 'points', comparison } }
           : {})}
       />
+      <AverageKpi average={average} />
     </KpiStrip>
+  );
+}
+
+/**
+ * "Média por dia" (P4: a variação é vs o **mês anterior inteiro**, `daily.previousAverage` —
+ * diferente das outras, que comparam o mesmo intervalo de dias; por isso o "inteiro").
+ */
+function AverageKpi({ average }: { average: DailyAverage | undefined }) {
+  if (!average) return <KpiStat label="Média por dia" />;
+  if (average.cents === null) {
+    return <KpiStat label="Média por dia" value={DASH} hint="Aparece quando o mês começar" />;
+  }
+  const pa = average.previous;
+  if (!pa) {
+    return (
+      <KpiStat
+        label="Média por dia"
+        value={{ kind: 'money', cents: average.cents }}
+        hint={`em ${daysText(average.elapsedDays)}`}
+      />
+    );
+  }
+  return (
+    <KpiStat
+      label="Média por dia"
+      value={{ kind: 'money', cents: average.cents }}
+      goodWhen="down"
+      delta={{
+        value: pa.changeRatio,
+        unit: 'percent',
+        comparison: `vs ${formatMonthAxis(pa.month)} inteiro`,
+        month: pa.month,
+      }}
+    />
   );
 }
 
@@ -297,17 +347,17 @@ const countText = (n: number) => (n === 1 ? '1 lançamento' : `${String(n)} lan�
 
 /**
  * KPIs sem mês anterior para comparar (Fase 7, opção A): sem seta nem "vs out/26"; a linha de
- * baixo dá contexto (nº de lançamentos, gasto por dia) e uma nota diz quando a comparação
+ * baixo dá contexto (nº de lançamentos, dias contados) e uma nota diz quando a comparação
  * começa. Os números vêm da API (`summary` e `daily`).
  */
 function FirstMonthKpis({
   s,
   firstMonth,
-  averageDailyCents,
+  average,
 }: {
   s: MonthlySummaryDto;
   firstMonth: string | null | undefined;
-  averageDailyCents: number | null | undefined;
+  average: DailyAverage | undefined;
 }) {
   const open = s.isPartialMonth;
   const firstInApp = firstMonth === s.month;
@@ -317,18 +367,9 @@ function FirstMonthKpis({
     <div className="flex flex-col gap-3">
       <KpiStrip aria-label="Resumo do mês">
         <KpiStat
-          label="Saldo do mês"
-          value={{ kind: 'money', cents: s.balanceCents }}
-          hint={`${open ? 'até hoje' : 'no mês'} · ${firstInApp ? '1º mês no app' : `sem lançamentos em ${prevMonth}`}`}
-        />
-        <KpiStat
           label="Gasto"
           value={{ kind: 'money', cents: s.expenseCents }}
-          hint={`${countText(s.expenseCount)}${
-            averageDailyCents != null && s.expenseCount > 0
-              ? ` · ${formatMoney(averageDailyCents)} por dia`
-              : ''
-          }`}
+          hint={`${countText(s.expenseCount)} · ${firstInApp ? '1º mês no app' : `sem lançamentos em ${prevMonth}`}`}
         />
         <KpiStat
           label="Recebido"
@@ -346,6 +387,15 @@ function FirstMonthKpis({
                 : 'do que entrou no mês'
           }
         />
+        {average ? (
+          <KpiStat
+            label="Média por dia"
+            value={average.cents === null ? DASH : { kind: 'money', cents: average.cents }}
+            hint={`em ${daysText(average.elapsedDays)}${open ? ' até hoje' : ''}`}
+          />
+        ) : (
+          <KpiStat label="Média por dia" />
+        )}
       </KpiStrip>
       <p className="flex items-start gap-2 text-body-sm text-text-subtle">
         <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -366,13 +416,12 @@ const DASH: KpiValue = { kind: 'empty' };
 
 /**
  * Num mês futuro (Fase 6, opção A): mesmo painel, com "—" e o motivo onde não há o que medir.
- * Saldo e taxa de poupança só fazem sentido quando o mês começar; "Gasto" vira "Já lançado"
- * e não tem variação (comparar com o mês anterior não diz nada). Valores vêm da API.
+ * "Gasto" vira "Já lançado" e não tem variação (comparar com o mês anterior não diz nada); o
+ * já lançado também é o número do topo. Valores vêm da API.
  */
 function FutureKpis({ s }: { s: MonthlySummaryDto }) {
   return (
     <KpiStrip aria-label="Resumo do mês (mês futuro)">
-      <KpiStat label="Saldo do mês" value={DASH} hint="Aparece quando o mês começar" />
       <KpiStat
         label="Já lançado"
         value={{ kind: 'money', cents: s.expenseCents }}
@@ -388,6 +437,7 @@ function FutureKpis({ s }: { s: MonthlySummaryDto }) {
         value={DASH}
         hint={s.incomeCents > 0 ? 'Aparece quando o mês começar' : 'Sem receitas lançadas'}
       />
+      <KpiStat label="Média por dia" value={DASH} hint="Aparece quando o mês começar" />
     </KpiStrip>
   );
 }
@@ -395,21 +445,25 @@ function FutureKpis({ s }: { s: MonthlySummaryDto }) {
 function FutureConsolidatedKpis({ c }: { c: ConsolidatedDto }) {
   return (
     <KpiStrip aria-label="Resumo do mês com a sua parte do casal (mês futuro)">
-      <KpiStat label="Saldo com o casal" value={DASH} hint="Aparece quando o mês começar" />
       <KpiStat
         label="Já lançado"
         value={{ kind: 'money', cents: c.totalExpenseCents }}
-        hint={`${formatMoney(c.personalExpenseCents)} pessoais + ${formatMoney(c.householdShareCents)} do casal`}
+        hint="Pessoais + a sua parte do casal"
       />
       <KpiStat
-        label="Recebido"
-        value={c.incomeCents > 0 ? { kind: 'money', cents: c.incomeCents } : DASH}
-        hint={c.incomeCents > 0 ? 'Já lançado' : 'Nada lançado ainda'}
+        label="Pessoais"
+        value={{ kind: 'money', cents: c.personalExpenseCents }}
+        hint="Já lançados"
       />
       <KpiStat
         label="Sua parte do casal"
         value={{ kind: 'money', cents: c.householdShareCents }}
         hint="Metade das despesas do casal já lançadas"
+      />
+      <KpiStat
+        label="Recebido"
+        value={c.incomeCents > 0 ? { kind: 'money', cents: c.incomeCents } : DASH}
+        hint={c.incomeCents > 0 ? 'Já lançado' : 'Nada lançado ainda'}
       />
     </KpiStrip>
   );
@@ -446,6 +500,13 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
   const lastPresent = [...months].reverse().find((m) => !isFuture(m));
   const reachesFuture = months.some(isFuture);
   const small = size === 'sm';
+  // Estimativa do mês em andamento (tracejada em cima do gasto): vem pronta do `daily` da API.
+  const currentMonth = months.find((m) => m.monthStatus === 'current')?.month;
+  const currentDaily = useQuery({
+    ...dailyQueryOptions(ctx, currentMonth ?? month),
+    enabled: currentMonth !== undefined,
+  });
+  const estimateCents = currentMonth ? (currentDaily.data?.projection?.expenseCents ?? null) : null;
   // 1º mês (só o mês escolhido tem lançamento): as semanas do mês em vez de um vazio (p. 11).
   if (q.isSuccess && months.length === 1) {
     return (
@@ -488,23 +549,28 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
         months[0]?.month,
         'a evolução de receitas e gastos mês a mês',
       )}
-      {...(small
-        ? {}
-        : {
-            legend: [
-              { label: 'Recebido', color: seriesColor.income, shape: 'line' as const },
-              { label: 'Gasto', color: seriesColor.expense, shape: 'line' as const },
-              ...(reachesFuture
-                ? [
-                    {
-                      label: 'Gasto lançado (mês futuro)',
-                      color: seriesColor.expense,
-                      shape: 'dashed' as const,
-                    },
-                  ]
-                : []),
-            ],
-          })}
+      legendPlacement="bottom"
+      legend={[
+        { label: 'Recebido', color: seriesColor.income, shape: 'square' },
+        { label: 'Gasto', color: seriesColor.expense, shape: 'square' },
+        ...(estimateCents !== null
+          ? [{ label: 'Estimativa do mês', color: seriesColor.expense, shape: 'dashed' as const }]
+          : []),
+        ...(reachesFuture
+          ? [
+              {
+                label: 'Gasto lançado (mês futuro)',
+                color: seriesColor.expense,
+                shape: 'hatch' as const,
+              },
+            ]
+          : []),
+      ]}
+      footer={
+        currentMonth
+          ? `${capitalize(formatMonthName(currentMonth))} ainda está em andamento: as barras dele vêm mais apagadas.`
+          : undefined
+      }
       table={
         <DataTable
           caption="Recebido e gasto por mês"
@@ -537,18 +603,20 @@ export function EvolutionBlock({ month, size }: { month: string; size: WidgetSiz
         />
       }
     >
-      <EvolutionChart data={months} {...(small ? { tickEvery: 3 } : {})} />
-      {reachesFuture ? (
-        <p className="mt-2 text-body-sm text-text-subtle">
-          Tracejado: meses futuros, só com o que já foi lançado.
-        </p>
-      ) : null}
+      <EvolutionChart
+        data={months}
+        estimateCents={estimateCents}
+        {...(small && months.length > 6 ? { tickEvery: 3 } : {})}
+      />
     </ChartFrame>
   );
 }
 
-/** Quantas categorias o bloco Pequeno mostra antes de juntar o resto em "Mais N categorias". */
-const SMALL_TOP_CATEGORIES = 6;
+/**
+ * Quantas categorias o bloco mostra antes de juntar o resto em "Mais N categorias" — a mesma
+ * regra em qualquer largura e no celular (parecer da Fase 4 premium); a tabela tem todas.
+ */
+const TOP_CATEGORIES = 6;
 
 /**
  * Agrupa o que passa das N maiores em "Mais N categorias" (só exibição: soma valores e
@@ -570,17 +638,15 @@ function groupOthers(items: readonly CategoryBarItem[], top: number): CategoryBa
   ];
 }
 
-/** Para onde foi o dinheiro. Pequeno: 6 maiores + "Mais N categorias", sem a coluna de %. */
+/** Para onde foi o dinheiro: 6 maiores + "Mais N categorias", em qualquer largura. */
 export function CategoriesBlock({
   month,
   monthName,
   consolidated,
-  size,
 }: {
   month: string;
   monthName: string;
   consolidated: ConsolidatedQuery | undefined;
-  size: WidgetSize;
 }) {
   const personal = useQuery({
     ...spendingByCategoryQueryOptions(ctx, month),
@@ -609,8 +675,7 @@ export function CategoriesBlock({
   // Maior valor primeiro: quem repetiria uma cor já usada fica vazada (§16).
   const marks = categoryMarks(raw);
   const items = raw.map((i) => ({ ...i, color: markOf(marks, i.id) }));
-  const small = size === 'sm';
-  const shown = small ? groupOthers(items, SMALL_TOP_CATEGORIES) : items;
+  const shown = groupOthers(items, TOP_CATEGORIES);
   const total = consolidated ? consolidated.data?.totalExpenseCents : personal.data?.totalCents;
   const future = (consolidated ? consolidated.data : personal.data)?.monthStatus === 'future';
   const state = source.isPending
@@ -670,7 +735,7 @@ export function CategoriesBlock({
         />
       }
     >
-      <CategoryBars items={shown} showShare={!small} />
+      <CategoryBars items={shown} />
     </ChartFrame>
   );
 }

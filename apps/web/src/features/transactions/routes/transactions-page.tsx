@@ -1,29 +1,36 @@
 import type { CategoryDto } from '@repo/shared';
-import { useInfiniteQuery, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi } from '@tanstack/react-router';
-import { Check, Layers, Plus, RotateCw, Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MobileScopeTabs, useScope } from '@/app/layouts/app-shell';
 import { ALL_MONTHS, MonthSelect } from '@/components/layout/month-select';
 import { PageTitle } from '@/components/layout/page-title';
 import { Button } from '@/components/ui/button';
-import { ChoiceGroup } from '@/components/ui/choice-group';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FormAlert } from '@/components/ui/form-alert';
+import { LoadError } from '@/components/ui/load-error';
+import { SegmentedFilter } from '@/components/ui/segmented-filter';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { inputClass } from '@/components/ui/text-field';
 import { categoriesQueryOptions } from '@/lib/api/categories';
+import { summaryQueryOptions } from '@/lib/api/dashboard-month';
 import { useMaxSelectableMonth } from '@/lib/api/month-range';
 import { installmentPurchasesInfiniteOptions } from '@/lib/api/installments';
 import { transactionsInfiniteOptions, type TransactionFilters } from '@/lib/api/transactions';
 import { errorMessage } from '@/lib/api-client';
 import { activeHousehold, PERSONAL_CONTEXT } from '@/lib/finance-context';
-import { civilDateOf, monthOf, monthRange } from '@/lib/format';
+import { civilDateOf, formatMonthTitle, monthOf, monthRange } from '@/lib/format';
 import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@/lib/labels';
 import { meQueryOptions } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { openLaunch } from '@/stores/launch-store';
+import { monthLede } from '../lib/month-lede';
 import { PurchaseList } from '../components/purchase-list';
 import { TransactionList } from '../components/transaction-list';
 
@@ -31,6 +38,15 @@ const route = getRouteApi('/_autenticado/lancamentos');
 
 const ALL = 'todas';
 const PAGE_SIZE = 50;
+
+/** O que a lista mostra (segmentado do topo): tipo ou "Só parcelados". */
+type Show = 'todos' | 'despesas' | 'receitas' | 'parcelados';
+const SHOW_OPTIONS: readonly { value: Show; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'despesas', label: 'Despesas' },
+  { value: 'receitas', label: 'Receitas' },
+  { value: 'parcelados', label: 'Só parcelados' },
+];
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -47,10 +63,13 @@ function useDebounced<T>(value: T, ms: number): T {
 
 function ListSkeleton() {
   return (
-    <div role="status" aria-live="polite" className="flex flex-col gap-4 pt-4">
+    <div role="status" aria-live="polite" className="flex flex-col">
       <span className="sr-only">Carregando lançamentos…</span>
+      <div className="hairline-b pt-4 pb-2">
+        <Skeleton className="h-3 w-32" />
+      </div>
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="flex items-center justify-between gap-4">
+        <div key={i} className="flex items-center justify-between gap-4 hairline-b py-3">
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-2/5" />
             <Skeleton className="h-3 w-1/4" />
@@ -108,6 +127,8 @@ export function TransactionsPage() {
   const txList = useInfiniteQuery({
     ...transactionsInfiniteOptions(filters, PAGE_SIZE),
     enabled: !byPurchase,
+    // Troca de filtro: a lista anterior fica (apagada) até a nova chegar — sem piscar skeleton.
+    placeholderData: keepPreviousData,
   });
   // "Por compra": uma linha por compra, agregada pela API (sem uma requisição por compra).
   const purchaseFilters = {
@@ -123,6 +144,7 @@ export function TransactionsPage() {
   const purchases = useInfiniteQuery({
     ...installmentPurchasesInfiniteOptions(purchaseFilters, PAGE_SIZE),
     enabled: byPurchase,
+    placeholderData: keepPreviousData,
   });
   const items = txList.data?.pages.flatMap((p) => p.items) ?? [];
   const purchaseItems = purchases.data?.pages.flatMap((p) => p.items) ?? [];
@@ -130,6 +152,7 @@ export function TransactionsPage() {
   const list = byPurchase
     ? {
         isPending: purchases.isPending,
+        isStale: purchases.isPlaceholderData,
         isError: purchases.isError,
         error: purchases.error,
         isFetching: purchases.isFetching,
@@ -141,6 +164,7 @@ export function TransactionsPage() {
       }
     : {
         isPending: txList.isPending,
+        isStale: txList.isPlaceholderData,
         isError: txList.isError,
         error: txList.error,
         isFetching: txList.isFetching,
@@ -206,25 +230,83 @@ export function TransactionsPage() {
     });
   };
 
+  // Lista apagada enquanto a nova não chega: por clique (filtro), apaga com desfoque na hora; pela
+  // busca digitada, só um pouco (sem desfoque) e depois de ~150ms — digitar não pisca a lista.
+  const filtersButQ = JSON.stringify({ ...filters, q: undefined, byPurchase });
+  const [settledFilters, setSettledFilters] = useState(filtersButQ);
+  if (!list.isStale && settledFilters !== filtersButQ) setSettledFilters(filtersButQ);
+  const staleKind = filtersButQ === settledFilters ? 'search' : 'filter';
+
   const contextLabel =
     context === 'all' ? 'Pessoal e casal' : context === 'household' ? 'Casal' : 'Pessoal';
+  // Frase do topo: o mês escolhido (ou o corrente, com "todo o período"), do resumo da API.
+  const ledeMonth = search.mes ?? monthOf(today);
+  const summary = useQuery({
+    ...summaryQueryOptions(
+      context === 'household' && household
+        ? { kind: 'household', householdId: household.id }
+        : PERSONAL_CONTEXT,
+      ledeMonth,
+    ),
+    enabled: context !== 'all',
+  });
+  const lede =
+    context === 'all' ? (
+      'Os seus lançamentos pessoais e as despesas do casal, numa lista só.'
+    ) : summary.data ? (
+      monthLede(summary.data, context === 'household', !search.mes)
+    ) : summary.isError ? (
+      context === 'household' ? (
+        'Despesas do casal, com quem pagou cada uma.'
+      ) : (
+        'Tudo o que você lançou, do mais recente ao mais antigo.'
+      )
+    ) : (
+      <span role="status" className="inline-block w-full max-w-md">
+        <span className="sr-only">Carregando o resumo do mês…</span>
+        <Skeleton className="h-5 w-full" />
+      </span>
+    );
+  const noResults = !list.isPending && !list.isError && list.count === 0;
+  const show: Show = search.parcelados
+    ? 'parcelados'
+    : search.tipo === 'despesa'
+      ? 'despesas'
+      : search.tipo === 'receita'
+        ? 'receitas'
+        : 'todos';
 
   return (
     <>
       <title>Lançamentos · Finanças</title>
       <PageTitle
-        overline={`Lançamentos · ${contextLabel}`}
+        mobileBetween={<MobileScopeTabs />}
+        overline={`${search.mes ? formatMonthTitle(search.mes) : 'Todo o período'} · ${contextLabel}`}
         title="Lançamentos"
-        lead={
-          context === 'household'
-            ? 'Despesas do casal, de quem pagou cada uma. Toque num lançamento para editar.'
-            : 'Tudo o que você lançou, do mais recente ao mais antigo. Toque num lançamento para editar.'
+        lead={lede}
+        aside={
+          <SegmentedFilter
+            label="Mostrar"
+            options={SHOW_OPTIONS}
+            value={show}
+            onValueChange={(v) => {
+              setFilter({
+                tipo: v === 'despesas' ? 'despesa' : v === 'receitas' ? 'receita' : undefined,
+                parcelados: v === 'parcelados' ? true : undefined,
+                ver: undefined,
+              });
+            }}
+            className="w-full tablet:w-auto"
+          />
         }
       />
-      <MobileScopeTabs />
 
-      <div role="search" aria-label="Filtrar lançamentos" className="flex flex-col gap-3">
-        <div className="relative">
+      <div
+        role="search"
+        aria-label="Filtrar lançamentos"
+        className="-mt-2 grid grid-cols-2 items-end gap-3 tablet:grid-cols-3 desktop:-mt-4 desktop:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]"
+      >
+        <div className="relative col-span-2 tablet:col-span-3 desktop:col-span-1">
           <label htmlFor="busca-lancamentos" className="sr-only">
             Buscar na descrição
           </label>
@@ -244,133 +326,106 @@ export function TransactionsPage() {
             className={cn(inputClass, 'pl-9')}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3 tablet:grid-cols-3 desktop:grid-cols-5">
-          <MonthSelect
-            label="Período"
-            labelHidden={false}
-            allowAll
-            value={search.mes ?? ALL_MONTHS}
-            currentMonth={monthOf(today)}
-            maxMonth={maxMonth}
+        <MonthSelect
+          label="Período"
+          labelHidden={false}
+          allowAll
+          value={search.mes ?? ALL_MONTHS}
+          currentMonth={monthOf(today)}
+          maxMonth={maxMonth}
+          onValueChange={(v) => {
+            setFilter({ mes: v === ALL_MONTHS ? undefined : v });
+          }}
+          className="col-span-2 tablet:col-span-1"
+        />
+        <Select
+          label="Categoria"
+          options={[{ value: ALL, label: 'Todas' }, ...categoryOptions]}
+          value={search.categoria ?? ALL}
+          onValueChange={(v) => {
+            setFilter({ categoria: v === ALL ? undefined : v });
+          }}
+        />
+        <Select
+          label="Pagamento"
+          options={[
+            { value: ALL, label: 'Todos' },
+            ...PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] })),
+          ]}
+          value={search.pagamento ?? ALL}
+          onValueChange={(v) => {
+            setFilter({ pagamento: PAYMENT_METHODS.find((m) => m === v) });
+          }}
+        />
+        {household ? (
+          <Select
+            label="Contexto"
+            options={[
+              { value: 'todos', label: 'Pessoal e casal' },
+              { value: 'pessoal', label: 'Pessoal' },
+              { value: 'casal', label: 'Casal' },
+            ]}
+            value={context === 'all' ? 'todos' : context === 'household' ? 'casal' : 'pessoal'}
             onValueChange={(v) => {
-              setFilter({ mes: v === ALL_MONTHS ? undefined : v });
+              void navigate({
+                search: (prev) => ({
+                  ...prev,
+                  categoria: undefined,
+                  contexto: v === 'todos' ? 'todos' : undefined,
+                  ...(v === 'pessoal' || v === 'casal' ? { escopo: v } : {}),
+                }),
+              });
             }}
             className="col-span-2 tablet:col-span-1"
           />
-          <Select
-            label="Categoria"
-            options={[{ value: ALL, label: 'Todas' }, ...categoryOptions]}
-            value={search.categoria ?? ALL}
-            onValueChange={(v) => {
-              setFilter({ categoria: v === ALL ? undefined : v });
-            }}
-          />
-          <Select
-            label="Tipo"
-            options={[
-              { value: ALL, label: 'Todos' },
-              { value: 'despesa', label: 'Despesas' },
-              { value: 'receita', label: 'Receitas' },
-            ]}
-            value={search.tipo ?? ALL}
-            onValueChange={(v) => {
-              setFilter({ tipo: v === 'despesa' || v === 'receita' ? v : undefined });
-            }}
-          />
-          <Select
-            label="Pagamento"
-            options={[
-              { value: ALL, label: 'Todos' },
-              ...PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] })),
-            ]}
-            value={search.pagamento ?? ALL}
-            onValueChange={(v) => {
-              setFilter({ pagamento: PAYMENT_METHODS.find((m) => m === v) });
-            }}
-          />
-          {household ? (
-            <Select
-              label="Contexto"
-              options={[
-                { value: 'todos', label: 'Pessoal e casal' },
-                { value: 'pessoal', label: 'Pessoal' },
-                { value: 'casal', label: 'Casal' },
-              ]}
-              value={context === 'all' ? 'todos' : context === 'household' ? 'casal' : 'pessoal'}
-              onValueChange={(v) => {
-                void navigate({
-                  search: (prev) => ({
-                    ...prev,
-                    categoria: undefined,
-                    contexto: v === 'todos' ? 'todos' : undefined,
-                    ...(v === 'pessoal' || v === 'casal' ? { escopo: v } : {}),
-                  }),
-                });
-              }}
-            />
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-          <button
-            type="button"
-            aria-pressed={search.parcelados === true}
-            onClick={() => {
-              setFilter({ parcelados: search.parcelados ? undefined : true, ver: undefined });
-            }}
-            className={cn(
-              'focus-ring transition-fast inline-flex h-(--size-control-sm) cursor-pointer items-center gap-1.5 rounded-full border px-3 text-label font-semibold [&_svg]:size-4',
-              search.parcelados
-                ? 'border-accent bg-accent text-accent-contrast hover:bg-accent-hover'
-                : 'border-border-input bg-surface text-text hover:bg-interaction-hover dark:bg-surface-raised',
-            )}
-          >
-            {search.parcelados ? <Check aria-hidden="true" /> : <Layers aria-hidden="true" />}
-            Só parcelados
-          </button>
-          {hasFilters ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<X aria-hidden="true" />}
-              onClick={clearFilters}
-            >
-              Limpar filtros
-            </Button>
-          ) : null}
-          {search.parcelados ? (
-            <ChoiceGroup
-              legend="Mostrar"
-              legendHidden
-              options={[
-                { value: 'compra', label: 'Por compra' },
-                { value: 'dia', label: 'Por dia' },
-              ]}
-              value={byPurchase ? 'compra' : 'dia'}
-              onValueChange={(v) => {
-                setFilter({ ver: v === 'dia' ? 'dia' : undefined });
-              }}
-              className="w-full tablet:ml-auto tablet:w-56"
-            />
-          ) : null}
-        </div>
+        ) : null}
+        {(hasFilters && !noResults) || search.parcelados ? (
+          <div className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-3">
+            {/* Sem resultado, o "Limpar filtros" é só o do estado vazio (um botão, não dois). */}
+            {hasFilters && !noResults ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<X aria-hidden="true" />}
+                onClick={clearFilters}
+              >
+                Limpar filtros
+              </Button>
+            ) : null}
+            {search.parcelados ? (
+              <SegmentedFilter
+                label="Agrupar por"
+                options={[
+                  { value: 'compra', label: 'Por compra' },
+                  { value: 'dia', label: 'Por dia' },
+                ]}
+                value={byPurchase ? 'compra' : 'dia'}
+                onValueChange={(v) => {
+                  setFilter({ ver: v === 'dia' ? 'dia' : undefined });
+                }}
+                className="tablet:ml-auto"
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <div aria-live="polite" aria-busy={list.isFetching || undefined} className="flex flex-col">
+      <div
+        aria-live="polite"
+        aria-busy={list.isFetching || undefined}
+        data-list-swap=""
+        data-stale={list.isStale ? staleKind : undefined}
+        className="-mt-2 flex flex-col rule-t desktop:-mt-4"
+      >
         {list.isPending ? (
           <ListSkeleton />
         ) : list.isError ? (
-          <div className="flex flex-col items-start gap-3 pt-4">
-            <FormAlert tone="error" title="Não foi possível carregar os lançamentos">
-              {errorMessage(list.error)}
-            </FormAlert>
-            <Button
-              variant="secondary"
-              icon={<RotateCw aria-hidden="true" />}
-              onClick={() => void list.refetch()}
-            >
-              Tentar de novo
-            </Button>
-          </div>
+          <LoadError
+            size="page"
+            message="Não foi possível carregar os lançamentos."
+            detail={errorMessage(list.error)}
+            onRetry={() => void list.refetch()}
+          />
         ) : list.count === 0 ? (
           hasFilters ? (
             <EmptyState
@@ -437,6 +492,14 @@ export function TransactionsPage() {
                 items={items}
                 today={today}
                 members={household?.members ?? []}
+                hasMore={list.hasNextPage}
+                typeFilter={
+                  search.tipo === 'despesa'
+                    ? 'expense'
+                    : search.tipo === 'receita'
+                      ? 'income'
+                      : undefined
+                }
                 showContext={context === 'all'}
                 onOpen={(t) => {
                   void navigate({ search: (prev) => ({ ...prev, lancamento: t.id }) });

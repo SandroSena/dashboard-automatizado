@@ -11,7 +11,13 @@ test.use({ storageState: SANDRO });
 test('pessoal: régua, ritmo, calendário com teclado e destaques', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/, Sandro/);
-  await expect(page.getByText(/Sobram R\$\s[\d.,]+ até agora: entrou/)).toBeVisible();
+  // Topo (Fase 2 premium): o saldo é o número principal; a frase diz o que entrou e saiu.
+  const hero = page.getByRole('region', { name: /, Sandro/ });
+  await expect(hero.getByText('Sobram até agora')).toBeVisible();
+  await expect(hero.getByTestId('hero-figure')).toContainText(/R\$\s?[\d.]+,\d{2}/);
+  await expect(
+    hero.getByText(/Entrou R\$\s[\d.,]+ e saiu R\$\s[\d.,]+ até agora em/),
+  ).toBeVisible();
 
   const ruler = page.getByTestId('month-ruler');
   await expect(ruler).toContainText('O mês até aqui');
@@ -69,8 +75,12 @@ test('casal: ritmo, dias e destaques só com despesas do casal', async ({ page }
   await expect(highlights).toContainText('Maior despesa');
   // Nada pessoal (o Aluguel é pessoal do Sandro).
   await expect(highlights).not.toContainText('Aluguel');
-  // P4: o casal tem despesa em outubro no seed — a linha da média entra com a variação.
-  const average = highlights.getByRole('listitem').filter({ hasText: 'Média por dia' });
-  await expect(average).toContainText(/[−+]?\d+,\d%\s*vs out\/26/);
+  // P4: a 1ª despesa do casal no seed é de out/26, então outubro é o 1º mês de uso e a média de
+  // novembro não compara (só a partir do 3º mês — decisão de 2026-11-25). No casal, sem variação
+  // a linha "Média por dia" não entra: a média aparece na linha da estimativa.
+  await expect(highlights.getByRole('listitem').filter({ hasText: 'Média por dia' })).toHaveCount(
+    0,
+  );
+  await expect(highlights).toContainText(/Média de R\$\s[\d.,]+ por dia no casal/);
   await expect(page.getByRole('grid', { name: /Gasto por dia em/ })).toBeVisible();
 });

@@ -68,7 +68,9 @@ describe('Editar painel (pessoal, desktop)', () => {
     const h = renderApp('/');
     expect(await viewOrder(h)).toEqual(PERSONAL_DEFAULT);
     const block = h.screen.getByRole('region', { name: 'Próximas parcelas' });
-    expect(await within(block).findAllByText('parcela 4 de 10')).not.toHaveLength(0);
+    // Sozinha na última linha (estica): a linha do tempo por mês (Fase 2 premium).
+    const timeline = await within(block).findByRole('list', { name: 'Próximas parcelas por mês' });
+    expect(within(timeline).getAllByText(/· 4 de 10$/)).not.toHaveLength(0);
     expect(plain(block.textContent)).toContain('R$ 312,90 em 1 parcela');
     expect(plain(block.textContent)).toContain('Ao todo, R$ 2.190,30 ainda a pagar');
   });
@@ -332,10 +334,12 @@ describe('Tablet (640–1023 px)', () => {
     session.user = meSolo;
     const h = renderApp('/');
     await h.screen.findByTestId('dashboard-grid');
-    // Próximas parcelas (metade, ao lado do Orçamento): Pequeno, sem "termina em".
+    // Lançamentos recentes (metade, ao lado de Destaques): Pequeno. Próximas parcelas (sozinha na
+    // última linha, estica até a linha inteira): Médio, com a linha do tempo por mês.
     const parcelas = h.screen.getByRole('region', { name: 'Próximas parcelas' });
-    expect(await within(parcelas).findAllByText('parcela 4 de 10')).not.toHaveLength(0);
-    expect(within(parcelas).queryByText(/termina em/)).toBeNull();
+    expect(
+      await within(parcelas).findByRole('list', { name: 'Próximas parcelas por mês' }),
+    ).toBeInTheDocument();
     // Evolução mensal (linha inteira): Médio, com legenda.
     const evolution = h.screen.getByRole('figure', { name: 'Evolução mensal' });
     expect(await within(evolution).findAllByText('Recebido')).not.toHaveLength(0);
@@ -360,7 +364,7 @@ describe('Tablet (640–1023 px)', () => {
     ).not.toHaveAccessibleDescription();
     // Médio e Grande ocupam a linha toda no tablet.
     expect(
-      h.screen.getByRole('radiogroup', { name: 'Largura de Evolução mensal' }),
+      h.screen.getByRole('radiogroup', { name: 'Largura de Ritmo do mês' }),
     ).toHaveAccessibleDescription(
       'Médio e Grande ficam iguais nesta tela; a diferença aparece no computador.',
     );

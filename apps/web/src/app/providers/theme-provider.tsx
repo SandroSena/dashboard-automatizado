@@ -76,7 +76,7 @@ export interface ThemeProviderProps {
  * - `<html data-theme="light|dark">` com o tema **resolvido** (o `system` acompanha
  *   `prefers-color-scheme` ao vivo) e `data-theme-preference` com a escolha;
  * - `<style id="accent">` com os tokens gerados por `deriveAccent` (claro e escuro).
- * Motion: as durações `--motion-*` já zeram com `prefers-reduced-motion` nos tokens.
+ * Motion: `prefers-reduced-motion` já é tratado nos tokens e no globals.css (ADR 0026).
  */
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const theme = useUiStore((s) => s.theme);

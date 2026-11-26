@@ -7,9 +7,11 @@ import {
   layout,
   motion,
   radius,
+  reducedMotionDurations,
   sizes,
   space,
   typeScale,
+  type TypeStyle,
 } from './tokens/scale.js';
 import { mixedColors, semanticColors, type Theme } from './tokens/semantic.js';
 
@@ -46,12 +48,19 @@ function primitiveVars(): Vars {
 
 function typeVars(size: 'mobile' | 'desktop', withStatic: boolean): Vars {
   const vars: Vars = [];
-  for (const [name, t] of Object.entries(typeScale)) {
+  for (const [name, t] of Object.entries(typeScale) as [string, TypeStyle][]) {
     const [fs, lh] = t[size];
-    vars.push([`--text-${name}`, rem(fs)], [`--text-${name}--line-height`, rem(lh)]);
+    if (t.fluid) {
+      vars.push(
+        [`--text-${name}`, t.fluid[size]],
+        [`--text-${name}--line-height`, t.fluid.lineHeight],
+      );
+    } else {
+      vars.push([`--text-${name}`, rem(fs)], [`--text-${name}--line-height`, rem(lh)]);
+    }
     if (withStatic) {
       vars.push([`--text-${name}--font-weight`, String(t.weight)]);
-      if ('tracking' in t) vars.push([`--text-${name}--letter-spacing`, t.tracking]);
+      if (t.tracking) vars.push([`--text-${name}--letter-spacing`, t.tracking]);
     }
   }
   return vars;
@@ -81,6 +90,7 @@ function staticVars(): Vars {
   for (const [n, v] of Object.entries(motion.duration))
     vars.push([`--motion-duration-${n}`, `${String(v)}ms`]);
   for (const [n, v] of Object.entries(motion.easing)) vars.push([`--motion-easing-${n}`, v]);
+  for (const [n, v] of Object.entries(motion.scale)) vars.push([`--motion-scale-${n}`, String(v)]);
   return vars;
 }
 
@@ -99,7 +109,11 @@ function darkBlocks(): string {
 }
 
 function responsiveAndMotion(): string {
-  const reduced: Vars = Object.keys(motion.duration).map((n) => [`--motion-duration-${n}`, '0ms']);
+  // Menos movimento: só encurta o que passa do fade; tirar translate/scale é no globals.css.
+  const reduced: Vars = reducedMotionDurations().map(([n, ms]) => [
+    `--motion-duration-${n}`,
+    `${String(ms)}ms`,
+  ]);
   return [
     `${desktopQuery} {\n${block(':root', [...typeVars('desktop', false), ['--layout-gutter', 'var(--layout-gutter-desktop)']], '  ')}\n}`,
     `@media (prefers-reduced-motion: reduce) {\n${block(':root', reduced, '  ')}\n}`,
@@ -131,7 +145,9 @@ export function generateTokensCss(): string {
  * como `bg-surface`, `text-text-subtle`, `font-display`, `text-kpi`, `rounded-control`); o tema
  * escuro só sobrescreve as variáveis. As paletas padrão do Tailwind são removidas
  * (`--color-*: initial`) para impedir cor fora do sistema, e as sombras também (só existe
- * `shadow-overlay`). Escalas padrão de texto, curva e breakpoint são mantidas (shadcn/ui usa).
+ * `shadow-overlay`), assim como as curvas (`--ease-*: initial`: some o `ease-in` padrão; ficam só
+ * `ease-out`, `ease-in-out`, `ease-drawer` e `ease-gentle` do sistema). Escalas padrão de texto e
+ * breakpoint são mantidas (shadcn/ui usa).
  */
 export function generateTailwindThemeCss(): string {
   const themeVars: Vars = [
@@ -151,6 +167,7 @@ export function generateTailwindThemeCss(): string {
     ['--shadow-*', 'initial'],
     ['--shadow-overlay', 'var(--elevation-shadow-overlay)'],
     ['--shadow-raised', 'var(--elevation-shadow-raised)'],
+    ['--ease-*', 'initial'],
     ...Object.entries(motion.easing).map(([n, v]): [string, string] => [`--ease-${n}`, v]),
     ...Object.entries(breakpoints).map(([n, v]): [string, string] => [`--breakpoint-${n}`, rem(v)]),
   ];

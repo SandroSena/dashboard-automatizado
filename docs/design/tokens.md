@@ -79,10 +79,14 @@ Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atla
 
 ### Regras de uso de cor
 
-- **Elevação** — claro: blocos no `bg`/`surface` separados por fios; `surface-sunken` agrupa
-  (trilhas de barra, seleção). Escuro: **por tom** — `bg` (0) → `surface` (1: masthead, KPIs,
-  blocos) → `surface-raised` (2: trilhas, botões, campo de busca) → `surface-overlay` (3: menu,
-  busca, tooltip, folha). No escuro, nada mais escuro que o `bg` (evitar `surface-sunken`).
+- **Elevação** (redesenho premium, Fase 2) — **blocos sem fundo nos dois temas**: ficam no
+  `bg`, organizados pela régua de 2px (`rule`) e por fios de 1px (`border`) — faixa de KPIs,
+  blocos do painel, topo e medidor do mês. No claro, `surface-sunken` agrupa (trilhas de barra,
+  seleção). No escuro, o tom fica para o que flutua ou se toca: `surface` (1: masthead),
+  `surface-raised` (2: botões, campos, busca, célula "sem gasto" do calendário) e
+  `surface-overlay` (3: menu, busca aberta, tooltip, folha, painel, diálogo). No escuro, nada
+  mais escuro que o `bg` (evitar `surface-sunken`). Trilhas de barra nos blocos usam
+  `interaction-pressed` (texto a 12–14%), que funciona nos dois temas.
 - **Bordas**: `border` (≈ 1,4:1) é só para fios e divisórias decorativas. **Contorno de campo e
   controle** (input, select, radio, checkbox, segmentado) usa `border-input` (≥ 3:1 contra
   `bg`/`surface`/`raised`/`overlay`, WCAG 1.4.11).
@@ -173,14 +177,19 @@ Intensidade do calendário "Dias do mês" (e "Dias do casal"). São 4 faixas der
 destaque**, que mudam junto com a escolha da pessoa. A mistura é feita em **OKLab** (em OKLCH a
 matiz giraria do azul ao papel passando pelo verde). Aprovado no parecer da Fase 7.
 
-| Token           | Claro                    | Escuro                   | Número em cima            |
-| --------------- | ------------------------ | ------------------------ | ------------------------- |
-| `--color-seq-1` | 20% destaque + `surface` | 25% destaque + `surface` | `--color-text`            |
-| `--color-seq-2` | 42% destaque + `surface` | 45% destaque + `surface` | `--color-text`            |
-| `--color-seq-3` | 85% destaque + `surface` | 85% destaque + `surface` | `--color-accent-contrast` |
-| `--color-seq-4` | 75% destaque + `text`    | 75% destaque + `text`    | `--color-accent-contrast` |
+| Token           | Claro                    | Escuro                   | Número em cima                          |
+| --------------- | ------------------------ | ------------------------ | --------------------------------------- |
+| `--color-seq-1` | 20% destaque + `surface` | 20% destaque + `surface` | `--color-text`                          |
+| `--color-seq-2` | 42% destaque + `surface` | 32% destaque + `surface` | `--color-text`                          |
+| `--color-seq-3` | 85% destaque + `surface` | 46% destaque + `surface` | claro `accent-contrast` · escuro `text` |
+| `--color-seq-4` | 75% destaque + `text`    | 75% destaque + `text`    | `--color-accent-contrast`               |
 
-- "Sem gasto" usa `--color-surface-sunken`. Dia que ainda não chegou (ou mês futuro sem nada
+No escuro (redesenho premium, Fase 2) o nível médio (3) fica num azul fundo com **texto normal**,
+não o de contraste (o claro não muda). Cada faixa diz o texto em `sequentialMix[tema][i].text`.
+A legenda virou a escala "menos ▢▢▢▢▢ mais"; as faixas em reais vão para o leitor de tela e para
+o `title` de cada amostra.
+
+- "Sem gasto" usa `--color-surface-sunken` (no escuro, `surface-raised`). Dia que ainda não chegou (ou mês futuro sem nada
   lançado) fica **tracejado** com `--color-border-input`, sem preenchimento.
 - Testado em `tokens.test.ts` para os 6 destaques prontos e uma volta inteira de matizes
   (36 passos), nos dois temas: o número tem contraste ≥ 4,5:1 em cada faixa, e as faixas
@@ -217,12 +226,15 @@ Famílias: `--font-display` (Fraunces Variable — manchetes e títulos de bloco
 
 | Token (`--text-*`) | Mobile | Desktop (≥ 1024px) | Peso | Família | Uso                         |
 | ------------------ | ------ | ------------------ | ---- | ------- | --------------------------- |
+| `hero`             | fluido | fluido             | 620  | sans    | saldo no topo do painel     |
 | `display`          | 32/36  | 46/48              | 400  | display | "Boa tarde, Sandro"         |
 | `title`            | 28/34  | 34/40              | 400  | display | "Espaço do casal"           |
 | `section`          | 18/24  | 21/26              | 600  | display | título de bloco             |
 | `lead`             | 16/24  | 18/26              | 400  | sans    | frase-resposta              |
 | `kpi`              | 32/36  | 42/48              | 600  | sans    | valor de KPI (tabular)      |
 | `kpi-sm`           | 26/32  | 30/36              | 600  | sans    | KPI secundário              |
+| `stat`             | 22/28  | 30/34              | 600  | sans    | faixa de KPIs (Fase 2)      |
+| `masthead`         | fluido | fluido             | 600  | display | marca nas telas de entrada  |
 | `body`             | 16/24  | 14/20              | 400  | sans    | texto corrido, tabelas      |
 | `body-sm`          | 14/20  | 13/18              | 400  | sans    | descrições, listas densas   |
 | `label`            | 13/18  | 12/16              | 500  | sans    | rótulos de campo, legendas  |
@@ -230,6 +242,17 @@ Famílias: `--font-display` (Fraunces Variable — manchetes e títulos de bloco
 | `axis`             | 11/14  | 11/14              | 400  | sans    | eixos de gráfico            |
 
 Cada um traz `--line-height`, `--font-weight` e `--letter-spacing` (Tailwind: `text-kpi`).
+
+`hero` (redesenho premium, Fase 2) é **fluido**: `clamp(3rem, 19cqi, 4.5rem)` no celular e
+`clamp(4rem, 8.6cqi, 8.25rem)` no computador, relativo à largura do contêiner do topo
+(`@container`); altura de linha 0,86 e `letter-spacing` −0,05em. "R$" (0,3em) e centavos
+(0,4em) vão menores em `text-subtle` (`<MoneyFigure variant="hero">`); na faixa de KPIs
+(`text-stat`) só os centavos descem para 0,55em. O leitor de tela ouve o valor inteiro.
+`masthead` (Fase 3) é a marca "Finanças" enorme, em Fraunces itálica, nas telas de entrada
+(Entrar, Criar conta, Autorizar, Convite): `clamp(4rem, 26cqi, 6.5rem)` no celular e
+`clamp(5.25rem, 13cqi, 12.25rem)` no computador, relativo ao contêiner da página; altura de linha
+0,86 e `letter-spacing` −0,045em. Só para a marca — nunca para números ou títulos de página.
+
 Regras: números sempre com `tabular-nums` (Inter); Fraunces nunca em números, tabelas ou eixos;
 manchetes com `font-variation-settings: 'opsz' 144`, títulos de bloco `'opsz' 36`.
 
@@ -246,7 +269,8 @@ manchetes com `font-variation-settings: 'opsz' 144`, títulos de bloco `'opsz' 3
   `--size-overlay-panel` 560 (painel lateral da Fase 6; no mobile vira folha inferior).
   Tailwind: `w-(--size-overlay-menu)`, `size-(--size-icon-md)`.
 - `--size-*`: `target-min` 24 · `control-sm` 32 · `control-md` 36 (desktop) · `control-lg` 40
-  (toque, ícones do mobile) · `focus-ring-width` 2 · `focus-ring-offset` 2 · `rule-width` 2 ·
+  (toque, ícones do mobile) · `focus-ring-width` 2 · `focus-ring-offset` 2 · `rule-width` 2 · `alert-bar` 3 (fio do
+  aviso de erro, Fase 3) ·
   `hairline-width` 1.
 - `--layout-*`: `max-width` 1440 · `gutter` (16 mobile / 48 desktop) · `masthead-height` 64.
 - Breakpoints extras no Tailwind: `tablet` 640 · `desktop` 1024 · `wide` 1440 (padrões mantidos).
@@ -263,10 +287,41 @@ Tailwind: `shadow-overlay`, `shadow-raised` — **todas as outras sombras foram 
 
 ## Motion
 
-`--motion-duration-fast` 150ms (hover, foco, menu) · `medium` 200ms (troca de número, tooltip)
-· `slow` 250ms (folha, diálogo, reordenar) · `pulse` 1200ms (ciclo do Skeleton). Curvas `--motion-easing-standard|enter|exit`
-(Tailwind: `ease-standard` etc.). Em `prefers-reduced-motion: reduce` todas as durações viram
-`0ms` — use sempre os tokens, nunca ms literais.
+Decisão e critério em [ADR 0026](../adr/0026-movimento.md). Use sempre os tokens, nunca ms ou
+curvas literais.
+
+| Duração (`--motion-duration-*`) | ms        | Uso                                               |
+| ------------------------------- | --------- | ------------------------------------------------- |
+| `press`                         | 160       | `:active` (utilitários `press`/`press-strong`)    |
+| `hover`                         | 150       | cor, fundo, borda, opacidade (`transition-fast`)  |
+| `popover` / `popover-exit`      | 180 / 130 | menu, select, popover, tooltip                    |
+| `move`                          | 200       | movimento na tela: thumb do switch, reordenar     |
+| `indicator`                     | 240       | indicador deslizante (aba, Pessoal/Casal, pílula) |
+| `swap` / `swap-exit`            | 220 / 120 | troca de mês (entra / sai) e crossfade            |
+| `entrance`                      | 480       | entrada do painel (1º carregamento da sessão)     |
+| `entrance-figure`               | 640       | entrada do número principal (desfoque 6px → 0)    |
+| `entrance-fill`                 | 700       | barra do medidor do mês crescendo (`scaleX`)      |
+| `reveal`                        | 900       | marca das telas de entrada (`clip-path`)          |
+| `dialog` / `dialog-exit`        | 260 / 130 | diálogo central e véu                             |
+| `sheet` / `sheet-exit`          | 420 / 260 | folha mobile e painel lateral                     |
+| `toast` / `toast-exit`          | 400 / 200 | toast                                             |
+| `pulse`                         | 1200      | ciclo do pulso do Skeleton                        |
+| `highlight`                     | 1400      | linha nova acendendo (só cor)                     |
+
+| Curva (`--motion-easing-*`, Tailwind `ease-*`) | Valor                             | Uso                       |
+| ---------------------------------------------- | --------------------------------- | ------------------------- |
+| `out`                                          | `cubic-bezier(0.23, 1, 0.32, 1)`  | entrar, sair, resposta    |
+| `in-out`                                       | `cubic-bezier(0.77, 0, 0.175, 1)` | movimento na tela         |
+| `drawer`                                       | `cubic-bezier(0.32, 0.72, 0, 1)`  | folha e painel            |
+| `gentle`                                       | `ease`                            | cor/fundo no hover, toast |
+
+Não há ease-in (as curvas padrão do Tailwind saem: `--ease-*: initial`). Escalas
+`--motion-scale-*`: `press` 0.97 · `press-strong` 0.95 · `popover` 0.97 · `dialog` 0.96.
+
+Em `prefers-reduced-motion: reduce` nada zera: as durações acima de 200ms caem para 200ms
+(`motion.reduced.fadeMax`, `reducedMotionDurations()` — menos `pulse` e `highlight`, que só
+mudam cor), e o globals.css troca as animações com deslocamento/escala por fade, desliga o
+`press`, para o pulso do Skeleton e deixa a bolinha do Switch trocar de lado sem deslizar.
 
 ## Tailwind v4 — o que muda para quem vem do shadcn/ui
 

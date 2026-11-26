@@ -70,7 +70,7 @@ export function ChoiceGroup<T extends string>({
               'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
               'has-disabled:cursor-not-allowed has-disabled:opacity-50',
               variant === 'segmented'
-                ? 'h-(--size-control-md) min-w-0 flex-1 justify-center rounded-sm px-3 text-body-sm font-medium text-text hover:bg-interaction-hover has-checked:bg-accent has-checked:text-accent-contrast'
+                ? 'press h-(--size-control-md) min-w-0 flex-1 justify-center rounded-sm px-3 text-body-sm font-medium text-text hover:bg-interaction-hover has-checked:bg-accent has-checked:text-accent-contrast'
                 : 'min-h-10 rounded-control border border-border px-3 py-2 hover:bg-interaction-hover has-checked:border-accent has-checked:bg-accent-subtle',
             )}
           >

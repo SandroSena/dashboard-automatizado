@@ -76,8 +76,11 @@ export function Toaster() {
           }}
           className={cn(
             'grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-overlay border border-border bg-surface-overlay p-3 text-text shadow-overlay',
-            'data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out',
-            'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=end]:animate-fade-out',
+            // Mora em cima no celular e embaixo no desktop: entra e sai pela mesma borda.
+            // O fim do arraste tem saída própria (exclusiva, para não depender da ordem do CSS).
+            'data-[state=open]:animate-toast-in-top not-data-[swipe=end]:data-[state=closed]:animate-toast-out-top',
+            'desktop:data-[state=open]:animate-toast-in desktop:not-data-[swipe=end]:data-[state=closed]:animate-toast-out',
+            'data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=end]:animate-toast-swipe-out',
           )}
         >
           <span className="pt-0.5">{toneIcon[t.tone ?? 'info']}</span>

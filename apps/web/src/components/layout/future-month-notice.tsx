@@ -24,7 +24,8 @@ export function FutureMonthNotice({
     <div
       role="status"
       className={cn(
-        'flex gap-3 border-l-(length:--size-rule-width) border-accent bg-surface-sunken p-3 dark:bg-surface-raised',
+        // Sem fundo (§21): só o fio e o ícone, como o `FormAlert`.
+        'flex gap-3 border-l-(length:--size-rule-width) border-accent py-1 pl-3',
         className,
       )}
     >

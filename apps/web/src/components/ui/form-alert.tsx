@@ -12,7 +12,8 @@ export interface FormAlertProps extends Omit<ComponentProps<'div'>, 'title'> {
 
 const toneClass: Record<FormAlertTone, { bar: string; icon: ReactNode }> = {
   error: {
-    bar: 'border-negative',
+    // Erro pesa um pouco mais (3px, token próprio — a régua de 2px não muda).
+    bar: 'border-l-(length:--size-alert-bar) border-negative',
     icon: <CircleAlert aria-hidden="true" className="text-negative" />,
   },
   warning: {
@@ -39,7 +40,9 @@ export function FormAlert({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'focus-ring flex gap-3 border-l-(length:--size-rule-width) bg-surface-sunken p-3 dark:bg-surface-raised',
+        // Sem caixa (Fase 3 premium): só o fio de 2px na cor do tom, direto no papel — nos dois
+        // temas (no escuro, só overlays ganham tom).
+        'focus-ring flex gap-3 border-l-(length:--size-rule-width) py-1 pl-3',
         '[&>svg]:mt-0.5 [&>svg]:size-(--size-icon-md) [&>svg]:shrink-0',
         t.bar,
         className,

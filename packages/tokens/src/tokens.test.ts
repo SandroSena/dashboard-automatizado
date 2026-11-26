@@ -157,12 +157,15 @@ describe('escala sequencial --color-seq-1..4 (Fase 7, "Dias do mês")', () => {
         resolveOklch(mixOklab(accent, semanticColor(m.with, theme), m.accent)),
       );
       seq.forEach((band, i) => {
-        // Faixas 1–2: texto normal; 3–4: texto sobre destaque.
-        const fg = i < 2 ? semanticColor('text', theme) : accentContrast;
+        // Texto de cada faixa (claro: normal em 1–2; escuro: normal em 1–3; o resto sobre destaque).
+        const fg =
+          sequentialMix[theme][i]?.text === 'text' ? semanticColor('text', theme) : accentContrast;
         expect(contrastRatio(fg, band)).toBeGreaterThanOrEqual(TEXT);
       });
       // Faixas vizinhas (e "sem gasto" × 1ª) distinguíveis entre si.
-      const steps = [semanticColor('surface-sunken', theme), ...seq];
+      // No escuro a célula "sem gasto" usa `surface-raised` (nada mais escuro que o fundo).
+      const empty = semanticColor(theme === 'dark' ? 'surface-raised' : 'surface-sunken', theme);
+      const steps = [empty, ...seq];
       for (let i = 1; i < steps.length; i++) {
         expect(deltaE(steps[i - 1] as Oklch, steps[i] as Oklch)).toBeGreaterThanOrEqual(0.05);
       }
