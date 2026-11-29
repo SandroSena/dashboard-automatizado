@@ -28,7 +28,7 @@ import {
   formatMonthTitle,
   monthOf,
 } from '@/lib/format';
-import { BANK_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/labels';
+import { BANK_LABEL, PAYMENT_METHOD_LABEL, displayDescription } from '@/lib/labels';
 import {
   findMember,
   memberDotClass,
@@ -617,9 +617,10 @@ function ExpenseRows({
           !hh && t.bank ? BANK_LABEL[t.bank] : null,
           t.paymentMethod ? PAYMENT_METHOD_LABEL[t.paymentMethod] : null,
         ].filter((p): p is string => p !== null);
+        const name = displayDescription(t);
         const spoken = [
           formatDayMonth(t.occurredOn),
-          t.description,
+          name,
           formatMoney(cents),
           ...(t.recurringId ? ['recorrente'] : []),
           t.category.name,
@@ -656,11 +657,8 @@ function ExpenseRows({
               </span>
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    className="line-clamp-2 text-body wrap-anywhere text-text"
-                    title={t.description}
-                  >
-                    {t.description}
+                  <span className="line-clamp-2 text-body wrap-anywhere text-text" title={name}>
+                    {name}
                   </span>
                   {t.recurringId ? (
                     <Repeat aria-hidden="true" className="size-3.5 shrink-0 text-text-subtle" />

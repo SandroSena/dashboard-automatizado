@@ -71,6 +71,16 @@ export function baseDescription(t: {
   return t.installment ? t.description.replace(/\s*\(\d+\/\d+\)\s*$/, '') : t.description;
 }
 
+/** Nome para listas: a descrição com a parcela no fim ("Fone de ouvido (2/3)"), sem repetir. */
+export function displayDescription(t: {
+  description: string;
+  installment: { number: number; total: number } | null;
+}): string {
+  return t.installment
+    ? `${baseDescription(t)} (${String(t.installment.number)}/${String(t.installment.total)})`
+    : t.description;
+}
+
 /** Despesa com sinal negativo para exibir (o valor vem positivo + `type`). */
 export const signedCents = (t: { type: TransactionType; amountCents: number }): number =>
   t.type === 'expense' ? -t.amountCents : t.amountCents;

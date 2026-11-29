@@ -184,3 +184,21 @@ describe('Banco na linha (L2, §22)', () => {
     expect(plain(row?.textContent ?? '')).toContain('Crédito');
   });
 });
+
+describe('Nome lido da linha (leitor de tela)', () => {
+  it('fala banco e pagamento uma vez, sem o "·" visual, e a parcela por extenso', () => {
+    renderList([
+      tx({
+        description: 'Fone de ouvido',
+        bank: 'nubank',
+        paymentMethod: 'credit',
+        installment: { groupId: '0193a000-0000-7000-8000-0000000000dd', number: 2, total: 3 },
+      }),
+    ]);
+    const name = screen.getByRole('button', { name: /Fone de ouvido/ }).getAttribute('aria-label');
+    expect(name).not.toContain('·');
+    expect(name?.match(/Nubank/g)).toHaveLength(1);
+    expect(name?.match(/Crédito/g)).toHaveLength(1);
+    expect(name).toMatch(/^Fone de ouvido, parcela 2 de 3, Mercado, banco Nubank, Crédito, R\$/);
+  });
+});

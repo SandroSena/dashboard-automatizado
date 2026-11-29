@@ -736,7 +736,7 @@ describe('Previsto do mês — a conta completa', () => {
     });
     const scheduled = [
       tx(5, {
-        description: 'Seguro do carro (3/10)',
+        description: 'Seguro do carro',
         occurredOn: '2026-11-30',
         amountCents: 31_290,
         paymentMethod: 'credit',
