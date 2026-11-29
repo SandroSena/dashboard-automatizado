@@ -99,6 +99,13 @@
       "when": 1795925202405,
       "tag": "0013_recurring_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795961588160,
+      "tag": "0014_starting_balances",
+      "breakpoints": true
     }
   ]
 }

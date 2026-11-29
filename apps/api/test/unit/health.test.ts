@@ -59,6 +59,8 @@ describe('HTTP sem banco', () => {
         '/api/dashboard/month-range',
         '/api/dashboard/daily',
         '/api/dashboard/recurring-forecast',
+        '/api/dashboard/balance-status',
+        '/api/me/starting-balance',
         '/api/transactions/installments/{groupId}',
         '/api/transactions/installment-purchases',
         '/api/oauth/connections',

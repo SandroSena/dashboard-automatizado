@@ -1,5 +1,7 @@
 import type {
+  BalanceStatusDto,
   BudgetDto,
+  StartingBalanceDto,
   CategoryDto,
   CreateRecurringBody,
   CreateTransactionBody,
@@ -101,6 +103,17 @@ export interface FinanceBackend {
   updateRecurring(id: string, body: UpdateRecurringBody): Promise<RecurringChangeResponse>;
   /** Cancela (para os próximos; os já lançados ficam). Idempotente. */
   cancelRecurring(id: string): Promise<RecurringDto>;
+  /**
+   * Status financeiro (ADR 0028): saldo transportado **só pessoal** de quem fala, do início até o
+   * mês corrente (real + previsto do mês), ponto mais baixo e tabela mês a mês.
+   */
+  getBalanceStatus(): Promise<BalanceStatusDto>;
+  /** Ponto de partida de quem fala (`null` = não definido). Mesmo caso de uso da rota GET. */
+  getStartingBalance(): Promise<StartingBalanceDto | null>;
+  /** Cria ou substitui o ponto de partida de quem fala (`amountCents` com sinal; data até hoje). */
+  setStartingBalance(body: { date: IsoDate; amountCents: number }): Promise<StartingBalanceDto>;
+  /** Remove o ponto de partida de quem fala (idempotente). */
+  clearStartingBalance(): Promise<void>;
 }
 
 export interface ContextMonthInput {

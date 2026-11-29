@@ -7,6 +7,7 @@ import type {
 } from '@repo/shared';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/toast';
+import { balanceStatusKeys } from '@/lib/api/balance-status';
 import { categoryKeys } from '@/lib/api/categories';
 import { invalidateAfterTransactionChange, queryRoots } from '@/lib/api/keys';
 import {
@@ -60,14 +61,16 @@ function cachedCategory(queryClient: QueryClient, r: RecurringDto, id: string) {
 }
 
 /**
- * Depois de criar/alterar/cancelar: a lista de recorrentes, o "Previsto do mês" do painel e, se a
- * API já lançou a cobrança de hoje (`generated`), lançamentos, resumos e saldo do casal são
- * buscados de novo.
+ * Depois de criar/alterar/cancelar: a lista de recorrentes, o "Previsto do mês" do painel, o
+ * Status financeiro e, se a API já lançou a cobrança de hoje (`generated`), lançamentos, resumos
+ * e saldo do casal são buscados de novo.
  */
 async function invalidate(queryClient: QueryClient, generated: number) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryRoots.recurring }),
     queryClient.invalidateQueries({ queryKey: recurringForecastKeys.all() }),
+    // Status financeiro: o previsto do mês inclui os recorrentes ainda não gerados.
+    queryClient.invalidateQueries({ queryKey: balanceStatusKeys.all() }),
     generated > 0 ? invalidateAfterTransactionChange(queryClient) : undefined,
   ]);
 }

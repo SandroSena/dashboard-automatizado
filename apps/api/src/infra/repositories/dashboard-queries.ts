@@ -241,6 +241,25 @@ export class DrizzleDashboardQueries implements DashboardQueries {
     return rows.map(toTransaction);
   }
 
+  async recurringExpenseCount(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<number> {
+    const [row] = await this.tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(t)
+      .where(
+        and(
+          contextWhere(scope, context),
+          eq(t.type, 'expense'),
+          isNotNull(t.recurringId),
+          inPeriod(period),
+        ),
+      );
+    return row?.count ?? 0;
+  }
+
   async householdShares(
     scope: AccessScope,
     householdIds: readonly string[],

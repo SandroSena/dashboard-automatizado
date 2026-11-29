@@ -16,8 +16,9 @@ export const queryRoots = {
 };
 
 /**
- * Depois de criar/editar/excluir lançamentos: resumos, orçamentos x realizado, saldo do casal e
- * busca mudam no servidor (regra de negócio fica lá) — o front só busca de novo.
+ * Depois de criar/editar/excluir lançamentos: resumos, orçamentos x realizado, saldo do casal,
+ * Status financeiro (sob `dashboard`) e busca mudam no servidor (regra de negócio fica lá) — o
+ * front só busca de novo.
  */
 export async function invalidateAfterTransactionChange(queryClient: QueryClient): Promise<void> {
   await Promise.all([

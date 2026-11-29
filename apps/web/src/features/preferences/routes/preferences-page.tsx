@@ -11,6 +11,8 @@ import { textLinkClass } from '@/components/ui/text-link';
 import { hasHousehold, meQueryOptions, partnerNameOf } from '@/lib/session';
 import { DeleteAccount } from '../components/delete-account';
 import { DisplayNameForm } from '../components/display-name-form';
+import { StartingBalanceForm } from '../components/starting-balance-form';
+import { STARTING_POINT_ANCHOR } from '@/lib/api/balance-status';
 import { cn } from '@/lib/utils';
 import { themePreferences, type ThemePreference } from '@/stores/ui-store';
 
@@ -114,6 +116,15 @@ export function PreferencesPage() {
             <LayoutDashboard aria-hidden="true" />
             Editar painel
           </Link>
+        </SectionBlock>
+
+        <SectionBlock
+          id={STARTING_POINT_ANCHOR}
+          title="Ponto de partida do saldo"
+          subtitle="Opcional. Quanto você tinha (ou devia) numa data, para o Status financeiro começar do valor certo."
+          className="scroll-mt-(--layout-masthead-height)"
+        >
+          <StartingBalanceForm />
         </SectionBlock>
 
         <SectionBlock title="Claude" subtitle="Lançar e consultar por conversa">

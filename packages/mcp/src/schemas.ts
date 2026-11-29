@@ -351,6 +351,31 @@ export type UpdateRecurringInput = z.infer<typeof updateRecurringInput>;
 export const cancelRecurringInput = z.object({ id: recurringId });
 export type CancelRecurringInput = z.infer<typeof cancelRecurringInput>;
 
+// ─── ponto de partida do status financeiro (ADR 0028) ─────────────────────────────────────
+
+/** Teto do |valor|: R$ 100 milhões (o mesmo da API). */
+const STARTING_MAX_CENTS = 10_000_000_000;
+
+export const setStartingBalanceInput = z.object({
+  date: isoDateSchema.describe(
+    'Dia AAAA-MM-DD (hoje ou antes; nunca futuro). O valor vale para o FIM desse dia: lançamentos com data até ele deixam de contar no saldo acumulado. "Em 31/10 eu tinha 2 mil" → "AAAA-10-31". "No começo de novembro eu tinha 2 mil" → o dia anterior ao começo (último dia de outubro).',
+  ),
+  amount_cents: z
+    .number()
+    .int()
+    .min(0)
+    .max(STARTING_MAX_CENTS)
+    .describe(
+      'Valor SEM sinal, em centavos inteiros ("2 mil" → 200000; "500" → 50000; zero vale).',
+    ),
+  situation: z
+    .enum(['had_money', 'owed'])
+    .describe(
+      '"had_money" = tinha esse dinheiro (saldo positivo: "tinha 2 mil na conta", "sobrava"); "owed" = estava devendo esse valor (saldo negativo: "estava devendo 500", "no vermelho", "no cheque especial"). Na dúvida, PERGUNTE.',
+    ),
+});
+export type SetStartingBalanceInput = z.infer<typeof setStartingBalanceInput>;
+
 /** Schemas por nome de tool (corpus de frases e testes). */
 export const TOOL_INPUT_SCHEMAS = {
   add_transaction: addTransactionInput,
@@ -372,5 +397,9 @@ export const TOOL_INPUT_SCHEMAS = {
   list_recurring: listRecurringInput,
   update_recurring: updateRecurringInput,
   cancel_recurring: cancelRecurringInput,
+  get_balance_status: z.object({}),
+  get_starting_balance: z.object({}),
+  set_starting_balance: setStartingBalanceInput,
+  clear_starting_balance: z.object({}),
 } as const;
 export type ToolName = keyof typeof TOOL_INPUT_SCHEMAS;

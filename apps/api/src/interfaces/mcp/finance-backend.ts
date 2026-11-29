@@ -19,6 +19,7 @@ import {
   listTransactionsQuerySchema,
   searchQuerySchema,
   setBudgetBodySchema,
+  setStartingBalanceBodySchema,
   updateCategoryBodySchema,
   updateRecurringBodySchema,
   updateTransactionBodySchema,
@@ -27,6 +28,12 @@ import {
 } from '@repo/shared';
 import { z, ZodError } from 'zod';
 import type { AccessScope } from '../../application/access-scope.js';
+import type { GetBalanceStatus } from '../../application/use-cases/balance-status/get-balance-status.js';
+import type {
+  DeleteStartingBalance,
+  GetStartingBalance,
+  SetStartingBalance,
+} from '../../application/use-cases/balance-status/starting-balance.js';
 import type { SetBudget } from '../../application/use-cases/budgets/set-budget.js';
 import type { CreateCategory } from '../../application/use-cases/categories/create-category.js';
 import type { DeleteCategory } from '../../application/use-cases/categories/delete-category.js';
@@ -52,6 +59,7 @@ import type { SearchTransactions } from '../../application/use-cases/transaction
 import type { UpdateTransaction } from '../../application/use-cases/transactions/update-transaction.js';
 import { ConflictError, ForbiddenError, isDomainError } from '../../domain/errors.js';
 import {
+  balanceStatusDto,
   budgetDto,
   categoryDto,
   decodeCursor,
@@ -67,6 +75,7 @@ import {
   searchDto,
   settlementDto,
   spendingByCategoryDto,
+  startingBalanceDto,
   transactionDto,
 } from '../http/dto.js';
 
@@ -94,6 +103,10 @@ export interface McpUseCases {
   readonly cancelRecurring: CancelRecurringExpense;
   readonly listRecurring: ListRecurringExpenses;
   readonly getRecurring: GetRecurringExpense;
+  readonly getBalanceStatus: GetBalanceStatus;
+  readonly getStartingBalance: GetStartingBalance;
+  readonly setStartingBalance: SetStartingBalance;
+  readonly deleteStartingBalance: DeleteStartingBalance;
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -381,5 +394,25 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
         const valid = parse(idParamSchema, { id });
         return recurringDto(await uc.cancelRecurring.execute(scope, valid.id));
       }),
+
+    // Só pessoal de quem fala (o scope do token); sem entrada do cliente.
+    getBalanceStatus: () =>
+      guard(async () => balanceStatusDto(await uc.getBalanceStatus.execute(scope))),
+
+    // Ponto de partida (ADR 0028): sempre o de quem fala (dono = scope do token).
+    getStartingBalance: () =>
+      guard(async () => {
+        const sb = await uc.getStartingBalance.execute(scope);
+        return sb ? startingBalanceDto(sb) : null;
+      }),
+
+    setStartingBalance: (body) =>
+      guard(async () =>
+        startingBalanceDto(
+          await uc.setStartingBalance.execute(scope, parse(setStartingBalanceBodySchema, body)),
+        ),
+      ),
+
+    clearStartingBalance: () => guard(() => uc.deleteStartingBalance.execute(scope)),
   };
 }

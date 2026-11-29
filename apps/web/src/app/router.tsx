@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 import { authorizeRoute } from '@/features/authorize/routes/authorize-route';
+import { balanceStatusRoute } from '@/features/balance-status/routes/balance-status-route';
 import { budgetsRoute } from '@/features/budgets/routes/budgets-route';
 import { categoriesRoute } from '@/features/categories/routes/categories-route';
 import { claudeTokensRoute } from '@/features/claude-tokens/routes/claude-tokens-route';
@@ -25,6 +26,7 @@ export const routeTree = rootRoute.addChildren([
     homeRoute,
     transactionsRoute,
     recurringRoute,
+    balanceStatusRoute,
     budgetsRoute,
     categoriesRoute,
     createCoupleRoute,

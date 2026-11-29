@@ -34,18 +34,21 @@ describe('formatação', () => {
 });
 
 describe('servidor MCP (cliente real do SDK, in-process)', () => {
-  it('lista as 19 tools com descrições em pt-BR e "hoje" no texto', async () => {
+  it('lista as 23 tools com descrições em pt-BR e "hoje" no texto', async () => {
     const { client } = await open();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_recurring',
       'add_transaction',
       'cancel_recurring',
+      'clear_starting_balance',
       'create_category',
       'delete_category',
       'delete_transaction',
+      'get_balance_status',
       'get_household_balance',
       'get_installment_purchase',
+      'get_starting_balance',
       'get_summary',
       'list_categories',
       'list_households',
@@ -55,6 +58,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       'rename_category',
       'search_transactions',
       'set_budget',
+      'set_starting_balance',
       'update_recurring',
       'update_transaction',
     ]);
@@ -82,7 +86,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
   it('também conecta pela era 2026-07-28 (negociação automática)', async () => {
     conn = await connect({ backend: new FakeBackend(), canWrite: true, today: TODAY }, 'auto');
     const { tools } = await conn.client.listTools();
-    expect(tools).toHaveLength(19);
+    expect(tools).toHaveLength(23);
   });
 
   it('add_transaction devolve confirmação curta + structuredContent', async () => {
