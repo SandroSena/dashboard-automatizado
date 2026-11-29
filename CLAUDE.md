@@ -79,7 +79,7 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   Rotas de conta/tokens/sair do casal/aceitar convite são só com sessão (`config.sessionOnly`).
 - Grupos: `me` (GET/PATCH/DELETE), `tokens`, `transactions` (+ `search`), `categories`,
   `budgets`, `dashboard/*` (summary, spending-by-category, evolution, cash-flow, top-expenses,
-  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout, spending-by-bank, recurring-forecast), `households/*`
+  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout, spending-by-bank, recurring-forecast, balance-status), `households/*`
   (members, invites, balance, spending-by-member, settlements, leave), `invites/preview|accept`.
 - Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
 - "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje; mês futuro conta o já
@@ -90,6 +90,15 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   "Previsto do mês": `GET /api/dashboard/recurring-forecast` (`context`/`householdId`/`month`/`consolidated`)
   = cobranças ainda não geradas no mês + `forecastCents`/`spentSoFarCents`/`projectedTotalCents`
   (casal: `yourShare`); o previsto não entra em nenhum outro total.
+- Status financeiro (ADR 0028, migração 0014): `GET /api/dashboard/balance-status` (sem
+  parâmetros; **só pessoal** do scope — nunca o casal nem a metade) = saldo transportado mês a mês
+  (`carryIn` + receitas − despesas = `closing`) do 1º lançamento pessoal ou do ponto de partida
+  até o **mês corrente** (sem meses futuros; lançamentos depois do fim do mês não entram), com o
+  mês corrente real + previsto (lançados com data futura no mês + recorrentes não gerados), saldo
+  de hoje, ponto mais baixo/volta ao positivo, série dia a dia e tabela. Ponto de partida
+  (Preferências, no máx. 1, vale para o fim do dia): `GET/PUT/DELETE /api/me/starting-balance`
+  (PUT/DELETE só sessão; data futura → 422) e pelo Claude (`get/set/clear_starting_balance`, write
+  como as outras escritas). Excluir conta apaga o ponto de partida.
 - Parcelas: `GET /api/transactions/installments/:groupId` (compra inteira) e
   `GET /api/transactions?installments=only` — ADR 0024.
 - Editar parcelado: `PATCH /api/transactions/:id` com `scope` no corpo (`this`|`following`|`all`;
@@ -101,8 +110,9 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
 ## MCP + OAuth do Claude (Fase 4, ADR 0021 — skill `mcp-integration`)
 
 - `/mcp` (fora de `/api`): Streamable HTTP stateless (SDK `@modelcontextprotocol/server@2.4.0`),
-  19 tools em `packages/mcp` (inclui `get_installment_purchase`, só leitura — ADR 0024, e
-  `add/list/update/cancel_recurring` — ADR 0027) que
+  23 tools em `packages/mcp` (inclui `get_installment_purchase`, só leitura — ADR 0024,
+  `add/list/update/cancel_recurring` — ADR 0027, `get_balance_status` e
+  `get/set/clear_starting_balance` — ADR 0028) que
   chamam os **mesmos casos de uso** via `apps/api/src/interfaces/mcp/finance-backend.ts` com o
   scope do token. Auth:
   `Bearer fin_pat_…` (token pessoal) ou `Bearer fin_oat_…` (OAuth); sem token → 401 com
@@ -275,5 +285,7 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
   usuário anonimizado, `app.leave_household()`, RLS em `personal_access_tokens`).
 - Limpeza de vencidos: ADR 0023 (`app.cleanup_expired()` SECURITY DEFINER, migração 0011;
   `@vercel/schedules@0.0.3` fixado — beta; o deploy falha se Schedules não estiver habilitado).
+- Status financeiro: ADR 0028 (migração 0014 `starting_balances`, RLS forçado, só `owner_id`;
+  agregação no banco, previsto dos recorrentes pela mesma agenda do `forecastCharges`).
 - Dados de exemplo do seed ficam em `infra/db/seed/dev-data.ts` (usados também nos testes de
   integração para conferir os números dos mocks).

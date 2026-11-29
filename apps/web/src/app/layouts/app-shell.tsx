@@ -50,9 +50,14 @@ export const MAIN_ID = 'conteudo';
 
 export const COUPLE_DISABLED_REASON = 'Disponível quando você fizer parte de um casal.';
 
+/** Status financeiro (ADR 0028): só pessoal — o Casal fica indisponível nesta tela. */
+export const STATUS_PATH = '/status-financeiro';
+export const PERSONAL_ONLY_REASON = 'O status financeiro é só seu: o casal não entra.';
+
 const NAV: readonly Omit<NavItem, 'current'>[] = [
   { label: 'Visão geral', href: '/' },
   { label: 'Lançamentos', href: '/lancamentos' },
+  { label: 'Status financeiro', href: STATUS_PATH },
   { label: 'Orçamentos', href: '/orcamentos' },
   { label: 'Categorias', href: '/categorias' },
 ];
@@ -108,12 +113,20 @@ export function useScope() {
     select: (l) =>
       l.pathname === '/lancamentos' && 'contexto' in l.search && l.search.contexto === 'todos',
   });
+  // Status financeiro: tela só pessoal — mesmo com `?escopo=casal` na URL ela mostra o pessoal;
+  // as abas ficam em "Pessoal" e o "Casal" indisponível, com o motivo (padrão do "sem casal").
+  const personalOnly = useLocation({ select: (l) => l.pathname === STATUS_PATH });
   const navigate = useNavigate();
+  const scope = personalOnly ? 'personal' : scopeFromParam(escopo);
   return {
-    scope: scopeFromParam(escopo),
+    scope,
     /** O que as abas mostram: `null` = neutro ("Pessoal e casal"). */
-    tabsValue: allContexts ? null : scopeFromParam(escopo),
-    coupleDisabledReason: hasHousehold(me) ? undefined : COUPLE_DISABLED_REASON,
+    tabsValue: allContexts ? null : scope,
+    coupleDisabledReason: personalOnly
+      ? PERSONAL_ONLY_REASON
+      : hasHousehold(me)
+        ? undefined
+        : COUPLE_DISABLED_REASON,
     onScopeChange: (next: Scope) => {
       // `to: '.'` sem `from`: fica na página atual e só troca o escopo na URL (e sai do
       // "Pessoal e casal", se estava nele).

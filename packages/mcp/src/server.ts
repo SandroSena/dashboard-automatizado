@@ -18,6 +18,7 @@ const INSTRUCTIONS = [
   'Os dados pessoais de um membro nunca são visíveis ao outro; não tente buscar dados de outra pessoa.',
   'Gastos recorrentes (add_recurring, update_recurring, cancel_recurring) são só para DESPESAS DE VALOR FIXO todo mês (aluguel, Netflix); nunca para receitas nem para contas de valor variável (luz, água, gás): na dúvida, pergunte se o valor é sempre o mesmo. Confirme antes de cancelar.',
   'create_category, rename_category e delete_category mexem só nas categorias pessoais de quem fala (as do casal, pela tela Categorias do app); confirme com o usuário antes de excluir.',
+  'get_balance_status dá o saldo acumulado SÓ PESSOAL de quem fala até o fim do mês atual (nunca inclui o casal). O ponto de partida desse saldo (get_starting_balance, set_starting_balance, clear_starting_balance) também é só pessoal e vale para o fim do dia informado: pergunte a data e se a pessoa tinha ou devia o valor quando não estiver claro; confirme antes de remover.',
 ].join(' ');
 
 /** Servidor MCP (uma instância por requisição — Streamable HTTP stateless). */

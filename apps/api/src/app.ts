@@ -30,6 +30,12 @@ import { GetSpendingByBank } from './application/use-cases/dashboard/get-spendin
 import { GetSpendingByCategory } from './application/use-cases/dashboard/get-spending-by-category.js';
 import { GetTopExpenses } from './application/use-cases/dashboard/get-top-expenses.js';
 import { GetMonthRange } from './application/use-cases/dashboard/get-month-range.js';
+import { GetBalanceStatus } from './application/use-cases/balance-status/get-balance-status.js';
+import {
+  DeleteStartingBalance,
+  GetStartingBalance,
+  SetStartingBalance,
+} from './application/use-cases/balance-status/starting-balance.js';
 import { GetRecurringForecast } from './application/use-cases/dashboard/get-recurring-forecast.js';
 import { GetUpcomingInstallments } from './application/use-cases/dashboard/get-upcoming-installments.js';
 import { GetMe } from './application/use-cases/get-me.js';
@@ -190,6 +196,12 @@ export function buildApp(deps: AppDeps): App {
   const listRecurring = new ListRecurringExpenses(uow, clock);
   const previewRecurring = new PreviewRecurringSchedule(uow, clock);
   const getRecurring = new GetRecurringExpense(uow);
+  // Mesma instância na rota e na tool get_balance_status (ADR 0028).
+  const getBalanceStatus = new GetBalanceStatus(uow, clock);
+  // Ponto de partida: as mesmas instâncias nas rotas (Preferências) e nas tools MCP.
+  const getStartingBalance = new GetStartingBalance(uow);
+  const setStartingBalance = new SetStartingBalance(uow, clock);
+  const deleteStartingBalance = new DeleteStartingBalance(uow);
 
   const api = { prefix: '/api' };
   void server.register(healthRoutes, api);
@@ -202,6 +214,9 @@ export function buildApp(deps: AppDeps): App {
       createToken: new CreatePersonalToken(uow, ids, clock, secrets),
       listTokens: new ListPersonalTokens(uow),
       revokeToken: new RevokePersonalToken(uow, clock),
+      getStartingBalance,
+      setStartingBalance,
+      deleteStartingBalance,
       rateLimiter,
     }),
     api,
@@ -256,6 +271,7 @@ export function buildApp(deps: AppDeps): App {
       getDailyBreakdown,
       getUpcomingInstallments: new GetUpcomingInstallments(uow, clock),
       getRecurringForecast: new GetRecurringForecast(uow, clock),
+      getBalanceStatus,
       getMonthRange: new GetMonthRange(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),
       getConsolidatedPersonal: new GetConsolidatedPersonal(uow, clock),
@@ -346,6 +362,10 @@ export function buildApp(deps: AppDeps): App {
         cancelRecurring,
         listRecurring,
         getRecurring,
+        getBalanceStatus,
+        getStartingBalance,
+        setStartingBalance,
+        deleteStartingBalance,
       },
       clock,
     }),

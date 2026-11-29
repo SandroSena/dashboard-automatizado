@@ -14,10 +14,12 @@ import {
   previewRecurringBodySchema,
   createTransactionBodySchema,
   saveDashboardLayoutBodySchema,
+  setStartingBalanceBodySchema,
   setBudgetBodySchema,
   updateCategoryBodySchema,
   updateRecurringBodySchema,
   updateTransactionBodySchema,
+  type BalanceStatusDto,
   type BudgetDto,
   type BudgetVsActualDto,
   type CategoryDto,
@@ -43,6 +45,7 @@ import {
   type SpendingByBankDto,
   type SpendingByCategoryDto,
   type SpendingByMemberDto,
+  type StartingBalanceDto,
   type TransactionDto,
   type UpcomingInstallmentsDto,
   newWidgetIds,
@@ -52,6 +55,7 @@ import {
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
 import { addMonths, civilDateOf, monthOf, monthRange } from '@/lib/format';
+import { recoversScenario } from './balance-status-fixtures';
 
 // ─── Estado ───────────────────────────────────────────────────────────────────────────────
 
@@ -72,6 +76,13 @@ export interface FakeState {
   failures: Map<string, number>;
   /** Layout do painel salvo por contexto ("personal" | "household:<id>"). */
   layouts: Map<string, { layout: DashboardLayout; updatedAt: string }>;
+  /**
+   * Resposta do Status financeiro (ADR 0028); `null` = o cenário padrão (negativo que volta ao
+   * positivo). Os cenários ficam em `balance-status-fixtures.ts` (números prontos, como da API).
+   */
+  balanceStatus: BalanceStatusDto | null;
+  /** Ponto de partida (Preferências). */
+  startingBalance: StartingBalanceDto | null;
   /** Atraso artificial (ms) por resposta — para ver skeletons em stories. */
   delayMs: number;
   seq: number;
@@ -93,6 +104,8 @@ export const fake: FakeState = {
   decisions: [],
   failures: new Map(),
   layouts: new Map(),
+  balanceStatus: null,
+  startingBalance: null,
   delayMs: 0,
   seq: 1,
 };
@@ -189,6 +202,8 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
   fake.seq = 1;
   fake.failures = new Map();
   fake.layouts = new Map();
+  fake.balanceStatus = null;
+  fake.startingBalance = null;
   fake.delayMs = 0;
   const hh = householdId ?? null;
   fake.categories = [
@@ -1868,6 +1883,37 @@ export const fakeHandlers: HttpHandler[] = [
       maxSelectableMonth: max,
     };
     return json(body);
+  }),
+
+  // Status financeiro (ADR 0028) — antes do genérico `dashboard/:kind`.
+  http.get('*/api/dashboard/balance-status', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    return json(fake.balanceStatus ?? recoversScenario());
+  }),
+  http.get('*/api/me/starting-balance', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    return json({ startingBalance: fake.startingBalance });
+  }),
+  http.put('*/api/me/starting-balance', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = setStartingBalanceBodySchema.safeParse(await request.json());
+    if (!parsed.success) return problem(422, 'validation_error', 'Dados inválidos');
+    if (parsed.data.date > today()) {
+      return problem(422, 'validation_error', 'Dados inválidos', {
+        errors: [{ path: 'date', message: 'O ponto de partida não pode ser uma data futura' }],
+      });
+    }
+    fake.startingBalance = { ...parsed.data, updatedAt: new Date().toISOString() };
+    return json({ startingBalance: fake.startingBalance });
+  }),
+  http.delete('*/api/me/starting-balance', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    fake.startingBalance = null;
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // Dashboard

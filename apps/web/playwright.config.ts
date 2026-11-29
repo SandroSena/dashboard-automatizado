@@ -48,13 +48,13 @@ export default defineConfig({
       command: 'pnpm --filter @repo/api dev',
       url: 'http://localhost:3000/api/health',
       reuseExistingServer: true,
-      timeout: 60_000,
+      timeout: 180_000,
     },
     {
       command: 'pnpm --filter @repo/web dev',
       url: 'http://localhost:5173',
       reuseExistingServer: true,
-      timeout: 60_000,
+      timeout: 180_000,
     },
   ],
 });

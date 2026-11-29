@@ -22,6 +22,7 @@ import { Money } from '../../src/domain/money.js';
 import { PersonalToken } from '../../src/domain/personal-token.js';
 import type { RecurringExpense } from '../../src/domain/recurring-expense.js';
 import type { Settlement } from '../../src/domain/settlement.js';
+import type { StartingBalance } from '../../src/domain/starting-balance.js';
 import type { Bank, Transaction } from '../../src/domain/transaction.js';
 
 const inPeriod = (t: Transaction, p: Period): boolean => p.contains(t.props.occurredOn);
@@ -47,6 +48,8 @@ export class InMemoryStore implements UnitOfWork {
   readonly invites = new Map<string, Invite>();
   readonly layouts = new Map<string, StoredLayout>();
   readonly tokens: PersonalToken[] = [];
+  /** Ponto de partida por usuário (ADR 0028). */
+  readonly startingBalances = new Map<string, StartingBalance>();
   /** Momento de criação (para o acerto vigente — `created_at` no banco). */
   readonly createdAt = new Map<string, Date>();
   now = new Date('2026-11-24T15:00:00Z');
@@ -241,6 +244,18 @@ export class InMemoryStore implements UnitOfWork {
           .map((t) => t.props.occurredOn)
           .sort((a, b) => a.compare(b));
         return Promise.resolve({ first: dates[0] ?? null, last: dates.at(-1) ?? null });
+      },
+      recurringExpenseCount: (_s, context, period) => {
+        assertCtx(context);
+        return Promise.resolve(
+          visibleTx().filter(
+            (t) =>
+              sameContext(t.context, context) &&
+              inPeriod(t, period) &&
+              t.props.type === 'expense' &&
+              Boolean(t.props.recurrence),
+          ).length,
+        );
       },
       totals: (_s, context, period) => {
         assertCtx(context);
@@ -781,9 +796,19 @@ export class InMemoryStore implements UnitOfWork {
           return Promise.resolve(true);
         },
       },
+      startingBalance: {
+        find: () => Promise.resolve(this.startingBalances.get(scope.userId) ?? null),
+        save: (_s, sb) => {
+          if (sb.props.ownerId !== scope.userId) return Promise.reject(new Error('rls'));
+          this.startingBalances.set(scope.userId, sb);
+          return Promise.resolve(sb);
+        },
+        delete: () => Promise.resolve(this.startingBalances.delete(scope.userId)),
+      },
       account: {
         deletePersonalDataAndAnonymize: () => {
           const me = scope.userId;
+          this.startingBalances.delete(me);
           const mine = (c: FinancialContext) => c.kind === 'personal' && c.ownerId === me;
           this.transactions = this.transactions.filter((t) => !mine(t.context));
           this.recurring = this.recurring.filter((x) => !mine(x.context));

@@ -1,5 +1,7 @@
 /** Conversões entidade/read model → DTO (`@repo/shared`). Entidades não vazam para HTTP. */
 import type {
+  BalanceStatusDto,
+  StartingBalanceDto,
   BudgetDto,
   CategoryDto,
   CategoryRefDto,
@@ -27,6 +29,7 @@ import type {
   TransactionDto,
   UpcomingInstallmentsDto,
 } from '@repo/shared';
+import type { BalanceStatus } from '../../application/use-cases/balance-status/get-balance-status.js';
 import type { BudgetView } from '../../application/use-cases/budgets/list-budgets.js';
 import type { DailyBreakdown } from '../../application/use-cases/dashboard/get-daily-breakdown.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
@@ -62,6 +65,7 @@ import type { FinancialContext } from '../../domain/context.js';
 import type { InstallmentLine } from '../../domain/installment-purchase.js';
 import type { PersonalToken } from '../../domain/personal-token.js';
 import type { Settlement } from '../../domain/settlement.js';
+import type { StartingBalance } from '../../domain/starting-balance.js';
 
 export const iso = (d: Date): string => d.toISOString();
 export const isoOrNull = (d: Date | null | undefined): string | null =>
@@ -553,5 +557,83 @@ export function recurringForecastDto(f: RecurringForecast): RecurringForecastDto
     spentSoFarCents: f.spentSoFarCents,
     projectedTotalCents: f.projectedTotalCents,
     yourShare: f.yourShare,
+  };
+}
+
+export function startingBalanceDto(sb: StartingBalance): StartingBalanceDto {
+  return {
+    date: sb.date.toString(),
+    amountCents: sb.amount.cents,
+    updatedAt: sb.props.updatedAt.toISOString(),
+  };
+}
+
+/** "Status financeiro" (ADR 0028): tudo calculado no caso de uso; aqui só a forma do contrato. */
+export function balanceStatusDto(s: BalanceStatus): BalanceStatusDto {
+  const c = s.current;
+  return {
+    today: s.today.toString(),
+    month: s.month.toString(),
+    empty: s.empty,
+    startingPoint: s.startingPoint ? startingBalanceDto(s.startingPoint) : null,
+    countedFrom: s.countedFrom?.toString() ?? null,
+    current: c && {
+      month: c.month.toString(),
+      carryInCents: c.carryInCents,
+      carryInSource: c.carryInSource,
+      todayBalanceCents: c.todayBalanceCents,
+      closingCents: c.closingCents,
+      incomeCents: c.incomeCents,
+      expenseCents: c.expenseCents,
+      hasIncome: c.hasIncome,
+      happened: {
+        ...c.happened,
+        period: c.happened.period ? periodDto(c.happened.period) : null,
+      },
+      upcoming: {
+        period: c.upcoming.period ? periodDto(c.upcoming.period) : null,
+        incomeCents: c.upcoming.incomeCents,
+        expenseCents: c.upcoming.expenseCents,
+        futureIncome: {
+          totalCents: c.upcoming.futureIncome.totalCents,
+          count: c.upcoming.futureIncome.count,
+          items: c.upcoming.futureIncome.items.map(transactionDto),
+        },
+        futureExpenses: {
+          totalCents: c.upcoming.futureExpenses.totalCents,
+          count: c.upcoming.futureExpenses.count,
+          items: c.upcoming.futureExpenses.items.map(transactionDto),
+        },
+        recurring: {
+          totalCents: c.upcoming.recurring.totalCents,
+          count: c.upcoming.recurring.count,
+          items: c.upcoming.recurring.items.map((i) => ({
+            recurringId: i.recurring.id,
+            description: i.recurring.props.description,
+            category: categoryRefDto(i.category),
+            bank: i.recurring.props.bank,
+            chargeOn: i.chargeOn.toString(),
+            amountCents: i.amountCents,
+          })),
+        },
+      },
+      lowest: { date: c.lowest.date.toString(), balanceCents: c.lowest.balanceCents },
+      recoversOn: c.recoversOn?.toString() ?? null,
+    },
+    months: s.months.map((m) => ({
+      month: m.month.toString(),
+      carryInCents: m.carryInCents,
+      carryInSource: m.carryInSource,
+      incomeCents: m.incomeCents,
+      expenseCents: m.expenseCents,
+      closingCents: m.closingCents,
+      status: m.status,
+      hasIncome: m.hasIncome,
+    })),
+    daily: s.daily.map((p) => ({
+      date: p.date.toString(),
+      balanceCents: p.balanceCents,
+      kind: p.kind,
+    })),
   };
 }

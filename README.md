@@ -99,7 +99,7 @@ claude mcp add --transport http financas https://financas-familia-sena.vercel.ap
 ```
 
 <details>
-<summary>🧰 As 19 tools disponíveis</summary>
+<summary>🧰 As 23 tools disponíveis</summary>
 
 | Tool                                                                         | O que faz                                                               |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -109,6 +109,8 @@ claude mcp add --transport http financas https://financas-familia-sena.vercel.ap
 | `list_transactions` / `search_transactions`                                  | Lista e procura lançamentos                                             |
 | `get_installment_purchase`                                                   | Mostra a compra parcelada inteira                                       |
 | `get_summary`                                                                | Resumo do mês                                                           |
+| `get_balance_status`                                                         | Saldo acumulado pessoal até o fim do mês (status financeiro)            |
+| `get_starting_balance` / `set_starting_balance` / `clear_starting_balance`   | Ponto de partida do saldo acumulado (ver, definir, remover)             |
 | `list_categories`                                                            | Categorias disponíveis                                                  |
 | `create_category` / `rename_category` / `delete_category`                    | Categorias pessoais de quem fala                                        |
 | `set_budget`                                                                 | Define o orçamento de uma categoria                                     |
@@ -167,7 +169,7 @@ senha `senha-dev-financas`.
 ```mermaid
 flowchart LR
     U[👤 Navegador] -->|cookie de sessão| W[React 19 + Vite<br/>apps/web]
-    C[🤖 Claude] -->|OAuth 2.1 / token<br/>MCP em /mcp| M[packages/mcp<br/>19 tools]
+    C[🤖 Claude] -->|OAuth 2.1 / token<br/>MCP em /mcp| M[packages/mcp<br/>23 tools]
     W -->|/api| A[Fastify<br/>apps/api]
     M --> UC
     A --> UC[Casos de uso<br/>domínio hexagonal]

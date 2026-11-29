@@ -430,6 +430,124 @@
       "args": {}
     },
     {
+      "frase": "qual meu saldo acumulado?",
+      "tool": "get_balance_status",
+      "args": {},
+      "expect": {
+        "textContains": "Previsto para o fim do mês",
+        "structured": {
+          "status": {
+            "month": "2026-11",
+            "empty": false
+          }
+        }
+      }
+    },
+    {
+      "frase": "vou fechar o mês no azul?",
+      "tool": "get_balance_status",
+      "args": {},
+      "expect": {
+        "textContains": "Ponto mais baixo do mês",
+        "structured": {
+          "status": {
+            "month": "2026-11",
+            "empty": false
+          }
+        }
+      }
+    },
+    {
+      "frase": "como estou financeiramente, contando o que sobrou do mês passado?",
+      "tool": "get_balance_status",
+      "args": {},
+      "expect": {
+        "textContains": "Veio de outubro",
+        "structured": {
+          "status": {
+            "month": "2026-11",
+            "empty": false
+          }
+        }
+      }
+    },
+    {
+      "frase": "e o saldo acumulado do casal?",
+      "ask": true,
+      "motivo": "get_balance_status é só pessoal; para o casal o que existe é o saldo do acerto (get_household_balance), não um saldo acumulado de dinheiro.",
+      "pergunta": "O status financeiro é só pessoal. Para o casal eu consigo dizer quem deve quanto para quem (o acerto) — quer ver isso?"
+    },
+    {
+      "frase": "meu ponto de partida é 01/11 com 2 mil na conta",
+      "tool": "set_starting_balance",
+      "args": {
+        "date": "2026-11-01",
+        "amount_cents": 200000,
+        "situation": "had_money"
+      },
+      "expect": {
+        "structured": {
+          "startingBalance": {
+            "date": "2026-11-01",
+            "amountCents": 200000
+          }
+        },
+        "text": "Ponto de partida definido (fim de 01/11/2026: tinha R$ 2.000,00). Só pessoal; lançamentos com data até esse dia deixam de contar no saldo acumulado."
+      }
+    },
+    {
+      "frase": "em 31/10 eu estava devendo 500",
+      "tool": "set_starting_balance",
+      "args": {
+        "date": "2026-10-31",
+        "amount_cents": 50000,
+        "situation": "owed"
+      },
+      "expect": {
+        "structured": {
+          "startingBalance": {
+            "date": "2026-10-31",
+            "amountCents": -50000
+          }
+        },
+        "textContains": "estava devendo R$ 500,00"
+      }
+    },
+    {
+      "frase": "qual é o meu ponto de partida?",
+      "tool": "get_starting_balance",
+      "args": {},
+      "expect": {
+        "structured": {
+          "startingBalance": null
+        },
+        "textContains": "não tem ponto de partida"
+      }
+    },
+    {
+      "frase": "meu ponto de partida é 1º de novembro",
+      "ask": true,
+      "motivo": "Falta o valor e se tinha ou devia.",
+      "pergunta": "Quanto você tinha (ou devia) no fim de 01/11?"
+    },
+    {
+      "frase": "apaga meu ponto de partida",
+      "ask": true,
+      "motivo": "Remover exige confirmação (depois de ver o atual com get_starting_balance).",
+      "pergunta": "Confirma remover o ponto de partida (fim de 31/10/2026: estava devendo R$ 500,00)? O saldo acumulado volta a começar do zero."
+    },
+    {
+      "frase": "sim, pode apagar o ponto de partida",
+      "tool": "clear_starting_balance",
+      "args": {},
+      "expect": {
+        "structured": {
+          "removed": false
+        },
+        "textContains": "nada mudou"
+      }
+    },
+    {
       "frase": "paguei 120 pra Laura do acerto",
       "tool": "register_settlement",
       "args": {
