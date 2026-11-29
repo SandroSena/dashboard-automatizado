@@ -41,6 +41,7 @@ import {
   oauthConsents,
   oauthRefreshTokens,
   personalAccessTokens,
+  recurringExpenses,
   sessions,
   settlements,
   transactions,
@@ -80,7 +81,13 @@ function transactionColumns(t: Transaction) {
   };
 }
 
-const transactionValues = (t: Transaction) => ({ id: t.id, ...transactionColumns(t) });
+/** Insert: inclui o vínculo com o recorrente (imutável: o `update` nunca o reescreve). */
+const transactionValues = (t: Transaction) => ({
+  id: t.id,
+  ...transactionColumns(t),
+  recurringId: t.props.recurrence?.recurringId ?? null,
+  recurringMonth: t.props.recurrence?.month.firstDay.toString() ?? null,
+});
 
 /** Condições comuns de listagem/contagem (sempre dentro do scope). */
 export function transactionConditions(
@@ -106,6 +113,8 @@ export function transactionConditions(
     where.push(ilike(transactions.description, `%${likeEscape(filter.search)}%`));
   }
   if (filter.installmentsOnly) where.push(isNotNull(transactions.installmentGroupId));
+  // Usa o UNIQUE (recurring_id, recurring_month) como índice.
+  if (filter.recurringId) where.push(eq(transactions.recurringId, filter.recurringId));
   if (filter.cursor) {
     where.push(
       sql`(${transactions.occurredOn}, ${transactions.id}) < (${filter.cursor.occurredOn.toString()}::date, ${filter.cursor.id}::uuid)`,
@@ -123,6 +132,25 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     await mapConstraintErrors(
       async () => {
         await this.tx.insert(transactions).values(list.map(transactionValues));
+      },
+      { transactions_paid_by_active_member_chk: inactivePayer },
+    );
+  }
+
+  async insertGenerated(scope: AccessScope, list: readonly Transaction[]): Promise<string[]> {
+    if (list.length === 0) return [];
+    for (const t of list) {
+      assertContext(scope, t.context);
+      if (!t.props.recurrence) throw new Error('insertGenerated: lançamento sem recorrente');
+    }
+    return await mapConstraintErrors(
+      async () => {
+        const rows = await this.tx
+          .insert(transactions)
+          .values(list.map(transactionValues))
+          .onConflictDoNothing({ target: [transactions.recurringId, transactions.recurringMonth] })
+          .returning({ id: transactions.id });
+        return rows.map((r) => r.id);
       },
       { transactions_paid_by_active_member_chk: inactivePayer },
     );
@@ -530,8 +558,9 @@ export class DrizzleAccountRepository implements AccountRepository {
       throw new ConflictError('Saia dos seus casais antes de excluir a conta.');
     }
     const me = scope.userId;
-    // Ordem respeita as FKs: transações → orçamentos → categorias.
+    // Ordem respeita as FKs: transações → recorrentes → orçamentos → categorias.
     await this.tx.delete(transactions).where(eq(transactions.ownerId, me));
+    await this.tx.delete(recurringExpenses).where(eq(recurringExpenses.ownerId, me));
     await this.tx.delete(budgets).where(eq(budgets.ownerId, me));
     await this.tx
       .delete(categories)

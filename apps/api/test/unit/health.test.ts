@@ -58,6 +58,7 @@ describe('HTTP sem banco', () => {
         '/api/dashboard/upcoming-installments',
         '/api/dashboard/month-range',
         '/api/dashboard/daily',
+        '/api/dashboard/recurring-forecast',
         '/api/transactions/installments/{groupId}',
         '/api/transactions/installment-purchases',
         '/api/oauth/connections',
@@ -124,6 +125,27 @@ describe('HTTP sem banco', () => {
     const op = JSON.stringify(paths['/api/transactions/{id}']?.patch);
     expect(op).toContain('"scope":{"type":"string","enum":["this","following","all"]');
     expect(op).toContain('"updatedCount"');
+  });
+
+  it('OpenAPI: rotas de recorrentes e recurringId no lançamento', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/openapi.json' });
+    const { paths } = res.json<{ paths: Record<string, Record<string, unknown>> }>();
+    expect(Object.keys(paths['/api/recurring'] ?? {}).sort()).toEqual(['get', 'post']);
+    expect(Object.keys(paths['/api/recurring/{id}'] ?? {}).sort()).toEqual(['get', 'patch']);
+    expect(Object.keys(paths['/api/recurring/{id}/cancel'] ?? {})).toEqual(['post']);
+    const created = JSON.stringify(paths['/api/recurring']?.post);
+    expect(created).toContain('"nextOccurrences"');
+    expect(created).toContain('"generatedCount"');
+    expect(created).toContain('"dayOfMonth"');
+    expect(JSON.stringify(paths['/api/transactions']?.get)).toContain('"recurringId"');
+    const listed = JSON.stringify(paths['/api/recurring']?.get);
+    expect(listed).toContain('"monthlyTotalCents"');
+    expect(listed).toContain('"yourShareCents"');
+    expect(Object.keys(paths['/api/recurring/preview'] ?? {})).toEqual(['post']);
+    const preview = JSON.stringify(paths['/api/recurring/preview']?.post);
+    expect(preview).toContain('"recurringId"');
+    expect(preview).toContain('"firstOccurrenceOn"');
+    expect(preview).toContain('"generatesOnSave"');
   });
 
   it('GET /api/me sem sessão e sem cookie → 401 sem consultar o banco', async () => {

@@ -34,6 +34,13 @@ export class DeleteCategory {
           'category_has_transactions',
         );
       }
+      if (await categories.hasRecurring(scope, id)) {
+        throw new ConflictError(
+          'Esta categoria é usada por um gasto recorrente; arquive-a em vez de apagar.',
+          undefined,
+          'category_has_recurring',
+        );
+      }
       await categories.delete(scope, id);
       return { name: current.name };
     });

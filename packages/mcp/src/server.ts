@@ -16,6 +16,7 @@ const INSTRUCTIONS = [
   'Todo lançamento PESSOAL novo precisa do banco (Nubank, Itaú, Bradesco ou outro); se o usuário não disser, pergunte antes de lançar. Lançamentos do casal não têm banco.',
   'Se o contexto, o valor, a categoria ou a data forem ambíguos, pergunte antes de lançar. Depois de lançar, confirme ao usuário com o texto devolvido pela tool.',
   'Os dados pessoais de um membro nunca são visíveis ao outro; não tente buscar dados de outra pessoa.',
+  'Gastos recorrentes (add_recurring, update_recurring, cancel_recurring) são só para DESPESAS DE VALOR FIXO todo mês (aluguel, Netflix); nunca para receitas nem para contas de valor variável (luz, água, gás): na dúvida, pergunte se o valor é sempre o mesmo. Confirme antes de cancelar.',
   'create_category, rename_category e delete_category mexem só nas categorias pessoais de quem fala (as do casal, pela tela Categorias do app); confirme com o usuário antes de excluir.',
 ].join(' ');
 

@@ -1,20 +1,26 @@
 import type {
   BudgetDto,
   CategoryDto,
+  CreateRecurringBody,
   CreateTransactionBody,
   DailyBreakdownDto,
   HouseholdBalanceDto,
   HouseholdSummaryDto,
   InstallmentPurchaseDto,
   IsoDate,
+  ListRecurringQuery,
+  ListRecurringResponse,
   ListTransactionsQuery,
   ListTransactionsResponse,
   MonthlySummaryDto,
+  RecurringChangeResponse,
+  RecurringDto,
   SearchResponse,
   SettlementDto,
   SpendingByCategoryDto,
   TransactionDto,
   TransactionType,
+  UpdateRecurringBody,
   UpdateTransactionBody,
   UpdateTransactionResponse,
 } from '@repo/shared';
@@ -84,6 +90,17 @@ export interface FinanceBackend {
       note?: string;
     },
   ): Promise<SettlementDto>;
+  /**
+   * Gastos recorrentes (ADR 0027) visíveis ao usuário (pessoais dele + casal ativo) + resumo
+   * (total mensal dos ativos já iniciados; "sua metade" só no casal).
+   */
+  listRecurring(query: ListRecurringQuery): Promise<ListRecurringResponse>;
+  getRecurring(id: string): Promise<RecurringDto>;
+  /** Só despesa de valor fixo; devolve também o lançamento gerado na hora (se a cobrança é hoje). */
+  createRecurring(body: CreateRecurringBody): Promise<RecurringChangeResponse>;
+  updateRecurring(id: string, body: UpdateRecurringBody): Promise<RecurringChangeResponse>;
+  /** Cancela (para os próximos; os já lançados ficam). Idempotente. */
+  cancelRecurring(id: string): Promise<RecurringDto>;
 }
 
 export interface ContextMonthInput {

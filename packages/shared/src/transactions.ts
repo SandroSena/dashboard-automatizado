@@ -35,6 +35,11 @@ export const transactionSchema = z.object({
   paidByUserId: z.uuid().nullable(),
   createdByUserId: z.uuid(),
   installment: installmentSchema.nullable(),
+  /**
+   * Gerado por um gasto recorrente (`GET /api/recurring/:id`); `null` = lançamento comum (ou o
+   * recorrente não existe mais). Editar/excluir o lançamento não afeta o recorrente.
+   */
+  recurringId: z.uuid().nullable(),
 });
 export type TransactionDto = z.infer<typeof transactionSchema>;
 
@@ -160,6 +165,11 @@ export const listTransactionsQuerySchema = z
      * (`from`/`to`), só as parcelas daquele mês (uma por compra); sem período, todas.
      */
     installments: z.enum(['only']).optional(),
+    /**
+     * Só os lançamentos gerados por este recorrente (ADR 0027). Dentro do escopo: recorrente de
+     * outra pessoa ou de casal fora do escopo → lista vazia (como `categoryId`).
+     */
+    recurringId: z.uuid().optional(),
     cursor: z
       .string()
       .max(200)

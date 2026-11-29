@@ -277,6 +277,80 @@ export const deleteCategoryInput = z.object({
 });
 export type DeleteCategoryInput = z.infer<typeof deleteCategoryInput>;
 
+// ─── gastos recorrentes (ADR 0027) ────────────────────────────────────────────────────────
+
+const recurringId = z.uuid().describe('Id do recorrente (de list_recurring).');
+
+const dayOfMonth = z
+  .number()
+  .int()
+  .min(1)
+  .max(31)
+  .describe(
+    'Dia do mês da cobrança (1–31): "todo dia 10" → 10. Mês sem esse dia (ex.: 31 em fevereiro) → lança no último dia do mês.',
+  );
+
+export const addRecurringInput = z.object({
+  description: descriptionSchema.describe(
+    'Descrição curta, como o usuário disse (ex.: "Netflix", "Aluguel", "Academia").',
+  ),
+  amount_cents: amountCents.describe(
+    'Valor FIXO de cada mês em CENTAVOS inteiros ("55,90" → 5590). Só para valor que é sempre o mesmo.',
+  ),
+  category: categoryRef.describe(
+    'Categoria de DESPESA por nome, apelido ou system_key (Netflix/Spotify → subscriptions; aluguel/condomínio → housing; academia → subscriptions).',
+  ),
+  day_of_month: dayOfMonth,
+  starts_on: isoDateSchema
+    .optional()
+    .describe(
+      'Data de início AAAA-MM-DD. Omitido = hoje. Início no passado NÃO lança meses passados: o primeiro lançamento é a primeira data de cobrança a partir de hoje.',
+    ),
+  payment_method: paymentMethodSchema
+    .optional()
+    .describe('pix, debit, credit, cash, boleto, transfer ou other. "no cartão" → credit.'),
+  bank: bankRef
+    .optional()
+    .describe(
+      'OBRIGATÓRIO no pessoal; PROIBIDO no casal (omita com context "household"). Pessoal sem banco dito → PERGUNTE antes (não chute).',
+    ),
+  context: contextSchema.default('personal'),
+  household: householdRef.optional(),
+});
+export type AddRecurringInput = z.infer<typeof addRecurringInput>;
+
+export const listRecurringInput = z.object({
+  context: z
+    .enum(['all', 'personal', 'household'])
+    .default('all')
+    .describe('"all" (padrão) = pessoais + casal.'),
+  household: householdRef.optional(),
+  status: z
+    .enum(['active', 'canceled', 'all'])
+    .default('active')
+    .describe('"active" (padrão), "canceled" ou "all".'),
+});
+export type ListRecurringInput = z.infer<typeof listRecurringInput>;
+
+export const updateRecurringInput = z.object({
+  id: recurringId,
+  description: descriptionSchema.optional(),
+  amount_cents: amountCents.optional().describe('Novo valor fixo mensal em centavos.'),
+  category: categoryRef.optional(),
+  day_of_month: dayOfMonth.optional(),
+  starts_on: isoDateSchema
+    .optional()
+    .describe('Novo início AAAA-MM-DD (só antes do primeiro lançamento gerado).'),
+  payment_method: paymentMethodSchema.nullable().optional().describe('null remove a forma.'),
+  bank: bankRef
+    .optional()
+    .describe('Troca o banco (só recorrente pessoal; o casal não tem banco).'),
+});
+export type UpdateRecurringInput = z.infer<typeof updateRecurringInput>;
+
+export const cancelRecurringInput = z.object({ id: recurringId });
+export type CancelRecurringInput = z.infer<typeof cancelRecurringInput>;
+
 /** Schemas por nome de tool (corpus de frases e testes). */
 export const TOOL_INPUT_SCHEMAS = {
   add_transaction: addTransactionInput,
@@ -294,5 +368,9 @@ export const TOOL_INPUT_SCHEMAS = {
   create_category: createCategoryInput,
   rename_category: renameCategoryInput,
   delete_category: deleteCategoryInput,
+  add_recurring: addRecurringInput,
+  list_recurring: listRecurringInput,
+  update_recurring: updateRecurringInput,
+  cancel_recurring: cancelRecurringInput,
 } as const;
 export type ToolName = keyof typeof TOOL_INPUT_SCHEMAS;

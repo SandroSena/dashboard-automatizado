@@ -32,6 +32,8 @@ describe('layout do painel', () => {
     expect(widgetAllowedSizes['upcoming-installments']).toEqual(['sm', 'md']);
     expect(widgetAllowedSizes['household-summary']).toEqual(['lg']);
     expect(widgetAllowedSizes.settlements).toEqual(['md', 'lg']);
+    expect(widgetAllowedSizes['recurring-forecast']).toEqual(['sm', 'md', 'lg']);
+    expect(widgetAllowedSizes['household-recurring-forecast']).toEqual(['md', 'lg']);
   });
 
   it('aceita layout parcial (blocos faltando) com ids do contexto e tamanhos permitidos', () => {
@@ -108,6 +110,7 @@ describe('layout do painel', () => {
       'highlights',
       'recent-transactions',
       'spending-by-bank',
+      'recurring-forecast',
     ]);
     expect(
       newWidgetIds('household', {
@@ -122,6 +125,7 @@ describe('layout do painel', () => {
       'recent-household-expenses',
       'household-by-category',
       'settlements',
+      'household-recurring-forecast',
     ]);
     expect(
       newWidgetIds('personal', {

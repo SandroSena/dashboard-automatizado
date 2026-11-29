@@ -51,6 +51,10 @@ Escopos OAuth: `mcp:read` → `read`, `mcp:write` → `write` (mesmos do token p
 | `register_settlement`      | RegisterSettlement                        | `from`/`to` por nome ou "eu"; acerto não é gasto                                                                                                                                                                                                                                                         |
 | `create_category`          | CreateCategory                            | sempre **pessoal** de quem fala; `name`, `kind` (padrão expense), `aliases?`; cor escolhida no servidor; nome repetido → "já existe" (`created: false`), nada criado                                                                                                                                     |
 | `rename_category`          | UpdateCategory (`personalOnly`)           | `category` (id/nome exato/apelido — sem parcial), `new_name?`, `aliases?` (lista completa); casal → recusa ("tela Categorias"); id de outra pessoa → não encontrada                                                                                                                                      |
+| `add_recurring`            | CreateRecurringExpense                    | só despesa de valor fixo (sem `type`); `day_of_month`, `starts_on?`, `bank` como no lançamento; casal pago por quem fala; texto traz próximas datas e "Já lancei o de hoje" se a cobrança é hoje                                                                                                         |
+| `list_recurring`           | ListRecurringExpenses                     | `context` all/personal/household, `status` (padrão active); linha com dia, próximo, quantos lançados e id                                                                                                                                                                                                |
+| `update_recurring`         | GetRecurringExpense + UpdateRecurring…    | por id; vale do próximo lançamento não feito; gerados não mudam; cancelado → recusa                                                                                                                                                                                                                      |
+| `cancel_recurring`         | CancelRecurringExpense                    | destructiveHint, confirmar antes; sem reativar                                                                                                                                                                                                                                                           |
 | `delete_category`          | DeleteCategory (`personalOnly`)           | destructiveHint, confirmar antes; só criada pelo usuário e sem lançamentos (orçamentos vão junto); padrão/com lançamentos → orientar arquivar pela tela                                                                                                                                                  |
 
 Regras para descrições/respostas:
@@ -63,6 +67,10 @@ Regras para descrições/respostas:
 - Resposta curta + `structuredContent`: "Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 ·
   Pessoal". Erros acionáveis (`isError: true`); erro inesperado → mensagem genérica e log só com
   nome da tool + tipo do erro.
+- Recorrentes: as descrições **proíbem** receita e conta de valor variável (luz, água, gás) e
+  mandam perguntar se o valor é sempre o mesmo — o modelo tende a aceitar "todo dia 10" ao pé da
+  letra, e um recorrente errado lança errado todo mês. `list_transactions`/`search_transactions`
+  marcam "recorrente" nas linhas com `recurringId`.
 - Escopo `read` → tools de escrita respondem pedindo para reconectar com "Permitir lançar e alterar".
 - Corpus de frases: `packages/mcp/test/fixtures/frases.json` (args precisam passar nos schemas
   `TOOL_INPUT_SCHEMAS`; o teste executa cada um contra um backend falso).

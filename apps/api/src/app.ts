@@ -30,6 +30,7 @@ import { GetSpendingByBank } from './application/use-cases/dashboard/get-spendin
 import { GetSpendingByCategory } from './application/use-cases/dashboard/get-spending-by-category.js';
 import { GetTopExpenses } from './application/use-cases/dashboard/get-top-expenses.js';
 import { GetMonthRange } from './application/use-cases/dashboard/get-month-range.js';
+import { GetRecurringForecast } from './application/use-cases/dashboard/get-recurring-forecast.js';
 import { GetUpcomingInstallments } from './application/use-cases/dashboard/get-upcoming-installments.js';
 import { GetMe } from './application/use-cases/get-me.js';
 import { AcceptInvite } from './application/use-cases/households/accept-invite.js';
@@ -46,6 +47,12 @@ import { RegisterSettlement } from './application/use-cases/households/register-
 import { AuthenticateOAuthToken } from './application/use-cases/oauth/authenticate-oauth-token.js';
 import { ListOAuthConnections } from './application/use-cases/oauth/list-oauth-connections.js';
 import { RevokeOAuthConnection } from './application/use-cases/oauth/revoke-oauth-connection.js';
+import { CancelRecurringExpense } from './application/use-cases/recurring/cancel-recurring-expense.js';
+import { CreateRecurringExpense } from './application/use-cases/recurring/create-recurring-expense.js';
+import { GetRecurringExpense } from './application/use-cases/recurring/get-recurring-expense.js';
+import { ListRecurringExpenses } from './application/use-cases/recurring/list-recurring-expenses.js';
+import { PreviewRecurringSchedule } from './application/use-cases/recurring/preview-recurring-schedule.js';
+import { UpdateRecurringExpense } from './application/use-cases/recurring/update-recurring-expense.js';
 import { SeedDefaultCategories } from './application/use-cases/seed-default-categories.js';
 import { AuthenticatePersonalToken } from './application/use-cases/tokens/authenticate-personal-token.js';
 import { CreatePersonalToken } from './application/use-cases/tokens/create-personal-token.js';
@@ -84,6 +91,7 @@ import { INVALID_TOKEN_RULE, invalidTokenKey, mcpRoutes } from './interfaces/htt
 import { meRoutes } from './interfaces/http/me.routes.js';
 import { oauthRoutes } from './interfaces/http/oauth.routes.js';
 import { registerOpenApi } from './interfaces/http/openapi.js';
+import { recurringRoutes } from './interfaces/http/recurring.routes.js';
 import { registerSecurity } from './interfaces/http/security.js';
 import { transactionRoutes } from './interfaces/http/transactions.routes.js';
 import { wellKnownRoutes } from './interfaces/http/well-known.routes.js';
@@ -176,6 +184,12 @@ export function buildApp(deps: AppDeps): App {
   const getMe = new GetMe(uow);
   const getHouseholdBalance = new GetHouseholdBalance(uow, clock);
   const registerSettlement = new RegisterSettlement(uow, ids);
+  const createRecurring = new CreateRecurringExpense(uow, ids, clock);
+  const updateRecurring = new UpdateRecurringExpense(uow, ids, clock);
+  const cancelRecurring = new CancelRecurringExpense(uow, clock);
+  const listRecurring = new ListRecurringExpenses(uow, clock);
+  const previewRecurring = new PreviewRecurringSchedule(uow, clock);
+  const getRecurring = new GetRecurringExpense(uow);
 
   const api = { prefix: '/api' };
   void server.register(healthRoutes, api);
@@ -205,6 +219,17 @@ export function buildApp(deps: AppDeps): App {
     }),
     api,
   );
+  void server.register(
+    recurringRoutes({
+      createRecurring,
+      updateRecurring,
+      cancelRecurring,
+      listRecurring,
+      getRecurring,
+      previewRecurring,
+    }),
+    api,
+  );
   // Mesmas instâncias nas rotas HTTP e nas tools MCP (create/rename/delete_category).
   const createCategory = new CreateCategory(uow, ids);
   const updateCategory = new UpdateCategory(uow);
@@ -230,6 +255,7 @@ export function buildApp(deps: AppDeps): App {
       getTopExpenses: new GetTopExpenses(uow, clock),
       getDailyBreakdown,
       getUpcomingInstallments: new GetUpcomingInstallments(uow, clock),
+      getRecurringForecast: new GetRecurringForecast(uow, clock),
       getMonthRange: new GetMonthRange(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),
       getConsolidatedPersonal: new GetConsolidatedPersonal(uow, clock),
@@ -315,6 +341,11 @@ export function buildApp(deps: AppDeps): App {
         setBudget,
         getHouseholdBalance,
         registerSettlement,
+        createRecurring,
+        updateRecurring,
+        cancelRecurring,
+        listRecurring,
+        getRecurring,
       },
       clock,
     }),

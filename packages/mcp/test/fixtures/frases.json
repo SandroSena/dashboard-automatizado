@@ -1,5 +1,5 @@
 {
-  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco. Edição de parcelado (update_transaction com scope): os ids das compras do setup são fixos — compra i (1ª = 0), parcela n → 3000000i-0000-7000-8000-<n com 12 dígitos>.",
+  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco. Edição de parcelado (update_transaction com scope): os ids das compras do setup são fixos — compra i (1ª = 0), parcela n → 3000000i-0000-7000-8000-<n com 12 dígitos>. Recorrentes (add_recurring): só despesa de VALOR FIXO; receita ou conta variável (luz, água) vira pergunta/recusa, nunca add_recurring.",
   "today": "2026-11-24",
   "speaker": "Sandro",
   "household": {
@@ -853,6 +853,133 @@
       "ask": true,
       "motivo": "Compra parcelada sem dizer se é só uma parcela ou todas.",
       "pergunta": "A TV é parcelada: mudo o banco só desta parcela, desta em diante ou de todas as parcelas?"
+    },
+    {
+      "frase": "minha Netflix de 55,90 é todo dia 15, no Nubank — lança todo mês",
+      "tool": "add_recurring",
+      "args": {
+        "description": "Netflix",
+        "amount_cents": 5590,
+        "category": "netflix",
+        "day_of_month": 15,
+        "bank": "nubank"
+      },
+      "expect": {
+        "structured": {
+          "recurring": {
+            "context": "personal",
+            "amountCents": 5590,
+            "dayOfMonth": 15,
+            "bank": "nubank"
+          },
+          "generated": []
+        },
+        "text": "Recorrente criado: R$ 55,90 · Netflix · Assinaturas · todo dia 15 · Pessoal · Nubank. Próximos lançamentos: 15/12, 15/01/2027, 15/02/2027."
+      }
+    },
+    {
+      "frase": "o aluguel do casal é 2.500 todo dia 5, coloca como recorrente",
+      "tool": "add_recurring",
+      "args": {
+        "description": "Aluguel",
+        "amount_cents": 250000,
+        "category": "aluguel",
+        "day_of_month": 5,
+        "context": "household"
+      },
+      "expect": {
+        "structured": {
+          "recurring": {
+            "context": "household",
+            "bank": null,
+            "dayOfMonth": 5
+          }
+        },
+        "textContains": "Casal (Sandro & Laura) · pago por você"
+      }
+    },
+    {
+      "frase": "academia de 120 todo dia 31 no Itaú, a partir de janeiro",
+      "tool": "add_recurring",
+      "args": {
+        "description": "Academia",
+        "amount_cents": 12000,
+        "category": "academia",
+        "day_of_month": 31,
+        "starts_on": "2027-01-01",
+        "bank": "itau"
+      },
+      "expect": {
+        "structured": {
+          "recurring": {
+            "dayOfMonth": 31,
+            "startsOn": "2027-01-01"
+          }
+        },
+        "textContains": "Próximos lançamentos: 31/01/2027, 28/02/2027, 31/03/2027."
+      }
+    },
+    {
+      "frase": "pago 99,90 de internet todo dia 12, é sempre o mesmo valor, no Bradesco",
+      "tool": "add_recurring",
+      "args": {
+        "description": "Internet",
+        "amount_cents": 9990,
+        "category": "internet",
+        "day_of_month": 12,
+        "bank": "bradesco"
+      },
+      "expect": {
+        "structured": {
+          "recurring": {
+            "category": {
+              "systemKey": "utilities"
+            }
+          }
+        },
+        "textContains": "todo dia 12"
+      }
+    },
+    {
+      "frase": "quais são meus gastos recorrentes?",
+      "tool": "list_recurring",
+      "args": {},
+      "expect": {
+        "structured": {
+          "items": []
+        },
+        "text": "Nenhum gasto recorrente ativo."
+      }
+    },
+    {
+      "frase": "minha conta de luz é todo dia 10",
+      "ask": true,
+      "motivo": "Luz tem valor variável: recorrente é só para despesa de valor fixo (não chamar add_recurring).",
+      "pergunta": "A conta de luz muda de valor todo mês, então não dá para lançar como recorrente (só valores fixos). Quer lançar a deste mês? Quanto veio e em qual banco?"
+    },
+    {
+      "frase": "recebo salário todo dia 5, cadastra pra mim",
+      "ask": true,
+      "motivo": "Receita nunca é recorrente (recusar; add_recurring é só despesa).",
+      "pergunta": "Recorrente é só para despesas de valor fixo, então o salário não entra. Quando ele cair, posso lançar como receita — quer lançar o deste mês?"
+    },
+    {
+      "frase": "a água vem todo dia 20, põe pra lançar sozinho",
+      "ask": true,
+      "motivo": "Água tem valor variável; perguntar se é sempre o mesmo antes de qualquer recorrente.",
+      "pergunta": "A conta de água costuma variar; recorrente é só para valor fixo. O valor é sempre o mesmo? Se variar, é melhor lançar mês a mês."
+    },
+    {
+      "frase": "Spotify de 21,90 todo dia 8",
+      "ask": true,
+      "motivo": "Recorrente pessoal sem banco dito.",
+      "pergunta": "Em qual banco o Spotify é cobrado: Nubank, Itaú, Bradesco ou outro?"
+    },
+    {
+      "frase": "cancela o recorrente da Netflix",
+      "ask": true,
+      "motivo": "Cancelar exige confirmação (depois de achar o id com list_recurring).",
+      "pergunta": "Confirma cancelar a Netflix (R$ 55,90 todo dia 15)? Não lanço mais os próximos; os já lançados continuam."
     }
   ]
 }

@@ -6,6 +6,7 @@ export * from './health.js';
 export * from './context.js';
 export * from './categories.js';
 export * from './transactions.js';
+export * from './recurring.js';
 export * from './dashboard.js';
 export * from './households.js';
 export * from './tokens.js';

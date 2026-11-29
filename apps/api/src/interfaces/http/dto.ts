@@ -14,6 +14,11 @@ import type {
   MonthRangeDto,
   MonthlySummaryDto,
   PersonalTokenDto,
+  ListRecurringResponse,
+  PreviewRecurringResponse,
+  RecurringForecastDto,
+  RecurringChangeResponse,
+  RecurringDto,
   SearchResponse,
   SearchResultDto,
   SettlementDto,
@@ -27,6 +32,7 @@ import type { DailyBreakdown } from '../../application/use-cases/dashboard/get-d
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { MonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
 import type { SpendingByBank } from '../../application/use-cases/dashboard/get-spending-by-bank.js';
+import type { RecurringForecast } from '../../application/use-cases/dashboard/get-recurring-forecast.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { UpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
@@ -38,6 +44,12 @@ import type {
   InstallmentPurchasePage,
   InstallmentPurchaseRow,
 } from '../../application/use-cases/transactions/list-installment-purchases.js';
+import type {
+  RecurringChangeResult,
+  RecurringView,
+} from '../../application/use-cases/recurring/recurring-view.js';
+import type { ListRecurringExpensesResult } from '../../application/use-cases/recurring/list-recurring-expenses.js';
+import type { RecurringSchedulePreview } from '../../application/use-cases/recurring/preview-recurring-schedule.js';
 import type { TransactionCursor } from '../../application/use-cases/transactions/list-transactions.js';
 import type {
   SearchResult,
@@ -105,7 +117,58 @@ export function transactionDto({ transaction, category }: TransactionView): Tran
     paidByUserId: p.paidByUserId,
     createdByUserId: p.createdByUserId,
     installment: p.installment ? { ...p.installment } : null,
+    recurringId: p.recurrence?.recurringId ?? null,
   };
+}
+
+/** Quantas próximas datas de cobrança vão no DTO (a UI não calcula datas). */
+export const NEXT_OCCURRENCES = 3;
+
+export function recurringDto({ recurring, category }: RecurringView): RecurringDto {
+  const p = recurring.props;
+  const canceled = recurring.isCanceled;
+  return {
+    id: p.id,
+    ...contextDto(p.context),
+    description: p.description,
+    amountCents: p.amount.cents,
+    category: categoryRefDto(category),
+    paymentMethod: p.paymentMethod,
+    bank: p.bank,
+    dayOfMonth: p.dayOfMonth,
+    startsOn: p.startsOn.toString(),
+    nextOccurrenceOn: canceled ? null : p.nextChargeOn.toString(),
+    nextOccurrences: recurring.upcomingCharges(NEXT_OCCURRENCES).map((d) => d.toString()),
+    lastOccurrenceOn: p.lastChargedOn?.toString() ?? null,
+    generatedCount: p.generatedCount,
+    status: canceled ? 'canceled' : 'active',
+    canceledAt: isoOrNull(p.canceledAt),
+    createdByUserId: p.createdByUserId,
+    paidByUserId: recurring.paidByUserId,
+    createdAt: iso(p.createdAt),
+  };
+}
+
+export function recurringListDto(r: ListRecurringExpensesResult): ListRecurringResponse {
+  return {
+    items: r.items.map(recurringDto),
+    summary: {
+      monthlyTotalCents: r.summary.monthlyTotal.cents,
+      yourShareCents: r.summary.yourShare?.cents ?? null,
+    },
+  };
+}
+
+export function recurringPreviewDto(p: RecurringSchedulePreview): PreviewRecurringResponse {
+  return {
+    firstOccurrenceOn: p.firstOccurrenceOn.toString(),
+    nextOccurrences: p.nextOccurrences.map((d) => d.toString()),
+    generatesOnSave: p.generatesOnSave,
+  };
+}
+
+export function recurringChangeDto(r: RecurringChangeResult): RecurringChangeResponse {
+  return { recurring: recurringDto(r), generated: r.generated.map(transactionDto) };
 }
 
 export function memberDto(m: MemberView): HouseholdMemberDto {
@@ -468,5 +531,27 @@ export function installmentPurchaseDto(r: InstallmentPurchaseView): InstallmentP
     paidCents: r.paid.cents,
     remainingCents: r.remaining.cents,
     items: r.lines.map(installmentItemDto),
+  };
+}
+
+export function recurringForecastDto(f: RecurringForecast): RecurringForecastDto {
+  return {
+    ...contextDto(f.context),
+    ...monthWindowDto(f),
+    consolidated: f.consolidated,
+    items: f.items.map((i) => ({
+      recurringId: i.recurring.id,
+      ...contextDto(i.recurring.context),
+      description: i.recurring.props.description,
+      category: categoryRefDto(i.category),
+      bank: i.recurring.props.bank,
+      chargeOn: i.chargeOn.toString(),
+      amountCents: i.amountCents,
+      yourShareCents: i.yourShareCents,
+    })),
+    forecastCents: f.forecastCents,
+    spentSoFarCents: f.spentSoFarCents,
+    projectedTotalCents: f.projectedTotalCents,
+    yourShare: f.yourShare,
   };
 }
