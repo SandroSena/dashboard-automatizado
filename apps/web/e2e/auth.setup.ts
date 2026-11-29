@@ -30,7 +30,8 @@ for (const user of ['sandro', 'laura'] as const) {
 
 /**
  * Isolamento: apaga o que uma rodada anterior interrompida possa ter deixado (lançamentos
- * "E2E …", acertos com observação "E2E …" e conexões "Claude E2E"), pela própria API.
+ * "E2E …", acertos com observação "E2E …", conexões "Claude E2E" e recorrentes "E2E …", que são
+ * cancelados), pela própria API.
  */
 setup('limpar dados de rodadas anteriores', async ({ playwright }) => {
   const api = await playwright.request.newContext({
@@ -43,6 +44,16 @@ setup('limpar dados de rodadas anteriores', async ({ playwright }) => {
   const { items } = (await list.json()) as { items: { id: string; description: string }[] };
   for (const t of items.filter((x) => x.description.startsWith('E2E'))) {
     await api.delete(`/api/transactions/${t.id}?scope=this`);
+  }
+  // Recorrentes "E2E …" que ficaram ativos (não se apagam: cancelar é o fim deles).
+  const recurring = await api.get('/api/recurring?context=all&status=active');
+  if (recurring.ok()) {
+    const { items: recs } = (await recurring.json()) as {
+      items: { id: string; description: string }[];
+    };
+    for (const r of recs.filter((x) => x.description.startsWith('E2E'))) {
+      await api.post(`/api/recurring/${r.id}/cancel`);
+    }
   }
   const me = (await (await api.get('/api/me')).json()) as { households: { id: string }[] };
   for (const h of me.households) {

@@ -24,6 +24,7 @@ const tx = (id: string, description = id): TransactionDto => ({
   paidByUserId: null,
   createdByUserId: '0193a000-0000-7000-8000-0000000000aa',
   installment: null,
+  recurringId: null,
 });
 
 afterEach(() => {

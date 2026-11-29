@@ -1,5 +1,5 @@
 import type { HouseholdMemberDto, TransactionDto } from '@repo/shared';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Repeat } from 'lucide-react';
 import { useId } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { CategoryTag } from '@/components/ui/data-table';
@@ -89,6 +89,12 @@ function Row({
             <Badge>
               <span className="sr-only">parcela </span>
               {t.installment.number}/{t.installment.total}
+            </Badge>
+          ) : null}
+          {t.recurringId ? (
+            <Badge className="gap-1">
+              <Repeat aria-hidden="true" className="size-3" />
+              Recorrente
             </Badge>
           ) : null}
           {showContext && t.context === 'household' ? <Badge tone="accent">Casal</Badge> : null}

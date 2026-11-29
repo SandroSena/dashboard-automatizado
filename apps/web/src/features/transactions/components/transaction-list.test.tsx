@@ -29,6 +29,7 @@ const tx = (o: Partial<TransactionDto> = {}): TransactionDto => {
     paidByUserId: null,
     createdByUserId: '0193a000-0000-7000-8000-0000000000bb',
     installment: null,
+    recurringId: null,
     ...o,
   };
 };

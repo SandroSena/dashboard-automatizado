@@ -10,6 +10,7 @@ export const queryRoots = {
   budgets: ['budgets'] as const,
   categories: ['categories'] as const,
   household: ['household'] as const,
+  recurring: ['recurring'] as const,
   search: ['search'] as const,
   tokens: ['tokens'] as const,
 };

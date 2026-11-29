@@ -994,6 +994,337 @@ test('fase 6: parcelas, meses futuros e compra inteira', async ({ browser, playw
   await laura.dispose();
 });
 
+/**
+ * Gastos recorrentes (ADR 0027, design §23): lista pessoal (seed: Aluguel, Netflix, Internet),
+ * criar com a prévia das datas, o atalho do "Lançar", mudar o valor, cancelar (só abre), um
+ * gerado hoje (selo, editor e "Ver lançamentos") e o casal com "Sua metade". O Spotify gerado e
+ * os do casal ficam só no banco descartável; a saída do casal (último teste) os cancela.
+ */
+test('recorrentes: lista, criar, valor, cancelar, gerado e casal', async ({
+  browser,
+  playwright,
+}) => {
+  await shoot(browser, {
+    file: 'recorrentes-lista-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes',
+    fullPage: true,
+  });
+  await shoot(browser, {
+    file: 'recorrentes-lista-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes',
+  });
+  await shoot(browser, {
+    file: 'recorrente-novo-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Novo recorrente' }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Novo recorrente' });
+      await dialog.getByLabel('Descrição').fill('Academia');
+      await dialog.getByLabel('Valor por mês').fill('119,90');
+      await pick(page, 'Categoria', 'Assinaturas');
+      await pick(page, 'Forma de pagamento', 'Débito');
+      await dialog.getByRole('group', { name: 'Banco' }).getByText('Itaú', { exact: true }).click();
+      await dialog.getByLabel('Dia da cobrança').fill('10');
+      await expect(dialog.getByText(/Próximos lançamentos: 10\/12\/2026/)).toBeVisible();
+      await dialog.getByLabel('Dia da cobrança').blur();
+    },
+  });
+  await shoot(browser, {
+    file: 'lancar-recorrente-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos',
+    action: async (page) => {
+      const dialog = await openLaunch(page);
+      await dialog.getByLabel('Valor').fill('119,90');
+      await dialog.getByLabel('Descrição').fill('Academia');
+      await dialog.getByRole('button', { name: 'Criar como recorrente' }).scrollIntoViewIfNeeded();
+    },
+  });
+  await shoot(browser, {
+    file: 'recorrente-valor-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes',
+    action: async (page) => {
+      await page.getByRole('button', { name: /^Netflix/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Editar recorrente' });
+      await dialog.getByLabel('Valor por mês').fill('65,90');
+      await expect(dialog.getByText(/O novo valor vale/)).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'recorrente-cancelar-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes',
+    action: async (page) => {
+      await page.getByRole('button', { name: /^Netflix/ }).click();
+      await page
+        .getByRole('dialog', { name: 'Editar recorrente' })
+        .getByRole('button', { name: 'Cancelar recorrente' })
+        .click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+    },
+  });
+
+  // Spotify cobrado hoje: sai na hora ao criar (o lançamento gerado tem o selo).
+  const sandro = await api(playwright, 'sandro');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(
+    new Date(),
+  );
+  const created = await sandro.post('/api/recurring', {
+    data: {
+      context: 'personal',
+      description: 'Spotify',
+      amountCents: 2190,
+      categoryId: await categoryId(sandro, 'subscriptions'),
+      paymentMethod: 'credit',
+      bank: 'nubank',
+      dayOfMonth: Number(today.slice(8)),
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { generated, recurring } = (await created.json()) as {
+    generated: { id: string }[];
+    recurring: { id: string };
+  };
+  const txId = generated[0]?.id ?? '';
+  expect(txId).not.toBe('');
+  await shoot(browser, {
+    file: 'recorrente-selo-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos',
+    action: async (page) => {
+      await expect(page.getByRole('button', { name: /^Spotify/ }).first()).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'recorrente-gerado-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: `/lancamentos?lancamento=${txId}`,
+    action: async (page) => {
+      await expect(page.getByText(/Gerado pelo recorrente Spotify/)).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'recorrente-ver-lancamentos-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: `/lancamentos?recorrente=${recurring.id}`,
+    action: async (page) => {
+      await expect(page.getByText(/Gerados por/)).toBeVisible();
+    },
+  });
+
+  // Casal: um de cada membro (quem paga = quem criou) além do seguro do seed.
+  const laura = await api(playwright, 'laura');
+  const householdId = (await me(sandro)).households[0]?.id ?? '';
+  for (const [req, body] of [
+    [
+      sandro,
+      { description: 'Condomínio', amountCents: 68_000, dayOfMonth: 10, paymentMethod: 'boleto' },
+    ],
+    [
+      laura,
+      {
+        description: 'Internet da casa',
+        amountCents: 11_990,
+        dayOfMonth: 15,
+        paymentMethod: 'debit',
+      },
+    ],
+  ] as const) {
+    const res = await req.post('/api/recurring', {
+      data: {
+        context: 'household',
+        householdId,
+        categoryId: await categoryId(req, 'housing', householdId),
+        ...body,
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  }
+  await shoot(browser, {
+    file: 'recorrentes-casal-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes?escopo=casal',
+    fullPage: true,
+  });
+  await shoot(browser, {
+    file: 'recorrente-casal-novo-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes?escopo=casal',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Novo recorrente' }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Novo recorrente' });
+      await dialog.getByLabel('Descrição').fill('Diarista');
+      await dialog.getByLabel('Valor por mês').fill('600,00');
+      await pick(page, 'Categoria', 'Moradia');
+      await dialog.getByLabel('Dia da cobrança').fill('5');
+      await expect(dialog.getByText(/Cada um divide meio a meio/)).toBeVisible();
+      await dialog.getByLabel('Dia da cobrança').blur();
+    },
+  });
+  await sandro.dispose();
+  await laura.dispose();
+});
+
+/** Capturas de revisão do designer (§23.3), fora do manual. */
+const REVIEW = '../../docs/design/review/recorrentes';
+
+test('previsto do mês: painel pessoal, casal e com a parte do casal', async ({
+  browser,
+  playwright,
+}) => {
+  // O seed só cobra a partir de dezembro: para novembro ter o que "ainda vai cair", um pessoal e
+  // um do casal (da Laura) no dia 30 — cancelados no fim, para não mudar as capturas seguintes.
+  const sandro = await api(playwright, 'sandro');
+  const laura = await api(playwright, 'laura');
+  const householdId = (await me(sandro)).households[0]?.id ?? '';
+  const made: { req: APIRequestContext; id: string }[] = [];
+  for (const [req, body] of [
+    [
+      sandro,
+      {
+        context: 'personal',
+        description: 'Curso de inglês',
+        amountCents: 38_900,
+        categoryId: await categoryId(sandro, 'education'),
+        paymentMethod: 'pix',
+        bank: 'itau',
+        dayOfMonth: 30,
+      },
+    ],
+    [
+      laura,
+      {
+        context: 'household',
+        householdId,
+        description: 'Diarista',
+        amountCents: 30_000,
+        categoryId: await categoryId(laura, 'housing', householdId),
+        paymentMethod: 'pix',
+        dayOfMonth: 30,
+      },
+    ],
+  ] as const) {
+    const res = await req.post('/api/recurring', { data: body });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    made.push({ req, id: ((await res.json()) as { recurring: { id: string } }).recurring.id });
+  }
+
+  const shots: {
+    path: string;
+    size: Size;
+    theme: 'light' | 'dark';
+    files: string[];
+    consolidated?: boolean;
+  }[] = [
+    {
+      path: '/',
+      size: 'desktop',
+      theme: 'light',
+      files: [`${OUT}/previsto-mes-1440-claro.png`, `${REVIEW}/previsto-pessoal-1440-claro.png`],
+    },
+    {
+      path: '/?escopo=casal',
+      size: 'desktop',
+      theme: 'light',
+      files: [
+        `${OUT}/previsto-mes-casal-1440-claro.png`,
+        `${REVIEW}/previsto-casal-1440-claro.png`,
+      ],
+    },
+    {
+      path: '/',
+      size: 'desktop',
+      theme: 'light',
+      consolidated: true,
+      files: [`${REVIEW}/previsto-consolidado-1440-claro.png`],
+    },
+    {
+      path: '/?mes=2026-12',
+      size: 'desktop',
+      theme: 'light',
+      files: [`${REVIEW}/previsto-futuro-1440-claro.png`],
+    },
+    {
+      path: '/',
+      size: 'mobile',
+      theme: 'dark',
+      files: [`${REVIEW}/previsto-pessoal-360-escuro.png`],
+    },
+    {
+      path: '/?escopo=casal',
+      size: 'mobile',
+      theme: 'dark',
+      files: [`${REVIEW}/previsto-casal-360-escuro.png`],
+    },
+  ];
+  for (const s of shots) {
+    const context = await newContext(browser, s.size, 'sandro', s.theme);
+    const page = await context.newPage();
+    await page.goto(s.path);
+    await settle(page);
+    if (s.consolidated) {
+      await page.getByRole('switch', { name: 'Com a minha parte do casal' }).click();
+      await settle(page);
+    }
+    const block = page.getByRole('region', { name: 'Previsto do mês' });
+    await expect(block).toBeVisible();
+    if (s.size === 'mobile') {
+      // Celular: o bloco sozinho (a página inteira fica longa demais para revisar).
+      await block.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(600);
+      for (const file of s.files) await block.screenshot({ path: file });
+    } else {
+      // Computador: a linha do bloco no meio da janela (com os vizinhos da linha).
+      await block.evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+      });
+      await page.waitForTimeout(600);
+      for (const file of s.files) {
+        await page.screenshot({ path: file });
+        if (file.startsWith(OUT)) await dumpBoxes(page, file.slice(OUT.length + 1), false);
+      }
+    }
+    await context.close();
+  }
+
+  for (const { req, id } of made) {
+    expect((await req.post(`/api/recurring/${id}/cancel`)).ok()).toBeTruthy();
+  }
+  await sandro.dispose();
+  await laura.dispose();
+});
+
+async function categoryId(
+  req: APIRequestContext,
+  key: string,
+  householdId?: string,
+): Promise<string> {
+  const res = await req.get(
+    householdId
+      ? `/api/categories?context=household&householdId=${householdId}`
+      : '/api/categories?context=personal',
+  );
+  const { items } = (await res.json()) as { items: { id: string; systemKey: string | null }[] };
+  const c = items.find((x) => x.systemKey === key);
+  if (!c) throw new Error(`categoria ${key} não encontrada`);
+  return c.id;
+}
+
 test('Claude: token criado e lista de tokens', async ({ browser, playwright }) => {
   const context = await newContext(browser, 'desktop', 'sandro');
   const page = await context.newPage();
@@ -1060,6 +1391,14 @@ test('sair do casal, ex-membro, convite e excluir conta', async ({ browser, play
   // Laura sai; Sandro fica e vê o histórico com ela como ex-membro.
   const left = await laura.post(`/api/households/${householdId}/leave`, { data: {} });
   expect(left.ok(), await left.text()).toBeTruthy();
+  // Sair do casal cancela os recorrentes do casal (os gerados ficam no histórico).
+  await shoot(browser, {
+    file: 'recorrentes-casal-cancelados-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos/recorrentes?escopo=casal',
+    fullPage: true,
+  });
   await shoot(browser, {
     file: 'casal-ex-membro-1440-claro.png',
     size: 'desktop',

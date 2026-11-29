@@ -189,3 +189,20 @@ const editionDate = new Intl.DateTimeFormat('pt-BR', {
 export function formatEditionDate(instant: Date): string {
   return `Edição de ${editionDate.format(instant)}`;
 }
+
+/**
+ * "2026-12-12" → "12/12" (listas: "Próximo: 12/12"); com `withYear`, "12/12/2026" (formulários,
+ * confirmações e datas fora deste ano).
+ */
+export function formatDateNumeric(iso: string, withYear = false): string {
+  const { year, month, day } = parseCivilDate(iso);
+  const dm = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
+  return withYear ? `${dm}/${String(year)}` : dm;
+}
+
+/** Soma `delta` dias a uma data civil ISO, sem fuso ("2026-11-30", +1 → "2026-12-01"). */
+export function addDays(iso: string, delta: number): string {
+  const { year, month, day } = parseCivilDate(iso);
+  const d = new Date(Date.UTC(year, month - 1, day + delta));
+  return d.toISOString().slice(0, 10);
+}

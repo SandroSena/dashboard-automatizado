@@ -22,6 +22,7 @@ import {
 import { DashboardBoard } from '@/components/dashboard/dashboard-board';
 import { OverviewHero } from '@/components/dashboard/overview-hero';
 import { EditPanelButton } from '@/components/dashboard/edit-panel-button';
+import { RecurringForecastBlock } from '@/components/dashboard/recurring-forecast-block';
 import {
   MonthDaysBlock,
   MonthHighlightsBlock,
@@ -133,12 +134,16 @@ const COUPLE_BLOCK_TEXT: Readonly<
   },
   'household-by-category': { title: 'Por categoria', description: 'Total do casal por categoria' },
   settlements: { title: 'Acertos', description: 'Transferências entre vocês' },
+  'household-recurring-forecast': {
+    title: 'Previsto do mês',
+    description: 'Recorrentes que ainda vão cair no mês e como ele termina com eles.',
+  },
 };
 
 /**
  * Catálogo do painel do casal na ordem e largura do padrão do contrato
  * (`DEFAULT_HOUSEHOLD_LAYOUT`, Fase 7: Resumo · Ritmo + Quem pagou · Dias + Destaques · Últimas
- * despesas + Por categoria · Acertos). Só Metade ou Inteira.
+ * despesas + Por categoria · Acertos + Previsto do mês). Só Metade ou Inteira.
  */
 export const coupleCatalog: readonly BlockMeta<HouseholdWidgetId>[] = DEFAULT_HOUSEHOLD_LAYOUT.map(
   (d) => ({
@@ -323,6 +328,16 @@ export function CoupleSpace(props: CoupleSpaceProps) {
         );
       case 'settlements':
         return <SettlementsBlock householdId={hid} members={members} />;
+      case 'household-recurring-forecast':
+        return (
+          <RecurringForecastBlock
+            ctx={ctx}
+            month={month}
+            today={today}
+            size="md"
+            members={household.members}
+          />
+        );
     }
   };
 

@@ -10,10 +10,13 @@ import {
   createCategoryBodySchema,
   createSettlementBodySchema,
   createTokenBodySchema,
+  createRecurringBodySchema,
+  previewRecurringBodySchema,
   createTransactionBodySchema,
   saveDashboardLayoutBodySchema,
   setBudgetBodySchema,
   updateCategoryBodySchema,
+  updateRecurringBodySchema,
   updateTransactionBodySchema,
   type BudgetDto,
   type BudgetVsActualDto,
@@ -34,6 +37,8 @@ import {
   type MonthStatus,
   type MonthlySummaryDto,
   type PersonalTokenDto,
+  type RecurringDto,
+  type RecurringForecastDto,
   type SettlementDto,
   type SpendingByBankDto,
   type SpendingByCategoryDto,
@@ -54,6 +59,8 @@ export interface FakeState {
   transactions: TransactionDto[];
   budgets: BudgetDto[];
   settlements: SettlementDto[];
+  /** Gastos recorrentes (ADR 0027); datas recalculadas a cada resposta (`recurringView`). */
+  recurring: RecurringDto[];
   tokens: PersonalTokenDto[];
   oauthRequests: Map<string, OAuthRequestDto>;
   connections: OAuthConnectionDto[];
@@ -77,6 +84,7 @@ export const fake: FakeState = {
   transactions: [],
   budgets: [],
   settlements: [],
+  recurring: [],
   tokens: [],
   oauthRequests: new Map(),
   connections: [],
@@ -216,6 +224,7 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
   fake.transactions = [];
   fake.budgets = [];
   fake.settlements = [];
+  fake.recurring = [];
   fake.tokens = [
     {
       id: uuid(1, 'a'),
@@ -266,6 +275,7 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
       paidByUserId: null,
       createdByUserId: sandroId,
       installment: null,
+      recurringId: null,
       ...t,
     });
   };
@@ -387,6 +397,8 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
       },
     ];
   }
+  // Por último: os ids dos lançamentos de exemplo não mudam.
+  seedRecurring(sandroId, hh, lauraId);
 }
 
 export interface PurchaseOptions {
@@ -430,6 +442,7 @@ export function addPurchase(o: PurchaseOptions): string {
       paidByUserId: o.paidByUserId ?? null,
       createdByUserId: fake.user?.id ?? '',
       installment: { groupId, number, total: o.count },
+      recurringId: null,
     });
   }
   return groupId;
@@ -964,6 +977,245 @@ function encodeCursor(offset: number) {
   return `o${String(offset)}`;
 }
 
+// ─── Recorrentes ──────────────────────────────────────────────────────────────────────────
+
+/** Dia `day` do mês `ym`, ou o último dia se o mês for mais curto. */
+export function chargeDay(ym: string, day: number): string {
+  const last = Number(monthRange(ym).to.slice(8));
+  return `${ym}-${String(Math.min(day, last)).padStart(2, '0')}`;
+}
+
+/** As `n` próximas cobranças a partir de `from` (inclusive). */
+function chargesFrom(from: string, day: number, n: number): string[] {
+  const out: string[] = [];
+  let ym = monthOf(from);
+  while (out.length < n) {
+    const d = chargeDay(ym, day);
+    if (d >= from) out.push(d);
+    ym = addMonths(ym, 1);
+  }
+  return out;
+}
+
+/** Próximas datas como a API: a partir de max(início, hoje, dia seguinte à última cobrança). */
+export function recurringView(r: RecurringDto): RecurringDto {
+  if (r.status === 'canceled') return { ...r, nextOccurrenceOn: null, nextOccurrences: [] };
+  let from = r.startsOn > today() ? r.startsOn : today();
+  if (r.lastOccurrenceOn && r.lastOccurrenceOn >= from) {
+    from = chargesFrom(r.lastOccurrenceOn, r.dayOfMonth, 2)[1] ?? from;
+  }
+  // Mês já cobrado não cobra de novo.
+  if (r.lastOccurrenceOn && monthOf(from) === monthOf(r.lastOccurrenceOn)) {
+    from = `${addMonths(monthOf(from), 1)}-01`;
+  }
+  const next = chargesFrom(from, r.dayOfMonth, 3);
+  return { ...r, nextOccurrenceOn: next[0] ?? null, nextOccurrences: next };
+}
+
+/** Última cobrança até hoje (para os exemplos que "já rodaram" alguns meses). */
+function lastChargeUntilToday(day: number): string {
+  const d = chargeDay(thisMonth(), day);
+  return d <= today() ? d : chargeDay(addMonths(thisMonth(), -1), day);
+}
+
+export interface RecurringOptions {
+  description: string;
+  amountCents: number;
+  categoryId: string;
+  dayOfMonth: number;
+  bank?: RecurringDto['bank'];
+  paymentMethod?: RecurringDto['paymentMethod'];
+  /** Padrão: 6 meses atrás. */
+  startsOn?: string;
+  generatedCount?: number;
+  /** Casal: quem criou (e paga). */
+  paidByUserId?: string | null;
+  canceledAt?: string | null;
+  createdByUserId?: string;
+}
+
+/** Acrescenta um recorrente ao estado falso (testes e stories). */
+export function addRecurring(o: RecurringOptions): RecurringDto {
+  const c = fake.categories.find((x) => x.id === o.categoryId);
+  if (!c) throw new Error(`categoria ${o.categoryId}`);
+  const startsOn = o.startsOn ?? `${addMonths(thisMonth(), -6)}-01`;
+  const generatedCount = o.generatedCount ?? (startsOn < today() ? 6 : 0);
+  const household = c.context === 'household';
+  const r: RecurringDto = recurringView({
+    id: uuid(fake.seq++, 'ab'),
+    context: c.context,
+    householdId: c.householdId,
+    description: o.description,
+    amountCents: o.amountCents,
+    category: categoryRef(c),
+    paymentMethod: o.paymentMethod === undefined ? 'credit' : o.paymentMethod,
+    bank: household ? null : (o.bank ?? 'nubank'),
+    dayOfMonth: o.dayOfMonth,
+    startsOn,
+    nextOccurrenceOn: null,
+    nextOccurrences: [],
+    lastOccurrenceOn: generatedCount > 0 ? lastChargeUntilToday(o.dayOfMonth) : null,
+    generatedCount,
+    status: o.canceledAt ? 'canceled' : 'active',
+    canceledAt: o.canceledAt ?? null,
+    createdByUserId: o.createdByUserId ?? fake.user?.id ?? '',
+    paidByUserId: household ? (o.paidByUserId ?? o.createdByUserId ?? fake.user?.id ?? null) : null,
+    createdAt: `${startsOn}T12:00:00.000Z`,
+  });
+  fake.recurring.push(r);
+  return r;
+}
+
+/** Exemplos (folha de especificação): pessoais do Sandro e, com casal, os do casal. */
+function seedRecurring(sandroId: string, hh: string | null, lauraId: string) {
+  const base = { createdByUserId: sandroId };
+  addRecurring({
+    ...base,
+    description: 'Netflix',
+    amountCents: 5_590,
+    categoryId: CAT.subscriptions,
+    dayOfMonth: 12,
+    generatedCount: 9,
+  });
+  addRecurring({
+    ...base,
+    description: 'Academia',
+    amountCents: 12_990,
+    categoryId: CAT.health,
+    dayOfMonth: 10,
+  });
+  addRecurring({
+    ...base,
+    description: 'Curso de inglês',
+    amountCents: 38_900,
+    categoryId: CAT.education,
+    dayOfMonth: 31,
+    bank: 'itau',
+    paymentMethod: 'pix',
+  });
+  addRecurring({
+    ...base,
+    description: 'Aulas de violão',
+    amountCents: 18_000,
+    categoryId: CAT.leisure,
+    dayOfMonth: 5,
+    bank: 'other',
+    paymentMethod: 'pix',
+    startsOn: `${addMonths(thisMonth(), 2)}-01`,
+  });
+  addRecurring({
+    ...base,
+    description: 'Revista digital',
+    amountCents: 1_990,
+    categoryId: CAT.subscriptions,
+    dayOfMonth: 15,
+    generatedCount: 4,
+    canceledAt: `${addMonths(thisMonth(), -1)}-20T15:00:00.000Z`,
+  });
+  if (!hh) return;
+  addRecurring({
+    description: 'Aluguel',
+    amountCents: 285_000,
+    categoryId: CAT.hhHousing,
+    dayOfMonth: 5,
+    paymentMethod: 'pix',
+    createdByUserId: sandroId,
+    paidByUserId: sandroId,
+  });
+  addRecurring({
+    description: 'Internet',
+    amountCents: 11_990,
+    categoryId: CAT.hhHome,
+    dayOfMonth: 15,
+    paymentMethod: 'debit',
+    createdByUserId: lauraId,
+    paidByUserId: lauraId,
+  });
+}
+
+/** Recorrente visível a quem está na sessão (pessoal dele ou do casal ativo). */
+const visibleRecurring = (r: RecurringDto) =>
+  r.context === 'personal'
+    ? r.createdByUserId === fake.user?.id
+    : fake.user?.households.some((h) => h.id === r.householdId) === true;
+
+/** Parte de quem vê numa cobrança do casal (como a API: centavo ímpar com quem criou). */
+const recurringShare = (r: RecurringDto) =>
+  r.createdByUserId === fake.user?.id
+    ? r.amountCents - Math.floor(r.amountCents / 2)
+    : Math.floor(r.amountCents / 2);
+
+/**
+ * "Previsto do mês" (ADR 0027) como a API: corrente = cobranças ainda não lançadas; futuro = as
+ * do mês (início respeitado); passado = nenhuma. Gasto até agora com a regra do resumo.
+ */
+export function forecastOf(ctx: Ctx, month: string, consolidated: boolean): RecurringForecastDto {
+  const status = monthStatusOf(month);
+  const w = window(month);
+  const active = fake.recurring
+    .filter(visibleRecurring)
+    .map(recurringView)
+    .filter((r) => r.status === 'active')
+    .filter((r) => (consolidated ? true : inCtx(r, ctx)));
+  const items: RecurringForecastDto['items'] =
+    status === 'past'
+      ? []
+      : active
+          .flatMap((r) => {
+            const d = chargeDay(month, r.dayOfMonth);
+            if (d < r.startsOn) return [];
+            if (status === 'current' && (r.nextOccurrenceOn === null || d < r.nextOccurrenceOn)) {
+              return [];
+            }
+            return [
+              {
+                recurringId: r.id,
+                context: r.context,
+                householdId: r.householdId,
+                description: r.description,
+                category: r.category,
+                bank: r.bank,
+                chargeOn: d,
+                amountCents: r.amountCents,
+                yourShareCents: r.context === 'household' ? recurringShare(r) : null,
+              },
+            ];
+          })
+          .sort((a, b) => a.chargeOn.localeCompare(b.chargeOn));
+  const expenses = (c: Ctx) =>
+    sum(
+      fake.transactions.filter(
+        (t) => t.type === 'expense' && visible(t) && inCtx(t, c) && inRange(t.occurredOn, w),
+      ),
+    );
+  const hhId = fake.user?.households[0]?.id;
+  const hhSpent = hhId ? expenses({ context: 'household', householdId: hhId }) : 0;
+  const spentSoFarCents = consolidated
+    ? expenses({ context: 'personal' }) + Math.floor(hhSpent / 2)
+    : expenses(ctx);
+  const forecastCents = items.reduce(
+    (a, i) => a + (consolidated && i.yourShareCents !== null ? i.yourShareCents : i.amountCents),
+    0,
+  );
+  const shareForecast = items.reduce((a, i) => a + (i.yourShareCents ?? 0), 0);
+  return {
+    ...ctxFields(ctx, month),
+    consolidated,
+    items,
+    forecastCents,
+    spentSoFarCents,
+    projectedTotalCents: spentSoFarCents + forecastCents,
+    yourShare:
+      ctx.context === 'household'
+        ? {
+            forecastCents: shareForecast,
+            spentSoFarCents: Math.floor(spentSoFarCents / 2),
+            projectedTotalCents: Math.floor(spentSoFarCents / 2) + shareForecast,
+          }
+        : null,
+  };
+}
+
 // ─── Handlers ────────────────────────────────────────────────────────────────────────────
 
 const json = (body: unknown, status = 200) => HttpResponse.json(body as never, { status });
@@ -1055,6 +1307,13 @@ export const fakeHandlers: HttpHandler[] = [
         'Esta categoria tem lançamentos; arquive-a em vez de apagar.',
       );
     }
+    if (fake.recurring.some((r) => r.category.id === c.id)) {
+      return problem(
+        409,
+        'category_has_recurring',
+        'Esta categoria é usada por um gasto recorrente; arquive-a em vez de apagar.',
+      );
+    }
     fake.categories = fake.categories.filter((x) => x !== c);
     return new HttpResponse(null, { status: 204 });
   }),
@@ -1087,6 +1346,7 @@ export const fakeHandlers: HttpHandler[] = [
       .filter((t) => matchesBank(t, sp.get('bank')))
       .filter((t) => !sp.get('paidByUserId') || t.paidByUserId === sp.get('paidByUserId'))
       .filter((t) => sp.get('installments') !== 'only' || t.installment !== null)
+      .filter((t) => !sp.get('recurringId') || t.recurringId === sp.get('recurringId'))
       .filter((t) => !q || t.description.toLocaleLowerCase('pt-BR').includes(q))
       .sort((a, b) =>
         a.occurredOn === b.occurredOn
@@ -1216,6 +1476,7 @@ export const fakeHandlers: HttpHandler[] = [
       paidByUserId: b.paidByUserId ?? null,
       createdByUserId: fake.user?.id ?? '',
       installment: groupId ? { groupId, number: i + 1, total: n } : null,
+      recurringId: null,
     }));
     fake.transactions.push(...created);
     return json({ items: created }, 201);
@@ -1284,6 +1545,211 @@ export const fakeHandlers: HttpHandler[] = [
     return json({ deletedIds: removed.map((x) => x.id) });
   }),
 
+  // Recorrentes (ADR 0027)
+  http.get('*/api/recurring', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const context = sp.get('context') ?? 'all';
+    const householdId = sp.get('householdId');
+    const status = sp.get('status') ?? 'active';
+    if (context === 'household' && !householdOf(householdId ?? '')) {
+      return problem(404, 'not_found', 'Casal não encontrado');
+    }
+    const items = fake.recurring
+      .filter(visibleRecurring)
+      .filter((r) =>
+        context === 'personal'
+          ? r.context === 'personal'
+          : context === 'household'
+            ? r.householdId === householdId
+            : true,
+      )
+      .filter((r) => status === 'all' || r.status === status)
+      .map(recurringView);
+    // Resumo como a API (ADR 0027): ativos já iniciados; metade por recorrente (ímpar com quem criou).
+    const counted = items.filter((r) => r.status === 'active' && r.startsOn <= today());
+    const share = (r: (typeof items)[number]) =>
+      r.createdByUserId === fake.user?.id
+        ? r.amountCents - Math.floor(r.amountCents / 2)
+        : Math.floor(r.amountCents / 2);
+    const summary = {
+      monthlyTotalCents: counted.reduce((s, r) => s + r.amountCents, 0),
+      yourShareCents: context === 'household' ? counted.reduce((s, r) => s + share(r), 0) : null,
+    };
+    return json({ items, summary });
+  }),
+  // Prévia (antes de /:id): as datas como a API, sem gravar. `generatesOnSave` = 1ª é hoje.
+  http.post('*/api/recurring/preview', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = previewRecurringBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const b = parsed.data;
+    const current = b.recurringId
+      ? fake.recurring.find((x) => x.id === b.recurringId && visibleRecurring(x))
+      : undefined;
+    if (b.recurringId && !current) return problem(404, 'not_found', 'Recorrente não encontrado');
+    if (current?.status === 'canceled') {
+      return problem(409, 'recurring_canceled', 'Este recorrente foi cancelado.');
+    }
+    const view = recurringView({
+      ...(current ?? {
+        id: nextId(),
+        context: 'personal',
+        householdId: null,
+        description: '',
+        amountCents: 1,
+        category: categoryRef(fake.categories[0] as CategoryDto),
+        paymentMethod: null,
+        bank: null,
+        nextOccurrenceOn: null,
+        nextOccurrences: [],
+        lastOccurrenceOn: null,
+        generatedCount: 0,
+        status: 'active',
+        canceledAt: null,
+        createdByUserId: '',
+        paidByUserId: null,
+        createdAt: new Date().toISOString(),
+        dayOfMonth: 1,
+        startsOn: today(),
+      }),
+      ...(b.dayOfMonth !== undefined ? { dayOfMonth: b.dayOfMonth } : {}),
+      ...(b.startsOn !== undefined ? { startsOn: b.startsOn } : {}),
+    });
+    const first = view.nextOccurrences[0] ?? today();
+    return json({
+      firstOccurrenceOn: first,
+      nextOccurrences: view.nextOccurrences,
+      generatesOnSave: first === today(),
+    });
+  }),
+  http.get('*/api/recurring/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const r = fake.recurring.find((x) => x.id === params.id && visibleRecurring(x));
+    return r ? json(recurringView(r)) : problem(404, 'not_found', 'Recorrente não encontrado');
+  }),
+  http.post('*/api/recurring', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = createRecurringBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const b = parsed.data;
+    const c = fake.categories.find((x) => x.id === b.categoryId);
+    if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
+    if (c.kind !== 'expense') {
+      return problem(422, 'validation_failed', 'Dados inválidos', {
+        errors: [
+          {
+            path: 'categoryId',
+            message: 'Recorrente é só para despesa de valor fixo: escolha uma categoria de despesa',
+          },
+        ],
+      });
+    }
+    if (c.archived) {
+      return problem(422, 'validation_failed', 'Dados inválidos', {
+        errors: [{ path: 'categoryId', message: 'Categoria arquivada' }],
+      });
+    }
+    const startsOn = b.startsOn ?? today();
+    const r = recurringView({
+      id: nextId(),
+      context: b.context,
+      householdId: b.context === 'household' ? (b.householdId ?? null) : null,
+      description: b.description,
+      amountCents: b.amountCents,
+      category: categoryRef(c),
+      paymentMethod: b.paymentMethod ?? null,
+      bank: b.bank ?? null,
+      dayOfMonth: b.dayOfMonth,
+      startsOn,
+      nextOccurrenceOn: null,
+      nextOccurrences: [],
+      lastOccurrenceOn: null,
+      generatedCount: 0,
+      status: 'active',
+      canceledAt: null,
+      createdByUserId: fake.user?.id ?? '',
+      paidByUserId: b.context === 'household' ? (fake.user?.id ?? null) : null,
+      createdAt: new Date().toISOString(),
+    });
+    const generated: TransactionDto[] = [];
+    // Cobrança de hoje sai já na criação (como a API).
+    if (r.nextOccurrenceOn === today()) {
+      const t: TransactionDto = {
+        id: nextId(),
+        context: r.context,
+        householdId: r.householdId,
+        type: 'expense',
+        amountCents: r.amountCents,
+        occurredOn: today(),
+        description: r.description,
+        paymentMethod: r.paymentMethod,
+        bank: r.bank,
+        category: r.category,
+        paidByUserId: r.paidByUserId,
+        createdByUserId: r.createdByUserId,
+        installment: null,
+        recurringId: r.id,
+      };
+      fake.transactions.push(t);
+      generated.push(t);
+      r.lastOccurrenceOn = today();
+      r.generatedCount = 1;
+    }
+    const saved = recurringView(r);
+    fake.recurring.push(saved);
+    return json({ recurring: saved, generated }, 201);
+  }),
+  http.patch('*/api/recurring/:id', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const parsed = updateRecurringBodySchema.safeParse(await request.json());
+    if (!parsed.success) return zodProblem(parsed.error);
+    const r = fake.recurring.find((x) => x.id === params.id && visibleRecurring(x));
+    if (!r) return problem(404, 'not_found', 'Recorrente não encontrado');
+    if (r.status === 'canceled') {
+      return problem(
+        409,
+        'recurring_canceled',
+        'Este recorrente foi cancelado e não pode mais ser alterado.',
+      );
+    }
+    const { categoryId, startsOn, ...rest } = parsed.data;
+    if (startsOn !== undefined && startsOn !== r.startsOn && r.lastOccurrenceOn !== null) {
+      return problem(422, 'validation_failed', 'Dados inválidos', {
+        errors: [
+          { path: 'startsOn', message: 'O início não muda depois do primeiro lançamento gerado' },
+        ],
+      });
+    }
+    if (categoryId) {
+      const c = fake.categories.find((x) => x.id === categoryId);
+      if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
+      r.category = categoryRef(c);
+    }
+    Object.assign(r, rest, startsOn !== undefined ? { startsOn } : {});
+    const saved = recurringView(r);
+    Object.assign(r, saved);
+    return json({ recurring: saved, generated: [] });
+  }),
+  http.post('*/api/recurring/:id/cancel', async ({ request, params }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const r = fake.recurring.find((x) => x.id === params.id && visibleRecurring(x));
+    if (!r) return problem(404, 'not_found', 'Recorrente não encontrado');
+    if (r.status !== 'canceled') {
+      r.status = 'canceled';
+      r.canceledAt = new Date().toISOString();
+    }
+    const saved = recurringView(r);
+    Object.assign(r, saved);
+    return json(saved);
+  }),
+
   // Layout do painel (por contexto) e próximas parcelas — antes da rota genérica do dashboard.
   http.get('*/api/dashboard/layout', async ({ request }) => {
     const denied = await guard(request);
@@ -1316,6 +1782,15 @@ export const fakeHandlers: HttpHandler[] = [
       updatedAt,
       newWidgetIds: newWidgetIds(context, layout),
     });
+  }),
+  http.get('*/api/dashboard/recurring-forecast', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const ctx = readCtx(sp);
+    if (ctx instanceof Response) return ctx;
+    const consolidated = sp.get('consolidated') === 'true';
+    return json(forecastOf(ctx, sp.get('month') ?? thisMonth(), consolidated));
   }),
   http.get('*/api/dashboard/upcoming-installments', async ({ request }) => {
     const denied = await guard(request);

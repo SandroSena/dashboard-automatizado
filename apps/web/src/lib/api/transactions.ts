@@ -40,6 +40,8 @@ export interface TransactionFilters {
   q?: string;
   /** `only` = só lançamentos parcelados (Fase 6, filtro "Só parcelados"). */
   installments?: 'only';
+  /** Só os gerados por este recorrente (ADR 0027; "Ver lançamentos" do recorrente). */
+  recurringId?: string;
 }
 
 export const transactionKeys = {
@@ -120,6 +122,7 @@ export function matchesFilters(t: TransactionDto, f: TransactionFilters): boolea
     return false;
   if (f.paidByUserId && t.paidByUserId !== f.paidByUserId) return false;
   if (f.installments === 'only' && !t.installment) return false;
+  if (f.recurringId && t.recurringId !== f.recurringId) return false;
   if (f.q && !t.description.toLocaleLowerCase('pt-BR').includes(f.q.toLocaleLowerCase('pt-BR')))
     return false;
   return true;

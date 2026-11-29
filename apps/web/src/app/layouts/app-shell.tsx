@@ -160,7 +160,11 @@ export function AppShell() {
     tokens.data && connections.data
       ? tokens.data.filter((t) => !t.revokedAt).length + connections.data.length
       : undefined;
-  const nav = NAV.map((item) => ({ ...item, current: item.href === pathname }));
+  // Subpáginas acendem o item de cima (Lançamentos → Recorrentes).
+  const nav = NAV.map((item) => ({
+    ...item,
+    current: item.href === pathname || (item.href !== '/' && pathname.startsWith(`${item.href}/`)),
+  }));
   // Montado a partir da primeira abertura (e mantido, para a animação de saída).
   const launchRequested = useLaunchStore((s) => s.open || s.everOpened);
   const overlay = route.useSearch();

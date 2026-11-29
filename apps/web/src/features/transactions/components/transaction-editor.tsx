@@ -1,6 +1,7 @@
 import type { MeResponse, TransactionDto } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, Trash2 } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
+import { Layers, Repeat, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChoiceGroup } from '@/components/ui/choice-group';
@@ -10,8 +11,9 @@ import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { SkeletonLines } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { installmentPurchaseQueryOptions } from '@/lib/api/installments';
+import { recurringQueryOptions } from '@/lib/api/recurring';
 import type { DeleteScope } from '@/lib/api/transactions';
-import { civilDateOf, formatDateShort, formatMoney } from '@/lib/format';
+import { civilDateOf, formatDateNumeric, formatDateShort, formatMoney } from '@/lib/format';
 import { useDeleteTransaction, useUpdateTransaction } from '../api/mutations';
 import { TransactionForm } from './transaction-form';
 
@@ -34,6 +36,12 @@ export function DeleteTransactionDialog({
   const remove = useDeleteTransaction();
   const [scope, setScope] = useState<DeleteScope>('this');
   const inst = target?.installment;
+  // Gerado por um recorrente: avisa que o recorrente continua (a próxima data vem da API).
+  const recurring = useQuery({
+    ...recurringQueryOptions(target?.recurringId ?? ''),
+    enabled: Boolean(target?.recurringId),
+  });
+  const rec = target?.recurringId ? recurring.data : undefined;
 
   return (
     <ConfirmDialog
@@ -44,13 +52,32 @@ export function DeleteTransactionDialog({
       }}
       title={inst ? 'Excluir parcela?' : 'Excluir lançamento?'}
       description={
-        target ? (
+        target?.recurringId ? (
+          <>
+            Só o {target.description} de {formatDateNumeric(target.occurredOn, true)} sai da lista.
+            {rec?.status === 'active' ? (
+              rec.nextOccurrenceOn ? (
+                <>
+                  {' '}
+                  O recorrente continua: o próximo será em{' '}
+                  <strong className="text-text">
+                    {formatDateNumeric(rec.nextOccurrenceOn, true)}
+                  </strong>
+                  .
+                </>
+              ) : (
+                ' O recorrente continua.'
+              )
+            ) : null}
+          </>
+        ) : target ? (
           <>
             {target.description} · {formatDateShort(target.occurredOn)} ·{' '}
             {formatMoney(target.amountCents)}. Isso não pode ser desfeito.
           </>
         ) : null
       }
+      {...(target?.recurringId ? { cancelLabel: 'Manter' } : {})}
       confirmLabel={scope === 'following' ? 'Excluir parcelas' : 'Excluir'}
       onConfirm={() => {
         if (!target) return;
@@ -128,6 +155,70 @@ export function InstallmentSummary({
   );
 }
 
+/**
+ * Lançamento gerado por um recorrente (opção M1): "Gerado pelo recorrente Netflix (todo dia
+ * 12). Mudar aqui altera só este mês…" + "Editar o recorrente". Cancelado: só a frase.
+ */
+export function RecurringSummary({
+  transaction,
+  onEditRecurring,
+}: {
+  transaction: TransactionDto;
+  onEditRecurring: (id: string) => void;
+}) {
+  const id = transaction.recurringId;
+  const recurring = useQuery({ ...recurringQueryOptions(id ?? ''), enabled: Boolean(id) });
+  if (!id) return null;
+  const r = recurring.data;
+  const canceled = r?.status === 'canceled';
+  return (
+    <div
+      data-recurring-summary=""
+      className="flex flex-col gap-3 rounded-control border border-border p-3 tablet:flex-row tablet:items-center"
+    >
+      <Repeat
+        aria-hidden="true"
+        className="hidden size-(--size-icon-md) shrink-0 text-text-subtle tablet:block"
+      />
+      <p className="min-w-0 flex-1 text-body-sm text-text-subtle">
+        {r ? (
+          <>
+            <span className="font-semibold text-text">
+              Gerado pelo recorrente {r.description}
+              {canceled
+                ? r.canceledAt
+                  ? `, cancelado em ${formatDateNumeric(r.canceledAt.slice(0, 10), true)}`
+                  : ', cancelado'
+                : ` (todo dia ${String(r.dayOfMonth)})`}
+              .
+            </span>{' '}
+            {canceled
+              ? 'Mudar aqui altera só este lançamento.'
+              : 'Mudar aqui altera só este mês. Para mudar os próximos, edite o recorrente.'}
+          </>
+        ) : (
+          <>
+            <span className="font-semibold text-text">Gerado por um recorrente.</span> Mudar aqui
+            altera só este lançamento.
+          </>
+        )}
+      </p>
+      {r && !canceled ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            onEditRecurring(r.id);
+          }}
+          className="self-start tablet:self-auto"
+        >
+          Editar o recorrente
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export interface TransactionEditorProps {
   me: MeResponse;
   open: boolean;
@@ -156,6 +247,7 @@ export function TransactionEditor({
 }: TransactionEditorProps) {
   const update = useUpdateTransaction();
   const [deleting, setDeleting] = useState<TransactionDto | null>(null);
+  const navigate = useNavigate();
 
   return (
     <>
@@ -185,6 +277,25 @@ export function TransactionEditor({
             me={me}
             today={civilDateOf(new Date())}
             initial={transaction}
+            {...(transaction.recurringId
+              ? {
+                  topNote: (
+                    <RecurringSummary
+                      transaction={transaction}
+                      onEditRecurring={(id) => {
+                        // Fecha o editor (sai o `lancamento` da URL) e abre o editar do recorrente.
+                        void navigate({
+                          to: '/lancamentos/recorrentes',
+                          search: {
+                            recorrente: id,
+                            escopo: transaction.context === 'household' ? 'casal' : 'pessoal',
+                          },
+                        });
+                      }}
+                    />
+                  ),
+                }
+              : {})}
             {...(onOpenPurchase && transaction.installment
               ? {
                   installmentNote: (

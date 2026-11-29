@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { useToastStore } from '@/components/ui/toast';
 import { useLaunchStore } from '@/stores/launch-store';
+import { useRecurringDraftStore } from '@/stores/recurring-draft-store';
 import { server, session } from './api-mocks';
 import { resetMatchMedia } from './match-media';
 
@@ -49,6 +50,7 @@ afterEach(() => {
   session.reset();
   useToastStore.setState({ toasts: [] });
   useLaunchStore.setState({ open: false, everOpened: false, preset: {} });
+  useRecurringDraftStore.setState({ draft: null });
   localStorage.clear();
   sessionStorage.clear();
   resetMatchMedia();
