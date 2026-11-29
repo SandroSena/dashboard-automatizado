@@ -34,3 +34,8 @@ peerDependencyRules:
 permissions:
   '@tanstack/react-router':
     skills: false
+
+# zod < 4.6.6 (GHSA-mrhx-c7xc-m3w5) entra por @vercel/schedules > @vercel/oidc > @vercel/cli-config;
+# força a versão corrigida (mesma major 4). Remover quando @vercel/schedules atualizar.
+overrides:
+  'zod@<4.6.6': 4.6.7
