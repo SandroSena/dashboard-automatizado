@@ -514,3 +514,137 @@ formulário **F1** (quatro botões, nenhum marcado), banco **só em lançamentos
 _Origem: Material 3 (cor ajustada por tema mantendo a matiz), WCAG 1.4.1/1.4.11 e GOV.UK (nunca
 só cor; contraste de gráficos), Fluent 2 (cores "compartilhadas" com papel fixo), simulação
 Machado 2009 (daltonismo), skill `dataviz-financeiro`._
+
+## 23. Gastos recorrentes e edição de parcelas (28–29/11/2026)
+
+### 23.1 Editar parcela: "Aplicar as alterações em" (PR #19, 28/11/2026)
+
+- Ao editar uma parcela, o formulário mostra **"Aplicar as alterações em"** com três cartões
+  (`ChoiceGroup` `variant="cards"`, `grid-3`): **Só esta parcela** (padrão), **Esta e as
+  próximas** e **Todas as parcelas da compra**, cada um com a faixa de parcelas na dica
+  ("Parcelas 3 a 10."). Mesmo vocabulário da exclusão de parcela (§18), para o usuário
+  reconhecer o padrão.
+- **Valor, data e tipo mudam só na parcela** (regra do servidor): ao mexer num deles, as opções
+  em lote ficam desabilitadas e a dica diz "Valor, data e tipo mudam só nesta parcela." — a
+  opção some do caminho em vez de virar erro ao salvar. Nas outras, a dica lista o que muda em
+  lote (categoria, descrição, forma de pagamento e banco/quem pagou).
+- O botão diz o que vai acontecer: **"Salvar parcelas"** em lote, **"Salvar alterações"** numa
+  só (inclusive "Esta e as próximas" na última parcela).
+- _Origem: GOV.UK (radios com dica; prevenir erro em vez de explicar depois), Spectrum (rótulo
+  de ação com o verbo e o objeto), Atlassian (confirmação proporcional ao alcance)._
+
+### 23.2 Recorrentes (29/11/2026 — escolhas do `opcoes-recorrentes.pdf`, delegadas ao designer)
+
+Fonte: `docs/design/opcoes/src/opcoes-recorrentes.html` (PDF em `opcoes/opcoes-recorrentes.pdf`).
+Capturas aprovadas: `docs/design/review/recorrentes/` (24, 1440 claro e 360 escuro). Regras do
+produto no [ADR 0027](../adr/0027-recorrentes.md).
+
+- **N2 — aba dentro de Lançamentos** (`/lancamentos/recorrentes`): abas "Lançamentos ·
+  Recorrentes" com o mesmo sublinhado `rule` das abas da página; respeita Pessoal/Casal do
+  cabeçalho. Não vira item novo no menu principal (é um jeito de lançar, não uma área). Topo em
+  `KpiStrip`: **"Por mês"** (no casal "Por mês, no casal" + "Sua metade: R$ X · N ativos", valor
+  da API — o front não calcula dinheiro) e **"Próximo lançamento"** (valor + "Descrição · 10/12 ·
+  você paga"). Lista: descrição + categoria, "Todo dia N / Próximo: dd/mm", banco/forma (no
+  casal "Você paga"/"Laura paga" com o ponto na cor do membro e o nome escrito), valor "por mês".
+  Cancelados num grupo recolhido abaixo. Vazio ensina com uma frase do Claude.
+- **M1 — selo "↻ Recorrente"** na lista de lançamentos (`Badge` neutro + ícone `Repeat`): nunca
+  cor própria — recorrente não é categoria nem estado financeiro. No editor de um gerado, quadro
+  com fio (`border`) "Gerado pelo recorrente Netflix (todo dia 12). Mudar aqui altera só este
+  mês. Para mudar os próximos, edite o recorrente." + botão secundário "Editar o recorrente".
+- **"Ver lançamentos"** do recorrente abre Lançamentos filtrado por ele, com o aviso de filtro
+  ativo no padrão do `FormAlert` neutro (fio `accent` + ícone): "Gerados por Spotify · Limpar".
+- **Formulário** = o de lançar **sem "Tipo" e sem "Parcelas"**, com aviso no topo do que entra
+  ("Como aluguel, assinaturas e mensalidades. Contas que mudam de valor (luz, água, gás) e
+  receitas continuam sendo lançadas uma a uma."). Banco obrigatório só no pessoal; no casal,
+  "Quem paga" é só leitura ("Você") com a explicação. "Dia da cobrança" com prefixo "Todo dia";
+  29–31 avisam "Em meses mais curtos, no último dia." Início no passado: "Meses que já passaram
+  não são lançados." Na edição, Pessoal/Casal fica travado ("Para mudar de lugar, cancele este e
+  crie outro.").
+- **Prévia das datas** (texto, sem calendário): vem da API (`POST /api/recurring/preview`, as
+  mesmas funções do salvar), nunca calculada no front. Frases: "Próximos lançamentos: 20/11/2026,
+  20/12/2026 e 20/01/2027."; antes, se for o caso, **"O primeiro sai hoje, assim que criar."**
+  (criar) / **"O deste mês sai assim que salvar."** (editar o dia) / "O primeiro lançamento será
+  em …" (início no passado). Mudar o valor: **"O novo valor vale a partir do próximo lançamento, em
+  dd/mm/aaaa."** (junto do campo); mudar o dia: "O novo dia vale a partir do próximo lançamento
+  ainda não feito." + a prévia; outros campos: "As mudanças valem a partir do próximo
+  lançamento, em …". Sempre com quantos já foram feitos (esses não mudam).
+- **Atalho no "Lançar"**: em despesa à vista, linha discreta "Repete todo mês com o mesmo valor?
+  Criar como recorrente" que leva o que já foi preenchido para o formulário do recorrente.
+- **Cancelar** é confirmação com consequência escrita ("Cancelar o recorrente Netflix?" — para a
+  partir de quando, e "Os lançamentos já feitos continuam."); botões sem a palavra solta
+  "Cancelar": **"Manter recorrente"** (foco inicial) e **"Cancelar recorrente"** (`negative`).
+  Cancelado é definitivo (sem reativar).
+- **Tipografia**: o "·" das linhas de apoio fica no fim da linha, nunca abrindo a seguinte (no
+  360 o valor de "Sua metade" não quebra).
+- Nenhum token novo: tudo com `Badge`, `KpiStrip`, `ChoiceGroup`, `FormAlert` e as cores de
+  membro existentes.
+
+_Origem: Material 3 (aba para variações da mesma coleção), GOV.UK (dizer o que acontece antes
+de agir; botões com verbo + objeto), Atlassian (diálogo de ação destrutiva com saída segura em
+foco), Spectrum (voz e copy diretas), skill `dataviz-financeiro` (rótulo sempre junto da cor)._
+
+### 23.3 Bloco "Previsto do mês" (29/11/2026 — decisão do usuário; era o P1 do `opcoes-recorrentes`)
+
+Entra no painel **pessoal** e no do **casal**. Diz o que dos recorrentes ainda vai cair no mês
+escolhido e como o mês termina com eles. Dados prontos de `GET /api/dashboard/recurring-forecast`
+(o front não soma nem calcula datas). **O previsto não entra em nenhum outro total**: KPIs,
+manchete, medidor do mês, gráficos e orçamento continuam só com o que foi lançado.
+
+- **Ids e tamanhos**: `recurring-forecast` (pessoal: `sm`/`md`/`lg`, padrão **`sm`**) e
+  `household-recurring-forecast` (casal: `md`/`lg`, padrão **`md`**). Nome no "Editar painel":
+  "Previsto do mês" — "Recorrentes que ainda vão cair no mês e como ele termina com eles."
+- **Posição no layout padrão**: pessoal, logo depois de `upcoming-installments` (fecha a linha
+  "Gastos por banco · Próximas parcelas · Previsto do mês", que hoje tem uma vaga de 1/3); casal,
+  logo depois de `settlements` (fecha a última linha, que hoje tem meia vaga). Quem já arrumou o
+  painel recebe o bloco no fim, visível, com o selo "Novo" (§19, `newWidgetIds`).
+- **Anatomia** (`SectionBlock`): título **"Previsto do mês"**; subtítulo "Recorrentes que ainda
+  vão cair em novembro" (mês futuro: "Recorrentes previstos para fevereiro"). Dois totais num
+  `dl` lado a lado (`grid-cols-2` com contêiner ≥ 384px; abaixo disso, um embaixo do outro):
+  1. **"Ainda vai cair"** → `R$ X` (soma dos itens);
+  2. **"Fim do mês com os recorrentes"** → `R$ Y`, com a conta escrita embaixo em
+     `text-subtle`: "Gasto até agora R$ A + R$ X" (mês futuro: "Já lançado R$ A + R$ X").
+     Valores em `MoneyText` **neutro** (cor de texto, como os KPIs; nunca `negative`), tipo
+     `kpi-sm`, `tabular-nums`, nunca quebram. Não é estimativa: sem tracejado e sem a palavra
+     "estimativa" — os valores são fixos; o que o distingue do lançado é o rótulo.
+- **Lista** abaixo dos totais, por data: "30 nov" · descrição (1 linha, reticências; nome
+  completo no `title`) com meta em `text-subtle` (pessoal: "Itaú · Pix"; casal: ponto na cor do
+  membro + "Você paga"/"Laura paga") · valor à direita. Cobrança de hoje ainda não lançada
+  aparece como **"hoje"**. Até **3** itens no `sm` e **5** no `md`/`lg`; o resto vira uma linha
+  "e mais N · R$ Z". Rodapé (`BlockFooter`): "ver recorrentes" → `/lancamentos/recorrentes` no
+  mesmo escopo. Linhas não abrem editor (o bloco é leitura; o editar fica na aba).
+- **Casal**: totais e itens pelo valor cheio do casal; embaixo de cada total, "Sua metade:
+  R$ x" (da API, centavo ímpar com quem criou o recorrente — ADR 0027 §11). "Gasto até agora" =
+  despesas do casal no mês. Só dados do endpoint do casal.
+- **Consolidado** ("Com a minha parte do casal" ligado) — **revisto em 29/11/2026**, decidido
+  com o usuário na implementação: o bloco pede `consolidated=true`, o subtítulo vira **"Com a sua
+  parte do casal"** e os recorrentes do casal entram na lista e nos totais **pela sua parte**
+  (`yourShareCents` da API), com o detalhe "Casal · Sua parte". "Gasto até agora" é o gasto
+  consolidado (pessoal + sua parte do casal), a mesma base dos KPIs do painel nesse modo — por
+  isso aqui a mistura não cria uma terceira base, ao contrário de "Gastos por banco" (§22).
+- **Estados**:
+  - _Carregando_: skeleton com 2 números e 3 linhas (tempo mínimo de §21).
+  - _Erro_: `BlockError` ("Não foi possível carregar" + "Tentar de novo").
+  - _Sem nenhum recorrente ativo_: `CompactEmpty` "Nenhum gasto recorrente." + botão secundário
+    "Criar recorrente" (abre o "Novo recorrente" no escopo do painel).
+  - _Mês corrente, tudo já lançado_: `CompactEmpty` "Os recorrentes de novembro já foram todos
+    lançados." + "ver recorrentes".
+  - _Mês passado_: `CompactEmpty` "Mês encerrado: os recorrentes já foram lançados." (sem
+    totais — nada mais vai cair).
+  - _Mês futuro_: todos os ativos com cobrança naquele mês (os que começam depois ficam fora);
+    "Já lançado R$ A" é o mesmo número da manchete do mês futuro (§18).
+- **360px** (revisto na aprovação): o contêiner fica com ~328px, e em duas colunas "R$ 9.302,47"
+  já encostava na borda (um valor de 5 dígitos estouraria) e "Sua metade: R$ x" quebrava. Por
+  isso, abaixo de 384px de contêiner os totais ficam **um embaixo do outro**. "Sua metade: R$ x"
+  só pode quebrar entre o rótulo e o valor (o `MoneyText` nunca quebra). A meta da linha vai
+  para baixo da descrição; valor fixo à direita. Alvos ≥ 24px (rodapé e botão).
+- **Valores da lista** sem sinal e na cor do texto (é previsto, não lançamento), mesmo ao lado
+  de "Próximas parcelas", que usa "−R$" em vermelho porque mostra lançamentos que já existem.
+- **Acessibilidade**: `section` com **`h2`**, como os outros blocos do painel (o `h1` é o da
+  página; nenhum bloco fica dentro de outro); totais em `dl` (`dt` rótulo, `dd` valor); lista `ul`
+  com `aria-label` "Recorrentes que ainda vão cair em novembro"; cada item lido como "30 de
+  novembro, Curso de inglês, R$ 389,00, Itaú, Pix". A cor de membro sempre com o nome escrito.
+- **Movimento**: o do painel (esmaecer da troca de mês, 220ms); números não contam.
+
+_Origem: skill `dataviz-financeiro` (total previsto separado do realizado, rótulos
+explícitos, estados vazio/erro), Atlassian (cartões de resumo com o cálculo visível), GOV.UK
+(dizer de onde vem o número), Carbon (estados vazios compactos)._
