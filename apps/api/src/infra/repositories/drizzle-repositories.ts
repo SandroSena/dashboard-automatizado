@@ -37,6 +37,7 @@ import {
   DrizzleSettlementRepository,
   DrizzleTransactionRepository,
 } from './finance-repositories.js';
+import { DrizzleRecurringExpenseRepository } from './recurring-repositories.js';
 import { mapConstraintErrors } from './mappers.js';
 
 export function createScopedRepositories(tx: DbTransaction, ids: IdGenerator): ScopedRepositories {
@@ -45,6 +46,7 @@ export function createScopedRepositories(tx: DbTransaction, ids: IdGenerator): S
     households: new DrizzleHouseholdRepository(tx),
     categories: new DrizzleCategoryRepository(tx, ids),
     transactions: new DrizzleTransactionRepository(tx),
+    recurring: new DrizzleRecurringExpenseRepository(tx),
     budgets: new DrizzleBudgetRepository(tx),
     settlements: new DrizzleSettlementRepository(tx),
     invites: new DrizzleInviteRepository(tx),

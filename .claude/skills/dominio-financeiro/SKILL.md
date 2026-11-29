@@ -1,6 +1,6 @@
 ---
 name: dominio-financeiro
-description: Regras de negócio financeiras do projeto — tipos de transação, categorias, banco (só pessoal), orçamento, parcelamento, regras do casal (50/50, quem pagou, acerto acumulado, privacidade) e interpretação de frases em pt-BR ("ontem", "50 conto", "R$ 1.200,50", "no casal"). Use ao implementar regras de domínio, casos de uso, tools MCP ou testes com frases reais.
+description: Regras de negócio financeiras do projeto — tipos de transação, categorias, banco (só pessoal), orçamento, parcelamento, gastos recorrentes, regras do casal (50/50, quem pagou, acerto acumulado, privacidade) e interpretação de frases em pt-BR ("ontem", "50 conto", "R$ 1.200,50", "no casal"). Use ao implementar regras de domínio, casos de uso, tools MCP ou testes com frases reais.
 ---
 
 # Domínio financeiro
@@ -27,6 +27,21 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
   em lote só categoria, descrição, forma de pagamento, banco (pessoal) e quem pagou (casal);
   valor, data e tipo só parcela a parcela (422), porque mudá-los em lote desmontaria a soma e o
   calendário da compra. Tudo numa transação; não parcelado ignora o `scope`.
+
+- **Gasto recorrente** (ADR 0027, `recurring_expenses`): **só despesa de valor fixo** todo mês
+  (aluguel, Netflix). Receitas e contas variáveis (luz, água, gás) ficam de fora — um valor fixo
+  errado viraria lançamento errado todo mês sem ninguém notar. Campos como os do lançamento (banco
+  só no pessoal) + `dayOfMonth` (mês curto → último dia) e `startsOn`. No casal, `paid_by` dos
+  gerados = sempre quem criou; qualquer membro ativo edita/cancela.
+  - Cursor `next_charge_on` = próxima cobrança não gerada; gerar trava a linha e avança o cursor.
+    Por isso apagar ou mudar a data de um gerado **nunca** o faz voltar; UNIQUE(`recurring_id`,
+    `recurring_month`) é a segunda barreira contra duplicar.
+  - **Sem retroativo**: 1ª cobrança = primeira data ≥ max(início, dia da criação); se for hoje,
+    sai na criação. Catch-up: a rotina diária gera tudo que venceu desde o cursor.
+  - Mudança vale a partir da próxima cobrança não gerada (inclusive a deste mês); gerados nunca
+    mudam. Cancelar é definitivo (sem reativar); sair do casal cancela os do casal.
+  - Gerados são lançamentos comuns com `recurringId` (editáveis um a um). Categoria em uso por
+    recorrente não se exclui (409 `category_has_recurring`); arquivada, ele continua gerando.
 
 ## Casal
 
@@ -64,6 +79,8 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 | "gastei 45 no iFood no Nubank"              | pessoal, `bank` nubank ("no Itaú/Itau" → itau, "no Bradesco" → bradesco)                |
 | "paguei 30 de uber no Inter"                | pessoal, `bank` other (qualquer banco fora da lista)                                    |
 | "paguei 150 da farmácia do casal no Nubank" | casal, **sem** `bank` (o banco citado é ignorado)                                       |
+| "Netflix de 55,90 todo dia 15 no Nubank"    | recorrente pessoal 5590, dia 15, nubank                                                 |
+| "luz todo dia 10" / "salário todo dia 5"    | **não** é recorrente (variável / receita): explicar e oferecer lançar o do mês          |
 | sem menção a casal                          | pessoal                                                                                 |
 
 **Na dúvida, perguntar** (não chutar): contexto ambíguo ("pagamos"), valor ausente, categoria

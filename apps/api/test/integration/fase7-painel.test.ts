@@ -284,6 +284,7 @@ describe('layout: blocos novos (newWidgetIds)', () => {
       'highlights',
       'recent-transactions',
       'spending-by-bank',
+      'recurring-forecast',
     ];
     expect(dashboardLayoutResponseSchema.parse(saved.json()).newWidgetIds).toEqual(expected);
     expect((await layoutOf(w.bruno)).newWidgetIds).toEqual(expected);
@@ -319,6 +320,7 @@ describe('layout: blocos novos (newWidgetIds)', () => {
       'household-pace',
       'household-days',
       'household-highlights',
+      'household-recurring-forecast',
     ]);
     // Ana (mesmo casal) não herda o layout dele.
     expect((await layoutOf(w.ana, query)).newWidgetIds).toEqual([]);

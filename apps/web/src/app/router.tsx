@@ -6,6 +6,7 @@ import { categoriesRoute } from '@/features/categories/routes/categories-route';
 import { claudeTokensRoute } from '@/features/claude-tokens/routes/claude-tokens-route';
 import { createCoupleRoute } from '@/features/couple/routes/create-couple-route';
 import { preferencesRoute } from '@/features/preferences/routes/preferences-route';
+import { recurringRoute } from '@/features/recurring/routes/recurring-route';
 import { transactionsRoute } from '@/features/transactions/routes/transactions-route';
 import { signInRoute } from '@/features/auth/routes/sign-in-route';
 import { signUpRoute } from '@/features/auth/routes/sign-up-route';
@@ -23,6 +24,7 @@ export const routeTree = rootRoute.addChildren([
   authenticatedRoute.addChildren([
     homeRoute,
     transactionsRoute,
+    recurringRoute,
     budgetsRoute,
     categoriesRoute,
     createCoupleRoute,

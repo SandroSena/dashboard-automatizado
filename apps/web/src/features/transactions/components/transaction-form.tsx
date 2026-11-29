@@ -23,6 +23,7 @@ import { ChoiceGroup, type ChoiceOption } from '@/components/ui/choice-group';
 import { FormAlert } from '@/components/ui/form-alert';
 import { Select } from '@/components/ui/select';
 import { TextField } from '@/components/ui/text-field';
+import { textLinkClass } from '@/components/ui/text-link';
 import { categoriesOfKind, categoriesQueryOptions } from '@/lib/api/categories';
 import { errorMessage, fieldErrorsFromProblem } from '@/lib/api-client';
 import { activeHousehold, contextFor } from '@/lib/finance-context';
@@ -30,6 +31,8 @@ import { fieldErrorMap } from '@/lib/form';
 import { formatMoneyInput, parseMoneyInput } from '@/lib/format';
 import { BANK_LABEL, BANKS, PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@/lib/labels';
 import { byJoinOrder, memberName } from '@/lib/members';
+import { cn } from '@/lib/utils';
+import type { RecurringDraft } from '@/stores/recurring-draft-store';
 
 export const MAX_INSTALLMENTS = 120;
 const NO_PAYMENT = 'nao-informado';
@@ -138,6 +141,16 @@ export interface TransactionFormProps {
    * compra de R$ 3.129,00 · Ver a compra inteira").
    */
   installmentNote?: ReactNode;
+  /**
+   * Resumo no topo do formulário (lançamento gerado por um recorrente: "Gerado pelo recorrente
+   * Netflix (todo dia 12)…" + "Editar o recorrente").
+   */
+  topNote?: ReactNode;
+  /**
+   * Criar: "Repete todo mês com o mesmo valor? Criar como recorrente" (só despesa à vista) —
+   * recebe o que já foi preenchido.
+   */
+  onCreateRecurring?: (draft: RecurringDraft) => void;
 }
 
 /**
@@ -194,7 +207,16 @@ function initialValues(props: TransactionFormProps): TransactionFormValues {
  * servidor valida de novo e seus erros voltam para os campos.
  */
 export function TransactionForm(props: TransactionFormProps) {
-  const { me, initial, onSubmit, onCancel, extraActions, installmentNote } = props;
+  const {
+    me,
+    initial,
+    onSubmit,
+    onCancel,
+    extraActions,
+    installmentNote,
+    topNote,
+    onCreateRecurring,
+  } = props;
   const editing = initial !== undefined;
   const household = activeHousehold(me);
   const activeMembers = household ? byJoinOrder(household.members.filter((m) => !m.former)) : [];
@@ -334,6 +356,8 @@ export function TransactionForm(props: TransactionFormProps) {
           {failure}
         </FormAlert>
       ) : null}
+
+      {topNote}
 
       <div className="grid gap-4 tablet:grid-cols-2">
         {household ? (
@@ -548,6 +572,31 @@ export function TransactionForm(props: TransactionFormProps) {
             )}
           />
         </>
+      ) : null}
+
+      {!editing && onCreateRecurring && type === 'expense' && installments <= 1 ? (
+        <p className="text-body-sm text-text-subtle">
+          Repete todo mês com o mesmo valor?{' '}
+          <button
+            type="button"
+            className={cn(textLinkClass, 'cursor-pointer')}
+            onClick={() => {
+              const v = getValues();
+              const day = Number(v.occurredOn.slice(8, 10));
+              onCreateRecurring({
+                scope: v.scope,
+                description: v.description.trim(),
+                amount: v.amount,
+                categoryId: v.categoryId,
+                paymentMethod: v.paymentMethod === NO_PAYMENT ? null : v.paymentMethod,
+                bank: v.scope === 'personal' && v.bank ? v.bank : null,
+                dayOfMonth: Number.isInteger(day) && day >= 1 ? day : null,
+              });
+            }}
+          >
+            Criar como recorrente
+          </button>
+        </p>
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 pt-2 tablet:flex-row tablet:items-center">

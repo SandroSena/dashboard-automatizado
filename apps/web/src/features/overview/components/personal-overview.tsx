@@ -10,6 +10,7 @@ import {
   MonthHighlightsBlock,
   MonthPaceBlock,
 } from '@/components/dashboard/month-blocks';
+import { RecurringForecastBlock } from '@/components/dashboard/recurring-forecast-block';
 import { MonthStepper } from '@/components/layout/month-select';
 import { Switch } from '@/components/ui/switch';
 import { budgetVsActualQueryOptions } from '@/lib/api/budgets';
@@ -221,6 +222,17 @@ export function PersonalOverview({
         return <BudgetBlock budgets={budgets} month={month} monthName={monthName} size={size} />;
       case 'upcoming-installments':
         return <UpcomingInstallmentsBlock size={size} />;
+      case 'recurring-forecast':
+        // Com a parte do casal ligada: os do casal entram pela sua parte (`consolidated=true`).
+        return (
+          <RecurringForecastBlock
+            ctx={ctx}
+            month={month}
+            today={today}
+            size={size}
+            consolidatedHouseholdId={showConsolidated ? household?.id : undefined}
+          />
+        );
     }
   };
 

@@ -31,3 +31,4 @@ Para mudar uma decisão, crie um novo ADR que substitua o anterior — não rees
 | 0024 | [Parcelas e meses futuros; saldo do acerto até hoje](0024-parcelas-meses-futuros.md)               | Aceito |
 | 0025 | [Painel "Mês em foco": série diária, ritmo do mês e blocos novos](0025-painel-mes-em-foco.md)      | Aceito |
 | 0026 | [Movimento: curvas fortes, saída mais curta e "menos movimento" suave](0026-movimento.md)          | Aceito |
+| 0027 | [Gastos recorrentes (despesa de valor fixo todo mês)](0027-recorrentes.md)                         | Aceito |

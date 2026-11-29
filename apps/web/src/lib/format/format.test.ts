@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDays,
   civilDateOf,
+  formatDateNumeric,
   formatDateShort,
   formatDayMonth,
   formatDayRange,
@@ -160,5 +162,17 @@ describe('moneyParts', () => {
     });
     expect(moneyParts(4590, 'always').sign).toBe('+');
     expect(moneyParts(0)).toEqual({ sign: '', currency: 'R$', integer: '0', decimal: ',00' });
+  });
+});
+
+describe('datas dos recorrentes', () => {
+  it('formatDateNumeric: DD/MM e DD/MM/AAAA', () => {
+    expect(formatDateNumeric('2026-12-05')).toBe('05/12');
+    expect(formatDateNumeric('2027-01-05', true)).toBe('05/01/2027');
+  });
+  it('addDays atravessa mês e ano', () => {
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
   });
 });

@@ -68,6 +68,9 @@ export class LeaveHousehold {
         );
       }
       const now = this.clock.now();
+      // Recorrentes do casal param (ADR 0027): os lançamentos já gerados ficam no histórico.
+      // Antes de sair, porque depois o RLS já não deixa alterar nada do casal.
+      await repos.recurring.cancelAllOfHousehold(scope, householdId, now);
       const updated = household.leave(scope.userId, now);
       await repos.households.saveLeave(scope, updated, scope.userId);
       return { archived: updated.archivedAt !== null };

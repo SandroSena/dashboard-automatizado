@@ -6,9 +6,15 @@ import type { FinancialContext } from '../../domain/context.js';
 import { ConflictError } from '../../domain/errors.js';
 import { Money } from '../../domain/money.js';
 import { Transaction } from '../../domain/transaction.js';
-import { transactions, type budgets, type categories } from '../db/schema/index.js';
+import {
+  transactions,
+  type budgets,
+  type categories,
+  type recurringExpenses,
+} from '../db/schema/index.js';
 
-type ContextTable = typeof transactions | typeof categories | typeof budgets;
+type ContextTable =
+  typeof transactions | typeof categories | typeof budgets | typeof recurringExpenses;
 
 export type CategoryRow = typeof categories.$inferSelect;
 export type TransactionRow = typeof transactions.$inferSelect;
@@ -61,6 +67,10 @@ export function toTransaction(r: TransactionRow): Transaction {
     installment:
       r.installmentGroupId && r.installmentNumber && r.installmentTotal
         ? { groupId: r.installmentGroupId, number: r.installmentNumber, total: r.installmentTotal }
+        : null,
+    recurrence:
+      r.recurringId && r.recurringMonth
+        ? { recurringId: r.recurringId, month: CivilDate.parse(r.recurringMonth).yearMonth }
         : null,
   });
 }

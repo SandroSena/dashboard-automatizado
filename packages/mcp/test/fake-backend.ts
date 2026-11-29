@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type {
   CategoryDto,
+  CreateRecurringBody,
   CreateTransactionBody,
   HouseholdSummaryDto,
+  RecurringDto,
   TransactionDto,
 } from '@repo/shared';
 import { McpUserError, type FinanceBackend } from '../src/index.js';
@@ -244,6 +246,7 @@ export class FakeBackend implements FinanceBackend {
         paidByUserId: body.paidByUserId ?? null,
         createdByUserId: this.userId,
         installment: groupId ? { groupId, number: i + 1, total: n } : null,
+        recurringId: null,
       });
     }
     this.transactions.push(...items);
@@ -634,5 +637,144 @@ export class FakeBackend implements FinanceBackend {
       note: body.note ?? null,
       createdByUserId: this.userId,
     });
+  }
+
+  // ─── recorrentes (regras simplificadas: hoje = 2026-11-24, mês curto → último dia) ─────
+
+  readonly recurring: RecurringDto[] = [];
+
+  private chargeIn(month: string, day: number): string {
+    const [y, m] = month.split('-').map(Number) as [number, number];
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${month}-${String(Math.min(day, last)).padStart(2, '0')}`;
+  }
+
+  private upcoming(from: string, day: number, count: number): string[] {
+    const dates: string[] = [];
+    let month = from.slice(0, 7);
+    let first = this.chargeIn(month, day);
+    if (first < from) {
+      month = addMonths(`${month}-01`, 1).slice(0, 7);
+      first = this.chargeIn(month, day);
+    }
+    dates.push(first);
+    while (dates.length < count) {
+      month = addMonths(`${month}-01`, 1).slice(0, 7);
+      dates.push(this.chargeIn(month, day));
+    }
+    return dates;
+  }
+
+  listRecurring(query: Parameters<FinanceBackend['listRecurring']>[0]) {
+    this.log('listRecurring', query);
+    const items = this.recurring.filter(
+      (r) =>
+        (query.context === 'all' || r.context === query.context) &&
+        (query.status === 'all' || r.status === query.status),
+    );
+    // Mesma regra da API: ativos já iniciados; metade por recorrente (ímpar com quem criou).
+    const counted = items.filter((r) => r.status === 'active' && r.startsOn <= '2026-11-24');
+    const share = (r: RecurringDto) =>
+      r.createdByUserId === this.userId
+        ? r.amountCents - Math.floor(r.amountCents / 2)
+        : Math.floor(r.amountCents / 2);
+    return Promise.resolve({
+      items,
+      summary: {
+        monthlyTotalCents: counted.reduce((s, r) => s + r.amountCents, 0),
+        yourShareCents:
+          query.context === 'household' ? counted.reduce((s, r) => s + share(r), 0) : null,
+      },
+    });
+  }
+
+  getRecurring(id: string) {
+    this.log('getRecurring', id);
+    const r = this.recurring.find((x) => x.id === id);
+    if (!r) return Promise.reject(new McpUserError('Recorrente não encontrado'));
+    return Promise.resolve(r);
+  }
+
+  async createRecurring(body: CreateRecurringBody) {
+    this.log('createRecurring', body);
+    const category = this.categoriesOf(body.context, body.householdId ?? null).find(
+      (c) => c.id === body.categoryId,
+    );
+    if (!category) throw new McpUserError('Categoria não encontrada');
+    const today = '2026-11-24';
+    const from = body.startsOn && body.startsOn > today ? body.startsOn : today;
+    const dates = this.upcoming(from, body.dayOfMonth, 4);
+    const chargesToday = dates[0] === today;
+    const r: RecurringDto = {
+      id: randomUUID(),
+      context: body.context,
+      householdId: body.householdId ?? null,
+      description: body.description,
+      amountCents: body.amountCents,
+      category: {
+        id: category.id,
+        name: category.name,
+        kind: category.kind,
+        systemKey: category.systemKey,
+        colorIndex: category.colorIndex,
+        customColor: category.customColor,
+      },
+      paymentMethod: body.paymentMethod ?? null,
+      bank: body.bank ?? null,
+      dayOfMonth: body.dayOfMonth,
+      startsOn: body.startsOn ?? today,
+      nextOccurrenceOn: (chargesToday ? dates[1] : dates[0]) ?? null,
+      nextOccurrences: chargesToday ? dates.slice(1, 4) : dates.slice(0, 3),
+      lastOccurrenceOn: chargesToday ? today : null,
+      generatedCount: chargesToday ? 1 : 0,
+      status: 'active',
+      canceledAt: null,
+      createdByUserId: this.userId,
+      paidByUserId: body.context === 'household' ? this.userId : null,
+      createdAt: '2026-11-24T15:00:00.000Z',
+    };
+    this.recurring.push(r);
+    const generated = chargesToday
+      ? await this.createTransaction({
+          context: body.context,
+          ...(body.householdId ? { householdId: body.householdId } : {}),
+          type: 'expense',
+          amountCents: body.amountCents,
+          categoryId: body.categoryId,
+          occurredOn: today,
+          description: body.description,
+          ...(body.paymentMethod ? { paymentMethod: body.paymentMethod } : {}),
+          ...(body.bank ? { bank: body.bank } : {}),
+          ...(body.context === 'household' ? { paidByUserId: this.userId } : {}),
+        })
+      : [];
+    for (const t of generated) t.recurringId = r.id;
+    return { recurring: r, generated };
+  }
+
+  updateRecurring(id: string, body: Parameters<FinanceBackend['updateRecurring']>[1]) {
+    this.log('updateRecurring', id, body);
+    const r = this.recurring.find((x) => x.id === id);
+    if (!r) return Promise.reject(new McpUserError('Recorrente não encontrado'));
+    if (body.amountCents !== undefined) r.amountCents = body.amountCents;
+    if (body.description !== undefined) r.description = body.description;
+    if (body.bank !== undefined) r.bank = body.bank;
+    if (body.dayOfMonth !== undefined) {
+      r.dayOfMonth = body.dayOfMonth;
+      r.nextOccurrences = this.upcoming('2026-11-25', body.dayOfMonth, 3);
+      r.nextOccurrenceOn = r.nextOccurrences[0] ?? null;
+    }
+    return Promise.resolve({ recurring: r, generated: [] });
+  }
+
+  cancelRecurring(id: string) {
+    this.log('cancelRecurring', id);
+    const r = this.recurring.find((x) => x.id === id);
+    if (!r) return Promise.reject(new McpUserError('Recorrente não encontrado'));
+    r.status = 'canceled';
+    r.canceledAt ??= '2026-11-24T15:00:00.000Z';
+    r.nextOccurrenceOn = null;
+    r.nextOccurrences = [];
+    return Promise.resolve(r);
   }
 }

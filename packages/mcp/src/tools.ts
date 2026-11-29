@@ -1,11 +1,15 @@
 import type {
   CategoryDto,
+  CreateRecurringBody,
   CreateTransactionBody,
   HouseholdBalanceDto,
   HouseholdSummaryDto,
   InstallmentPurchaseDto,
   ListTransactionsQuery,
+  RecurringDto,
+  RecurringSummaryDto,
   TransactionDto,
+  UpdateRecurringBody,
   UpdateTransactionBody,
 } from '@repo/shared';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -28,7 +32,9 @@ import {
   resolveMember,
 } from './resolve.js';
 import {
+  addRecurringInput,
   addTransactionInput,
+  cancelRecurringInput,
   createCategoryInput,
   deleteCategoryInput,
   deleteTransactionInput,
@@ -36,21 +42,27 @@ import {
   getSummaryInput,
   householdOnlyInput,
   listCategoriesInput,
+  listRecurringInput,
   listTransactionsInput,
   registerSettlementInput,
   renameCategoryInput,
   searchTransactionsInput,
   setBudgetInput,
+  updateRecurringInput,
   updateTransactionInput,
+  type AddRecurringInput,
   type AddTransactionInput,
+  type CancelRecurringInput,
   type CreateCategoryInput,
   type DeleteCategoryInput,
   type GetInstallmentPurchaseInput,
   type GetSummaryInput,
+  type ListRecurringInput,
   type ListTransactionsInput,
   type RegisterSettlementInput,
   type RenameCategoryInput,
   type SetBudgetInput,
+  type UpdateRecurringInput,
   type UpdateTransactionInput,
 } from './schemas.js';
 
@@ -133,6 +145,7 @@ function transactionLine(me: Me, t: TransactionDto, today: string): string {
     parts.push(`pago por ${memberLabel(me, t.householdId, t.paidByUserId)}`);
   }
   if (t.installment) parts.push(`parcela ${t.installment.number}/${t.installment.total}`);
+  if (t.recurringId) parts.push('recorrente');
   if (t.paymentMethod) parts.push(PAYMENT_LABELS[t.paymentMethod] ?? t.paymentMethod);
   if (t.context === 'personal') parts.push(bankLabel(t.bank));
   return `• ${parts.join(' · ')} · id: ${t.id}`;
@@ -797,6 +810,185 @@ export async function deleteCategory(ctx: McpContext, input: DeleteCategoryInput
   );
 }
 
+// ─── gastos recorrentes (ADR 0027) ───────────────────────────────────────────────────────
+
+/** "R$ 55,90 · Netflix · Assinaturas · todo dia 15 · Pessoal · Nubank". */
+function recurringSummary(me: Me, r: RecurringDto): string {
+  const parts = [
+    formatCents(r.amountCents),
+    r.description,
+    r.category.name,
+    `todo dia ${String(r.dayOfMonth)}`,
+    contextLabel(me, r),
+  ];
+  if (r.context === 'household' && r.paidByUserId) {
+    parts.push(`pago por ${memberLabel(me, r.householdId, r.paidByUserId)}`);
+  }
+  if (r.paymentMethod) parts.push(PAYMENT_LABELS[r.paymentMethod] ?? r.paymentMethod);
+  if (r.context === 'personal') parts.push(bankLabel(r.bank));
+  return parts.join(' · ');
+}
+
+function recurringLine(me: Me, r: RecurringDto, today: string): string {
+  const when =
+    r.status === 'canceled'
+      ? `cancelado${r.canceledAt ? ` em ${formatDay(r.canceledAt.slice(0, 10), today)}` : ''}`
+      : `próximo ${formatDay(r.nextOccurrenceOn ?? '', today)}`;
+  return `• ${recurringSummary(me, r)} · ${when} · ${String(r.generatedCount)} lançado(s) · id: ${r.id}`;
+}
+
+function nextText(r: RecurringDto, today: string): string {
+  return r.nextOccurrences.length > 0
+    ? `Próximos lançamentos: ${r.nextOccurrences.map((d) => formatDay(d, today)).join(', ')}.`
+    : '';
+}
+
+function generatedText(generated: readonly TransactionDto[], today: string): string {
+  const first = generated[0];
+  if (!first) return '';
+  return generated.length === 1
+    ? `Já lancei o de ${formatDay(first.occurredOn, today)}.`
+    : `Já lancei ${String(generated.length)} cobranças que venceram.`;
+}
+
+export async function addRecurring(ctx: McpContext, input: AddRecurringInput) {
+  const me = await ctx.backend.me();
+  const household = householdContext(me, input.context, input.household);
+  if (household && input.bank) {
+    throw new McpUserError(
+      'Recorrente do casal não tem banco (o banco vale só no pessoal). Omita bank e crie de novo.',
+    );
+  }
+  if (!household && !input.bank) {
+    throw new McpUserError(
+      'Falta o banco. Pergunte ao usuário em qual banco é cobrado (Nubank, Itaú, Bradesco ou outro) e crie de novo com bank.',
+    );
+  }
+  const category = await resolveCategory(ctx.backend, {
+    ref: input.category,
+    context: input.context,
+    ...(household ? { householdId: household.id } : {}),
+    kind: 'expense',
+  });
+  const body: CreateRecurringBody = {
+    context: input.context,
+    ...(household ? { householdId: household.id } : {}),
+    type: 'expense',
+    description: input.description,
+    amountCents: input.amount_cents,
+    categoryId: category.id,
+    dayOfMonth: input.day_of_month,
+    ...(input.starts_on ? { startsOn: input.starts_on } : {}),
+    ...(input.payment_method ? { paymentMethod: input.payment_method } : {}),
+    ...(input.bank ? { bank: input.bank } : {}),
+  };
+  const { recurring, generated } = await ctx.backend.createRecurring(body);
+  const text = [
+    `Recorrente criado: ${recurringSummary(me, recurring)}.`,
+    generatedText(generated, ctx.today),
+    nextText(recurring, ctx.today),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return ok(text, { recurring, generated });
+}
+
+export async function listRecurring(ctx: McpContext, input: ListRecurringInput) {
+  const me = await ctx.backend.me();
+  let householdId: string | undefined;
+  if (input.context === 'household') {
+    householdId = resolveHousehold(me.households, input.household).id;
+  } else if (input.household) {
+    throw new McpUserError('"household" só vale com context "household".');
+  }
+  const { items, summary } = await ctx.backend.listRecurring({
+    context: input.context,
+    ...(householdId ? { householdId } : {}),
+    status: input.status,
+  });
+  const label =
+    input.status === 'canceled' ? ' cancelado(s)' : input.status === 'all' ? '' : ' ativo(s)';
+  const text =
+    items.length === 0
+      ? `Nenhum gasto recorrente${label.replace('(s)', '')}.`
+      : [
+          `${String(items.length)} gasto(s) recorrente(s)${label}:`,
+          ...items.map((r) => recurringLine(me, r, ctx.today)),
+          recurringTotalText(summary, input.context),
+        ]
+          .filter(Boolean)
+          .join('\n');
+  return ok(text, { items, summary });
+}
+
+/**
+ * Total mensal (só ativos já iniciados — vem pronto da API) e, no casal, a metade de quem fala
+ * (centavo ímpar com quem criou, calculado no servidor). Nada a somar → sem linha.
+ */
+function recurringTotalText(summary: RecurringSummaryDto, context: string): string {
+  if (summary.monthlyTotalCents === 0) return '';
+  const total = `Total por mês: ${formatCents(summary.monthlyTotalCents)}`;
+  if (summary.yourShareCents !== null) {
+    return `${total} · sua metade: ${formatCents(summary.yourShareCents)}.`;
+  }
+  return context === 'all' ? `${total} (os do casal pelo valor cheio).` : `${total}.`;
+}
+
+export async function updateRecurring(ctx: McpContext, input: UpdateRecurringInput) {
+  const me = await ctx.backend.me();
+  const current = await ctx.backend.getRecurring(input.id);
+  if (current.status === 'canceled') {
+    throw new McpUserError(
+      'Esse recorrente está cancelado e não pode mais ser alterado. Para voltar a lançar, crie outro com add_recurring.',
+    );
+  }
+  const body: UpdateRecurringBody = {};
+  if (input.description) body.description = input.description;
+  if (input.amount_cents !== undefined) body.amountCents = input.amount_cents;
+  if (input.day_of_month !== undefined) body.dayOfMonth = input.day_of_month;
+  if (input.starts_on) body.startsOn = input.starts_on;
+  if (input.payment_method !== undefined) body.paymentMethod = input.payment_method;
+  if (input.bank) {
+    if (current.context === 'household') {
+      throw new McpUserError('Recorrente do casal não tem banco (só os pessoais); omita bank.');
+    }
+    body.bank = input.bank;
+  }
+  if (input.category) {
+    body.categoryId = (
+      await resolveCategory(ctx.backend, {
+        ref: input.category,
+        context: current.context,
+        ...(current.householdId ? { householdId: current.householdId } : {}),
+        kind: 'expense',
+      })
+    ).id;
+  }
+  if (Object.keys(body).length === 0) {
+    throw new McpUserError('Informe ao menos um campo para alterar.');
+  }
+  const { recurring, generated } = await ctx.backend.updateRecurring(input.id, body);
+  const from = recurring.nextOccurrenceOn
+    ? ` Vale a partir de ${formatDay(recurring.nextOccurrenceOn, ctx.today)}; os já lançados não mudam.`
+    : '';
+  const text = [
+    `Recorrente alterado: ${recurringSummary(me, recurring)}.${from}`,
+    generatedText(generated, ctx.today),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return ok(text, { recurring, generated });
+}
+
+export async function cancelRecurring(ctx: McpContext, input: CancelRecurringInput) {
+  const me = await ctx.backend.me();
+  const recurring = await ctx.backend.cancelRecurring(input.id);
+  return ok(
+    `Recorrente cancelado: ${recurringSummary(me, recurring)}. Não lanço mais os próximos; os ${String(recurring.generatedCount)} já lançado(s) continuam.`,
+    { recurring },
+  );
+}
+
 // ─── registro ────────────────────────────────────────────────────────────────────────────
 
 function todayNote(today: string): string {
@@ -1008,5 +1200,65 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     },
     async (args) =>
       requireWrite(ctx) ?? run(ctx, 'delete_category', () => deleteCategory(ctx, args)),
+  );
+
+  const recurringRules =
+    'Recorrente = SÓ DESPESA DE VALOR FIXO que se repete todo mês no mesmo dia (aluguel, condomínio, Netflix, Spotify, academia, mensalidade, plano de celular). PROIBIDO para receitas (salário, freela, pró-labore, aluguel recebido) e para contas de VALOR VARIÁVEL (luz/energia, água, gás, fatura do cartão, salário PJ, consumo): essas se lançam mês a mês com add_transaction. Na dúvida, PERGUNTE se o valor é sempre o mesmo antes de criar.';
+
+  server.registerTool(
+    'add_recurring',
+    {
+      title: 'Criar gasto recorrente',
+      description: [
+        'Cria um gasto recorrente: o Finanças lança a despesa sozinho todo mês no dia de cobrança (mês sem o dia → último dia), até ser cancelado. Use quando o usuário pedir para lançar todo mês ("minha Netflix de 55,90 é todo dia 15, no Nubank" → description "Netflix", amount_cents 5590, category "netflix", day_of_month 15, bank "nubank").',
+        recurringRules,
+        'Contexto: sem menção ao casal → "personal" (bank OBRIGATÓRIO: sem banco dito, pergunte). "do casal"/"nosso"/"da casa" → "household" (sem bank; os lançamentos saem pagos por quem está falando).',
+        `Sem retroativo: início no passado não lança meses passados; se a cobrança é hoje, o lançamento de hoje sai na hora. ${today}`,
+        'Depois, confirme ao usuário com o texto devolvido (inclui as próximas datas).',
+      ].join('\n'),
+      inputSchema: addRecurringInput,
+      annotations: write,
+    },
+    async (args) => requireWrite(ctx) ?? run(ctx, 'add_recurring', () => addRecurring(ctx, args)),
+  );
+
+  server.registerTool(
+    'list_recurring',
+    {
+      title: 'Listar gastos recorrentes',
+      description: `Lista os gastos recorrentes (pessoais de quem fala e do casal) com valor, dia, próxima cobrança, quantos já foram lançados e o id (para update_recurring/cancel_recurring), mais o total por mês dos ativos já iniciados e, com context "household", a metade de quem fala (já calculada: use o texto, não recalcule). Padrão: só os ativos. ${today}`,
+      inputSchema: listRecurringInput,
+      annotations: readOnly,
+    },
+    async (args) => run(ctx, 'list_recurring', () => listRecurring(ctx, args)),
+  );
+
+  server.registerTool(
+    'update_recurring',
+    {
+      title: 'Alterar gasto recorrente',
+      description: [
+        'Altera um recorrente pelo id (de list_recurring; se houver mais de um candidato, pergunte qual): valor, dia, descrição, categoria, forma de pagamento, banco (só pessoal) ou início (só antes do 1º lançamento). "A Netflix subiu para 59,90" → amount_cents 5990.',
+        'A mudança vale a partir do próximo lançamento ainda não feito (inclusive o deste mês, se ainda não saiu); os já lançados NÃO mudam (para corrigir um deles, use update_transaction). Cancelado não se altera.',
+        recurringRules,
+      ].join('\n'),
+      inputSchema: updateRecurringInput,
+      annotations: { ...write, idempotentHint: true },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'update_recurring', () => updateRecurring(ctx, args)),
+  );
+
+  server.registerTool(
+    'cancel_recurring',
+    {
+      title: 'Cancelar gasto recorrente',
+      description:
+        'Cancela um recorrente pelo id: para de lançar os próximos meses; os lançamentos já feitos continuam. ANTES de chamar, confirme com o usuário citando descrição, valor e dia. Não dá para reativar: para voltar, crie outro com add_recurring.',
+      inputSchema: cancelRecurringInput,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'cancel_recurring', () => cancelRecurring(ctx, args)),
   );
 }

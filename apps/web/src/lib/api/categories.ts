@@ -57,6 +57,8 @@ export const CATEGORY_CONFLICT_MESSAGE: Record<string, string> = {
   category_has_transactions:
     'Esta categoria tem lançamentos. Arquive em vez de excluir: o histórico continua.',
   category_name_taken: 'Já existe uma categoria com esse nome.',
+  category_has_recurring:
+    'Esta categoria é usada por um gasto recorrente. Arquive em vez de excluir, ou troque a categoria do recorrente.',
 };
 
 export async function deleteCategory(id: string): Promise<void> {

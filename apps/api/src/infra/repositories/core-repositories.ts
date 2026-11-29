@@ -26,6 +26,7 @@ import {
   householdMembers,
   households,
   personalAccessTokens,
+  recurringExpenses,
   transactions,
   users,
 } from '../db/schema/index.js';
@@ -336,6 +337,15 @@ export class DrizzleCategoryRepository implements CategoryRepository {
       .select({ one: sql<number>`1` })
       .from(transactions)
       .where(and(eq(transactions.categoryId, id), scopeWhere(scope)))
+      .limit(1);
+    return row !== undefined;
+  }
+
+  async hasRecurring(scope: AccessScope, id: string): Promise<boolean> {
+    const [row] = await this.tx
+      .select({ one: sql<number>`1` })
+      .from(recurringExpenses)
+      .where(and(eq(recurringExpenses.categoryId, id), scopeWhere(scope, recurringExpenses)))
       .limit(1);
     return row !== undefined;
   }

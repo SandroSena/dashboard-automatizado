@@ -149,6 +149,7 @@ export function transaction(overrides: Partial<TransactionDto> = {}): Transactio
     paidByUserId: null,
     createdByUserId: SANDRO_ID,
     installment: null,
+    recurringId: null,
     ...overrides,
   };
 }

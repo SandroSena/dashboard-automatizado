@@ -10,15 +10,15 @@ import {
   type WidgetSize,
 } from '@repo/shared';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useId, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Plus, RotateCw, Sparkles } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { CashFlowChart } from '@/components/charts/cash-flow-chart';
 import { CategoryBars, type CategoryBarItem } from '@/components/charts/category-bars';
 import { ChartFrame } from '@/components/charts/chart-frame';
 import { seriesColor } from '@/components/charts/chart-theme';
 import { EvolutionChart } from '@/components/charts/evolution-chart';
 import { futureSummary, isFuture, monthCell } from '@/components/charts/future-months';
+import { BlockError, CompactEmpty } from '@/components/dashboard/block-states';
 import { IncomeExpenseWeeksBlock } from '@/components/dashboard/month-blocks';
 import { BudgetProgress } from '@/components/ui/budget-progress';
 import { Button } from '@/components/ui/button';
@@ -90,6 +90,10 @@ const PERSONAL_BLOCK_TEXT: Readonly<
     title: 'Próximas parcelas',
     description: 'O que já está comprometido nos próximos meses',
   },
+  'recurring-forecast': {
+    title: 'Previsto do mês',
+    description: 'Recorrentes que ainda vão cair no mês e como ele termina com eles.',
+  },
   'cash-flow': { title: 'Fluxo de caixa', description: 'Entrou, saiu e sobrou mês a mês' },
   'top-expenses': { title: 'Maiores gastos', description: 'Os 5 maiores lançamentos do mês' },
 };
@@ -98,7 +102,7 @@ const PERSONAL_BLOCK_TEXT: Readonly<
  * Catálogo dos blocos do painel pessoal na ordem, largura e visibilidade do padrão do contrato
  * (`DEFAULT_PERSONAL_LAYOUT`, opção A "Mês em foco", Fase 7): Resumo G · Ritmo M + Para onde foi
  * P · Dias, Destaques e Recentes P · Evolução P + Orçamento M · Gastos por banco P + Próximas
- * parcelas P (estica); Fluxo de caixa e Maiores gastos ficam ocultos (no catálogo de "Editar
+ * parcelas P + Previsto do mês P; Fluxo de caixa e Maiores gastos ficam ocultos (no catálogo de "Editar
  * painel").
  */
 export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = DEFAULT_PERSONAL_LAYOUT.map(
@@ -135,52 +139,7 @@ export function LaunchFirst({ label = 'Lançar o primeiro gasto' }: { label?: st
   );
 }
 
-export function BlockError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col items-start gap-3 py-6">
-      <p className="text-body text-text">{message}</p>
-      <Button
-        variant="secondary"
-        size="sm"
-        icon={<RotateCw aria-hidden="true" />}
-        onClick={onRetry}
-      >
-        Tentar de novo
-      </Button>
-    </div>
-  );
-}
-
-/**
- * Bloco vazio compacto (Fase 7, opção A): título, uma frase e um botão numa linha só — para
- * Orçamentos e Próximas parcelas quando não há nada, sem ocupar um bloco inteiro.
- */
-export function CompactEmpty({
-  title,
-  text,
-  action,
-}: {
-  title: string;
-  text: string;
-  action: ReactNode;
-}) {
-  const titleId = useId();
-  return (
-    <section
-      aria-labelledby={titleId}
-      data-compact=""
-      className="flex items-center justify-between gap-3 rule-t pt-3 pb-1"
-    >
-      <div className="min-w-0">
-        <h2 id={titleId} className="font-display text-body font-semibold text-text opsz-section">
-          {title}
-        </h2>
-        <p className="text-body-sm text-text-subtle">{text}</p>
-      </div>
-      <div className="shrink-0">{action}</div>
-    </section>
-  );
-}
+export { BlockError, CompactEmpty };
 
 // ─── KPIs ──────────────────────────────────────────────────────────────────────────────
 

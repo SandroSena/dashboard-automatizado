@@ -6,9 +6,10 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi } from '@tanstack/react-router';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Repeat, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MobileScopeTabs, useScope } from '@/app/layouts/app-shell';
+import { LaunchesTabs, MobileLaunchesHeader } from '@/components/layout/launches-tabs';
 import { ALL_MONTHS, MonthSelect } from '@/components/layout/month-select';
 import { PageTitle } from '@/components/layout/page-title';
 import { Button } from '@/components/ui/button';
@@ -18,10 +19,12 @@ import { SegmentedFilter } from '@/components/ui/segmented-filter';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { inputClass } from '@/components/ui/text-field';
+import { textLinkClass } from '@/components/ui/text-link';
 import { categoriesQueryOptions } from '@/lib/api/categories';
 import { summaryQueryOptions } from '@/lib/api/dashboard-month';
 import { useMaxSelectableMonth } from '@/lib/api/month-range';
 import { installmentPurchasesInfiniteOptions } from '@/lib/api/installments';
+import { recurringQueryOptions } from '@/lib/api/recurring';
 import { transactionsInfiniteOptions, type TransactionFilters } from '@/lib/api/transactions';
 import { errorMessage } from '@/lib/api-client';
 import { activeHousehold, PERSONAL_CONTEXT } from '@/lib/finance-context';
@@ -118,6 +121,7 @@ export function TransactionsPage() {
     ...(banco ? { bank: bankFilterFromUrl(banco) } : {}),
     ...(search.q ? { q: search.q } : {}),
     ...(search.parcelados ? { installments: 'only' as const } : {}),
+    ...(search.recorrente ? { recurringId: search.recorrente } : {}),
   };
   const hasFilters = Boolean(
     search.mes ||
@@ -126,7 +130,8 @@ export function TransactionsPage() {
     search.pagamento ||
     banco ||
     search.q ||
-    search.parcelados,
+    search.parcelados ||
+    search.recorrente,
   );
   // "Só parcelados" (Fase 6, opção C): por padrão uma linha por compra (L2); "Por dia" volta à
   // lista de sempre, só com as parcelas.
@@ -242,9 +247,15 @@ export function TransactionsPage() {
         q: undefined,
         parcelados: undefined,
         ver: undefined,
+        recorrente: undefined,
       }),
     });
   };
+  // "Ver lançamentos" de um recorrente: o nome dele no aviso do topo (a lista vem filtrada pela API).
+  const fromRecurring = useQuery({
+    ...recurringQueryOptions(search.recorrente ?? ''),
+    enabled: Boolean(search.recorrente),
+  });
 
   // Lista apagada enquanto a nova não chega: por clique (filtro), apaga com desfoque na hora; pela
   // busca digitada, só um pouco (sem desfoque) e depois de ~150ms — digitar não pisca a lista.
@@ -296,7 +307,7 @@ export function TransactionsPage() {
     <>
       <title>Lançamentos · Finanças</title>
       <PageTitle
-        mobileBetween={<MobileScopeTabs />}
+        mobileBetween={<MobileLaunchesHeader scopeTabs={<MobileScopeTabs />} />}
         overline={`${search.mes ? formatMonthTitle(search.mes) : 'Todo o período'} · ${contextLabel}`}
         title="Lançamentos"
         lead={lede}
@@ -316,6 +327,33 @@ export function TransactionsPage() {
           />
         }
       />
+
+      <LaunchesTabs placement="desktop" className="-mt-4" />
+
+      {search.recorrente ? (
+        <div
+          data-recurring-filter=""
+          className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-l-(length:--size-rule-width) border-accent py-1 pl-3 text-body text-text desktop:-mt-4"
+        >
+          <Repeat aria-hidden="true" className="size-4 shrink-0 text-accent" />
+          <span className="min-w-0 break-words">
+            Gerados por{' '}
+            <strong className="font-semibold">
+              {fromRecurring.data?.description ?? 'um recorrente'}
+            </strong>
+          </span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            className={cn(textLinkClass, 'cursor-pointer')}
+            onClick={() => {
+              setFilter({ recorrente: undefined });
+            }}
+          >
+            Limpar
+          </button>
+        </div>
+      ) : null}
 
       <div
         role="search"

@@ -208,3 +208,36 @@ capturas da fase 6.
 
 `editar-lancamento` foi refeita (o formulário ganhou "Aplicar as alterações em") e o recorte
 passou a pegar o diálogo inteiro (`[768, 208, 2112, 1792]`).
+
+## Gastos recorrentes (29/11/2026)
+
+Feitas pelo teste "recorrentes: lista, criar, valor, cancelar, gerado e casal" do
+`manual.desktop-only.spec.ts`; a de cancelados, pelo teste "sair do casal…" (depois que a Laura
+sai). A rodada inteira foi refeita, porque Lançamentos ganhou as abas "Lançamentos · Recorrentes"
+e o formulário de lançar ganhou o atalho "Criar como recorrente". O Spotify (cobrado no dia da
+rodada) e os recorrentes do casal são criados pela API no banco descartável.
+
+| Captura                                       | Uso no manual                                          |
+| --------------------------------------------- | ------------------------------------------------------ |
+| `recorrentes-lista-1440-claro.png`            | `recortes/recorrentes-lista.png` + destaques           |
+| `recorrentes-lista-360-claro.png`             | Reserva (celular)                                      |
+| `recorrente-novo-1440-claro.png`              | `recortes/recorrente-novo.png` (Academia, dia 10)      |
+| `lancar-recorrente-1440-claro.png`            | `recortes/lancar-recorrente.png` (atalho)              |
+| `recorrente-valor-1440-claro.png`             | `recortes/recorrente-valor.png` ("O novo valor vale…") |
+| `recorrente-cancelar-1440-claro.png`          | `recortes/recorrente-cancelar.png`                     |
+| `recorrente-selo-1440-claro.png`              | `recortes/recorrente-selo.png` (selo na lista)         |
+| `recorrente-gerado-1440-claro.png`            | `recortes/recorrente-gerado.png` (editor do gerado)    |
+| `recorrente-ver-lancamentos-1440-claro.png`   | `recortes/recorrente-ver-lancamentos.png`              |
+| `recorrentes-casal-1440-claro.png`            | `recortes/recorrentes-casal.png` ("Sua metade")        |
+| `recorrente-casal-novo-1440-claro.png`        | Reserva ("Quem paga: Você")                            |
+| `recorrentes-casal-cancelados-1440-claro.png` | Reserva (sair do casal cancela)                        |
+
+Ajustes por causa das abas (130px a mais na captura): `lancamentos-topo`, `lancamentos-dia` e
+`so-parcelados` cresceram 130px (destaques recalculados); `lancamentos-cores` e `banco-filtro`
+desceram 130px; destaques da figura do Lançar (`lancar-1440`) e de `lancar-parcelas` acertados.
+
+### Previsto do mês (29/11/2026)
+
+`previsto-mes-1440-claro.png` e `previsto-mes-casal-1440-claro.png` (feitas pelo front) viram
+`recortes/previsto-mes.png` (bloco pessoal, 3 destaques) e `recortes/previsto-mes-casal.png`
+("Sua metade" e quem paga). Seção "Previsto do mês" (`#previsto`) na Visão geral do manual.

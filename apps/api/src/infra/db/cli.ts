@@ -4,7 +4,8 @@
  * Usa DATABASE_URL_MIGRATOR (dono do schema). Depois de migrar, garante que o papel de
  * DATABASE_URL (API, sem BYPASSRLS) exista e seja membro de `financas_app`. `verify` conecta
  * **como a API** (DATABASE_URL) e prova que ela não ignora RLS. `cleanup` também conecta como a
- * API e roda o caso de uso `CleanupExpiredData` (`app.cleanup_expired()`, ADR 0023).
+ * API e roda a rotina diária: `CleanupExpiredData` (`app.cleanup_expired()`, ADR 0023) e os
+ * lançamentos dos gastos recorrentes vencidos (`GenerateRecurringCharges`, ADR 0027).
  *
  * Produção (ADR 0020): `--env-from <arquivo>` (relativo à raiz do repo) lê as variáveis **só**
  * desse arquivo — nem o `.env` de dev nem o ambiente do shell entram — e aplica checagens extras
@@ -15,7 +16,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
-import { createCleanup } from '../../cleanup.js';
+import { createDailyJobs, runDailyJobs } from '../../cleanup.js';
 import { loadDotEnv } from '../../config/env.js';
 import { createDb } from './client.js';
 import { ensureAppRole, migrateDown, migrateUp, migrationStatus } from './migrator.js';
@@ -89,12 +90,22 @@ async function main(): Promise<void> {
   if (command === 'cleanup') {
     const handle = createDb(required(env, 'DATABASE_URL'), { max: 1 });
     try {
-      const report = await createCleanup({ db: handle.db }).execute();
-      console.log(
-        report.total > 0
-          ? `${report.total} linha(s) vencida(s) apagada(s) em ${report.durationMs} ms`
-          : 'Nada vencido para apagar',
-      );
+      const report = await runDailyJobs(createDailyJobs({ db: handle.db }));
+      if (report.cleanup) {
+        console.log(
+          report.cleanup.total > 0
+            ? `${report.cleanup.total} linha(s) vencida(s) apagada(s) em ${report.cleanup.durationMs} ms`
+            : 'Nada vencido para apagar',
+        );
+      }
+      if (report.recurring) {
+        console.log(
+          report.recurring.generated > 0
+            ? `${report.recurring.generated} lançamento(s) recorrente(s) gerado(s)`
+            : 'Nenhum recorrente vencido',
+        );
+      }
+      if (report.errors.length > 0) throw new Error(report.errors.join('; '));
     } finally {
       await handle.close();
     }

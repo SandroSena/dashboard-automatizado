@@ -8,7 +8,7 @@ import { BANK_URL_VALUES } from '@/lib/labels';
  * Filtros da lista na URL (pt-BR): `mes`, `categoria`, `tipo`, `pagamento`,
  * `banco=bradesco|itau|nubank|outros|sem` (só pessoais; ignorado no casal), `contexto=todos`
  * (pessoal + casal; sem ele, segue o escopo Pessoal/Casal do cabeçalho), `q` (busca),
- * `parcelados` (só compras parceladas — Fase 6) e `ver=dia` (com `parcelados`, a lista por dia
+ * `parcelados` (só compras parceladas — Fase 6), `recorrente` (gerados por um recorrente) e `ver=dia` (com `parcelados`, a lista por dia
  * em vez de por compra). Inválidos são ignorados. `lancamento`/`compra` (abrir edição e
  * compra parcelada) valem em qualquer tela logada (`scopeSearchSchema`).
  */
@@ -22,6 +22,8 @@ export const transactionsSearchSchema = z.object({
   q: z.string().trim().min(1).max(100).optional().catch(undefined),
   parcelados: z.boolean().optional().catch(undefined),
   ver: z.enum(['dia']).optional().catch(undefined),
+  /** Só os gerados por um recorrente ("Ver lançamentos" do recorrente — ADR 0027). */
+  recorrente: z.uuid().optional().catch(undefined),
 });
 export type TransactionsSearch = z.output<typeof transactionsSearchSchema>;
 

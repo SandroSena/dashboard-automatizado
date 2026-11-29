@@ -13,7 +13,7 @@ Dashboard financeiro com lançamento por linguagem natural via Claude (MCP). Usu
 | `pnpm db:migrate`       | Aplica migrações pendentes (DATABASE_URL_MIGRATOR) e garante o papel da API                |
 | `pnpm db:rollback [n]`  | Reverte as n últimas migrações (padrão 1) usando `migrations/down/`                        |
 | `pnpm db:seed`          | Dados de dev: Sandro e Laura (senha `senha-dev-financas`), casal e nov/2026                |
-| `pnpm db:cleanup`       | Roda a limpeza de vencidos (`app.cleanup_expired()`, ADR 0023) no banco do `.env` (dev)    |
+| `pnpm db:cleanup`       | Rotina diária no banco do `.env`: limpeza de vencidos (ADR 0023) + recorrentes (ADR 0027)  |
 | `pnpm db:backup`        | `pg_dump -Fc` 18 (container `postgres:18.7-alpine`) do dev em `backups/` (`restore.sh`)    |
 | `pnpm db:backup:prod`   | Backup do Neon de produção (lê **só** `DATABASE_URL_MIGRATOR` de `.env.production.local`)  |
 | `pnpm lint`             | ESLint em todo o monorepo (zero warnings)                                                  |
@@ -30,7 +30,8 @@ Deploy (ADR 0020, passo a passo e variáveis em `docs/deploy.md`): projeto Verce
 `vercel.json` (SPA em `apps/web/dist`, função `api/index.mjs` em `gru1`, rewrites de `/api/*`,
 `/mcp`, `/.well-known/*`), Neon em `aws-sa-east-1`. Limpeza diária (ADR 0023): função privada
 `api/cleanup.mjs` com gatilho `schedule/v1beta` e `schedules.cleanup-expired` (06:00 São Paulo,
-Vercel Schedules — beta, sem rota pública nem `CRON_SECRET`). Migrações **manuais antes do deploy**
+Vercel Schedules — beta, sem rota pública nem `CRON_SECRET`); a mesma execução gera os gastos
+recorrentes vencidos (ADR 0027 — etapas independentes, idempotentes). Migrações **manuais antes do deploy**
 (`db:migrate:prod`/`db:migrate:preview`), nunca no build; `db:seed` só em banco local. Nunca
 definir `NODE_ENV` nem `DATABASE_URL_MIGRATOR` na Vercel. Mudou o script anti-flash →
 atualizar o hash do CSP no `vercel.json` (`node scripts/check-csp.mjs --print`).
@@ -78,11 +79,17 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   Rotas de conta/tokens/sair do casal/aceitar convite são só com sessão (`config.sessionOnly`).
 - Grupos: `me` (GET/PATCH/DELETE), `tokens`, `transactions` (+ `search`), `categories`,
   `budgets`, `dashboard/*` (summary, spending-by-category, evolution, cash-flow, top-expenses,
-  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout, spending-by-bank), `households/*`
+  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout, spending-by-bank, recurring-forecast), `households/*`
   (members, invites, balance, spending-by-member, settlements, leave), `invites/preview|accept`.
 - Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
 - "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje; mês futuro conta o já
   lançado (`monthStatus`); seletor até `month-range.maxSelectableMonth` (≤ 24 meses à frente).
+- Recorrentes (ADR 0027): `GET/POST /api/recurring`, `GET/PATCH /api/recurring/:id`,
+  `POST /api/recurring/:id/cancel` (`context`/`householdId`/`status`); DTO traz `nextOccurrences`
+  e `generatedCount`; lançamento gerado tem `recurringId`.
+  "Previsto do mês": `GET /api/dashboard/recurring-forecast` (`context`/`householdId`/`month`/`consolidated`)
+  = cobranças ainda não geradas no mês + `forecastCents`/`spentSoFarCents`/`projectedTotalCents`
+  (casal: `yourShare`); o previsto não entra em nenhum outro total.
 - Parcelas: `GET /api/transactions/installments/:groupId` (compra inteira) e
   `GET /api/transactions?installments=only` — ADR 0024.
 - Editar parcelado: `PATCH /api/transactions/:id` com `scope` no corpo (`this`|`following`|`all`;
@@ -94,7 +101,8 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
 ## MCP + OAuth do Claude (Fase 4, ADR 0021 — skill `mcp-integration`)
 
 - `/mcp` (fora de `/api`): Streamable HTTP stateless (SDK `@modelcontextprotocol/server@2.4.0`),
-  15 tools em `packages/mcp` (inclui `get_installment_purchase`, só leitura — ADR 0024) que
+  19 tools em `packages/mcp` (inclui `get_installment_purchase`, só leitura — ADR 0024, e
+  `add/list/update/cancel_recurring` — ADR 0027) que
   chamam os **mesmos casos de uso** via `apps/api/src/interfaces/mcp/finance-backend.ts` com o
   scope do token. Auth:
   `Bearer fin_pat_…` (token pessoal) ou `Bearer fin_oat_…` (OAuth); sem token → 401 com
@@ -178,6 +186,11 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 - Só fluxos (receitas/despesas); sem saldo de contas. Forma de pagamento é atributo.
 - Cadastro fechado por allowlist (`SIGNUP_ALLOWLIST`) + convite do casal.
 - Convite por link copiável; sem provedor de e-mail no v1.
+- **Gastos recorrentes** (decidido em 2026-11-29, ADR 0027): só **despesa de valor fixo** (nunca
+  receita nem conta variável como luz/água); lança sozinho no dia (mês curto → último dia), sem
+  retroativo e sem duplicar (apagar um gerado não o recria); mudança vale do próximo não gerado;
+  cancelar é definitivo e mantém os gerados. Casal: `paid_by` = quem criou; qualquer membro
+  edita/cancela; sair do casal cancela os do casal.
 - **Sair do casal** (decidido em 2026-11-24): sair **arquiva** a participação, nunca apaga.
   - Só é permitido com saldo do acerto **zerado**; antes, a UI mostra o pendente ("Você deve
     R$ X para Laura") e oferece registrar o acerto.

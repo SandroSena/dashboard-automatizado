@@ -28,6 +28,13 @@ export function paidByText(m: MemberLike | undefined): string {
   return `${memberName(m)} pagou`;
 }
 
+/** "Você paga" · "Laura paga" · "Laura (ex-membro) paga" (recorrentes do casal). */
+export function paysText(m: MemberLike | undefined): string {
+  if (!m) return 'Ex-membro paga';
+  if (m.isCurrentUser) return 'Você paga';
+  return `${memberName(m)} paga`;
+}
+
 /** Classe de fundo da cor do membro (literais para o Tailwind detectar). */
 export const memberDotClass: Record<MemberOrder, string> = {
   1: 'bg-member-a',

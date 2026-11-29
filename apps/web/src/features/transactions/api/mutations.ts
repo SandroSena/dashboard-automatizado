@@ -73,6 +73,7 @@ function optimisticItem(
     paidByUserId: body.paidByUserId ?? null,
     createdByUserId: me.id,
     installment: null,
+    recurringId: null,
   };
 }
 

@@ -9,14 +9,18 @@ import { McpUserError, type FinanceBackend } from '@repo/mcp';
 import {
   aliasesSchema,
   categoryNameSchema,
+  createRecurringBodySchema,
   createSettlementBodySchema,
   createTransactionBodySchema,
   installmentGroupParamSchema,
+  idParamSchema,
   listCategoriesQuerySchema,
+  listRecurringQuerySchema,
   listTransactionsQuerySchema,
   searchQuerySchema,
   setBudgetBodySchema,
   updateCategoryBodySchema,
+  updateRecurringBodySchema,
   updateTransactionBodySchema,
   dashboardQuerySchema,
   transactionTypeSchema,
@@ -34,6 +38,11 @@ import type { GetSpendingByCategory } from '../../application/use-cases/dashboar
 import type { GetMe } from '../../application/use-cases/get-me.js';
 import type { GetHouseholdBalance } from '../../application/use-cases/households/get-household-balance.js';
 import type { RegisterSettlement } from '../../application/use-cases/households/register-settlement.js';
+import type { CancelRecurringExpense } from '../../application/use-cases/recurring/cancel-recurring-expense.js';
+import type { CreateRecurringExpense } from '../../application/use-cases/recurring/create-recurring-expense.js';
+import type { GetRecurringExpense } from '../../application/use-cases/recurring/get-recurring-expense.js';
+import type { ListRecurringExpenses } from '../../application/use-cases/recurring/list-recurring-expenses.js';
+import type { UpdateRecurringExpense } from '../../application/use-cases/recurring/update-recurring-expense.js';
 import type { CreateTransaction } from '../../application/use-cases/transactions/create-transaction.js';
 import type { DeleteTransaction } from '../../application/use-cases/transactions/delete-transaction.js';
 import type { GetInstallmentPurchase } from '../../application/use-cases/transactions/get-installment-purchase.js';
@@ -51,6 +60,9 @@ import {
   meDto,
   installmentPurchaseDto,
   monthlySummaryDto,
+  recurringChangeDto,
+  recurringDto,
+  recurringListDto,
   dailyBreakdownDto,
   searchDto,
   settlementDto,
@@ -77,6 +89,11 @@ export interface McpUseCases {
   readonly setBudget: SetBudget;
   readonly getHouseholdBalance: GetHouseholdBalance;
   readonly registerSettlement: RegisterSettlement;
+  readonly createRecurring: CreateRecurringExpense;
+  readonly updateRecurring: UpdateRecurringExpense;
+  readonly cancelRecurring: CancelRecurringExpense;
+  readonly listRecurring: ListRecurringExpenses;
+  readonly getRecurring: GetRecurringExpense;
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -89,6 +106,8 @@ const FIELD_NAMES: Record<string, string> = {
   settledOn: 'settled_on',
   fromUserId: 'from',
   toUserId: 'to',
+  dayOfMonth: 'day_of_month',
+  startsOn: 'starts_on',
 };
 
 const field = (path: string): string => FIELD_NAMES[path] ?? path;
@@ -106,7 +125,9 @@ function toUserError(error: unknown): unknown {
     const message =
       error instanceof ConflictError || error.code !== 'not_found'
         ? error.message
-        : `${error.message} (ou não está visível para você). Confira o id com list_transactions/search_transactions.`;
+        : error.message === 'Recorrente não encontrado'
+          ? `${error.message} (ou não está visível para você). Confira o id com list_recurring.`
+          : `${error.message} (ou não está visível para você). Confira o id com list_transactions/search_transactions.`;
     return new McpUserError(
       message,
       issues.map((i) => ({ field: field(i.field), message: i.message })),
@@ -154,6 +175,11 @@ function categoryError(error: unknown, name?: string): unknown {
   if (code === 'category_has_transactions') {
     return new McpUserError(
       'Esta categoria tem lançamentos, então não pode ser excluída. Dá para arquivá-la pela tela Categorias do app (some das listas e os lançamentos continuam nela), ou mover os lançamentos para outra categoria antes.',
+    );
+  }
+  if (code === 'category_has_recurring') {
+    return new McpUserError(
+      'Esta categoria é usada por um gasto recorrente, então não pode ser excluída. Dá para arquivá-la pela tela Categorias do app, ou trocar a categoria do recorrente (update_recurring) antes.',
     );
   }
   if (error instanceof ForbiddenError) return new McpUserError(error.message);
@@ -322,5 +348,38 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
           ),
         ),
       ),
+
+    listRecurring: (query) =>
+      guard(async () => {
+        const q = parse(listRecurringQuerySchema, query);
+        return recurringListDto(await uc.listRecurring.execute(scope, q));
+      }),
+
+    getRecurring: (id) =>
+      guard(async () => {
+        const valid = parse(idParamSchema, { id });
+        return recurringDto(await uc.getRecurring.execute(scope, valid.id));
+      }),
+
+    createRecurring: (body) =>
+      guard(async () =>
+        recurringChangeDto(
+          await uc.createRecurring.execute(scope, parse(createRecurringBodySchema, body)),
+        ),
+      ),
+
+    updateRecurring: (id, body) =>
+      guard(async () => {
+        const valid = parse(idParamSchema, { id });
+        return recurringChangeDto(
+          await uc.updateRecurring.execute(scope, valid.id, parse(updateRecurringBodySchema, body)),
+        );
+      }),
+
+    cancelRecurring: (id) =>
+      guard(async () => {
+        const valid = parse(idParamSchema, { id });
+        return recurringDto(await uc.cancelRecurring.execute(scope, valid.id));
+      }),
   };
 }

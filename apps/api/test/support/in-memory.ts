@@ -20,6 +20,7 @@ import type { Household } from '../../src/domain/household.js';
 import type { Invite } from '../../src/domain/invite.js';
 import { Money } from '../../src/domain/money.js';
 import { PersonalToken } from '../../src/domain/personal-token.js';
+import type { RecurringExpense } from '../../src/domain/recurring-expense.js';
 import type { Settlement } from '../../src/domain/settlement.js';
 import type { Bank, Transaction } from '../../src/domain/transaction.js';
 
@@ -40,6 +41,7 @@ export class InMemoryStore implements UnitOfWork {
   readonly households = new Map<string, Household>();
   readonly categories: Category[] = [];
   transactions: Transaction[] = [];
+  recurring: RecurringExpense[] = [];
   budgets: Budget[] = [];
   settlements: Settlement[] = [];
   readonly invites = new Map<string, Invite>();
@@ -122,6 +124,7 @@ export class InMemoryStore implements UnitOfWork {
       if (!inContext(c)) throw new Error('fora do scope');
     };
     const visibleTx = (): Transaction[] => this.transactions.filter((t) => inContext(t.context));
+    const visibleRec = (): RecurringExpense[] => this.recurring.filter((x) => inContext(x.context));
     const filterTx = (f: Omit<TransactionFilter, 'limit'>): Transaction[] =>
       visibleTx()
         .filter((t) => !f.context || sameContext(t.context, f.context))
@@ -136,6 +139,7 @@ export class InMemoryStore implements UnitOfWork {
           (t) => !f.search || t.props.description.toLowerCase().includes(f.search.toLowerCase()),
         )
         .filter((t) => !f.installmentsOnly || t.props.installment !== null)
+        .filter((t) => !f.recurringId || t.props.recurrence?.recurringId === f.recurringId)
         .sort((a, b) => b.props.occurredOn.compare(a.props.occurredOn) || (a.id < b.id ? 1 : -1))
         .filter((t) => {
           if (!f.cursor) return true;
@@ -531,6 +535,8 @@ export class InMemoryStore implements UnitOfWork {
           return Promise.resolve(true);
         },
         hasTransactions: (_s, id) => Promise.resolve(visibleTx().some((t) => t.categoryId === id)),
+        hasRecurring: (_s, id) =>
+          Promise.resolve(visibleRec().some((x) => x.props.categoryId === id)),
       },
       transactions: {
         insertMany: (_s, list) => {
@@ -540,6 +546,27 @@ export class InMemoryStore implements UnitOfWork {
           }
           this.transactions.push(...list);
           return Promise.resolve();
+        },
+        insertGenerated: (_s, list) => {
+          const inserted: string[] = [];
+          for (const t of list) {
+            assertCtx(t.context);
+            const rec = t.props.recurrence;
+            if (!rec) return Promise.reject(new Error('sem recorrente'));
+            if (t.props.createdByUserId !== scope.userId) return Promise.reject(new Error('rls'));
+            // UNIQUE(recurring_id, recurring_month): inclusive de lançamentos já apagados não
+            // há memória aqui (como no banco) — quem lembra é o cursor do recorrente.
+            const dup = this.transactions.some(
+              (x) =>
+                x.props.recurrence?.recurringId === rec.recurringId &&
+                x.props.recurrence.month.equals(rec.month),
+            );
+            if (dup) continue;
+            this.createdAt.set(t.id, this.now);
+            this.transactions.push(t);
+            inserted.push(t.id);
+          }
+          return Promise.resolve(inserted);
         },
         findById: (_s, id) => Promise.resolve(visibleTx().find((t) => t.id === id) ?? null),
         update: (_s, t) => {
@@ -595,6 +622,61 @@ export class InMemoryStore implements UnitOfWork {
         searchGrouped: (_s, i) =>
           Promise.resolve(searchHits(i.context, i.search, i.today).slice(0, i.limit)),
         countSearchGrouped: (_s, i) => Promise.resolve(searchHits(i.context, i.search).length),
+      },
+      recurring: {
+        insert: (_s, x) => {
+          assertCtx(x.context);
+          if (x.props.createdByUserId !== scope.userId) return Promise.reject(new Error('rls'));
+          this.recurring.push(x);
+          return Promise.resolve();
+        },
+        findById: (_s, id) => Promise.resolve(visibleRec().find((x) => x.id === id) ?? null),
+        lockById: (_s, id) => Promise.resolve(visibleRec().find((x) => x.id === id) ?? null),
+        list: (_s, f) =>
+          Promise.resolve(
+            visibleRec()
+              .filter((x) => !f.context || sameContext(x.context, f.context))
+              .filter(
+                (x) => f.status === 'all' || (f.status === 'active' ? !x.isCanceled : x.isCanceled),
+              )
+              .sort(
+                (a, b) =>
+                  Number(a.isCanceled) - Number(b.isCanceled) ||
+                  a.props.nextChargeOn.compare(b.props.nextChargeOn),
+              ),
+          ),
+        save: (_s, x) => {
+          assertCtx(x.context);
+          this.recurring = this.recurring.map((y) => (y.id === x.id ? x : y));
+          return Promise.resolve();
+        },
+        listDueIds: (_s, today) =>
+          Promise.resolve(
+            visibleRec()
+              .filter(
+                (x) =>
+                  x.props.createdByUserId === scope.userId &&
+                  !x.isCanceled &&
+                  !x.props.nextChargeOn.isAfter(today),
+              )
+              .map((x) => x.id),
+          ),
+        cancelAllOfHousehold: (_s, householdId, now) => {
+          let n = 0;
+          this.recurring = this.recurring.map((x) => {
+            if (
+              x.context.kind !== 'household' ||
+              x.context.householdId !== householdId ||
+              !inContext(x.context) ||
+              x.isCanceled
+            ) {
+              return x;
+            }
+            n += 1;
+            return x.cancel(now);
+          });
+          return Promise.resolve(n);
+        },
       },
       budgets: {
         upsert: (_s, b) => {
@@ -704,6 +786,7 @@ export class InMemoryStore implements UnitOfWork {
           const me = scope.userId;
           const mine = (c: FinancialContext) => c.kind === 'personal' && c.ownerId === me;
           this.transactions = this.transactions.filter((t) => !mine(t.context));
+          this.recurring = this.recurring.filter((x) => !mine(x.context));
           this.budgets = this.budgets.filter((b) => !mine(b.props.context));
           for (let i = this.categories.length - 1; i >= 0; i--) {
             const c = this.categories[i];

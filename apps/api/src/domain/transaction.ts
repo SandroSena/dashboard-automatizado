@@ -1,5 +1,5 @@
 import type { Category } from './category.js';
-import type { CivilDate } from './civil-date.js';
+import type { CivilDate, YearMonth } from './civil-date.js';
 import type { FinancialContext } from './context.js';
 import { ForbiddenError, ValidationError } from './errors.js';
 import type { Household } from './household.js';
@@ -25,14 +25,14 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const BANKS = ['bradesco', 'itau', 'nubank', 'other'] as const;
 export type Bank = (typeof BANKS)[number];
 
-function validateBank(bank: Bank | null | undefined): Bank {
+export function validateBank(bank: Bank | null | undefined): Bank {
   if (!bank || !(BANKS as readonly string[]).includes(bank)) {
     throw ValidationError.field('bank', 'Informe o banco');
   }
   return bank;
 }
 
-const householdBank = (): ValidationError =>
+export const householdBank = (): ValidationError =>
   ValidationError.field('bank', 'Lançamento do casal não tem banco');
 
 export const MAX_INSTALLMENTS = 120;
@@ -42,6 +42,13 @@ export interface Installment {
   readonly groupId: string;
   readonly number: number;
   readonly total: number;
+}
+
+/** Vínculo de um lançamento gerado por um gasto recorrente (ADR 0027). */
+export interface Recurrence {
+  readonly recurringId: string;
+  /** Mês da cobrança (unicidade `recurring_id` + mês no banco); não muda se a data for editada. */
+  readonly month: YearMonth;
 }
 
 export interface TransactionProps {
@@ -59,6 +66,8 @@ export interface TransactionProps {
   readonly paidByUserId: string | null;
   readonly createdByUserId: string;
   readonly installment: Installment | null;
+  /** Gerado por um recorrente (`null`/ausente = lançamento comum). */
+  readonly recurrence?: Recurrence | null;
 }
 
 export interface NewTransactionInput {
@@ -90,7 +99,7 @@ export type NewTransactionContext =
   | { readonly kind: 'personal'; readonly ownerId: string }
   | { readonly kind: 'household'; readonly household: Household; readonly paidByUserId: string };
 
-function validateDescription(description: string): string {
+export function validateDescription(description: string): string {
   const trimmed = description.trim();
   if (trimmed.length < 1 || trimmed.length > DESCRIPTION_MAX_LENGTH) {
     throw ValidationError.field(

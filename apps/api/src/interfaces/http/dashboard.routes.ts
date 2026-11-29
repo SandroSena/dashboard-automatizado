@@ -18,6 +18,8 @@ import {
   newWidgetIds,
   monthlySeriesSchema,
   monthlySummarySchema,
+  recurringForecastQuerySchema,
+  recurringForecastSchema,
   saveDashboardLayoutBodySchema,
   setBudgetBodySchema,
   spendingByBankQuerySchema,
@@ -45,6 +47,7 @@ import type {
   MonthlySeries,
 } from '../../application/use-cases/dashboard/get-monthly-evolution.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
+import type { GetRecurringForecast } from '../../application/use-cases/dashboard/get-recurring-forecast.js';
 import type { GetSpendingByBank } from '../../application/use-cases/dashboard/get-spending-by-bank.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { GetTopExpenses } from '../../application/use-cases/dashboard/get-top-expenses.js';
@@ -59,6 +62,7 @@ import {
   monthlySummaryDto,
   monthWindowDto,
   periodDto,
+  recurringForecastDto,
   spendingByBankDto,
   spendingByCategoryDto,
   transactionDto,
@@ -77,6 +81,7 @@ export interface DashboardRoutesDeps {
   readonly getBudgetVsActual: GetBudgetVsActual;
   readonly getConsolidatedPersonal: GetConsolidatedPersonal;
   readonly getUpcomingInstallments: GetUpcomingInstallments;
+  readonly getRecurringForecast: GetRecurringForecast;
   readonly getDailyBreakdown: GetDailyBreakdown;
   readonly getMonthRange: GetMonthRange;
   readonly listBudgets: ListBudgets;
@@ -333,6 +338,34 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           pace: r.pace,
         };
       },
+    );
+
+    app.get(
+      '/dashboard/recurring-forecast',
+      {
+        schema: {
+          tags,
+          summary: 'Previsto do mês (recorrentes)',
+          description:
+            'Recorrentes ativos que **ainda vão cair** no mês (`items`, por data) e dois totais: ' +
+            '`forecastCents` ("Ainda vai cair") e `projectedTotalCents` ("Fim do mês com os ' +
+            'recorrentes" = `spentSoFarCents` + previsto). Corrente: cobranças ainda não geradas ' +
+            '(inclusive a de hoje antes da rotina das 06:00); futuro (até 24 meses): todas as do ' +
+            'mês, respeitando início e cancelamento (mês curto → último dia); passado: nenhuma. ' +
+            '`spentSoFarCents` segue a regra do resumo (pessoal: pessoais; casal: despesas do ' +
+            'casal; `consolidated=true`, só pessoal: pessoais + a parte de quem vê do casal, e os ' +
+            'recorrentes do casal entram pela metade de quem vê). Casal: `yourShare` = parte de ' +
+            'quem vê (centavo ímpar com quem criou o recorrente). O previsto não entra em nenhum ' +
+            'outro total ou gráfico.',
+          security: anyAuth,
+          querystring: recurringForecastQuerySchema,
+          response: { 200: recurringForecastSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        recurringForecastDto(
+          await deps.getRecurringForecast.execute(requireScope(request), request.query),
+        ),
     );
 
     app.get(

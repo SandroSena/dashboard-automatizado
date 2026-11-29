@@ -154,6 +154,89 @@ export const HOUSEHOLD: Row[] = (
   ] satisfies Row[]
 ).map((r) => ({ ...r, bank: null })); // o casal nunca tem banco (só pessoal)
 
+interface SeedRecurring {
+  /** `casa` = recorrente do casal, criado (e pago) pelo Sandro. */
+  who: 'sandro' | 'laura' | 'casa';
+  desc: string;
+  key: string;
+  cents: number;
+  pm: PaymentMethod;
+  bank: Bank | null;
+  day: number;
+  next: string;
+}
+
+/**
+ * Gastos recorrentes de exemplo (ADR 0027), criados em 20/11/2026 para automatizar a partir de
+ * dezembro o que já foi lançado à mão em novembro: a 1ª cobrança é em dez/26, então nenhum
+ * lançamento é gerado pelo seed e os números de nov/26 não mudam. O aluguel é pago por cada um
+ * (a sua parte, pessoal) e a internet é do Sandro; o seguro residencial é do **casal**, criado
+ * pelo Sandro (valor ímpar: a "sua metade" é R$ 44,88 para ele e R$ 44,87 para a Laura).
+ */
+export const SEED_RECURRING: readonly SeedRecurring[] = [
+  {
+    who: 'sandro',
+    desc: 'Aluguel',
+    key: 'housing',
+    cents: 240_000,
+    pm: 'pix',
+    bank: 'bradesco',
+    day: 5,
+    next: '2026-12-05',
+  },
+  {
+    who: 'sandro',
+    desc: 'Netflix',
+    key: 'subscriptions',
+    cents: 5_990,
+    pm: 'credit',
+    bank: 'nubank',
+    day: 4,
+    next: '2026-12-04',
+  },
+  {
+    who: 'sandro',
+    desc: 'Internet',
+    key: 'utilities',
+    cents: 12_990,
+    pm: 'debit',
+    bank: 'itau',
+    day: 12,
+    next: '2026-12-12',
+  },
+  {
+    who: 'laura',
+    desc: 'Aluguel',
+    key: 'housing',
+    cents: 240_000,
+    pm: 'pix',
+    bank: 'bradesco',
+    day: 5,
+    next: '2026-12-05',
+  },
+  {
+    who: 'laura',
+    desc: 'Pilates',
+    key: 'subscriptions',
+    cents: 32_000,
+    pm: 'pix',
+    bank: 'bradesco',
+    day: 9,
+    next: '2026-12-09',
+  },
+  {
+    who: 'casa',
+    desc: 'Seguro residencial',
+    key: 'housing',
+    cents: 8_975,
+    pm: 'credit',
+    bank: null,
+    day: 20,
+    next: '2026-12-20',
+  },
+];
+export const SEED_RECURRING_CREATED_ON = '2026-11-20';
+
 export const BUDGETS_NOV = [
   ['restaurants', 70_000],
   ['subscriptions', 30_000],
@@ -257,6 +340,10 @@ export async function applySampleData(
     [sandro, laura],
     householdId,
   ]);
+  await client.query(
+    'delete from recurring_expenses where owner_id = any($1) or household_id = $2',
+    [[sandro, laura], householdId],
+  );
   await client.query('delete from settlements where household_id = $1', [householdId]);
   await client.query('delete from budgets where owner_id = any($1) or household_id = $2', [
     [sandro, laura],
@@ -301,6 +388,33 @@ export async function applySampleData(
      values ($1, $2, $3, $4, 10000, '2026-10-31', 'Acerto de outubro', $3)`,
     [randomUUIDv7(), householdId, laura, sandro],
   );
+
+  for (const rec of SEED_RECURRING) {
+    const personal = rec.who !== 'casa';
+    const owner = rec.who === 'laura' ? laura : sandro;
+    const cats = rec.who === 'casa' ? casaCats : rec.who === 'laura' ? lauraCats : sandroCats;
+    await client.query(
+      `insert into recurring_expenses (id, owner_id, household_id, description, amount_cents, category_id,
+         payment_method, bank, day_of_month, starts_on, created_on, next_charge_on, created_by_user_id,
+         created_at, updated_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13, $13)`,
+      [
+        randomUUIDv7(),
+        personal ? owner : null,
+        personal ? null : householdId,
+        rec.desc,
+        rec.cents,
+        cats.get(rec.key),
+        rec.pm,
+        rec.bank,
+        rec.day,
+        SEED_RECURRING_CREATED_ON,
+        rec.next,
+        owner,
+        `${SEED_RECURRING_CREATED_ON}T13:00:00Z`,
+      ],
+    );
+  }
 
   for (const [key, cents] of BUDGETS_NOV) {
     await client.query(

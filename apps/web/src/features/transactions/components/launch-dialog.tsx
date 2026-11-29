@@ -1,8 +1,10 @@
 import type { MeResponse } from '@repo/shared';
+import { useNavigate } from '@tanstack/react-router';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { toast } from '@/components/ui/toast';
 import { civilDateOf, formatMoney } from '@/lib/format';
 import { useLaunchStore } from '@/stores/launch-store';
+import { useRecurringDraftStore } from '@/stores/recurring-draft-store';
 import { useCreateTransaction } from '../api/mutations';
 import { TransactionForm } from './transaction-form';
 
@@ -23,6 +25,8 @@ export function LaunchDialog({ me, scope, layout }: LaunchDialogProps) {
   const setOpen = useLaunchStore((s) => s.setOpen);
   const create = useCreateTransaction(me);
   const today = civilDateOf(new Date());
+  const navigate = useNavigate();
+  const setDraft = useRecurringDraftStore((s) => s.setDraft);
 
   return (
     <ResponsiveDialog
@@ -41,6 +45,18 @@ export function LaunchDialog({ me, scope, layout }: LaunchDialogProps) {
           defaultType={preset.type}
           onCancel={() => {
             setOpen(false);
+          }}
+          onCreateRecurring={(draft) => {
+            // Leva o que já foi preenchido para o "Novo recorrente" (aba Recorrentes).
+            setDraft(draft);
+            setOpen(false);
+            void navigate({
+              to: '/lancamentos/recorrentes',
+              search: {
+                recorrente: 'novo',
+                escopo: draft.scope === 'couple' ? 'casal' : 'pessoal',
+              },
+            });
           }}
           onSubmit={async (submit) => {
             if (submit.kind !== 'create') return;

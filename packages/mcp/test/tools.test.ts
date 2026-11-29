@@ -34,11 +34,13 @@ describe('formatação', () => {
 });
 
 describe('servidor MCP (cliente real do SDK, in-process)', () => {
-  it('lista as 15 tools com descrições em pt-BR e "hoje" no texto', async () => {
+  it('lista as 19 tools com descrições em pt-BR e "hoje" no texto', async () => {
     const { client } = await open();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'add_recurring',
       'add_transaction',
+      'cancel_recurring',
       'create_category',
       'delete_category',
       'delete_transaction',
@@ -47,11 +49,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       'get_summary',
       'list_categories',
       'list_households',
+      'list_recurring',
       'list_transactions',
       'register_settlement',
       'rename_category',
       'search_transactions',
       'set_budget',
+      'update_recurring',
       'update_transaction',
     ]);
     const add = tools.find((t) => t.name === 'add_transaction');
@@ -78,7 +82,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
   it('também conecta pela era 2026-07-28 (negociação automática)', async () => {
     conn = await connect({ backend: new FakeBackend(), canWrite: true, today: TODAY }, 'auto');
     const { tools } = await conn.client.listTools();
-    expect(tools).toHaveLength(15);
+    expect(tools).toHaveLength(19);
   });
 
   it('add_transaction devolve confirmação curta + structuredContent', async () => {

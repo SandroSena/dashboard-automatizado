@@ -28,6 +28,8 @@ export interface ListTransactionsInput {
   readonly search?: string | undefined;
   /** `only` = só parcelados (inclusive parcelas futuras). */
   readonly installments?: 'only' | undefined;
+  /** Só os gerados por este recorrente; fora do scope → nada (o filtro roda dentro dele). */
+  readonly recurringId?: string | undefined;
   readonly cursor?: TransactionCursor | undefined;
   readonly limit: number;
 }
@@ -57,6 +59,7 @@ export class ListTransactions {
       ...(input.paidByUserId ? { paidByUserId: input.paidByUserId } : {}),
       ...(input.search ? { search: input.search } : {}),
       ...(input.installments === 'only' ? { installmentsOnly: true } : {}),
+      ...(input.recurringId ? { recurringId: input.recurringId } : {}),
       ...(input.cursor
         ? {
             cursor: {

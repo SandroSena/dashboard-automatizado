@@ -15,6 +15,7 @@ import type { SettlementEntry } from '../../domain/household-balance.js';
 import type { Invite } from '../../domain/invite.js';
 import type { Money } from '../../domain/money.js';
 import type { PersonalToken } from '../../domain/personal-token.js';
+import type { RecurringExpense } from '../../domain/recurring-expense.js';
 import type { Settlement } from '../../domain/settlement.js';
 import type {
   Bank,
@@ -84,6 +85,8 @@ export interface CategoryRepository {
   save(scope: AccessScope, category: Category): Promise<void>;
   delete(scope: AccessScope, id: string): Promise<boolean>;
   hasTransactions(scope: AccessScope, id: string): Promise<boolean>;
+  /** Algum gasto recorrente (ativo ou cancelado) usa a categoria? (a FK impede apagar). */
+  hasRecurring(scope: AccessScope, id: string): Promise<boolean>;
 }
 
 /** Filtro por banco: um banco ou `none` (só pessoais antigos sem banco). Casal nunca casa. */
@@ -104,6 +107,8 @@ export interface TransactionFilter {
   readonly search?: string;
   /** Só lançamentos parcelados (`installment_group_id` presente). */
   readonly installmentsOnly?: boolean;
+  /** Só os gerados por este recorrente (`recurring_id`). */
+  readonly recurringId?: string;
   readonly limit: number;
   /** Paginação keyset por (occurred_on desc, id desc). */
   readonly cursor?: { readonly occurredOn: CivilDate; readonly id: string };
@@ -140,6 +145,11 @@ export interface SearchHit {
 
 export interface TransactionRepository {
   insertMany(scope: AccessScope, transactions: readonly Transaction[]): Promise<void>;
+  /**
+   * Lançamentos gerados por recorrente: `ON CONFLICT (recurring_id, recurring_month) DO NOTHING`
+   * (segunda barreira contra cobrança dupla). Devolve os ids realmente inseridos.
+   */
+  insertGenerated(scope: AccessScope, transactions: readonly Transaction[]): Promise<string[]>;
   findById(scope: AccessScope, id: string): Promise<Transaction | null>;
   update(scope: AccessScope, transaction: Transaction): Promise<void>;
   /** Apaga os ids visíveis ao scope; retorna os apagados. */
@@ -185,6 +195,28 @@ export interface TransactionRepository {
     scope: AccessScope,
     input: { readonly context: FinancialContext; readonly search: string },
   ): Promise<number>;
+}
+
+export type RecurringStatusFilter = 'active' | 'canceled' | 'all';
+
+export interface RecurringFilter {
+  /** Sem contexto = tudo que o scope vê (pessoal + casais ativos). */
+  readonly context?: FinancialContext;
+  readonly status: RecurringStatusFilter;
+}
+
+export interface RecurringExpenseRepository {
+  insert(scope: AccessScope, recurring: RecurringExpense): Promise<void>;
+  findById(scope: AccessScope, id: string): Promise<RecurringExpense | null>;
+  /** Como `findById`, travando a linha (`FOR UPDATE`) até o fim da transação. */
+  lockById(scope: AccessScope, id: string): Promise<RecurringExpense | null>;
+  /** Ativos primeiro (próxima cobrança asc), depois cancelados (cancelamento desc). */
+  list(scope: AccessScope, filter: RecurringFilter): Promise<RecurringExpense[]>;
+  save(scope: AccessScope, recurring: RecurringExpense): Promise<void>;
+  /** Ids dos ativos **criados pelo usuário do scope** com cobrança vencida até `today`. */
+  listDueIds(scope: AccessScope, today: CivilDate): Promise<string[]>;
+  /** Cancela todos os ativos do casal (sair do casal). Devolve quantos. */
+  cancelAllOfHousehold(scope: AccessScope, householdId: string, now: Date): Promise<number>;
 }
 
 export interface BudgetRepository {
@@ -422,6 +454,7 @@ export interface ScopedRepositories {
   readonly households: HouseholdRepository;
   readonly categories: CategoryRepository;
   readonly transactions: TransactionRepository;
+  readonly recurring: RecurringExpenseRepository;
   readonly budgets: BudgetRepository;
   readonly settlements: SettlementRepository;
   readonly invites: InviteRepository;
@@ -522,4 +555,12 @@ export type CleanupCounts = Readonly<Record<CleanupTable, number>>;
  */
 export interface ExpiredDataPurger {
   purgeExpired(): Promise<CleanupCounts>;
+}
+
+/**
+ * Usuários ativos (não excluídos) — só ids. Usado pela rotina diária dos recorrentes, que roda a
+ * geração no scope de cada um (RLS valendo); tarefa de sistema, sem entrada do cliente.
+ */
+export interface ActiveUserDirectory {
+  listActiveUserIds(): Promise<string[]>;
 }

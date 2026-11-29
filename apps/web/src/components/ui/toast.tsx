@@ -85,7 +85,7 @@ export function Toaster() {
         >
           <span className="pt-0.5">{toneIcon[t.tone ?? 'info']}</span>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <ToastPrimitive.Title className="text-body font-semibold">
+            <ToastPrimitive.Title className="line-clamp-2 text-body font-semibold break-words">
               {t.title}
             </ToastPrimitive.Title>
             {t.description ? (

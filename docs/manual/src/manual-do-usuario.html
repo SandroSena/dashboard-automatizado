@@ -107,6 +107,10 @@
               ><span class="pg" data-for="parcelas"></span>
             </li>
             <li>
+              <a href="#recorrentes">Gastos recorrentes</a
+              ><span class="pg" data-for="recorrentes"></span>
+            </li>
+            <li>
               <a href="#categorias">Categorias</a><span class="pg" data-for="categorias"></span>
             </li>
             <li>
@@ -803,13 +807,13 @@
         >
           <span class="hl" style="--x: 78.7%; --y: 1.6%; --w: 6.9%; --h: 4.2%"></span>
           <span class="mark" style="--x: 81.9%; --y: 9%">1</span>
-          <span class="hl" style="--x: 28.4%; --y: 30.6%; --w: 21%; --h: 4.9%"></span>
-          <span class="mark" style="--x: 25.8%; --y: 33%">2</span>
-          <span class="hl" style="--x: 28.4%; --y: 39.9%; --w: 21%; --h: 4.7%"></span>
-          <span class="mark" style="--x: 25.8%; --y: 42.2%">3</span>
-          <span class="hl" style="--x: 28.4%; --y: 66.8%; --w: 43.2%; --h: 4.9%"></span>
-          <span class="mark" style="--x: 25.8%; --y: 69.2%">3</span>
-          <span class="hl" style="--x: 66.2%; --y: 91.3%; --w: 5.4%; --h: 4.6%"></span>
+          <span class="hl" style="--x: 28.4%; --y: 28.4%; --w: 21%; --h: 5.4%"></span>
+          <span class="mark" style="--x: 25.8%; --y: 31.1%">2</span>
+          <span class="hl" style="--x: 28.4%; --y: 37.7%; --w: 21%; --h: 5%"></span>
+          <span class="mark" style="--x: 25.8%; --y: 40.2%">3</span>
+          <span class="hl" style="--x: 28.4%; --y: 64.7%; --w: 43.2%; --h: 5.2%"></span>
+          <span class="mark" style="--x: 25.8%; --y: 67.3%">3</span>
+          <span class="hl" style="--x: 66%; --y: 93%; --w: 5.6%; --h: 5%"></span>
           <svg class="arrows" viewBox="0 0 1440 860" aria-hidden="true">
             <defs>
               <marker
@@ -824,10 +828,10 @@
                 <path class="head" d="M0 0 L10 5 L0 10 z" />
               </marker>
             </defs>
-            <path class="halo" d="M1150 720 Q1110 780 1036 800" style="stroke-width: 12" />
+            <path class="halo" d="M1150 720 Q1110 790 1036 818" style="stroke-width: 12" />
             <path
               class="line"
-              d="M1150 720 Q1110 780 1036 800"
+              d="M1150 720 Q1110 790 1036 818"
               style="stroke-width: 5"
               marker-end="url(#ah1)"
             />
@@ -984,7 +988,7 @@
           data-ratio="1344/1400"
           data-alt="Lançar com 10 parcelas"
         >
-          <span class="hl" style="--x: 2.4%; --y: 72.5%; --w: 49.2%; --h: 15%"></span
+          <span class="hl" style="--x: 2.4%; --y: 71.2%; --w: 49.2%; --h: 17%"></span
           ><span class="mark" style="--x: 52.6%; --y: 80%">1</span>
         </div>
         <figcaption>
@@ -1336,6 +1340,13 @@
             <td>Muda o valor só desta parcela (valor, data e tipo mudam uma parcela por vez).</td>
           </tr>
           <tr>
+            <td class="say">minha Netflix de 55,90 é todo dia 15, no Nubank</td>
+            <td>
+              Cria um <b>gasto recorrente</b>: <span class="num">R$ 55,90</span> lançado sozinho
+              todo dia 15 (veja "Gastos recorrentes").
+            </td>
+          </tr>
+          <tr>
             <td class="say">crie uma categoria chamada Card Games</td>
             <td>Cria uma categoria pessoal. A cor você escolhe depois, na tela Categorias.</td>
           </tr>
@@ -1657,6 +1668,68 @@
         </div>
       </div>
 
+      <h3 id="previsto">Previsto do mês</h3>
+      <p>
+        Mostra os <b>gastos recorrentes</b> que ainda vão cair no mês e dois totais:
+        <span class="ui">Ainda vai cair</span> (a soma deles) e
+        <span class="ui">Fim do mês com os recorrentes</span> (o que você já gastou mais o que ainda
+        vai cair, com a conta escrita embaixo). Embaixo, cada recorrente com a data e o valor. O
+        previsto não entra em nenhum outro número do painel. Num mês futuro, o bloco mostra tudo o
+        que os recorrentes vão lançar naquele mês.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/previsto-mes.png"
+          data-src="app"
+          data-ratio="910/880"
+          data-alt="Bloco Previsto do mês no painel pessoal"
+        >
+          <span class="hl" style="--x: 2.4%; --y: 23.5%; --w: 34.6%; --h: 13.9%"></span>
+          <span class="mark" style="--x: 39.6%; --y: 30.4%">1</span>
+          <span class="hl" style="--x: 50.7%; --y: 19.8%; --w: 44.2%; --h: 26.7%"></span>
+          <span class="mark" style="--x: 47.6%; --y: 33.1%">2</span>
+          <span class="hl" style="--x: 2.4%; --y: 50.6%; --w: 93.8%; --h: 11.7%"></span>
+          <span class="mark" style="--x: 13%; --y: 50.6%">3</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Ainda vai cair em novembro. <span class="ref">2</span> Como o
+          mês termina com os recorrentes, com a conta. <span class="ref">3</span> O que falta cair.
+        </figcaption>
+      </figure>
+      <p>
+        No painel do casal, o bloco mostra os recorrentes do casal e, embaixo de cada total,
+        <span class="ui">Sua metade</span>. Em cada recorrente aparece quem paga.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/previsto-mes-casal.png"
+          data-src="app"
+          data-ratio="1370/600"
+          data-alt="Previsto do mês no espaço do casal, com Sua metade"
+        >
+          <span class="hl" style="--x: 1.4%; --y: 55.4%; --w: 22.5%; --h: 6.8%"></span>
+          <span class="mark" style="--x: 26.3%; --y: 58.8%">1</span>
+          <span class="hl" style="--x: 50.5%; --y: 55.4%; --w: 22.5%; --h: 6.8%"></span>
+          <span class="mark" style="--x: 75.4%; --y: 58.8%">1</span>
+          <span class="hl" style="--x: 11.4%; --y: 75.7%; --w: 13.2%; --h: 6.9%"></span>
+          <span class="mark" style="--x: 26.8%; --y: 79.1%">2</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Sua metade de cada total. <span class="ref">2</span> Quem paga.
+        </figcaption>
+      </figure>
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Com a minha parte do casal</span>Com esse botão ligado no painel
+          pessoal, o bloco passa a dizer "Com a sua parte do casal": os recorrentes do casal entram
+          na lista e nos totais pela <b>sua parte</b> (marcados "Casal · Sua parte"), e "Gasto até
+          agora" já inclui a sua parte das despesas do casal.
+        </div>
+      </div>
+
       <h3>No primeiro mês</h3>
       <p>
         No primeiro mês de uso ainda não há mês anterior para comparar. Por isso o resumo mostra uma
@@ -1822,7 +1895,8 @@
         <h2 id="lancamentos">Lançamentos e busca</h2>
         <p>
           A lista de tudo o que você lançou, do mais recente ao mais antigo, e a busca para achar um
-          lançamento rápido.
+          lançamento rápido. Ao lado da aba Lançamentos fica a aba Recorrentes (veja "Gastos
+          recorrentes").
         </p>
       </div>
 
@@ -1831,15 +1905,15 @@
           class="shot frame"
           data-cap="recortes/lancamentos-topo.png"
           data-src="app"
-          data-ratio="2880/1250"
+          data-ratio="2880/1380"
           data-alt="Lista de lançamentos com o seletor Todos, Despesas, Receitas e Só parcelados e os filtros"
         >
-          <span class="hl" style="--x: 73.4%; --y: 26.3%; --w: 23.5%; --h: 6.8%"></span>
-          <span class="mark" style="--x: 71.4%; --y: 29.7%">1</span>
-          <span class="hl" style="--x: 2.6%; --y: 35.2%; --w: 94.8%; --h: 11.6%"></span>
-          <span class="mark" style="--x: 2.6%; --y: 35.2%">2</span>
-          <span class="hl" style="--x: 89.4%; --y: 58%; --w: 7.8%; --h: 4.8%"></span>
-          <span class="mark" style="--x: 87.4%; --y: 60.4%">3</span>
+          <span class="hl" style="--x: 73.4%; --y: 23.8%; --w: 23.5%; --h: 6.2%"></span>
+          <span class="mark" style="--x: 71.4%; --y: 26.9%">1</span>
+          <span class="hl" style="--x: 2.6%; --y: 41.3%; --w: 94.8%; --h: 10.5%"></span>
+          <span class="mark" style="--x: 2.6%; --y: 41.3%">2</span>
+          <span class="hl" style="--x: 89.4%; --y: 62%; --w: 7.8%; --h: 4.3%"></span>
+          <span class="mark" style="--x: 87.4%; --y: 64.1%">3</span>
         </div>
         <figcaption>
           Lançamentos de novembro: <span class="ref">1</span> o que mostrar,
@@ -1954,17 +2028,17 @@
           class="shot frame"
           data-cap="recortes/lancamentos-dia.png"
           data-src="app"
-          data-ratio="2880/1350"
+          data-ratio="2880/1480"
           data-alt="Lançamentos em Pessoal e casal, com a nota do casal no alto da lista"
         >
-          <span class="hl" style="--x: 67.7%; --y: 1.2%; --w: 9.5%; --h: 7%"></span>
-          <span class="mark" style="--x: 72.4%; --y: 12.5%">1</span>
-          <span class="hl" style="--x: 2.4%; --y: 51.9%; --w: 25.4%; --h: 7.4%"></span>
-          <span class="mark" style="--x: 29.5%; --y: 55.6%">2</span>
-          <span class="hl" style="--x: 90%; --y: 72.2%; --w: 7.2%; --h: 4.8%"></span>
-          <span class="mark" style="--x: 87.7%; --y: 74.6%">3</span>
-          <span class="hl" style="--x: 7.1%; --y: 78.1%; --w: 3.9%; --h: 4.4%"></span>
-          <span class="mark" style="--x: 13%; --y: 80.3%">4</span>
+          <span class="hl" style="--x: 67.7%; --y: 1.1%; --w: 9.5%; --h: 6.4%"></span>
+          <span class="mark" style="--x: 72.4%; --y: 11.4%">1</span>
+          <span class="hl" style="--x: 2.4%; --y: 56.1%; --w: 25.4%; --h: 6.8%"></span>
+          <span class="mark" style="--x: 29.5%; --y: 59.5%">2</span>
+          <span class="hl" style="--x: 90%; --y: 74.6%; --w: 7.2%; --h: 4.4%"></span>
+          <span class="mark" style="--x: 87.7%; --y: 76.8%">3</span>
+          <span class="hl" style="--x: 7.1%; --y: 80%; --w: 3.9%; --h: 4%"></span>
+          <span class="mark" style="--x: 13%; --y: 82%">4</span>
         </div>
         <figcaption>
           Em "Pessoal e casal": <span class="ref">1</span> nem Pessoal nem Casal fica marcado no
@@ -2204,19 +2278,343 @@
           class="shot frame"
           data-cap="recortes/so-parcelados.png"
           data-src="app"
-          data-ratio="2880/840"
+          data-ratio="2880/970"
           data-alt="Lançamentos com Só parcelados, por compra"
         >
-          <span class="hl" style="--x: 88.7%; --y: 17.8%; --w: 8.4%; --h: 9.8%"></span
-          ><span class="mark" style="--x: 92.9%; --y: 9%">1</span
-          ><span class="hl" style="--x: 85.1%; --y: 48.4%; --w: 12%; --h: 10.7%"></span
-          ><span class="mark" style="--x: 83.5%; --y: 53.8%">2</span
-          ><span class="hl" style="--x: 81.6%; --y: 65.4%; --w: 15.8%; --h: 8.4%"></span
-          ><span class="mark" style="--x: 79.4%; --y: 69.6%">3</span>
+          <span class="hl" style="--x: 88.7%; --y: 15.4%; --w: 8.4%; --h: 8.5%"></span
+          ><span class="mark" style="--x: 92.9%; --y: 7.8%">1</span
+          ><span class="hl" style="--x: 85.1%; --y: 55.3%; --w: 12%; --h: 9.3%"></span
+          ><span class="mark" style="--x: 83.5%; --y: 60%">2</span
+          ><span class="hl" style="--x: 81.6%; --y: 70%; --w: 15.8%; --h: 7.3%"></span
+          ><span class="mark" style="--x: 79.4%; --y: 73.7%">3</span>
         </div>
         <figcaption>
           <span class="ref">1</span> Só parcelados escolhido. <span class="ref">2</span> Agrupar por
           compra ou por dia. <span class="ref">3</span> Falta pagar, ao todo.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ══════════════════════════════ 7b. RECORRENTES ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="recorrentes">Gastos recorrentes</h2>
+        <p>
+          Aluguel, condomínio, Netflix, academia: contas que se repetem todo mês com o mesmo valor.
+          Cadastre uma vez e o app lança sozinho, no dia certo, até você cancelar.
+        </p>
+      </div>
+
+      <div class="cols-2">
+        <div class="box tip">
+          <svg aria-hidden="true"><use href="#i-tip" /></svg>
+          <div>
+            <span class="box-title">Entra</span>Despesa de <b>valor fixo</b> que se repete todo mês:
+            aluguel, condomínio, assinaturas, mensalidades, plano de celular.
+          </div>
+        </div>
+        <div class="box warn">
+          <svg aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <span class="box-title">Não entra</span>Conta que muda de valor (luz, água, gás, fatura
+            do cartão) e qualquer receita, como o salário. Essas você lança mês a mês.
+          </div>
+        </div>
+      </div>
+
+      <h3>Onde ficam</h3>
+      <p>
+        Em <span class="ui">Lançamentos</span>, na aba <span class="ui">Recorrentes</span>. No alto,
+        quanto eles somam por mês e qual é o próximo a sair. Na lista, cada um com o dia, a próxima
+        data, o banco e o valor. Toque num recorrente para editar. Na Visão geral, o bloco
+        <span class="ui">Previsto do mês</span> mostra os que ainda vão cair no mês (veja "Visão
+        geral").
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrentes-lista.png"
+          data-src="app"
+          data-ratio="2880/1250"
+          data-alt="Aba Recorrentes com Aluguel, Netflix e Internet"
+        >
+          <span class="hl" style="--x: 9.5%; --y: 22%; --w: 9%; --h: 6.5%"></span>
+          <span class="mark" style="--x: 20.8%; --y: 25.2%">1</span>
+          <span class="hl" style="--x: 2.1%; --y: 33.8%; --w: 55.7%; --h: 21.8%"></span>
+          <span class="mark" style="--x: 60.1%; --y: 44.7%">2</span>
+          <span class="hl" style="--x: 38.8%; --y: 67.5%; --w: 10.4%; --h: 28.6%"></span>
+          <span class="mark" style="--x: 36.5%; --y: 81.8%">3</span>
+          <span class="hl" style="--x: 84.4%; --y: 11%; --w: 13.5%; --h: 7.3%"></span>
+          <span class="mark" style="--x: 82.1%; --y: 14.7%">4</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> A aba Recorrentes, ao lado de Lançamentos.
+          <span class="ref">2</span> Quanto somam por mês e o próximo lançamento.
+          <span class="ref">3</span> Quando cada um sai. <span class="ref">4</span> Novo recorrente.
+        </figcaption>
+      </figure>
+
+      <h3>Criar um recorrente</h3>
+      <p>
+        Toque em <span class="ui">Novo recorrente</span>. O formulário é o de lançar, sem tipo e sem
+        parcelas: descrição, valor por mês, categoria, forma de pagamento, banco (no pessoal), o
+        <b>dia da cobrança</b> e quando começa. Embaixo, o app já mostra as próximas datas. Confira
+        e toque em <span class="ui">Criar recorrente</span>.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrente-novo.png"
+          data-src="app"
+          data-ratio="1344/1480"
+          data-alt="Novo recorrente: Academia, R$ 119,90, todo dia 10, no Itaú"
+        >
+          <span class="hl" style="--x: 2.5%; --y: 12.8%; --w: 95%; --h: 10.5%"></span>
+          <span class="mark" style="--x: 0.2%; --y: 18%">1</span>
+          <span class="hl" style="--x: 2.5%; --y: 72.6%; --w: 47.4%; --h: 7%"></span>
+          <span class="mark" style="--x: 0.2%; --y: 76.1%">2</span>
+          <span class="hl" style="--x: 2.5%; --y: 82.9%; --w: 62.6%; --h: 5%"></span>
+          <span class="mark" style="--x: 67.4%; --y: 85.4%">3</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> O que entra (e o que não entra). <span class="ref">2</span> O
+          dia da cobrança. <span class="ref">3</span> As próximas datas, antes de criar.
+        </figcaption>
+      </figure>
+      <ul class="mt-2">
+        <li>Dia 29, 30 ou 31: nos meses mais curtos, sai no <b>último dia</b> do mês.</li>
+        <li>
+          Se o dia de hoje é o dia da cobrança, o primeiro sai <b>na hora</b>, assim que você criar.
+        </li>
+        <li>Começar numa data que já passou não lança os meses passados: só daqui para frente.</li>
+      </ul>
+
+      <h3>Pelo botão Lançar</h3>
+      <p>
+        Lançando uma despesa à vista que se repete? Embaixo do formulário,
+        <span class="ui">Criar como recorrente</span> leva o que você já preencheu para o formulário
+        do recorrente.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/lancar-recorrente.png"
+          data-src="app"
+          data-ratio="1344/490"
+          data-alt="Lançar com o atalho Criar como recorrente"
+        >
+          <span class="hl" style="--x: 2.5%; --y: 54.1%; --w: 58.5%; --h: 9.6%"></span>
+          <span class="mark" style="--x: 63.3%; --y: 58.9%">1</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> "Repete todo mês com o mesmo valor? Criar como recorrente."
+        </figcaption>
+      </figure>
+
+      <h3>Mudar o valor ou o dia</h3>
+      <p>
+        Toque no recorrente, mude e salve. O novo valor vale <b>a partir do próximo lançamento</b>
+        ainda não feito, e o app escreve a data. Os lançamentos que já saíram não mudam.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrente-valor.png"
+          data-src="app"
+          data-ratio="1344/1480"
+          data-alt="Editar recorrente: Netflix de R$ 59,90 para R$ 65,90"
+        >
+          <span class="hl" style="--x: 50%; --y: 37.3%; --w: 36.6%; --h: 6.3%"></span>
+          <span class="mark" style="--x: 88.9%; --y: 40.5%">1</span>
+          <span class="hl" style="--x: 4.7%; --y: 88.7%; --w: 27.3%; --h: 5.7%"></span>
+          <span class="mark" style="--x: 34.3%; --y: 91.5%">2</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> "O novo valor vale a partir do próximo lançamento, em …".
+          <span class="ref">2</span> Cancelar recorrente.
+        </figcaption>
+      </figure>
+
+      <h3>Cancelar</h3>
+      <p>
+        No editor, <span class="ui">Cancelar recorrente</span>. O app para de lançar os próximos e
+        mantém os que já saíram. Cancelar é definitivo: para voltar, crie outro.
+        <span class="ui">Manter recorrente</span> fecha sem mudar nada.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrente-cancelar.png"
+          data-src="app"
+          data-ratio="960/400"
+          data-alt="Cancelar o recorrente Netflix?"
+        ></div>
+        <figcaption>A confirmação diz a partir de quando para e o que continua.</figcaption>
+      </figure>
+
+      <h3>Os lançamentos que ele gera</h3>
+      <p>
+        Cada lançamento feito por um recorrente aparece na lista com o selo
+        <span class="ui">↻ Recorrente</span>. Dá para editar ou excluir um deles como qualquer
+        outro: muda só aquele mês. Para mudar os próximos, use
+        <span class="ui">Editar o recorrente</span>.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrente-selo.png"
+          data-src="app"
+          data-ratio="2880/360"
+          data-alt="Spotify com o selo Recorrente na lista de lançamentos"
+        >
+          <span class="hl" style="--x: 7.2%; --y: 26.7%; --w: 7%; --h: 13%"></span>
+          <span class="mark" style="--x: 16.5%; --y: 33.2%">1</span>
+        </div>
+        <figcaption><span class="ref">1</span> O selo Recorrente na lista.</figcaption>
+      </figure>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrente-gerado.png"
+          data-src="app"
+          data-ratio="1344/490"
+          data-alt="Editar lançamento gerado pelo recorrente Spotify"
+        >
+          <span class="hl" style="--x: 2.5%; --y: 29.2%; --w: 70.1%; --h: 26.3%"></span>
+          <span class="mark" style="--x: 2.5%; --y: 29.2%">1</span>
+          <span class="hl" style="--x: 73.2%; --y: 35.3%; --w: 22.3%; --h: 14.3%"></span>
+          <span class="mark" style="--x: 84.4%; --y: 60%">2</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> De onde ele veio e o que muda se você editar aqui.
+          <span class="ref">2</span> Editar o recorrente.
+        </figcaption>
+      </figure>
+      <p>
+        No editor do recorrente, <span class="ui">Ver lançamentos</span> abre a lista só com os que
+        ele gerou. <span class="ui">Limpar</span> volta à lista completa.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrente-ver-lancamentos.png"
+          data-src="app"
+          data-ratio="2880/1020"
+          data-alt="Lançamentos gerados por Spotify"
+        >
+          <span class="hl" style="--x: 2.1%; --y: 38.2%; --w: 19.1%; --h: 7.2%"></span>
+          <span class="mark" style="--x: 23.5%; --y: 41.8%">1</span>
+        </div>
+        <figcaption><span class="ref">1</span> "Gerados por Spotify · Limpar".</figcaption>
+      </figure>
+
+      <h3>No casal</h3>
+      <p>
+        Com <span class="ui">Casal</span> escolhido no alto, a aba mostra os recorrentes do casal.
+        Eles são divididos meio a meio como as outras despesas, e
+        <b>quem paga é sempre quem criou</b> o recorrente. No alto, além do total por mês, aparece
+        <span class="ui">Sua metade</span>. Qualquer um dos dois pode editar ou cancelar. O casal
+        não tem banco.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/recorrentes-casal.png"
+          data-src="app"
+          data-ratio="2880/1270"
+          data-alt="Recorrentes do casal com Sua metade e quem paga"
+        >
+          <span class="hl" style="--x: 2.1%; --y: 36.4%; --w: 29.1%; --h: 21.4%"></span>
+          <span class="mark" style="--x: 2.1%; --y: 36.4%">1</span>
+          <span class="hl" style="--x: 63.1%; --y: 69.8%; --w: 14.6%; --h: 28.8%"></span>
+          <span class="mark" style="--x: 60.8%; --y: 84.2%">2</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Total por mês e a sua metade. <span class="ref">2</span> Quem
+          paga cada um.
+        </figcaption>
+      </figure>
+      <p>
+        Se alguém <b>sair do casal</b>, os recorrentes do casal são cancelados. Os lançamentos que
+        já saíram continuam no histórico.
+      </p>
+
+      <h3>Pelo Claude</h3>
+      <p>
+        Diga o valor, o dia e (no pessoal) o banco. Se a conta muda de valor, o Claude não cria o
+        recorrente: ele explica e oferece lançar a do mês.
+      </p>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 44%">Você escreve</th>
+            <th>O que acontece</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="say">minha Netflix de 55,90 é todo dia 15, no Nubank</td>
+            <td>
+              Cria o recorrente pessoal: <span class="num">R$ 55,90</span> todo dia 15, no Nubank, e
+              diz as próximas datas.
+            </td>
+          </tr>
+          <tr>
+            <td class="say">o aluguel do casal é 2.500 todo dia 5, coloca como recorrente</td>
+            <td>Cria no casal, pago por você, dividido meio a meio.</td>
+          </tr>
+          <tr>
+            <td class="say">academia de 120 todo dia 31 no Itaú, a partir de janeiro</td>
+            <td>Começa em janeiro; em fevereiro sai no dia 28.</td>
+          </tr>
+          <tr>
+            <td class="say">quais são meus gastos recorrentes?</td>
+            <td>Lista os seus e os do casal, com o total por mês.</td>
+          </tr>
+          <tr>
+            <td class="say">a Netflix subiu para 59,90</td>
+            <td>Muda o valor a partir do próximo lançamento; os já feitos não mudam.</td>
+          </tr>
+          <tr>
+            <td class="say">cancela o recorrente da Netflix</td>
+            <td>Pede confirmação e cancela os próximos.</td>
+          </tr>
+        </tbody>
+      </table>
+      <figure class="fig mt-4">
+        <div class="frame illustration chat">
+          <div class="msg me">
+            <span class="who">Você</span>minha Netflix de 55,90 é todo dia 15, no Nubank
+          </div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Recorrente criado: R$ 55,90 · Netflix · Assinaturas ·
+            todo dia 15 · Pessoal · Nubank. Próximos lançamentos: 15/12, 15/01/2027, 15/02/2027.
+          </div>
+          <div class="msg me"><span class="who">Você</span>minha conta de luz é todo dia 10</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>A conta de luz muda de valor todo mês, então não dá para
+            lançar como recorrente (só valores fixos). Quer lançar a deste mês? Quanto veio e em
+            qual banco?
+          </div>
+          <div class="msg me">
+            <span class="who">Você</span>recebo salário todo dia 5, cadastra pra mim
+          </div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Recorrente é só para despesas de valor fixo, então o
+            salário não entra. Quando ele cair, posso lançar como receita — quer lançar o deste mês?
+          </div>
+          <div class="msg me">
+            <span class="who">Você</span>a água vem todo dia 20, põe pra lançar sozinho
+          </div>
+          <div class="msg bot">
+            <span class="who">Claude</span>A conta de água costuma variar; recorrente é só para
+            valor fixo. O valor é sempre o mesmo? Se variar, é melhor lançar mês a mês.
+          </div>
+        </div>
+        <figcaption>
+          Ilustração. A Netflix vira recorrente; luz, água e salário, não. As palavras do Claude
+          podem variar.
         </figcaption>
       </figure>
     </section>
@@ -2806,6 +3204,10 @@
       </figure>
       <ul class="mt-4">
         <li>Quem sai perde o acesso ao espaço do casal.</li>
+        <li>
+          Os <b>gastos recorrentes do casal</b> são cancelados (de quem saiu e de quem ficou); os
+          que já foram lançados continuam no histórico. Quem ficou cria outros, se quiser.
+        </li>
         <li>
           O histórico (despesas e acertos) continua para quem ficou, com a pessoa como
           <b>ex-membro</b> e a mesma cor nos gráficos antigos.

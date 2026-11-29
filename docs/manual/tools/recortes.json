@@ -156,7 +156,7 @@
     {
       "origem": "so-parcelados-1440-claro.png",
       "saida": "so-parcelados.png",
-      "recorte": [0, 180, 2880, 1020]
+      "recorte": [0, 180, 2880, 1150]
     },
     {
       "origem": "busca-compra-1440-claro.png",
@@ -166,17 +166,17 @@
     {
       "origem": "lancamentos-1440-claro.png",
       "saida": "lancamentos-cores.png",
-      "recorte": [0, 1752, 2880, 2112]
+      "recorte": [0, 1882, 2880, 2242]
     },
     {
       "origem": "lancamentos-1440-claro.png",
       "saida": "lancamentos-topo.png",
-      "recorte": [0, 0, 2880, 1250]
+      "recorte": [0, 0, 2880, 1380]
     },
     {
       "origem": "lancamentos-dia-1440-claro.png",
       "saida": "lancamentos-dia.png",
-      "recorte": [0, 0, 2880, 1350]
+      "recorte": [0, 0, 2880, 1480]
     },
     {
       "origem": "casal-saldo-ate-hoje-1440-claro.png",
@@ -256,7 +256,62 @@
     {
       "origem": "banco-filtro-1440-claro.png",
       "saida": "banco-filtro.png",
-      "recorte": [0, 430, 2880, 1480]
+      "recorte": [0, 560, 2880, 1610]
+    },
+    {
+      "origem": "recorrentes-lista-1440-claro.png",
+      "saida": "recorrentes-lista.png",
+      "recorte": [0, 190, 2880, 1440]
+    },
+    {
+      "origem": "recorrente-novo-1440-claro.png",
+      "saida": "recorrente-novo.png",
+      "recorte": [768, 260, 2112, 1740]
+    },
+    {
+      "origem": "lancar-recorrente-1440-claro.png",
+      "saida": "lancar-recorrente.png",
+      "recorte": [768, 1250, 2112, 1740]
+    },
+    {
+      "origem": "recorrente-valor-1440-claro.png",
+      "saida": "recorrente-valor.png",
+      "recorte": [768, 260, 2112, 1740]
+    },
+    {
+      "origem": "recorrente-cancelar-1440-claro.png",
+      "saida": "recorrente-cancelar.png",
+      "recorte": [960, 800, 1920, 1200]
+    },
+    {
+      "origem": "recorrente-selo-1440-claro.png",
+      "saida": "recorrente-selo.png",
+      "recorte": [0, 880, 2880, 1240]
+    },
+    {
+      "origem": "recorrente-gerado-1440-claro.png",
+      "saida": "recorrente-gerado.png",
+      "recorte": [768, 330, 2112, 820]
+    },
+    {
+      "origem": "recorrente-ver-lancamentos-1440-claro.png",
+      "saida": "recorrente-ver-lancamentos.png",
+      "recorte": [0, 190, 2880, 1210]
+    },
+    {
+      "origem": "recorrentes-casal-1440-claro.png",
+      "saida": "recorrentes-casal.png",
+      "recorte": [0, 190, 2880, 1460]
+    },
+    {
+      "origem": "previsto-mes-1440-claro.png",
+      "saida": "previsto-mes.png",
+      "recorte": [1920, 1060, 2830, 1940]
+    },
+    {
+      "origem": "previsto-mes-casal-1440-claro.png",
+      "saida": "previsto-mes-casal.png",
+      "recorte": [1460, 700, 2830, 1300]
     }
   ]
 }

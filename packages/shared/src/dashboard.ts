@@ -364,6 +364,74 @@ export const consolidatedSchema = z.object({
 });
 export type ConsolidatedDto = z.infer<typeof consolidatedSchema>;
 
+// ─── Previsto do mês (recorrentes) ────────────────────────────────────────────────────────
+
+/**
+ * `GET /api/dashboard/recurring-forecast` — contexto + mês como o resumo. `consolidated=true`
+ * (só `context=personal`, o modo "Com a minha parte do casal"): entram também os recorrentes do
+ * casal ativo, pela parte de quem vê, e o gasto do mês é o do consolidado.
+ */
+export const recurringForecastQuerySchema = z
+  .object({
+    ...contextShape,
+    month: yearMonthSchema.optional(),
+    consolidated: z.stringbool().default(false),
+  })
+  .superRefine((v, ctx) => {
+    refineContext(v, ctx);
+    if (v.consolidated && v.context !== 'personal') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['consolidated'],
+        message: 'consolidated só vale para o contexto pessoal',
+      });
+    }
+  });
+export type RecurringForecastQuery = z.infer<typeof recurringForecastQuerySchema>;
+
+const forecastTotalsSchema = z.object({
+  /** "Ainda vai cair": soma das cobranças previstas (`items`). */
+  forecastCents: centsSchema,
+  /** Gasto do mês até agora, com a mesma regra do resumo do painel nesse contexto. */
+  spentSoFarCents: centsSchema,
+  /** "Fim do mês com os recorrentes" = `spentSoFarCents + forecastCents`. */
+  projectedTotalCents: centsSchema,
+});
+
+/**
+ * "Previsto do mês" (ADR 0027). `items`: cobranças de recorrentes **ativos** que a rotina ainda
+ * vai lançar no mês, por data — corrente: as ainda não geradas (inclusive a de hoje antes das
+ * 06:00); futuro (até 24 meses à frente): todas as do mês (início e cancelamento respeitados;
+ * mês curto → último dia); passado: nenhuma (`forecastCents = 0`, fim do mês = gasto real).
+ * O previsto **não entra** em nenhum outro total ou gráfico. Gasto: pessoal = só pessoais;
+ * casal = despesas do casal; consolidado = pessoais + a parte de quem vê do casal. No casal,
+ * `yourShare` traz a parte de quem vê (centavo ímpar com quem criou o recorrente = quem paga);
+ * fora dele, `null`. No consolidado os totais já são a parte de quem vê (casal pela metade).
+ */
+export const recurringForecastSchema = z.object({
+  ...contextFields,
+  consolidated: z.boolean(),
+  items: z.array(
+    z.object({
+      recurringId: z.uuid(),
+      /** De onde vem a cobrança (no consolidado aparecem os dois). */
+      context: contextKindSchema,
+      householdId: z.uuid().nullable(),
+      description: z.string(),
+      category: categoryRefSchema,
+      /** Só pessoal; `null` no casal. */
+      bank: bankSchema.nullable(),
+      chargeOn: isoDateSchema,
+      amountCents: positiveCentsSchema,
+      /** Cobrança do casal: a parte de quem vê. Pessoal: `null` (é toda sua). */
+      yourShareCents: centsSchema.nullable(),
+    }),
+  ),
+  ...forecastTotalsSchema.shape,
+  yourShare: forecastTotalsSchema.nullable(),
+});
+export type RecurringForecastDto = z.infer<typeof recurringForecastSchema>;
+
 // ─── Até onde vai o seletor de mês ────────────────────────────────────────────────────────
 
 /**
@@ -447,7 +515,7 @@ export type SetBudgetBody = z.infer<typeof setBudgetBodySchema>;
  * `DEFAULT_PERSONAL_LAYOUT`). A "Régua do mês" não é bloco (fica no cabeçalho). Fase 7:
  * `month-pace` (Ritmo do mês), `month-days` (Dias do mês), `highlights` (Destaques),
  * `recent-transactions` (Lançamentos recentes). Banco (§22): `spending-by-bank` (Gastos por banco,
- * só pessoal).
+ * só pessoal). Recorrentes (§23.3): `recurring-forecast` (Previsto do mês).
  */
 export const personalWidgetIdSchema = z.enum([
   'summary',
@@ -460,6 +528,7 @@ export const personalWidgetIdSchema = z.enum([
   'budget-vs-actual',
   'spending-by-bank',
   'upcoming-installments',
+  'recurring-forecast',
   'cash-flow',
   'top-expenses',
 ]);
@@ -470,7 +539,8 @@ export type PersonalWidgetId = z.infer<typeof personalWidgetIdSchema>;
  * acerto" e Membros/Sair **não** são blocos: ficam fixos, fora do layout. Fase 7:
  * `household-pace` (Ritmo do casal), `household-days` (Dias do casal), `household-highlights`
  * (Destaques do casal). "Quem pagou, semana a semana" é o próprio `paid-by-month` enquanto não
- * há mês anterior (dados em `daily.members`), não um bloco novo.
+ * há mês anterior (dados em `daily.members`), não um bloco novo. Recorrentes (§23.3):
+ * `household-recurring-forecast` (Previsto do mês do casal).
  */
 export const householdWidgetIdSchema = z.enum([
   'household-summary',
@@ -481,6 +551,7 @@ export const householdWidgetIdSchema = z.enum([
   'recent-household-expenses',
   'household-by-category',
   'settlements',
+  'household-recurring-forecast',
 ]);
 export type HouseholdWidgetId = z.infer<typeof householdWidgetIdSchema>;
 
@@ -507,6 +578,7 @@ export const widgetAllowedSizes: Record<WidgetId, readonly WidgetSize[]> = {
   'top-expenses': ALL_SIZES,
   'budget-vs-actual': ALL_SIZES,
   'upcoming-installments': ['sm', 'md'],
+  'recurring-forecast': ALL_SIZES,
   'household-summary': ['lg'],
   'household-pace': HOUSEHOLD_SIZES,
   'household-days': HOUSEHOLD_SIZES,
@@ -515,6 +587,7 @@ export const widgetAllowedSizes: Record<WidgetId, readonly WidgetSize[]> = {
   'household-by-category': HOUSEHOLD_SIZES,
   'recent-household-expenses': HOUSEHOLD_SIZES,
   settlements: HOUSEHOLD_SIZES,
+  'household-recurring-forecast': HOUSEHOLD_SIZES,
 };
 
 /**
@@ -546,9 +619,9 @@ export interface DefaultLayoutEntry<Id extends WidgetId = WidgetId> {
 /**
  * Layout padrão do painel pessoal (opção A "Mês em foco", Fase 7; redesenho premium, Fase 2):
  * Resumo G · Ritmo M + Para onde foi P · Dias do mês, Destaques e Recentes P · Evolução P +
- * Orçamento M (em duas colunas) · Gastos por banco P + Próximas parcelas P (última da linha,
- * estica até o fim — §22: o bloco novo entra na única linha que não estava cheia, sem desmontar
- * as de cima). Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
+ * Orçamento M (em duas colunas) · Gastos por banco P + Próximas parcelas P + Previsto do mês P
+ * (§22/§23.3: os blocos novos entram na única linha que não estava cheia, sem desmontar as de
+ * cima). Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
  */
 export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidgetId>[] = [
   { id: 'summary', visible: true, size: 'lg' },
@@ -561,13 +634,14 @@ export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidget
   { id: 'budget-vs-actual', visible: true, size: 'md' },
   { id: 'spending-by-bank', visible: true, size: 'sm' },
   { id: 'upcoming-installments', visible: true, size: 'sm' },
+  { id: 'recurring-forecast', visible: true, size: 'sm' },
   { id: 'cash-flow', visible: false, size: 'sm' },
   { id: 'top-expenses', visible: false, size: 'sm' },
 ];
 
 /**
  * Layout padrão do casal (Fase 7): Resumo · Ritmo + Quem pagou · Dias + Destaques · Últimas
- * despesas + Por categoria · Acertos (só Metade/Inteira — ADR 0022).
+ * despesas + Por categoria · Acertos + Previsto do mês (§23.3; só Metade/Inteira — ADR 0022).
  */
 export const DEFAULT_HOUSEHOLD_LAYOUT: readonly DefaultLayoutEntry<HouseholdWidgetId>[] = [
   { id: 'household-summary', visible: true, size: 'lg' },
@@ -578,6 +652,7 @@ export const DEFAULT_HOUSEHOLD_LAYOUT: readonly DefaultLayoutEntry<HouseholdWidg
   { id: 'recent-household-expenses', visible: true, size: 'md' },
   { id: 'household-by-category', visible: true, size: 'md' },
   { id: 'settlements', visible: true, size: 'md' },
+  { id: 'household-recurring-forecast', visible: true, size: 'md' },
 ];
 
 /**

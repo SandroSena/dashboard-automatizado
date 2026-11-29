@@ -12,6 +12,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgTable,
   smallint,
   text,
@@ -109,6 +110,118 @@ export const categories = pgTable(
   ],
 );
 
+/**
+ * Gasto recorrente (ADR 0027): despesa de valor fixo lançada todo mês no `day_of_month` (mês
+ * curto → último dia). `next_charge_on` é o cursor da próxima cobrança ainda não gerada; a
+ * rotina diária trava a linha (`FOR UPDATE`), gera o que venceu e avança o cursor. Só despesa
+ * (`type` fixo, que também ancora a FK composta da categoria de despesa). Casal: sem banco e
+ * `created_by_user_id` é membro do casal (FK composta) — ele é o `paid_by` dos gerados.
+ * RLS (enable + force) na migração `0013_recurring_expenses`.
+ */
+export const recurringExpenses = pgTable(
+  'recurring_expenses',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id'),
+    householdId: uuid('household_id'),
+    type: text('type', { enum: ['expense'] })
+      .notNull()
+      .default('expense'),
+    description: text('description').notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    categoryId: uuid('category_id').notNull(),
+    paymentMethod: text('payment_method', { enum: PAYMENT_METHODS }),
+    bank: text('bank', { enum: BANKS }),
+    dayOfMonth: smallint('day_of_month').notNull(),
+    startsOn: date('starts_on', { mode: 'string' }).notNull(),
+    /** "Hoje" (São Paulo, relógio da aplicação) na criação: limite do "sem retroativo". */
+    createdOn: date('created_on', { mode: 'string' }).notNull(),
+    nextChargeOn: date('next_charge_on', { mode: 'string' }).notNull(),
+    lastChargedOn: date('last_charged_on', { mode: 'string' }),
+    /** Lançamentos já gerados (histórico; não diminui se um gerado for apagado). */
+    generatedCount: integer('generated_count').notNull().default(0),
+    createdByUserId: uuid('created_by_user_id').notNull(),
+    canceledAt: timestamp('canceled_at', { withTimezone: true, mode: 'date' }),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'recurring_expenses_owner_xor_household_chk',
+      sql`(owner_id is null) <> (household_id is null)`,
+    ),
+    check('recurring_expenses_type_chk', sql`type = 'expense'`),
+    check('recurring_expenses_amount_positive_chk', sql`amount_cents > 0`),
+    check(
+      'recurring_expenses_description_len_chk',
+      sql`char_length(btrim(description)) between 1 and 200`,
+    ),
+    check(
+      'recurring_expenses_payment_method_chk',
+      sql`payment_method is null or payment_method in ('pix', 'debit', 'credit', 'cash', 'boleto', 'transfer', 'other')`,
+    ),
+    check(
+      'recurring_expenses_bank_chk',
+      sql`bank is null or bank in ('bradesco', 'itau', 'nubank', 'other')`,
+    ),
+    // Pessoal sempre com banco; casal nunca.
+    check('recurring_expenses_bank_context_chk', sql`(household_id is null) = (bank is not null)`),
+    check('recurring_expenses_day_chk', sql`day_of_month between 1 and 31`),
+    check('recurring_expenses_generated_count_chk', sql`generated_count >= 0`),
+    check(
+      'recurring_expenses_owner_is_creator_chk',
+      sql`owner_id is null or owner_id = created_by_user_id`,
+    ),
+    check(
+      'recurring_expenses_charge_dates_chk',
+      sql`next_charge_on >= created_on and next_charge_on >= starts_on
+        and (last_charged_on is null or last_charged_on < next_charge_on)`,
+    ),
+    foreignKey({
+      name: 'recurring_expenses_owner_id_fk',
+      columns: [t.ownerId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'recurring_expenses_household_id_fk',
+      columns: [t.householdId],
+      foreignColumns: [households.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'recurring_expenses_owner_category_fk',
+      columns: [t.categoryId, t.ownerId, t.type],
+      foreignColumns: [categories.id, categories.ownerId, categories.kind],
+    }),
+    foreignKey({
+      name: 'recurring_expenses_household_category_fk',
+      columns: [t.categoryId, t.householdId, t.type],
+      foreignColumns: [categories.id, categories.householdId, categories.kind],
+    }),
+    foreignKey({
+      name: 'recurring_expenses_household_creator_fk',
+      columns: [t.householdId, t.createdByUserId],
+      foreignColumns: [householdMembers.householdId, householdMembers.userId],
+    }),
+    foreignKey({
+      name: 'recurring_expenses_created_by_user_id_fk',
+      columns: [t.createdByUserId],
+      foreignColumns: [users.id],
+    }),
+    // Rotina diária: ativos vencidos de quem criou (a geração roda no scope dele).
+    index('recurring_expenses_due_idx')
+      .on(t.createdByUserId, t.nextChargeOn)
+      .where(sql`canceled_at is null`),
+    // Listagem por contexto.
+    index('recurring_expenses_owner_idx')
+      .on(t.ownerId)
+      .where(sql`owner_id is not null`),
+    index('recurring_expenses_household_idx')
+      .on(t.householdId)
+      .where(sql`household_id is not null`),
+    // "Categoria em uso por recorrente" (excluir categoria).
+    index('recurring_expenses_category_idx').on(t.categoryId),
+  ],
+);
+
 export const transactions = pgTable(
   'transactions',
   {
@@ -128,6 +241,10 @@ export const transactions = pgTable(
     installmentGroupId: uuid('installment_group_id'),
     installmentNumber: smallint('installment_number'),
     installmentTotal: smallint('installment_total'),
+    /** Gerado por um gasto recorrente (ADR 0027); `null` se comum ou se o recorrente sumiu. */
+    recurringId: uuid('recurring_id'),
+    /** Mês da cobrança (`YYYY-MM-01`), imutável: com `recurring_id`, impede gerar o mesmo mês 2×. */
+    recurringMonth: date('recurring_month', { mode: 'string' }),
     ...timestamps,
   },
   (t) => [
@@ -194,6 +311,18 @@ export const transactions = pgTable(
       foreignColumns: [users.id],
     }),
     unique('transactions_installment_uq').on(t.installmentGroupId, t.installmentNumber),
+    check(
+      'transactions_recurring_month_chk',
+      sql`(recurring_id is null or recurring_month is not null)
+        and (recurring_month is null or extract(day from recurring_month) = 1)`,
+    ),
+    foreignKey({
+      name: 'transactions_recurring_id_fk',
+      columns: [t.recurringId],
+      foreignColumns: [recurringExpenses.id],
+    }).onDelete('set null'),
+    // Uma cobrança por recorrente e mês (NULLs distintos: lançamentos comuns não colidem).
+    unique('transactions_recurring_month_uq').on(t.recurringId, t.recurringMonth),
     // Listagem/resumo por período (dashboard) — parciais por contexto.
     index('transactions_owner_occurred_idx')
       .on(t.ownerId, t.occurredOn.desc(), t.id.desc())

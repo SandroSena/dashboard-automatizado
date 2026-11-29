@@ -62,7 +62,8 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
             'Ordenados por data desc (paginação por cursor). `context=all` = pessoais + casais ' +
             'do usuário. `q` busca na descrição. `paidByUserId` (só no casal) filtra por quem pagou. ' +
             '`installments=only` mostra só parcelados (inclusive parcelas futuras). `bank` filtra ' +
-            'pelo banco (`none` = só pessoais antigos sem banco; lançamentos do casal nunca entram).',
+            'pelo banco (`none` = só pessoais antigos sem banco; lançamentos do casal nunca entram). ' +
+            '`recurringId` = só os gerados por aquele recorrente (fora do escopo → lista vazia).',
           security: anyAuth,
           querystring: listTransactionsQuerySchema,
           response: { 200: listTransactionsResponseSchema, ...errorResponses },
@@ -84,6 +85,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           paidByUserId: q.paidByUserId,
           search: q.q,
           installments: q.installments,
+          recurringId: q.recurringId,
           cursor,
           limit: q.limit,
         });
