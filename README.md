@@ -239,6 +239,11 @@ próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 
 Nunca edite uma migração já aplicada: crie uma nova.
 
+## 📄 Licença
+
+[MIT](LICENSE) © 2026 Sandro Sena. As skills de terceiros em `.claude/skills/` mantêm as
+licenças de origem (ver [`THIRD_PARTY.md`](.claude/skills/THIRD_PARTY.md)).
+
 <div align="center">
 <br />
 <sub>Feito em pt-BR, com cuidado, por Sandro e Laura. 🇧🇷</sub>
