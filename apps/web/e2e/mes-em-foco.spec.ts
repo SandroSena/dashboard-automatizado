@@ -8,6 +8,27 @@ import { SANDRO } from './helpers';
  */
 test.use({ storageState: SANDRO });
 
+/**
+ * Destaques vêm ocultos no padrão (2026-11-29): aqui o painel lido da API os mostra, como faria
+ * quem os liga em "Editar painel" — sem gravar nada no banco de dev compartilhado.
+ */
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/dashboard/layout?**', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    const body = (await res.json()) as { context: string };
+    const id = body.context === 'household' ? 'household-highlights' : 'highlights';
+    await route.fulfill({
+      response: res,
+      json: {
+        ...body,
+        layout: { version: 1, widgets: [{ id, visible: true }] },
+        newWidgetIds: [],
+      },
+    });
+  });
+});
+
 test('pessoal: régua, ritmo, calendário com teclado e destaques', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/, Sandro/);

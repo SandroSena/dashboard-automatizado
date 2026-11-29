@@ -12,8 +12,8 @@ import {
   monthRange,
 } from '@/lib/format';
 import { useLaunchStore } from '@/stores/launch-store';
-import { meCouple, meSolo, server, session } from '@/test/api-mocks';
-import { dailyOf, fake, thisMonth, today } from '@/test/fake-api';
+import { HOUSEHOLD_ID, meCouple, meSolo, server, session } from '@/test/api-mocks';
+import { dailyOf, fake, showHighlights, thisMonth, today } from '@/test/fake-api';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
 import { plain } from '@/test/text';
@@ -232,6 +232,7 @@ describe('Ritmo do mês', () => {
   });
 
   it('antes do dia 5: "A estimativa aparece a partir do dia 5" (no Ritmo e nos Destaques)', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     withDaily((d) => ({ ...d, projection: null, projectionAvailableFrom: `${m}-05` }));
@@ -333,6 +334,7 @@ describe('Dias do mês', () => {
 
 describe('Destaques', () => {
   it('estimativa, média por dia, maior gasto e categoria que mais pesou (com atalhos)', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     withDaily(withProjection);
@@ -359,6 +361,7 @@ describe('Destaques', () => {
   });
 
   it('maior gasto abre o lançamento', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     const h = renderApp('/');
@@ -467,6 +470,7 @@ const daysText = () => {
 
 describe('Destaques: variação da média por dia (P4)', () => {
   it('com histórico: "−4,8% vs <mês>" positivo (gastar menos é bom) e a média do mês inteiro', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     withDaily(withPreviousAverage(-0.048));
@@ -493,6 +497,7 @@ describe('Destaques: variação da média por dia (P4)', () => {
   });
 
   it('média subindo: "+12,0%" negativo e "(desfavorável)"', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     withDaily(withPreviousAverage(0.12, 20_000));
@@ -512,6 +517,7 @@ describe('Destaques: variação da média por dia (P4)', () => {
   });
 
   it('de +100% para cima (base pequena): "9,6 vezes a média de <mês>" no lugar do percentual', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     withDaily(withPreviousAverage(8.607, 645));
@@ -532,6 +538,7 @@ describe('Destaques: variação da média por dia (P4)', () => {
   });
 
   it('1º mês (sem despesa no mês anterior): sem variação, como antes', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meSolo;
     onlyThisMonth();
@@ -547,6 +554,7 @@ describe('Destaques: variação da média por dia (P4)', () => {
   });
 
   it('casal com histórico: a linha "Média por dia" entra com a variação', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meCouple;
     withDaily((d) =>
@@ -574,6 +582,7 @@ describe('Destaques: variação da média por dia (P4)', () => {
   });
 
   it('casal no 1º mês: sem a linha "Média por dia" (como antes)', async () => {
+    showHighlights(HOUSEHOLD_ID);
     desktop();
     session.user = meCouple;
     withDaily((d) => ({ ...d, previousAverage: null }));

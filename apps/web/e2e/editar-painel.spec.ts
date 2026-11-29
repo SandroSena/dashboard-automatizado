@@ -32,22 +32,21 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
 }) => {
   await page.goto('/');
   await expect(page.getByTestId('dashboard-grid')).toBeVisible();
-  // Padrão da Fase 7 (opção A) + Gastos por banco (§22) + Previsto do mês (§23.3) no fim (com o "Seguro do carro" do seed);
-  // Fluxo de caixa e Maiores gastos começam ocultos.
+  // Padrão revisto em 2026-11-29 (Próximas parcelas no fim, com o "Seguro do carro" do seed);
+  // Destaques, Fluxo de caixa e Maiores gastos começam ocultos.
   await expect
     .poll(() => blockOrder(page))
     .toEqual([
       'summary',
       'month-pace',
       'spending-by-category',
-      'month-days',
-      'highlights',
-      'recent-transactions',
-      'evolution',
       'budget-vs-actual',
-      'spending-by-bank',
-      'upcoming-installments',
       'recurring-forecast',
+      'month-days',
+      'recent-transactions',
+      'spending-by-bank',
+      'evolution',
+      'upcoming-installments',
     ]);
   await expect(
     page
@@ -73,13 +72,12 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
     'summary',
     'month-pace',
     'spending-by-category',
-    'month-days',
-    'highlights',
-    'evolution',
     'budget-vs-actual',
-    'upcoming-installments',
-    'spending-by-bank',
     'recurring-forecast',
+    'month-days',
+    'spending-by-bank',
+    'upcoming-installments',
+    'evolution',
   ];
   await expect.poll(() => blockOrder(page)).toEqual(expected);
   await page.reload();

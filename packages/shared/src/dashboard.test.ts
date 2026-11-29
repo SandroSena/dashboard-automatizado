@@ -85,6 +85,7 @@ describe('layout do painel', () => {
       ).toBe(true);
     }
     expect(DEFAULT_PERSONAL_LAYOUT.filter((w) => !w.visible).map((w) => w.id)).toEqual([
+      'highlights',
       'cash-flow',
       'top-expenses',
     ]);
@@ -106,11 +107,11 @@ describe('layout do painel', () => {
     };
     expect(newWidgetIds('personal', fase5)).toEqual([
       'month-pace',
+      'recurring-forecast',
       'month-days',
-      'highlights',
       'recent-transactions',
       'spending-by-bank',
-      'recurring-forecast',
+      'highlights',
     ]);
     expect(
       newWidgetIds('household', {
@@ -119,13 +120,13 @@ describe('layout do painel', () => {
       }),
     ).toEqual([
       'household-pace',
-      'paid-by-month',
-      'household-days',
-      'household-highlights',
-      'recent-household-expenses',
       'household-by-category',
-      'settlements',
+      'recent-household-expenses',
+      'household-days',
       'household-recurring-forecast',
+      'settlements',
+      'paid-by-month',
+      'household-highlights',
     ]);
     expect(
       newWidgetIds('personal', {

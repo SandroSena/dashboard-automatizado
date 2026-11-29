@@ -142,8 +142,9 @@ const COUPLE_BLOCK_TEXT: Readonly<
 
 /**
  * Catálogo do painel do casal na ordem e largura do padrão do contrato
- * (`DEFAULT_HOUSEHOLD_LAYOUT`, Fase 7: Resumo · Ritmo + Quem pagou · Dias + Destaques · Últimas
- * despesas + Por categoria · Acertos + Previsto do mês). Só Metade ou Inteira.
+ * (`DEFAULT_HOUSEHOLD_LAYOUT`, revisto em 2026-11-29: Resumo · Ritmo + Por categoria · Últimas
+ * despesas + Dias · Previsto do mês + Acertos · Quem pagou (inteira); Destaques do casal oculto).
+ * Só Metade ou Inteira.
  */
 export const coupleCatalog: readonly BlockMeta<HouseholdWidgetId>[] = DEFAULT_HOUSEHOLD_LAYOUT.map(
   (d) => ({

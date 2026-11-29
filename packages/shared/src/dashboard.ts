@@ -521,14 +521,14 @@ export const personalWidgetIdSchema = z.enum([
   'summary',
   'month-pace',
   'spending-by-category',
-  'month-days',
-  'highlights',
-  'recent-transactions',
-  'evolution',
   'budget-vs-actual',
-  'spending-by-bank',
-  'upcoming-installments',
   'recurring-forecast',
+  'month-days',
+  'recent-transactions',
+  'spending-by-bank',
+  'evolution',
+  'upcoming-installments',
+  'highlights',
   'cash-flow',
   'top-expenses',
 ]);
@@ -545,13 +545,13 @@ export type PersonalWidgetId = z.infer<typeof personalWidgetIdSchema>;
 export const householdWidgetIdSchema = z.enum([
   'household-summary',
   'household-pace',
-  'paid-by-month',
-  'household-days',
-  'household-highlights',
-  'recent-household-expenses',
   'household-by-category',
-  'settlements',
+  'recent-household-expenses',
+  'household-days',
   'household-recurring-forecast',
+  'settlements',
+  'paid-by-month',
+  'household-highlights',
 ]);
 export type HouseholdWidgetId = z.infer<typeof householdWidgetIdSchema>;
 
@@ -617,42 +617,49 @@ export interface DefaultLayoutEntry<Id extends WidgetId = WidgetId> {
 }
 
 /**
- * Layout padrão do painel pessoal (opção A "Mês em foco", Fase 7; redesenho premium, Fase 2):
- * Resumo G · Ritmo M + Para onde foi P · Dias do mês, Destaques e Recentes P · Evolução P +
- * Orçamento M (em duas colunas) · Gastos por banco P + Próximas parcelas P + Previsto do mês P
- * (§22/§23.3: os blocos novos entram na única linha que não estava cheia, sem desmontar as de
- * cima). Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
+ * Layout padrão do painel pessoal (revisto em 2026-11-29 — "do mais urgente ao contexto"; cada
+ * linha responde a uma pergunta):
+ * 1. Resumo G — como está o mês.
+ * 2. Ritmo M + Para onde foi P — vou fechar bem? para onde está indo?
+ * 3. Orçamento M + Previsto do mês P — o que ainda pode/vai sair (limites e cobranças a cair).
+ * 4. Dias do mês, Lançamentos recentes e Gastos por banco P — o dia a dia.
+ * 5. Evolução M + Próximas parcelas P — o contexto: meses anteriores e os próximos.
+ * Ocultos (no catálogo de "Editar painel"): Destaques (repetia a média por dia do Resumo, a
+ * estimativa do Ritmo e a 1ª categoria de "Para onde foi"), Fluxo de caixa e Maiores gastos.
  */
 export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidgetId>[] = [
   { id: 'summary', visible: true, size: 'lg' },
   { id: 'month-pace', visible: true, size: 'md' },
   { id: 'spending-by-category', visible: true, size: 'sm' },
-  { id: 'month-days', visible: true, size: 'sm' },
-  { id: 'highlights', visible: true, size: 'sm' },
-  { id: 'recent-transactions', visible: true, size: 'sm' },
-  { id: 'evolution', visible: true, size: 'sm' },
   { id: 'budget-vs-actual', visible: true, size: 'md' },
-  { id: 'spending-by-bank', visible: true, size: 'sm' },
-  { id: 'upcoming-installments', visible: true, size: 'sm' },
   { id: 'recurring-forecast', visible: true, size: 'sm' },
+  { id: 'month-days', visible: true, size: 'sm' },
+  { id: 'recent-transactions', visible: true, size: 'sm' },
+  { id: 'spending-by-bank', visible: true, size: 'sm' },
+  { id: 'evolution', visible: true, size: 'md' },
+  { id: 'upcoming-installments', visible: true, size: 'sm' },
+  { id: 'highlights', visible: false, size: 'sm' },
   { id: 'cash-flow', visible: false, size: 'sm' },
   { id: 'top-expenses', visible: false, size: 'sm' },
 ];
 
 /**
- * Layout padrão do casal (Fase 7): Resumo · Ritmo + Quem pagou · Dias + Destaques · Últimas
- * despesas + Por categoria · Acertos + Previsto do mês (§23.3; só Metade/Inteira — ADR 0022).
+ * Layout padrão do casal (revisto em 2026-11-29, mesma lógica do pessoal; só Metade/Inteira —
+ * ADR 0022): Resumo · Ritmo + Por categoria · Últimas despesas + Dias do casal · Previsto do
+ * mês + Acertos · Quem pagou, mês a mês (inteira: é a série no tempo, cresce com os meses).
+ * Destaques do casal fica oculto (repetia a estimativa do Ritmo, a média do Resumo e a 1ª linha
+ * de "Por categoria").
  */
 export const DEFAULT_HOUSEHOLD_LAYOUT: readonly DefaultLayoutEntry<HouseholdWidgetId>[] = [
   { id: 'household-summary', visible: true, size: 'lg' },
   { id: 'household-pace', visible: true, size: 'md' },
-  { id: 'paid-by-month', visible: true, size: 'md' },
-  { id: 'household-days', visible: true, size: 'md' },
-  { id: 'household-highlights', visible: true, size: 'md' },
-  { id: 'recent-household-expenses', visible: true, size: 'md' },
   { id: 'household-by-category', visible: true, size: 'md' },
-  { id: 'settlements', visible: true, size: 'md' },
+  { id: 'recent-household-expenses', visible: true, size: 'md' },
+  { id: 'household-days', visible: true, size: 'md' },
   { id: 'household-recurring-forecast', visible: true, size: 'md' },
+  { id: 'settlements', visible: true, size: 'md' },
+  { id: 'paid-by-month', visible: true, size: 'lg' },
+  { id: 'household-highlights', visible: false, size: 'md' },
 ];
 
 /**

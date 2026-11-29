@@ -593,9 +593,8 @@ manchete, medidor do mês, gráficos e orçamento continuam só com o que foi la
 - **Ids e tamanhos**: `recurring-forecast` (pessoal: `sm`/`md`/`lg`, padrão **`sm`**) e
   `household-recurring-forecast` (casal: `md`/`lg`, padrão **`md`**). Nome no "Editar painel":
   "Previsto do mês" — "Recorrentes que ainda vão cair no mês e como ele termina com eles."
-- **Posição no layout padrão**: pessoal, logo depois de `upcoming-installments` (fecha a linha
-  "Gastos por banco · Próximas parcelas · Previsto do mês", que hoje tem uma vaga de 1/3); casal,
-  logo depois de `settlements` (fecha a última linha, que hoje tem meia vaga). Quem já arrumou o
+- **Posição no layout padrão** (revista em 2026-11-29, ADR 0025): pessoal, ao lado do
+  Orçamento x realizado (linha "o que ainda pode ou vai sair"); casal, ao lado dos Acertos. Quem já arrumou o
   painel recebe o bloco no fim, visível, com o selo "Novo" (§19, `newWidgetIds`).
 - **Anatomia** (`SectionBlock`): título **"Previsto do mês"**; subtítulo "Recorrentes que ainda
   vão cair em novembro" (mês futuro: "Recorrentes previstos para fevereiro"). Dois totais num
