@@ -62,6 +62,13 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 - Comparação com mês anterior: mesmo intervalo de dias quando o mês está em andamento.
 - Orçamento: por categoria e mês (`budget_cents`); realizado = despesas da categoria no mês;
   alertas em 80% e 100%.
+- **Status financeiro** (ADR 0028, revisão 2026-11-29): saldo **transportado** só pessoal
+  (veio + receitas − despesas = fim, que vira o veio do mês seguinte), do início até o **próximo
+  mês** — nunca mais longe (depois dele não há previsão). Corrente = real + previsto (lançados com
+  data futura + recorrentes não gerados); próximo = todo previsto (veio = fim do corrente +
+  lançados com data nele − recorrentes daquele mês). **Resultado do mês** = receitas − gastos
+  lançados − recorrentes, sem o saldo anterior: neutro quanto ao dia em que a pessoa recebe (sem
+  ciclo de pagamento, sem fatura, sem receita recorrente). Hoje, série e mais baixo: só o corrente.
 
 ## Interpretação de frases (pt-BR) — usada pelo Claude via MCP
 
@@ -82,6 +89,8 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 | "Netflix de 55,90 todo dia 15 no Nubank"    | recorrente pessoal 5590, dia 15, nubank                                                 |
 | "luz todo dia 10" / "salário todo dia 5"    | **não** é recorrente (variável / receita): explicar e oferecer lançar o do mês          |
 | sem menção a casal                          | pessoal                                                                                 |
+| "quanto vai sobrar em dezembro?"            | `get_balance_status` (dezembro = mês atual ou o próximo; depois dele não há previsão)   |
+| "como fica o mês que vem?"                  | `get_balance_status`, bloco "Próximo mês" (veio, receitas, gastos, recorrentes, fim)    |
 
 **Na dúvida, perguntar** (não chutar): contexto ambíguo ("pagamos"), valor ausente, categoria
 sem correspondência razoável, data impossível, **lançamento pessoal sem banco dito** (chutar o

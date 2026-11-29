@@ -1,10 +1,11 @@
 /**
  * "Status financeiro" (ADR 0028) contra o Postgres real (papel da API sem BYPASSRLS, RLS
  * forçado): o exemplo do design montado pela API (ponto de partida, parcelas, salário com data
- * futura, recorrentes gerados e não gerados), meses futuros fora, despesas do casal fora,
+ * futura, recorrentes gerados e não gerados), meses depois do próximo fora, despesas do casal fora,
  * isolamento (Laura não vê nada do Sandro; Bruno nada da Ana), RLS da tabela nova, token
  * `read` lê mas não altera o ponto de partida, excluir conta apaga o ponto de partida, e a
- * tool MCP `get_balance_status` com o mesmo caso de uso.
+ * tool MCP `get_balance_status` com o mesmo caso de uso. Revisão de 2026-11-29: o próximo mês
+ * (números reais do usuário, virada de ano, isolamento do próximo mês via HTTP e MCP).
  */
 import type { Client } from '@modelcontextprotocol/client';
 import {
@@ -79,7 +80,13 @@ async function lancar(person: Person, cents: number, occurredOn: string, extra =
   await ok(res, 201);
 }
 
-async function recorrente(person: Person, description: string, cents: number, day: number) {
+async function recorrente(
+  person: Person,
+  description: string,
+  cents: number,
+  day: number,
+  startsOn?: string,
+) {
   const res = await call(h.server, 'POST', '/api/recurring', {
     cookie: person.cookie,
     body: {
@@ -89,6 +96,7 @@ async function recorrente(person: Person, description: string, cents: number, da
       categoryId: await categoryId(h, { ownerId: person.id }, 'subscriptions'),
       bank: 'nubank',
       dayOfMonth: day,
+      ...(startsOn ? { startsOn } : {}),
     },
   });
   await ok(res, 201);
@@ -151,7 +159,7 @@ async function designExampleForAna(): Promise<void> {
 }
 
 describe('exemplo do design pela API', () => {
-  it('números do PDF; casal e meses futuros fora', async () => {
+  it('números do PDF; casal e meses depois do próximo fora', async () => {
     await designExampleForAna();
     const s = await status(w.ana);
     expect(s).toMatchObject({ today: '2026-12-08', month: '2026-12', empty: false });
@@ -180,7 +188,11 @@ describe('exemplo do design pela API', () => {
         futureExpenses: { totalCents: 73_620, count: 3 },
         recurring: { totalCents: 335_219, count: 6 },
       },
+      launchedExpenseCents: 89_460 + 73_620,
+      income: { totalCents: 1_218_000, count: 2 },
+      expenses: { totalCents: 89_460 + 73_620, count: 12 },
     });
+    expect(s.current?.income.items.map((t) => t.occurredOn)).toEqual(['2026-12-05', '2026-12-15']);
     expect(s.current?.upcoming.futureExpenses.items.map((t) => t.occurredOn)).toEqual([
       '2026-12-10',
       '2026-12-14',
@@ -194,10 +206,20 @@ describe('exemplo do design pela API', () => {
       '2026-12-28',
       '2026-12-31',
     ]);
+    // Janeiro (próximo): parcelas 2/3, 2/3 e 2/2 (73.620) + os 7 recorrentes (337.409);
+    // as parcelas de fevereiro não entram.
     expect(s.months.map((m) => [m.month, m.carryInCents, m.closingCents, m.status])).toEqual([
       ['2026-11', 185_000, -639_553, 'past'],
       ['2026-12', -639_553, 80_148, 'current'],
+      ['2027-01', 80_148, 80_148 - 73_620 - 337_409, 'next'],
     ]);
+    expect(s.next).toMatchObject({
+      month: '2027-01',
+      incomeCents: 0,
+      hasIncome: false,
+      expenses: { totalCents: 73_620, count: 3 },
+      recurring: { totalCents: 337_409, count: 7 },
+    });
     expect(s.daily).toHaveLength(31);
     expect(s.daily[7]).toEqual({ date: '2026-12-08', balanceCents: -711_013, kind: 'real' });
     expect(s.daily[8]?.kind).toBe('projected');
@@ -233,14 +255,15 @@ describe('exemplo do design pela API', () => {
 });
 
 describe('dados do seed (Sandro e Laura)', () => {
-  /** Totais por mês dos pessoais, direto no banco (dono, sem RLS), até o fim do mês corrente. */
-  async function sqlMonths(ownerId: string, until: string) {
+  /** Totais por mês dos pessoais, direto no banco (dono, sem RLS), até `until`. */
+  async function sqlMonths(ownerId: string, until: string, from = '0001-01-01') {
     const { rows } = await h.owner.pool.query<{ m: string; inc: string; exp: string }>(
       `select to_char(occurred_on, 'YYYY-MM') m,
               coalesce(sum(amount_cents) filter (where type = 'income'), 0) inc,
               coalesce(sum(amount_cents) filter (where type = 'expense'), 0) exp
-         from transactions where owner_id = $1 and occurred_on <= $2 group by 1 order by 1`,
-      [ownerId, until],
+         from transactions where owner_id = $1 and occurred_on between $3 and $2
+         group by 1 order by 1`,
+      [ownerId, until, from],
     );
     return rows.map((r) => [r.m, Number(r.inc), Number(r.exp)]);
   }
@@ -249,7 +272,9 @@ describe('dados do seed (Sandro e Laura)', () => {
     at('2026-11-24');
     for (const p of [w.sandro, w.laura]) {
       const s = await status(p);
-      const rows = s.months.map((m) => [m.month, m.incomeCents, m.expenseCents]);
+      const rows = s.months
+        .filter((m) => m.status !== 'next')
+        .map((m) => [m.month, m.incomeCents, m.expenseCents]);
       // Sem recorrente pessoal a cair em novembro no seed: o corrente = lançados no mês.
       expect(s.current?.upcoming.recurring.count).toBe(0);
       const expected = (await sqlMonths(p.id, '2026-11-30')).filter(
@@ -261,6 +286,15 @@ describe('dados do seed (Sandro e Laura)', () => {
         expect(m.carryInCents).toBe(carry);
         carry = m.closingCents;
       }
+      // Próximo mês (dezembro): lançados no mês direto no banco + recorrentes pessoais.
+      const [dec] = await sqlMonths(p.id, '2026-12-31', '2026-12-01');
+      expect(s.next?.month).toBe('2026-12');
+      expect(s.next?.income.totalCents).toBe(Number(dec?.[1] ?? 0));
+      expect(s.next?.expenses.totalCents).toBe(Number(dec?.[2] ?? 0));
+      expect(s.next?.expenseCents).toBe(
+        (s.next?.expenses.totalCents ?? 0) + (s.next?.recurring.totalCents ?? 0),
+      );
+      expect(s.next?.carryInCents).toBe(s.current?.closingCents);
     }
     const sandro = await status(w.sandro);
     const laura = await status(w.laura);
@@ -490,5 +524,220 @@ describe('ponto de partida pelo MCP (mesmos casos de uso, scope do token)', () =
     expect(await rowsOf(w.ana.id)).toEqual([['2026-11-30', 7_777]]);
     expect(await rowsOf(w.bruno.id)).toEqual([['2026-11-15', 100]]);
     expect((await status(w.ana)).startingPoint?.amountCents).toBe(7_777);
+  });
+});
+
+describe('próximo mês pela API (números reais do usuário; revisão de 2026-11-29)', () => {
+  /**
+   * Ana com os números do Sandro: novembro fecha −R$ 6.395,53; dezembro tem receitas
+   * R$ 12.999,84, gastos lançados R$ 3.398,30 e 8 recorrentes (R$ 3.574,50, todos a partir de
+   * dezembro); janeiro tem gastos lançados R$ 2.894,09 e nenhuma receita.
+   */
+  async function userExampleForAna(): Promise<void> {
+    const ana = w.ana;
+    at('2026-11-29');
+    await ok(await setStart(ana, '2026-10-31', 185_000));
+    await lancar(ana, 1_200_000, '2026-11-05');
+    await lancar(ana, -2_024_553, '2026-11-20');
+    for (const [description, cents, day] of [
+      ['Spotify', 2_190, 3],
+      ['Aluguel', 240_000, 5],
+      ['Academia', 12_990, 10],
+      ['Netflix', 5_590, 12],
+      ['Internet', 20_041, 15],
+      ['Plano de celular', 6_499, 20],
+      ['Seguro do carro', 31_240, 28],
+      ['Curso de inglês', 38_900, 31],
+    ] as const) {
+      await recorrente(ana, description, cents, day, '2026-12-01');
+    }
+    await lancar(ana, 1_200_000, '2026-12-15');
+    await lancar(ana, 99_984, '2026-12-10');
+    // Parcelados (dez e jan com 73.620 cada; fevereiro em diante nunca entra).
+    await lancar(ana, -219_100, '2026-12-10', { installments: 7 });
+    await lancar(ana, -144_950, '2026-12-14', { installments: 5 });
+    await lancar(ana, -26_660, '2026-12-22', { installments: 2 });
+    await lancar(ana, -180_000, '2026-12-18');
+    await lancar(ana, -86_210, '2026-12-20');
+    await lancar(ana, -215_789, '2027-01-20');
+    await lancar(ana, -50_000, '2027-02-10');
+    await lancar(ana, 300_000, '2027-02-15');
+    // Casal Apê: despesas pagas pela Ana em dezembro e janeiro — nunca entram (nem a metade).
+    for (const occurredOn of ['2026-12-06', '2027-01-06']) {
+      const res = await call(h.server, 'POST', '/api/transactions', {
+        cookie: ana.cookie,
+        body: {
+          context: 'household',
+          householdId: w.ape,
+          type: 'expense',
+          amountCents: 77_777,
+          categoryId: await categoryId(h, { householdId: w.ape }, 'groceries'),
+          occurredOn,
+          description: 'Mercado do casal',
+          paidByUserId: ana.id,
+        },
+      });
+      await ok(res, 201);
+    }
+  }
+
+  function expectBalanced(s: BalanceStatusDto): void {
+    let carry: number | null = null;
+    for (const m of s.months) {
+      if (carry !== null) expect(m.carryInCents).toBe(carry);
+      expect(m.carryInCents + m.incomeCents - m.expenseCents).toBe(m.closingCents);
+      expect(m.monthResultCents).toBe(m.incomeCents - m.expenseCents);
+      carry = m.closingCents;
+    }
+    const c = s.current;
+    const n = s.next;
+    if (!c || !n) throw new Error('current/next');
+    expect(c.expenseCents).toBe(c.launchedExpenseCents + c.upcoming.recurring.totalCents);
+    expect(c.expenses.totalCents).toBe(c.launchedExpenseCents);
+    expect(c.income.totalCents).toBe(c.incomeCents);
+    expect(n.launchedExpenseCents).toBe(n.expenses.totalCents);
+    expect(n.carryInCents).toBe(c.closingCents);
+    expect(c.monthResultCents).toBe(c.incomeCents - c.expenseCents);
+    expect(n.monthResultCents).toBe(n.incomeCents - n.expenseCents);
+    expect(n.expenseCents).toBe(n.expenses.totalCents + n.recurring.totalCents);
+    expect(n.carryInCents + n.monthResultCents).toBe(n.closingCents);
+  }
+
+  it('hoje 29/11: dezembro +R$ 6.027,04 → fim −R$ 368,49; MCP com os mesmos números', async () => {
+    await userExampleForAna();
+    const s = await status(w.ana);
+    expectBalanced(s);
+    expect(s.current).toMatchObject({
+      closingCents: -639_553,
+      monthResultCents: -824_553,
+      launchedExpenseCents: 2_024_553,
+      income: { totalCents: 1_200_000, count: 1 },
+      expenses: { totalCents: 2_024_553, count: 1 },
+    });
+    expect(s.months.map((m) => m.monthResultCents)).toEqual([-824_553, 602_704]);
+    expect(s.current?.upcoming.recurring.count).toBe(0);
+    expect(s.next).toMatchObject({
+      month: '2026-12',
+      period: { from: '2026-12-01', to: '2026-12-31' },
+      carryInCents: -639_553,
+      incomeCents: 1_299_984,
+      expenseCents: 339_830 + 357_450,
+      monthResultCents: 602_704,
+      closingCents: -36_849,
+      hasIncome: true,
+      income: { totalCents: 1_299_984, count: 2 },
+      expenses: { totalCents: 339_830, count: 5 },
+      recurring: { totalCents: 357_450, count: 8 },
+    });
+    expect(s.next?.income.items.map((t) => t.occurredOn)).toEqual(['2026-12-10', '2026-12-15']);
+    expect(s.next?.recurring.items.map((i) => i.chargeOn)).toEqual([
+      '2026-12-03',
+      '2026-12-05',
+      '2026-12-10',
+      '2026-12-12',
+      '2026-12-15',
+      '2026-12-20',
+      '2026-12-28',
+      '2026-12-31',
+    ]);
+    expect(s.months.map((m) => [m.month, m.status])).toEqual([
+      ['2026-11', 'current'],
+      ['2026-12', 'next'],
+    ]);
+    expect(s.daily).toHaveLength(30);
+
+    const { token } = await createToken(h, w.ana, ['read']);
+    const client = await mcpClient(h.server, token);
+    open.push(client);
+    const r = await callTool(client, 'get_balance_status', {});
+    expect(r.isError).toBe(false);
+    expect(r.text).toContain('Próximo mês — dezembro/2026 (tudo previsto; só pessoal):');
+    expect(r.text).toContain('- Veio de novembro (fim previsto): −R$ 6.395,53');
+    expect(r.text).toContain('- Receitas já lançadas: R$ 12.999,84 (2)');
+    expect(r.text).toContain('- Gastos já lançados (parcelas e outros): R$ 3.398,30 (5)');
+    expect(r.text).toContain('- Recorrentes do mês: R$ 3.574,50 (8)');
+    expect(r.text).toContain(
+      '- Resultado de dezembro (receitas − gastos − recorrentes): +R$ 6.027,04',
+    );
+    expect(r.text).toContain('- Previsto para o fim de dezembro: −R$ 368,49');
+    expect((r.data as { status: BalanceStatusDto }).status).toEqual(s);
+  });
+
+  it('hoje 02/12 (virada de ano): janeiro −R$ 6.468,59 → fim −R$ 6.837,08, sem receita', async () => {
+    await userExampleForAna();
+    at('2026-12-02'); // antes da 1ª cobrança (dia 3): os recorrentes de dezembro ainda contam
+    const s = await status(w.ana);
+    expectBalanced(s);
+    expect(s.current).toMatchObject({
+      carryInCents: -639_553,
+      closingCents: -36_849,
+      monthResultCents: 602_704,
+      launchedExpenseCents: 339_830,
+      income: { totalCents: 1_299_984, count: 2 },
+      expenses: { totalCents: 339_830, count: 5 },
+      upcoming: { recurring: { totalCents: 357_450, count: 8 } },
+    });
+    expect(s.current?.income.items.map((t) => t.occurredOn)).toEqual(['2026-12-10', '2026-12-15']);
+    expect(s.next).toMatchObject({
+      month: '2027-01',
+      carryInCents: -36_849,
+      incomeCents: 0,
+      hasIncome: false,
+      expenses: { totalCents: 289_409, count: 4 },
+      launchedExpenseCents: 289_409,
+      recurring: { totalCents: 357_450, count: 8 },
+      monthResultCents: -646_859,
+      closingCents: -683_708,
+    });
+    expect(s.next?.recurring.items.at(-1)?.chargeOn).toBe('2027-01-31');
+    expect(s.months.map((m) => [m.month, m.status, m.closingCents])).toEqual([
+      ['2026-11', 'past', -639_553],
+      ['2026-12', 'current', -36_849],
+      ['2027-01', 'next', -683_708],
+    ]);
+
+    const { token } = await createToken(h, w.ana, ['read']);
+    const client = await mcpClient(h.server, token);
+    open.push(client);
+    const r = await callTool(client, 'get_balance_status', {});
+    expect(r.text).toContain(
+      '- Resultado de janeiro (receitas − gastos − recorrentes): −R$ 6.468,59',
+    );
+    expect(r.text).toContain('- Previsto para o fim de janeiro: −R$ 6.837,08');
+    expect(r.text).toContain('Atenção: nenhuma receita lançada em janeiro ainda');
+  });
+
+  it('isolamento: Bruno (mesmo casal) não vê o próximo mês da Ana; só o dele, sem o casal', async () => {
+    await userExampleForAna();
+    // Bruno só tem um gasto pessoal em dezembro (próximo mês) — o status dele não fica vazio.
+    await lancar(w.bruno, -1_234, '2026-12-07');
+    const bruno = await status(w.bruno);
+    expectBalanced(bruno);
+    expect(bruno.empty).toBe(false);
+    expect(bruno.countedFrom).toBe('2026-12-07');
+    expect(bruno.current).toMatchObject({ closingCents: 0, monthResultCents: 0 });
+    expect(bruno.next).toMatchObject({
+      incomeCents: 0,
+      expenseCents: 1_234,
+      closingCents: -1_234,
+      recurring: { count: 0 },
+      expenses: { count: 1 },
+    });
+    expect(bruno.next?.expenses.items.map((t) => t.amountCents)).toEqual([1_234]);
+
+    const { token } = await createToken(h, w.bruno, ['read']);
+    const client = await mcpClient(h.server, token);
+    open.push(client);
+    const r = await callTool(client, 'get_balance_status', {});
+    expect((r.data as { status: BalanceStatusDto }).status).toEqual(bruno);
+    expect(r.text).not.toContain('12.999,84');
+    expect(r.text).not.toContain('3.574,50');
+
+    // Laura e Sandro (seed, outro casal) também não veem nada da Ana no próximo mês.
+    for (const p of [w.sandro, w.laura]) {
+      const other = await status(p);
+      expect(other.next?.income.items.some((t) => t.createdByUserId === w.ana.id)).toBe(false);
+      expect(other.next?.expenses.items.some((t) => t.createdByUserId === w.ana.id)).toBe(false);
+    }
   });
 });

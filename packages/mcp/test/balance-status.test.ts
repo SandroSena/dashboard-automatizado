@@ -1,6 +1,7 @@
 /**
  * Tool `get_balance_status` (ADR 0028): só leitura, funciona com conexão read, texto pt-BR com
- * hoje / fim do mês / ponto mais baixo / aviso sem receita / meses anteriores e estado vazio.
+ * hoje / fim do mês / ponto mais baixo / resultado do mês / próximo mês (revisão 2026-11-29) /
+ * aviso sem receita / meses anteriores e estado vazio.
  * Os números vêm prontos do backend (a tool não recalcula nada).
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -23,6 +24,8 @@ describe('get_balance_status', () => {
     expect(tool?.annotations?.readOnlyHint).toBe(true);
     expect(tool?.description).toContain('Só PESSOAL');
     expect(tool?.description).toContain('Hoje é 2026-11-24');
+    expect(tool?.description).toContain('PRÓXIMO mês');
+    expect(tool?.description).not.toContain('Não mostra meses futuros');
 
     const r = await conn.client.callTool({ name: 'get_balance_status', arguments: {} });
     expect(r.isError).toBeFalsy();
@@ -37,7 +40,23 @@ describe('get_balance_status', () => {
     expect(text).toContain('gastos R$ 11.853,00 (12, 1 recorrente)');
     expect(text).toContain('recorrentes ainda não lançados R$ 2.400,00 (1)');
     expect(text).toContain('Meses anteriores: outubro/2026 fechou em R$ 1.850,00');
+    expect(text).toContain(
+      'Resultado de novembro (receitas − gastos do mês inteiro, com os recorrentes; sem o que veio antes): −R$ 2.262,30',
+    );
+    // Próximo mês com os números do usuário.
+    expect(text).toContain('Próximo mês — dezembro/2026 (tudo previsto; só pessoal):');
+    expect(text).toContain('- Veio de novembro (fim previsto): −R$ 412,30');
+    expect(text).toContain('- Receitas já lançadas: R$ 12.999,84 (2)');
+    expect(text).toContain('- Gastos já lançados (parcelas e outros): R$ 3.398,30 (5)');
+    expect(text).toContain('- Recorrentes do mês: R$ 3.574,50 (8)');
+    expect(text).toContain(
+      '- Resultado de dezembro (receitas − gastos − recorrentes): +R$ 6.027,04',
+    );
+    expect(text).toContain('- Previsto para o fim de dezembro: R$ 5.614,74');
     expect(text).not.toContain('nenhuma receita');
+    expect(r.structuredContent).toMatchObject({
+      status: { next: { month: '2026-12', monthResultCents: 602_704 } },
+    });
     expect(r.structuredContent).toMatchObject({ status: { month: '2026-11' } });
     expect(backend.calls.map((c) => c.method)).toEqual(['getBalanceStatus']);
   });
@@ -67,11 +86,39 @@ describe('get_balance_status', () => {
     expect(text).not.toContain('Meses anteriores');
   });
 
+  it('próximo mês sem receita → aviso com o nome do mês; resultado negativo com sinal', () => {
+    const s = sampleBalanceStatus();
+    if (!s.next) throw new Error('fixture');
+    const text = balanceStatusText({
+      ...s,
+      next: {
+        ...s.next,
+        month: '2027-01',
+        carryInCents: -36_849,
+        incomeCents: 0,
+        income: { totalCents: 0, count: 0, items: [] },
+        expenses: { ...s.next.expenses, totalCents: 289_409 },
+        expenseCents: 289_409 + 357_450,
+        monthResultCents: -646_859,
+        closingCents: -683_708,
+        hasIncome: false,
+      },
+    });
+    expect(text).toContain('Próximo mês — janeiro/2027');
+    expect(text).toContain(
+      '- Resultado de janeiro (receitas − gastos − recorrentes): −R$ 6.468,59',
+    );
+    expect(text).toContain('- Previsto para o fim de janeiro: −R$ 6.837,08');
+    expect(text).toContain('Atenção: nenhuma receita lançada em janeiro ainda');
+    expect(text).not.toContain('nenhuma receita lançada em novembro');
+  });
+
   it('vazio → orienta a lançar ou definir o ponto de partida', () => {
     const text = balanceStatusText({
       ...sampleBalanceStatus(),
       empty: true,
       current: null,
+      next: null,
       months: [],
       daily: [],
       countedFrom: null,

@@ -2,8 +2,9 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import { SANDRO } from './helpers';
 
 /**
- * Status financeiro (ADR 0028): a página abre pelo menu, mostra a conta do mês corrente com os
- * números da API e o ponto de partida, definido em Preferências, aparece nela. Roda no desktop e
+ * Status financeiro (ADR 0028, revisão de 2026-11-29): a página abre pelo menu, mostra o mês
+ * corrente e o próximo (lado a lado no computador, empilhados no celular) com os números da API,
+ * e o ponto de partida, definido em Preferências, aparece nela. Roda no desktop e
  * no 360. O ponto de partida do Sandro é removido no fim (o seed não tem nenhum).
  */
 test.use({ storageState: SANDRO });
@@ -19,7 +20,7 @@ test.afterEach(async ({ request }) => {
   await clearStartingPoint(request);
 });
 
-test('abre pelo menu e mostra a conta, o gráfico e o mês a mês (só pessoal)', async ({
+test('abre pelo menu e mostra os dois meses, o gráfico e o mês a mês (só pessoal)', async ({
   page,
   isMobile,
 }) => {
@@ -35,12 +36,43 @@ test('abre pelo menu e mostra a conta, o gráfico e o mês a mês (só pessoal)'
   await expect(page.getByRole('heading', { level: 1, name: 'Status financeiro' })).toBeVisible();
   await expect(page.getByText('Só seu · Pessoal')).toBeVisible();
 
-  const hero = page.getByRole('region', { name: /Saldo previsto em/ });
-  await expect(hero.getByTestId('status-figure')).toContainText('R$');
-  await expect(hero).toContainText('Hoje,');
-  await expect(page.getByRole('region', { name: /A conta de / })).toBeVisible();
-  await expect(page.getByRole('figure', { name: 'Saldo dia a dia' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Mês a mês' })).toBeVisible();
+  // Dois cartões: o mês corrente e o próximo (revisão de 2026-11-29 do ADR 0028).
+  const current = page.getByRole('region', { name: / Em andamento$/ });
+  const next = page.getByRole('region', { name: / Próximo mês$/ });
+  await expect(current.getByTestId('pair-result')).toContainText('R$');
+  await expect(current.getByTestId('pair-closing')).toContainText('R$');
+  await expect(current.getByTestId('today-line')).toContainText('Hoje,');
+  await expect(next.getByTestId('pair-result')).toContainText('R$');
+  await expect(next.getByTestId('pair-closing')).toContainText('R$');
+  // "Hoje", o ponto mais baixo e o gráfico são só do corrente.
+  await expect(next.getByTestId('today-line')).toHaveCount(0);
+  await expect(next.getByTestId('lowest-note')).toHaveCount(0);
+  await expect(page.getByRole('figure', { name: 'Saldo dia a dia' })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Mês a mês', exact: true })).toBeVisible();
+
+  const a = await current.boundingBox();
+  const b = await next.boundingBox();
+  const chart = await page.getByRole('figure', { name: 'Saldo dia a dia' }).boundingBox();
+  expect(a && b && chart).toBeTruthy();
+  if (!a || !b || !chart) return;
+  if (isMobile) {
+    // Celular: um embaixo do outro, o corrente primeiro, os dois antes do gráfico.
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
+    expect(chart.y).toBeGreaterThanOrEqual(b.y + b.height - 1);
+    await expect(
+      page.getByRole('list', { name: 'Saldo mês a mês' }).getByRole('listitem').last(),
+    ).toContainText('Próximo');
+  } else {
+    // Computador: lado a lado, com a conta alinhada linha a linha.
+    expect(b.x).toBeGreaterThan(a.x + a.width - 1);
+    expect(Math.abs(b.y - a.y)).toBeLessThan(2);
+    const ra = await current.getByTestId('result-row').boundingBox();
+    const rb = await next.getByTestId('result-row').boundingBox();
+    expect(ra && rb && Math.abs(ra.y - rb.y) < 2).toBe(true);
+    const table = page.getByRole('table', { name: /Saldo mês a mês/ });
+    await expect(table.getByRole('columnheader', { name: 'Resultado do mês' })).toBeVisible();
+    await expect(table.getByRole('row').last()).toContainText('Próximo');
+  }
 
   if (!isMobile) {
     // Só pessoal: o "Casal" do cabeçalho fica indisponível nesta tela.

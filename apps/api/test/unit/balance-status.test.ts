@@ -274,6 +274,14 @@ describe('exemplo do design (gen-status-financeiro.mjs)', () => {
     expect(c.upcoming.incomeCents).toBe(1_200_000);
     expect(c.upcoming.expenseCents).toBe(73_620 + 335_219);
     expect(c.upcoming.futureIncome).toMatchObject({ totalCents: 1_200_000, count: 1 });
+    // Mês inteiro: a receita que já entrou (dia 5) e a com data futura (dia 15).
+    expect(c.income).toMatchObject({ totalCents: 1_218_000, count: 2 });
+    expect(c.income.items.map((i) => i.transaction.props.description)).toEqual([
+      'Venda no Enjoei',
+      'Salário',
+    ]);
+    expect(c.launchedExpenseCents).toBe(89_460 + 73_620);
+    expect(c.expenses).toMatchObject({ totalCents: 89_460 + 73_620, count: 12 });
     expect(c.upcoming.futureIncome.items.map((i) => i.transaction.props.description)).toEqual([
       'Salário',
     ]);
@@ -299,7 +307,7 @@ describe('exemplo do design (gen-status-financeiro.mjs)', () => {
     ]);
   });
 
-  it('tabela mês a mês só até o mês corrente (parcelas de janeiro não entram)', async () => {
+  it('tabela mês a mês até o próximo mês (parcelas de fevereiro em diante não entram)', async () => {
     const { status } = await designExample();
     const r = await status.execute(sandro);
     expect(
@@ -333,6 +341,17 @@ describe('exemplo do design (gen-status-financeiro.mjs)', () => {
         closingCents: 80_148,
         status: 'current',
         hasIncome: true,
+      },
+      {
+        // Janeiro: parcelas 5/10, 7/10 e 3/3 (73.620) + os 7 recorrentes (335.219 + Spotify).
+        month: '2027-01',
+        carryInCents: 80_148,
+        carryInSource: 'previous_month',
+        incomeCents: 0,
+        expenseCents: 73_620 + 337_409,
+        closingCents: 80_148 - 73_620 - 337_409,
+        status: 'next',
+        hasIncome: false,
       },
     ]);
   });
@@ -368,6 +387,7 @@ describe('regras', () => {
       ['2026-10', 70_000, 70_000, 'previous_month'],
       ['2026-11', 70_000, 70_000, 'previous_month'],
       ['2026-12', 70_000, 65_000, 'previous_month'],
+      ['2027-01', 65_000, 65_000, 'previous_month'],
     ]);
     expect(r.months[1]?.hasIncome).toBe(false);
     expect(r.current?.hasIncome).toBe(false);
@@ -380,7 +400,7 @@ describe('regras', () => {
     tx('sandro', -2_000, '2026-12-01');
     startingPoint('sandro', '2026-11-30', -50_000);
     const r = await status.execute(sandro);
-    expect(r.months.map((m) => m.month.toString())).toEqual(['2026-12']);
+    expect(r.months.map((m) => m.month.toString())).toEqual(['2026-12', '2027-01']);
     expect(r.current).toMatchObject({
       carryInCents: -50_000,
       carryInSource: 'starting_point',
@@ -497,7 +517,11 @@ describe('regras', () => {
     const r = await status.execute(ana);
     expect(r.empty).toBe(false);
     expect(r.current?.closingCents).toBe(-10_000);
-    expect(r.months).toHaveLength(1);
+    // Corrente + próximo (a mesma academia cai de novo em janeiro).
+    expect(r.months.map((m) => [m.status, m.closingCents])).toEqual([
+      ['current', -10_000],
+      ['next', -20_000],
+    ]);
   });
 });
 
@@ -508,6 +532,7 @@ describe('privacidade', () => {
     expect(r.months.map((m) => [m.month.toString(), m.incomeCents, m.expenseCents])).toEqual([
       ['2026-11', 0, 123_456],
       ['2026-12', 999_999, 9_900],
+      ['2027-01', 0, 9_900],
     ]);
     expect(r.current?.upcoming.recurring.items.map((i) => i.recurring.id)).toEqual(['rec-laura']);
     expect(r.startingPoint).toBeNull();
@@ -569,5 +594,414 @@ it('YearMonth do mês corrente vem do Clock (São Paulo)', async () => {
   tx('sandro', -100, '2026-11-30');
   const r = await status.execute(sandro);
   expect(r.month.toString()).toBe(YearMonth.of(2026, 12).toString());
-  expect(r.months.map((m) => m.status)).toEqual(['past', 'current']);
+  expect(r.months.map((m) => m.status)).toEqual(['past', 'current', 'next']);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Revisão de 2026-11-29: o status mostra o mês corrente e o PRÓXIMO mês (só um à frente).
+// ---------------------------------------------------------------------------------------------
+
+type Status = Awaited<ReturnType<GetBalanceStatus['execute']>>;
+
+/** Invariantes da conta: veio + receitas − gastos = fim; resultado = receitas − gastos; elos. */
+function expectBalanced(r: Status): void {
+  let carry: number | null = null;
+  for (const m of r.months) {
+    if (carry !== null) expect(m.carryInCents, m.month.toString()).toBe(carry);
+    expect(m.carryInCents + m.incomeCents - m.expenseCents, m.month.toString()).toBe(
+      m.closingCents,
+    );
+    expect(m.monthResultCents, m.month.toString()).toBe(m.incomeCents - m.expenseCents);
+    carry = m.closingCents;
+  }
+  const c = r.current;
+  const n = r.next;
+  if (!c || !n) throw new Error('current/next');
+  // Cartão do corrente no mesmo formato do próximo: receitas / gastos lançados / recorrentes.
+  expect(c.expenseCents).toBe(c.launchedExpenseCents + c.upcoming.recurring.totalCents);
+  expect(c.expenses.totalCents).toBe(c.launchedExpenseCents);
+  expect(c.income.totalCents).toBe(c.incomeCents);
+  expect(c.launchedExpenseCents).toBe(
+    c.happened.expenseCents + c.upcoming.futureExpenses.totalCents,
+  );
+  expect(c.income.count).toBe(c.happened.incomeCount + c.upcoming.futureIncome.count);
+  expect(c.expenses.count).toBe(c.happened.expenseCount + c.upcoming.futureExpenses.count);
+  expect(n.launchedExpenseCents).toBe(n.expenses.totalCents);
+  expect(n.carryInCents).toBe(c.closingCents);
+  expect(c.monthResultCents).toBe(c.incomeCents - c.expenseCents);
+  expect(c.carryInCents + c.monthResultCents).toBe(c.closingCents);
+  expect(n.monthResultCents).toBe(n.incomeCents - n.expenseCents);
+  expect(n.expenseCents).toBe(n.expenses.totalCents + n.recurring.totalCents);
+  expect(n.incomeCents).toBe(n.income.totalCents);
+  expect(n.carryInCents + n.monthResultCents).toBe(n.closingCents);
+  expect(r.months.at(-1)).toMatchObject({
+    status: 'next',
+    closingCents: n.closingCents,
+    incomeCents: n.incomeCents,
+    expenseCents: n.expenseCents,
+  });
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * Números reais do usuário (Sandro recebe no dia 15 e lança o salário à mão): novembro fecha em
+ * −R$ 6.395,53; dezembro tem receitas R$ 12.999,84, gastos lançados R$ 3.398,30 e recorrentes
+ * R$ 3.574,50; janeiro tem gastos lançados R$ 2.894,09 e os mesmos recorrentes, sem receita.
+ */
+async function userExample(today: string, time = '12:00') {
+  const s = await setup(today, time);
+  s.startingPoint('sandro', '2026-10-31', 185_000);
+  s.tx('sandro', 1_200_000, '2026-11-05', { description: 'Salário' });
+  s.tx('sandro', -2_024_553, '2026-11-20', { description: 'Cartão e contas' });
+  // Oito recorrentes já cobrados em novembro; próxima cobrança em dezembro (Σ R$ 3.574,50).
+  for (const [id, desc, cents, day] of [
+    ['rec-spotify', 'Spotify', 2_190, 3],
+    ['rec-aluguel', 'Aluguel', 240_000, 5],
+    ['rec-academia', 'Academia', 12_990, 10],
+    ['rec-netflix', 'Netflix', 5_590, 12],
+    ['rec-internet', 'Internet', 20_041, 15],
+    ['rec-celular', 'Plano de celular', 6_499, 20],
+    ['rec-seguro', 'Seguro do carro', 31_240, 28],
+    ['rec-curso', 'Curso de inglês', 38_900, 31],
+  ] as const) {
+    s.recurring(
+      'sandro',
+      id,
+      desc,
+      cents,
+      day,
+      `2026-12-${pad(day)}`,
+      `2026-11-${pad(Math.min(day, 30))}`,
+    );
+  }
+  // Dezembro: salário (dia 15) e freela lançados à mão com data futura.
+  s.tx('sandro', 1_200_000, '2026-12-15', { description: 'Salário' });
+  s.tx('sandro', 99_984, '2026-12-10', { description: 'Freelance' });
+  // Parcelas que atravessam dez → jan → fev... (73.620 em dez e em jan).
+  const parcels: [string, number, number, number, number][] = [
+    ['Notebook', 31_300, 10, 4, 10],
+    ['Geladeira', 28_990, 14, 6, 10],
+    ['Tênis de corrida', 13_330, 22, 2, 3],
+  ];
+  for (const [name, cents, day, from, total] of parcels) {
+    for (let n = from; n <= total; n++) {
+      const date = d(`2026-12-${pad(day)}`).addMonths(n - from);
+      s.tx('sandro', -cents, date.toString(), {
+        description: `${name} (${String(n)}/${String(total)})`,
+        installment: { groupId: `g-${name}`, number: n, total },
+      });
+    }
+  }
+  s.tx('sandro', -180_000, '2026-12-18', { description: 'Passagens de fim de ano' });
+  s.tx('sandro', -86_210, '2026-12-20', { description: 'Presentes de Natal' });
+  s.tx('sandro', -215_789, '2027-01-20', { description: 'IPVA 2027' });
+  // Depois do próximo mês: nunca entra (nem visto de novembro, nem de dezembro).
+  s.tx('sandro', -50_000, '2027-02-10', { description: 'IPTU' });
+  s.tx('sandro', 300_000, '2027-02-15', { description: 'Salário' });
+  // Ruído que nunca pode entrar: casal (inteiro e metade) e dados da Laura.
+  s.householdTx(70_001, '2026-12-05');
+  s.householdTx(40_000, '2027-01-08');
+  s.tx('laura', 777_777, '2026-12-01');
+  s.tx('laura', -55_555, '2027-01-03');
+  s.recurring('laura', 'rec-laura', 'Academia Laura', 9_900, 9, '2026-12-09', '2026-11-09');
+  return s;
+}
+
+describe('próximo mês (números reais do usuário)', () => {
+  it('hoje 29/11/2026: novembro fecha −6.395,53; dezembro +6.027,04 → fim −368,49', async () => {
+    const { status } = await userExample('2026-11-29');
+    const r = await status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current).toMatchObject({
+      carryInCents: 185_000,
+      carryInSource: 'starting_point',
+      closingCents: -639_553,
+      monthResultCents: 1_200_000 - 2_024_553,
+      launchedExpenseCents: 2_024_553,
+    });
+    expect(r.current?.income.items.map((i) => i.transaction.props.description)).toEqual([
+      'Salário',
+    ]);
+    expect(r.current?.expenses).toMatchObject({ totalCents: 2_024_553, count: 1 });
+    expect(r.months.map((m) => m.monthResultCents)).toEqual([-824_553, 602_704]);
+    expect(r.next?.launchedExpenseCents).toBe(339_830);
+    // Nenhum recorrente a cair no resto de novembro (todos já cobrados; cursor em dezembro).
+    expect(r.current?.upcoming.recurring.count).toBe(0);
+    const n = r.next;
+    if (!n) throw new Error('next');
+    expect(n.month.toString()).toBe('2026-12');
+    expect(n.period.start.toString()).toBe('2026-12-01');
+    expect(n.period.end.toString()).toBe('2026-12-31');
+    expect(n).toMatchObject({
+      carryInCents: -639_553,
+      incomeCents: 1_299_984,
+      expenseCents: 339_830 + 357_450,
+      monthResultCents: 602_704,
+      closingCents: -36_849,
+      hasIncome: true,
+    });
+    expect(n.income).toMatchObject({ totalCents: 1_299_984, count: 2 });
+    expect(n.income.items.map((i) => i.transaction.props.description)).toEqual([
+      'Freelance',
+      'Salário',
+    ]);
+    expect(n.expenses).toMatchObject({ totalCents: 339_830, count: 5 });
+    expect(n.expenses.items.map((i) => i.transaction.props.occurredOn.toString())).toEqual([
+      '2026-12-10',
+      '2026-12-14',
+      '2026-12-18',
+      '2026-12-20',
+      '2026-12-22',
+    ]);
+    expect(n.recurring).toMatchObject({ totalCents: 357_450, count: 8 });
+    expect(
+      n.recurring.items.map((i) => `${i.chargeOn.toString()} ${i.recurring.props.description}`),
+    ).toEqual([
+      '2026-12-03 Spotify',
+      '2026-12-05 Aluguel',
+      '2026-12-10 Academia',
+      '2026-12-12 Netflix',
+      '2026-12-15 Internet',
+      '2026-12-20 Plano de celular',
+      '2026-12-28 Seguro do carro',
+      '2026-12-31 Curso de inglês',
+    ]);
+    // A série, o "hoje" e o mais baixo continuam só de novembro.
+    expect(r.daily).toHaveLength(30);
+    expect(r.daily.at(-1)?.date.toString()).toBe('2026-11-30');
+    expect(r.current?.lowest.date.yearMonth.toString()).toBe('2026-11');
+    expect(r.months.map((m) => [m.month.toString(), m.status])).toEqual([
+      ['2026-11', 'current'],
+      ['2026-12', 'next'],
+    ]);
+  });
+
+  it('hoje 02/12/2026 (antes da 1ª cobrança, dia 3): janeiro −6.468,59 → fim −6.837,08', async () => {
+    // 02/12 é o dia coerente: nenhum dos recorrentes de dezembro foi gerado ainda, então os
+    // R$ 3.574,50 de dezembro contam no corrente e o fim de dezembro continua −R$ 368,49.
+    const { status } = await userExample('2026-12-02');
+    const r = await status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current).toMatchObject({
+      carryInCents: -639_553,
+      carryInSource: 'previous_month',
+      incomeCents: 1_299_984,
+      expenseCents: 339_830 + 357_450,
+      monthResultCents: 602_704,
+      closingCents: -36_849,
+      launchedExpenseCents: 339_830,
+    });
+    expect(r.current?.upcoming.recurring.totalCents).toBe(357_450);
+    // Listas do mês inteiro (hoje 02/12: nada aconteceu ainda; tudo com data futura no mês).
+    expect(r.current?.income).toMatchObject({ totalCents: 1_299_984, count: 2 });
+    expect(r.current?.expenses).toMatchObject({ totalCents: 339_830, count: 5 });
+    expect(r.months.map((m) => [m.status, m.monthResultCents])).toEqual([
+      ['past', -824_553],
+      ['current', 602_704],
+      ['next', -646_859],
+    ]);
+    const n = r.next;
+    if (!n) throw new Error('next');
+    // Virada de ano: dezembro → janeiro.
+    expect(n.month.toString()).toBe('2027-01');
+    expect(n).toMatchObject({
+      carryInCents: -36_849,
+      incomeCents: 0,
+      hasIncome: false,
+      expenseCents: 289_409 + 357_450,
+      monthResultCents: -646_859,
+      closingCents: -683_708,
+      launchedExpenseCents: 289_409,
+    });
+    expect(n.income).toMatchObject({ totalCents: 0, count: 0, items: [] });
+    expect(n.expenses).toMatchObject({ totalCents: 289_409, count: 4 });
+    expect(n.recurring).toMatchObject({ totalCents: 357_450, count: 8 });
+    expect(n.recurring.items.at(-1)?.chargeOn.toString()).toBe('2027-01-31');
+    expect(r.months.map((m) => [m.month.toString(), m.status, m.closingCents])).toEqual([
+      ['2026-11', 'past', -639_553],
+      ['2026-12', 'current', -36_849],
+      ['2027-01', 'next', -683_708],
+    ]);
+    expect(r.months.at(-1)?.hasIncome).toBe(false);
+    expect(r.daily).toHaveLength(31);
+    expect(r.daily.at(-1)?.date.toString()).toBe('2026-12-31');
+  });
+
+  it('isolamento: casal e Laura não mudam nada; Laura vê só o dela no próximo mês', async () => {
+    const { status } = await userExample('2026-11-29');
+    const r = await status.execute(laura);
+    expectBalanced(r);
+    expect(r.startingPoint).toBeNull();
+    expect(r.next).toMatchObject({ incomeCents: 777_777, expenseCents: 9_900 });
+    expect(r.next?.recurring.items.map((i) => i.recurring.id)).toEqual(['rec-laura']);
+    expect(r.next?.expenses.count).toBe(0);
+    // Ana (sem nada) continua vazia.
+    expect((await status.execute(ana)).next).toBeNull();
+  });
+});
+
+describe('próximo mês (regras)', () => {
+  const restoreRecurring = (
+    s: Awaited<ReturnType<typeof setup>>,
+    over: {
+      id: string;
+      day: number;
+      startsOn: string;
+      nextChargeOn: string;
+      canceledAt?: Date;
+      cents?: number;
+    },
+  ) =>
+    s.store.recurring.push(
+      RecurringExpense.restore({
+        id: over.id,
+        context: { kind: 'personal', ownerId: 'sandro' },
+        description: over.id,
+        amount: Money.ofCents(over.cents ?? 10_000),
+        categoryId: s.cat('sandro', 'subscriptions'),
+        paymentMethod: null,
+        bank: 'nubank',
+        dayOfMonth: over.day,
+        startsOn: d(over.startsOn),
+        createdOn: d('2026-11-01'),
+        nextChargeOn: d(over.nextChargeOn),
+        lastChargedOn: null,
+        generatedCount: 0,
+        createdByUserId: 'sandro',
+        canceledAt: over.canceledAt ?? null,
+        createdAt: new Date('2026-11-01T12:00:00Z'),
+      }),
+    );
+
+  it('mês curto: recorrente do dia 31 cai em 28/02 no próximo mês', async () => {
+    const s = await setup('2027-01-15');
+    s.tx('sandro', 50_000, '2027-01-02');
+    s.recurring('sandro', 'r31', 'Curso', 38_900, 31, '2027-01-31', '2026-12-31');
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current?.upcoming.recurring.items[0]?.chargeOn.toString()).toBe('2027-01-31');
+    expect(r.next?.month.toString()).toBe('2027-02');
+    expect(r.next?.recurring.items.map((i) => i.chargeOn.toString())).toEqual(['2027-02-28']);
+    expect(r.next?.closingCents).toBe(50_000 - 38_900 - 38_900);
+  });
+
+  it('recorrente que começa no próximo mês só entra nele; depois dele, em nenhum', async () => {
+    const s = await setup('2026-12-10');
+    s.tx('sandro', 1_000, '2026-12-01');
+    restoreRecurring(s, { id: 'jan', day: 7, startsOn: '2027-01-07', nextChargeOn: '2027-01-07' });
+    restoreRecurring(s, { id: 'fev', day: 7, startsOn: '2027-02-07', nextChargeOn: '2027-02-07' });
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current?.upcoming.recurring.count).toBe(0);
+    expect(r.next?.recurring.items.map((i) => i.recurring.id)).toEqual(['jan']);
+    expect(r.next?.closingCents).toBe(1_000 - 10_000);
+  });
+
+  it('recorrente cancelado não entra no próximo mês (nem no corrente)', async () => {
+    const s = await setup('2026-12-10');
+    s.tx('sandro', 1_000, '2026-12-01');
+    restoreRecurring(s, {
+      id: 'cancelado',
+      day: 20,
+      startsOn: '2026-11-20',
+      nextChargeOn: '2026-12-20',
+      canceledAt: new Date('2026-12-09T12:00:00Z'),
+    });
+    restoreRecurring(s, {
+      id: 'ativo',
+      day: 20,
+      startsOn: '2026-11-20',
+      nextChargeOn: '2026-12-20',
+    });
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current?.upcoming.recurring.items.map((i) => i.recurring.id)).toEqual(['ativo']);
+    expect(r.next?.recurring.items.map((i) => i.recurring.id)).toEqual(['ativo']);
+  });
+
+  it('ponto de partida no mês corrente: próximo mês parte do fim previsto dele', async () => {
+    const s = await setup('2026-12-20');
+    s.tx('sandro', -7_000, '2026-12-03'); // antes do ponto → fora
+    s.tx('sandro', -1_500, '2026-12-11');
+    s.tx('sandro', 30_000, '2027-01-15');
+    s.tx('sandro', -4_000, '2027-01-02');
+    s.startingPoint('sandro', '2026-12-10', 20_000);
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current).toMatchObject({ carryInCents: 20_000, closingCents: 18_500 });
+    expect(r.current?.monthResultCents).toBe(-1_500);
+    expect(r.current?.expenses.items.map((i) => i.transaction.props.amount.cents)).toEqual([1_500]);
+    expect(r.next).toMatchObject({
+      carryInCents: 18_500,
+      monthResultCents: 26_000,
+      closingCents: 44_500,
+    });
+    expect(r.next?.period.start.toString()).toBe('2027-01-01');
+  });
+
+  it('ponto de partida hoje no último dia: o próximo mês conta inteiro', async () => {
+    const s = await setup('2026-11-30');
+    s.tx('sandro', -4_000, '2026-11-30'); // no dia do ponto → fora
+    s.tx('sandro', -2_500, '2026-12-01');
+    s.startingPoint('sandro', '2026-11-30', 7_700);
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.countedFrom?.toString()).toBe('2026-12-01');
+    expect(r.current?.closingCents).toBe(7_700);
+    expect(r.next).toMatchObject({ carryInCents: 7_700, closingCents: 5_200 });
+  });
+
+  it('1º lançamento pessoal só no próximo mês: não fica vazio; corrente zerado', async () => {
+    const s = await setup('2026-12-08');
+    s.tx('ana', -1_000, '2027-01-05');
+    const r = await s.status.execute(ana);
+    expect(r.empty).toBe(false);
+    expectBalanced(r);
+    expect(r.countedFrom?.toString()).toBe('2027-01-05');
+    expect(r.current).toMatchObject({
+      carryInCents: 0,
+      carryInSource: 'none',
+      todayBalanceCents: 0,
+      closingCents: 0,
+      monthResultCents: 0,
+      hasIncome: false,
+    });
+    expect(r.current?.happened.period).toBeNull();
+    expect(r.current?.upcoming.period).toBeNull();
+    expect(r.current?.income).toMatchObject({ totalCents: 0, count: 0, items: [] });
+    expect(r.current?.expenses).toMatchObject({ totalCents: 0, count: 0, items: [] });
+    expect(r.daily).toHaveLength(31);
+    expect(r.daily.every((p) => p.balanceCents === 0)).toBe(true);
+    expect(r.next?.period.start.toString()).toBe('2027-01-05');
+    expect(r.next).toMatchObject({ closingCents: -1_000, hasIncome: false });
+  });
+
+  it('só recorrente no próximo mês: também não fica vazio', async () => {
+    const s = await setup('2026-12-08');
+    restoreRecurring(s, { id: 'jan', day: 7, startsOn: '2027-01-07', nextChargeOn: '2027-01-07' });
+    const r = await s.status.execute(sandro);
+    expect(r.empty).toBe(false);
+    expectBalanced(r);
+    expect(r.countedFrom?.toString()).toBe('2027-01-01');
+    expect(r.next?.closingCents).toBe(-10_000);
+  });
+
+  it('mais de 100 itens (corrente e próximo): listas limitadas a 100; totais e contagens exatos', async () => {
+    const s = await setup('2026-12-08');
+    for (let i = 0; i < 103; i++) s.tx('sandro', -10, `2026-12-${pad((i % 28) + 1)}`);
+    for (let i = 0; i < 105; i++) s.tx('sandro', -100, `2027-01-${pad((i % 28) + 1)}`);
+    for (let i = 0; i < 101; i++) s.tx('sandro', 200, `2027-01-${pad((i % 28) + 1)}`);
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.next?.expenses).toMatchObject({ totalCents: 10_500, count: 105 });
+    expect(r.next?.expenses.items).toHaveLength(100);
+    expect(r.next?.income).toMatchObject({ totalCents: 20_200, count: 101 });
+    expect(r.next?.income.items).toHaveLength(100);
+    expect(r.current?.expenses).toMatchObject({ totalCents: 1_030, count: 103 });
+    expect(r.current?.expenses.items).toHaveLength(100);
+    const dates =
+      r.next?.expenses.items.map((i) => i.transaction.props.occurredOn.toString()) ?? [];
+    expect([...dates].sort()).toEqual(dates);
+  });
 });

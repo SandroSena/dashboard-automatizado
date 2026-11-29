@@ -29,7 +29,10 @@ import type {
   TransactionDto,
   UpcomingInstallmentsDto,
 } from '@repo/shared';
-import type { BalanceStatus } from '../../application/use-cases/balance-status/get-balance-status.js';
+import type {
+  BalanceStatus,
+  BalanceStatusCurrent,
+} from '../../application/use-cases/balance-status/get-balance-status.js';
 import type { BudgetView } from '../../application/use-cases/budgets/list-budgets.js';
 import type { DailyBreakdown } from '../../application/use-cases/dashboard/get-daily-breakdown.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
@@ -568,9 +571,32 @@ export function startingBalanceDto(sb: StartingBalance): StartingBalanceDto {
   };
 }
 
+type FutureGroupView = BalanceStatusCurrent['upcoming']['futureIncome'];
+type RecurringGroupView = BalanceStatusCurrent['upcoming']['recurring'];
+
+const futureGroupDto = (g: FutureGroupView) => ({
+  totalCents: g.totalCents,
+  count: g.count,
+  items: g.items.map((i) => transactionDto(i)),
+});
+
+const pendingRecurringDto = (g: RecurringGroupView) => ({
+  totalCents: g.totalCents,
+  count: g.count,
+  items: g.items.map((i) => ({
+    recurringId: i.recurring.id,
+    description: i.recurring.props.description,
+    category: categoryRefDto(i.category),
+    bank: i.recurring.props.bank,
+    chargeOn: i.chargeOn.toString(),
+    amountCents: i.amountCents,
+  })),
+});
+
 /** "Status financeiro" (ADR 0028): tudo calculado no caso de uso; aqui só a forma do contrato. */
 export function balanceStatusDto(s: BalanceStatus): BalanceStatusDto {
   const c = s.current;
+  const n = s.next;
   return {
     today: s.today.toString(),
     month: s.month.toString(),
@@ -585,7 +611,11 @@ export function balanceStatusDto(s: BalanceStatus): BalanceStatusDto {
       closingCents: c.closingCents,
       incomeCents: c.incomeCents,
       expenseCents: c.expenseCents,
+      monthResultCents: c.monthResultCents,
+      launchedExpenseCents: c.launchedExpenseCents,
       hasIncome: c.hasIncome,
+      income: futureGroupDto(c.income),
+      expenses: futureGroupDto(c.expenses),
       happened: {
         ...c.happened,
         period: c.happened.period ? periodDto(c.happened.period) : null,
@@ -594,31 +624,26 @@ export function balanceStatusDto(s: BalanceStatus): BalanceStatusDto {
         period: c.upcoming.period ? periodDto(c.upcoming.period) : null,
         incomeCents: c.upcoming.incomeCents,
         expenseCents: c.upcoming.expenseCents,
-        futureIncome: {
-          totalCents: c.upcoming.futureIncome.totalCents,
-          count: c.upcoming.futureIncome.count,
-          items: c.upcoming.futureIncome.items.map(transactionDto),
-        },
-        futureExpenses: {
-          totalCents: c.upcoming.futureExpenses.totalCents,
-          count: c.upcoming.futureExpenses.count,
-          items: c.upcoming.futureExpenses.items.map(transactionDto),
-        },
-        recurring: {
-          totalCents: c.upcoming.recurring.totalCents,
-          count: c.upcoming.recurring.count,
-          items: c.upcoming.recurring.items.map((i) => ({
-            recurringId: i.recurring.id,
-            description: i.recurring.props.description,
-            category: categoryRefDto(i.category),
-            bank: i.recurring.props.bank,
-            chargeOn: i.chargeOn.toString(),
-            amountCents: i.amountCents,
-          })),
-        },
+        futureIncome: futureGroupDto(c.upcoming.futureIncome),
+        futureExpenses: futureGroupDto(c.upcoming.futureExpenses),
+        recurring: pendingRecurringDto(c.upcoming.recurring),
       },
       lowest: { date: c.lowest.date.toString(), balanceCents: c.lowest.balanceCents },
       recoversOn: c.recoversOn?.toString() ?? null,
+    },
+    next: n && {
+      month: n.month.toString(),
+      period: periodDto(n.period),
+      carryInCents: n.carryInCents,
+      incomeCents: n.incomeCents,
+      expenseCents: n.expenseCents,
+      launchedExpenseCents: n.launchedExpenseCents,
+      monthResultCents: n.monthResultCents,
+      closingCents: n.closingCents,
+      hasIncome: n.hasIncome,
+      income: futureGroupDto(n.income),
+      expenses: futureGroupDto(n.expenses),
+      recurring: pendingRecurringDto(n.recurring),
     },
     months: s.months.map((m) => ({
       month: m.month.toString(),
@@ -627,6 +652,7 @@ export function balanceStatusDto(s: BalanceStatus): BalanceStatusDto {
       incomeCents: m.incomeCents,
       expenseCents: m.expenseCents,
       closingCents: m.closingCents,
+      monthResultCents: m.monthResultCents,
       status: m.status,
       hasIncome: m.hasIncome,
     })),

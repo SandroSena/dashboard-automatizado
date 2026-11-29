@@ -20,8 +20,8 @@ export function AdjustStartingPointLink({
 }
 
 /**
- * "Como a conta é feita": os limites em letra pequena (só o que está lançado; compra no cartão
- * conta na data da compra) e de onde o saldo parte, com o link para ajustar.
+ * "Como a conta é feita": os limites em letra pequena (só o que está lançado; vai até o próximo
+ * mês; compra no cartão conta na data da compra) e de onde o saldo parte, com o link para ajustar.
  */
 export function HowItWorks({
   startingPoint,
@@ -41,8 +41,10 @@ export function HowItWorks({
       <div className="flex flex-col gap-1.5">
         <p>
           <strong className="font-semibold text-text">Como a conta é feita.</strong> Soma só o que
-          está lançado: receitas, gastos, recorrentes e parcelas pessoais (o casal não entra).
-          Compra no cartão conta{' '}
+          está lançado e é pessoal: receitas, gastos, recorrentes e parcelas (o casal não entra). O{' '}
+          <strong className="font-semibold text-text">próximo mês</strong> soma o que já tem data
+          nele — receitas, gastos com data marcada e parcelas — e os recorrentes do mês; meses
+          depois dele não entram. Compra no cartão conta{' '}
           <strong className="font-semibold text-text">na data da compra</strong>, não quando a
           fatura é paga. Gastos do dia a dia que você ainda não lançou não aparecem.
         </p>

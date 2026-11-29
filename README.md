@@ -109,7 +109,7 @@ claude mcp add --transport http financas https://financas-familia-sena.vercel.ap
 | `list_transactions` / `search_transactions`                                  | Lista e procura lançamentos                                             |
 | `get_installment_purchase`                                                   | Mostra a compra parcelada inteira                                       |
 | `get_summary`                                                                | Resumo do mês                                                           |
-| `get_balance_status`                                                         | Saldo acumulado pessoal até o fim do mês (status financeiro)            |
+| `get_balance_status`                                                         | Saldo acumulado pessoal: mês atual e o próximo (status financeiro)      |
 | `get_starting_balance` / `set_starting_balance` / `clear_starting_balance`   | Ponto de partida do saldo acumulado (ver, definir, remover)             |
 | `list_categories`                                                            | Categorias disponíveis                                                  |
 | `create_category` / `rename_category` / `delete_category`                    | Categorias pessoais de quem fala                                        |

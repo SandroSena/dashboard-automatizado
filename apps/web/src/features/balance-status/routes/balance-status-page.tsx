@@ -5,52 +5,81 @@ import { Plus } from 'lucide-react';
 import { PageTitle } from '@/components/layout/page-title';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { SectionBlock } from '@/components/ui/section-header';
 import { LoadError } from '@/components/ui/load-error';
 import { Skeleton, SkeletonLineChart } from '@/components/ui/skeleton';
 import { balanceStatusQueryOptions } from '@/lib/api/balance-status';
 import { errorMessage } from '@/lib/api-client';
+import { formatMonthName, monthRange } from '@/lib/format';
 import { openLaunch } from '@/stores/launch-store';
 import { BalanceChartBlock } from '../components/balance-chart-block';
-import { BalanceHero } from '../components/balance-hero';
 import { AdjustStartingPointLink, HowItWorks } from '../components/how-it-works';
-import { MonthAccount } from '../components/month-account';
+import { CurrentMonthCard, NextMonthCard } from '../components/month-card';
 import { MonthsList } from '../components/months-list';
+import { capitalize, dayMonthText } from '../lib/text';
 
 type Current = NonNullable<BalanceStatusDto['current']>;
 
 /**
- * Layout A: número + conta na coluna da esquerda; gráfico + mês a mês na da direita. Cada coluna
- * é uma pilha própria (a conta fica logo abaixo do número, sem o vão que a linha da grade
- * deixaria quando o gráfico é mais alto). No celular as duas pilhas se empilham na mesma ordem.
+ * Layout A (revisão de 2026-11-29 do ADR 0028): os dois meses lado a lado no computador, com a
+ * conta alinhada linha a linha (os cartões dividem as linhas da grade — `subgrid`, em
+ * `month-card.tsx`); abaixo de 1024px um embaixo do outro, o corrente primeiro. Embaixo, o
+ * gráfico (só do corrente) e o Mês a mês: lado a lado a partir de 1440px, empilhados antes.
  */
-const GRID =
-  'grid grid-cols-1 gap-10 desktop:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] desktop:items-start desktop:gap-x-12';
-const STACK = 'flex min-w-0 flex-col gap-10';
+const CARDS = 'grid grid-cols-1 gap-y-12 desktop:grid-cols-2 desktop:gap-x-12 desktop:gap-y-0';
+const BOTTOM =
+  'grid grid-cols-1 gap-10 wide:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] wide:items-start wide:gap-x-12';
 
-/** Carregando: a forma do número, da conta e do gráfico. */
+/** Esqueleto de um cartão: cabeçalho, par do topo e as linhas da conta. */
+function CardSkeleton({ dashed = false }: { dashed?: boolean }) {
+  return (
+    <div
+      className={
+        dashed
+          ? 'flex flex-col gap-3 border-t-(length:--size-rule-width) border-dashed border-rule pt-3.5'
+          : 'flex flex-col gap-3 rule-t pt-3.5'
+      }
+    >
+      <Skeleton className="h-8 w-40" />
+      <div className="flex flex-wrap gap-6">
+        <Skeleton className="h-12 w-48 max-w-full" />
+        <Skeleton className="h-12 w-48 max-w-full" />
+      </div>
+      <Skeleton className="h-4 w-56" />
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className="flex items-center justify-between gap-4 hairline-b py-2.5">
+          <Skeleton className="h-4 w-2/5" />
+          <Skeleton className="h-4 w-24" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Carregando: a forma dos dois cartões e do gráfico. */
 function StatusSkeleton() {
   return (
-    <div role="status" aria-live="polite" className={GRID}>
+    <div role="status" aria-live="polite" className="flex flex-col gap-12">
       <span className="sr-only">Carregando o status financeiro…</span>
-      <div className={STACK}>
-        <div className="flex flex-col gap-3 rule-t pt-3.5">
-          <Skeleton className="h-3 w-48" />
-          <Skeleton className="h-16 w-72 max-w-full" />
-          <Skeleton className="h-4 w-56" />
+      <div className={CARDS}>
+        <CardSkeleton />
+        <CardSkeleton dashed />
+      </div>
+      {/* Mesma grade do conteúdo: gráfico e Mês a mês lado a lado a partir de 1440px. */}
+      <div className={BOTTOM}>
+        <div className="flex flex-col gap-4 rule-t pt-3.5">
+          <Skeleton className="h-5 w-36" />
+          <SkeletonLineChart />
         </div>
         <div className="flex flex-col gap-3 rule-t pt-3.5">
-          <Skeleton className="h-5 w-44" />
-          {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="flex items-center justify-between gap-4 hairline-b py-2.5">
-              <Skeleton className="h-4 w-2/5" />
+          <Skeleton className="h-5 w-28" />
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 hairline-b py-3.5">
+              <Skeleton className="h-4 w-16" />
               <Skeleton className="h-4 w-24" />
             </div>
           ))}
         </div>
-      </div>
-      <div className="flex flex-col gap-4 rule-t pt-3.5">
-        <Skeleton className="h-5 w-36" />
-        <SkeletonLineChart />
       </div>
     </div>
   );
@@ -86,29 +115,50 @@ function StatusEmpty() {
   );
 }
 
-/** O status pronto: número, conta, gráfico, mês a mês e a nota. */
-function StatusContent({ data, current }: { data: BalanceStatusDto; current: Current }) {
+/** Tudo começa no próximo mês: o corrente zerado não tem o que desenhar dia a dia. */
+function NoChartYet({ current, countedFrom }: { current: Current; countedFrom: string }) {
   return (
-    <>
-      <div className={GRID}>
-        <div className={STACK}>
-          <BalanceHero today={data.today} current={current} />
-          <MonthAccount today={data.today} current={current} startingPoint={data.startingPoint} />
-        </div>
-        <div className={STACK}>
+    <SectionBlock
+      title="Saldo dia a dia"
+      subtitle={`${capitalize(formatMonthName(current.month))} · só o mês em andamento`}
+    >
+      <p className="max-w-prose text-body-sm text-pretty text-text-subtle">
+        Nada lançado em {formatMonthName(current.month)}: seus lançamentos começam em{' '}
+        {dayMonthText(countedFrom)}. O gráfico aparece quando houver lançamentos no mês em
+        andamento.
+      </p>
+    </SectionBlock>
+  );
+}
+
+/** O status pronto: os dois meses, o gráfico do corrente, o mês a mês e a nota. */
+function StatusContent({ data, current }: { data: BalanceStatusDto; current: Current }) {
+  const { next, countedFrom } = data;
+  // Datas da API: o 1º dia contado depois do fim do mês corrente = tudo começa no próximo.
+  const startsNext = countedFrom !== null && countedFrom > monthRange(current.month).to;
+  return (
+    <div className="flex flex-col gap-12">
+      <div data-testid="month-cards" className={CARDS}>
+        <CurrentMonthCard status={data} current={current} startsNext={startsNext} />
+        {next ? <NextMonthCard current={current} next={next} /> : null}
+      </div>
+      <div className={BOTTOM}>
+        {startsNext && countedFrom ? (
+          <NoChartYet current={current} countedFrom={countedFrom} />
+        ) : (
           <BalanceChartBlock status={data} current={current} />
-          <MonthsList months={data.months} />
-        </div>
+        )}
+        <MonthsList months={data.months} />
       </div>
       <HowItWorks startingPoint={data.startingPoint} countedFrom={data.countedFrom} />
-    </>
+    </div>
   );
 }
 
 /**
- * Status financeiro (ADR 0028, layout A): quanto sobra — ou falta — no fim do mês corrente,
- * somando o saldo que veio, o que já aconteceu e o que ainda vai cair. Só pessoal e só de
- * leitura; tudo pronto da API (`/api/dashboard/balance-status`).
+ * Status financeiro (ADR 0028, layout A + N2): quanto sobra — ou falta — no mês corrente e no
+ * próximo, e com quanto você chega ao fim de cada um. Só pessoal e só de leitura; tudo pronto
+ * da API (`/api/dashboard/balance-status`).
  */
 export function BalanceStatusPage() {
   const status = useQuery(balanceStatusQueryOptions);
@@ -120,7 +170,7 @@ export function BalanceStatusPage() {
       <PageTitle
         overline="Só seu · Pessoal"
         title="Status financeiro"
-        lead="Quanto sobra — ou falta — no fim do mês, somando o que você já lançou e o que ainda vai cair."
+        lead="Quanto sobra — ou falta — em cada mês, e com quanto você chega ao fim dele. Este mês e o próximo."
       />
 
       {status.isPending ? (
