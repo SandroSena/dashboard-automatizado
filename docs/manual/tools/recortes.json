@@ -146,7 +146,7 @@
     {
       "origem": "proximas-parcelas-1440-claro.png",
       "saida": "proximas-parcelas.png",
-      "recorte": [992, 4490, 2880, 5110]
+      "recorte": [1920, 4050, 2830, 4960]
     },
     {
       "origem": "compra-parcelada-1440-claro.png",
@@ -200,8 +200,8 @@
     },
     {
       "origem": "visao-geral-1440-claro.png",
-      "saida": "painel-dias-destaques.png",
-      "recorte": [0, 2270, 2880, 3460]
+      "saida": "painel-dia-a-dia.png",
+      "recorte": [0, 2770, 2880, 4020]
     },
     {
       "origem": "dia-aberto-1440-claro.png",
@@ -216,12 +216,17 @@
     {
       "origem": "primeiro-mes-1440-claro.png",
       "saida": "primeiro-mes-semanas.png",
-      "recorte": [0, 3500, 2880, 4600]
+      "recorte": [0, 3800, 2880, 4600]
     },
     {
       "origem": "primeiro-mes-casal-1440-claro.png",
       "saida": "casal-blocos.png",
-      "recorte": [0, 1420, 2880, 3300]
+      "recorte": [0, 1420, 2880, 3230]
+    },
+    {
+      "origem": "primeiro-mes-casal-1440-claro.png",
+      "saida": "casal-quem-pagou-semanas.png",
+      "recorte": [0, 3690, 2880, 4480]
     },
     {
       "origem": "selo-novo-1440-claro.png",
@@ -231,7 +236,7 @@
     {
       "origem": "selo-novo-1440-claro.png",
       "saida": "selo-blocos.png",
-      "recorte": [0, 3330, 2880, 3510]
+      "recorte": [0, 3600, 2880, 3780]
     },
     {
       "origem": "criar-conta-360-claro.png",
@@ -306,12 +311,12 @@
     {
       "origem": "previsto-mes-1440-claro.png",
       "saida": "previsto-mes.png",
-      "recorte": [1920, 1060, 2830, 1940]
+      "recorte": [1920, 660, 2830, 1340]
     },
     {
       "origem": "previsto-mes-casal-1440-claro.png",
       "saida": "previsto-mes-casal.png",
-      "recorte": [1460, 700, 2830, 1300]
+      "recorte": [68, 700, 1438, 1300]
     }
   ]
 }

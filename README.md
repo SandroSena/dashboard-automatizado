@@ -30,25 +30,25 @@ Você escreve _"gastei 45 no iFood ontem"_ e o gasto aparece no painel.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/manual/capturas/visao-geral-1440-escuro.png" />
-  <img src="docs/manual/capturas/visao-geral-1440-claro.png" alt="Visão geral do mês: saldo, ritmo do mês, para onde foi o dinheiro, dias do mês, destaques e lançamentos recentes" />
+  <img src="docs/manual/capturas/visao-geral-1440-claro.png" alt="Visão geral do mês: saldo, ritmo do mês, para onde foi o dinheiro, orçamento, previsto do mês, dias do mês e lançamentos recentes" />
 </picture>
 
 ## ✨ Funcionalidades
 
-|                                 |                                                                                                                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 🗣️ **Lançar conversando**       | Pelo Claude (claude.ai, celular, desktop ou Claude Code): "paguei 120 de luz", "mercado 230,50 no casal", "TV de 2.400 em 10x".                                                                  |
-| 📊 **Painel "Mês em foco"**     | Quanto sobrou até agora, régua do mês, ritmo com estimativa do fim do mês, calendário dos dias, destaques, para onde foi o dinheiro, maiores gastos, evolução e orçamento.                       |
-| 💑 **Espaço do casal**          | Despesas compartilhadas divididas 50/50, quem pagou, saldo acumulado ("Laura deve R$ X para você") e registro de acerto.                                                                         |
-| 🔒 **Privacidade de verdade**   | O que é pessoal só o dono vê. Nenhuma tela, total ou resposta do Claude mostra os dados pessoais da outra pessoa.                                                                                |
-| 💳 **Parcelas e meses futuros** | "10x" vira 10 lançamentos mensais ligados; veja a compra inteira, as próximas parcelas e os meses que vêm pela frente. Edite só uma parcela, esta e as próximas, ou todas.                       |
-| 🔁 **Gastos recorrentes**       | Aluguel, Netflix, Spotify: despesas de valor fixo lançadas sozinhas todo mês, no dia da cobrança, até você cancelar. O bloco "Previsto do mês" mostra o que ainda vai cair e como o mês termina. |
-| 🏦 **Banco em cada lançamento** | Bradesco, Itaú, Nubank ou Outros nos lançamentos pessoais, com filtro na lista e o bloco "Gastos por banco" no painel.                                                                           |
-| 🎯 **Orçamentos e categorias**  | Limite por categoria com aviso quando passa, 16 cores prontas ou cor personalizada.                                                                                                              |
-| 🔎 **Busca rápida**             | <kbd>/</kbd> ou <kbd>Ctrl</kbd>+<kbd>K</kbd> procura em todos os lançamentos visíveis para você.                                                                                                 |
-| 🧩 **Painel personalizável**    | Arraste, esconda e redimensione os blocos no modo "Editar painel".                                                                                                                               |
-| 🌗 **Tema claro e escuro**      | Com cor de destaque à escolha. Funciona do celular (360 px) ao monitor grande.                                                                                                                   |
-| 🔑 **Tokens pessoais e OAuth**  | Conecte o Claude com login OAuth 2.1 ou com um token pessoal (com escopo só leitura, se quiser).                                                                                                 |
+|                                 |                                                                                                                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🗣️ **Lançar conversando**       | Pelo Claude (claude.ai, celular, desktop ou Claude Code): "paguei 120 de luz", "mercado 230,50 no casal", "TV de 2.400 em 10x".                                                                    |
+| 📊 **Painel "Mês em foco"**     | Quanto sobrou até agora, medidor do mês, ritmo com estimativa do fim do mês, para onde foi o dinheiro, orçamento, calendário dos dias, evolução e próximas parcelas — do mais urgente ao contexto. |
+| 💑 **Espaço do casal**          | Despesas compartilhadas divididas 50/50, quem pagou, saldo acumulado ("Laura deve R$ X para você") e registro de acerto.                                                                           |
+| 🔒 **Privacidade de verdade**   | O que é pessoal só o dono vê. Nenhuma tela, total ou resposta do Claude mostra os dados pessoais da outra pessoa.                                                                                  |
+| 💳 **Parcelas e meses futuros** | "10x" vira 10 lançamentos mensais ligados; veja a compra inteira, as próximas parcelas e os meses que vêm pela frente. Edite só uma parcela, esta e as próximas, ou todas.                         |
+| 🔁 **Gastos recorrentes**       | Aluguel, Netflix, Spotify: despesas de valor fixo lançadas sozinhas todo mês, no dia da cobrança, até você cancelar. O bloco "Previsto do mês" mostra o que ainda vai cair e como o mês termina.   |
+| 🏦 **Banco em cada lançamento** | Bradesco, Itaú, Nubank ou Outros nos lançamentos pessoais, com filtro na lista e o bloco "Gastos por banco" no painel.                                                                             |
+| 🎯 **Orçamentos e categorias**  | Limite por categoria com aviso quando passa, 16 cores prontas ou cor personalizada.                                                                                                                |
+| 🔎 **Busca rápida**             | <kbd>/</kbd> ou <kbd>Ctrl</kbd>+<kbd>K</kbd> procura em todos os lançamentos visíveis para você.                                                                                                   |
+| 🧩 **Painel personalizável**    | Arraste, esconda e redimensione os blocos no modo "Editar painel".                                                                                                                                 |
+| 🌗 **Tema claro e escuro**      | Com cor de destaque à escolha. Funciona do celular (360 px) ao monitor grande.                                                                                                                     |
+| 🔑 **Tokens pessoais e OAuth**  | Conecte o Claude com login OAuth 2.1 ou com um token pessoal (com escopo só leitura, se quiser).                                                                                                   |
 
 <table>
   <tr>
@@ -224,7 +224,7 @@ próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 | 📘 [Guia de instalação](docs/manual/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
 | 📗 [Manual do usuário](docs/manual/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
 | 📙 [Documentação técnica](docs/manual/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
-| 🧭 [Decisões de arquitetura](docs/adr/README.md)                | Os 25 ADRs, do monorepo ao painel "Mês em foco"                    |
+| 🧭 [Decisões de arquitetura](docs/adr/README.md)                | Os 27 ADRs, do monorepo aos gastos recorrentes                     |
 | 🎨 [Design system](docs/design/design-system-v0.md)             | Tokens, componentes e regras visuais do "Tinta & Papel"            |
 | 🔌 [Contrato OAuth do MCP](docs/mcp-oauth-contract.md)          | Como o conector do Claude se autentica                             |
 

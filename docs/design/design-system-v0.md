@@ -414,6 +414,14 @@ gastos ocultos no padrão. Parecer em `docs/design/review/fase-7/parecer.md`.
 - **Blocos novos** para quem já tinha arrumado o painel: entram no fim, visíveis, com o selo
   "Novo" (`Badge`), e um aviso com "Arrumar o painel" e "Entendi". O selo some ao dispensar ou ao
   salvar o painel.
+- **Layout padrão revisto (29/11/2026, aprovado pelo usuário)**: cada linha responde a uma
+  pergunta, do mais urgente ao contexto. Pessoal: Resumo · Ritmo M + Para onde foi P · Orçamento
+  M + Previsto do mês P · Dias, Lançamentos recentes e Gastos por banco P · Evolução M + Próximas
+  parcelas P. Casal: Resumo · Ritmo + Por categoria · Últimas despesas + Dias · Previsto +
+  Acertos · Quem pagou (Inteira, série no tempo). **Destaques** passa a vir oculto (repetia a
+  média do Resumo, a estimativa do Ritmo e a 1ª categoria). Regra para blocos futuros: juntar na
+  mesma linha blocos de altura parecida, e séries no tempo pedem largura. Antes/depois em
+  `docs/design/review/layout-padrao/`.
 
 _Origem: GOV.UK (não informar só por cor; linguagem simples), Carbon (escala sequencial e
 elevação por cor no escuro), Material 3 (escala derivada da cor dinâmica), skill
