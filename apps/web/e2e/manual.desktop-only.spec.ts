@@ -328,6 +328,57 @@ test('lançar, parcelas e editar', async ({ browser, playwright }) => {
       await expect(editor.getByText(/Parcela 3 de 10/)).toBeVisible();
     },
   });
+  // Editar parcelas em lote: "Todas as parcelas da compra" com o banco trocado para Itaú, o aviso
+  // "10 parcelas atualizadas" depois de salvar e, num editor novo, o valor mudado deixando as
+  // opções em lote indisponíveis. O banco volta para Nubank pela API (as capturas da fase 6
+  // usam o mesmo "Seguro do carro").
+  {
+    const ctx = await newContext(browser, 'desktop', 'sandro');
+    const p = await ctx.newPage();
+    await p.goto('/lancamentos?mes=2026-11&q=Seguro');
+    await settle(p);
+    await p
+      .getByRole('button', { name: /Seguro do carro/ })
+      .first()
+      .click();
+    const editor = p.getByRole('dialog', { name: 'Editar lançamento' });
+    await expect(editor.getByRole('group', { name: 'Aplicar as alterações em' })).toBeVisible();
+    await editor.getByRole('group', { name: 'Banco' }).getByText('Itaú', { exact: true }).click();
+    await editor.getByText('Todas as parcelas da compra').click();
+    await expect(editor.getByRole('button', { name: 'Salvar parcelas' })).toBeVisible();
+    await p.waitForTimeout(700);
+    await snap(p, 'editar-parcelas-todas-1440-claro.png');
+    await editor.getByRole('button', { name: 'Salvar parcelas' }).click();
+    await expect(p.getByText('10 parcelas atualizadas', { exact: true })).toBeVisible();
+    await p.waitForTimeout(900);
+    await snap(p, 'editar-parcelas-salvo-1440-claro.png');
+    await ctx.close();
+
+    const req = await api(playwright, 'sandro');
+    const found = (await (
+      await req.get('/api/transactions?context=personal&installments=only&q=Seguro&limit=20')
+    ).json()) as { items: { id: string }[] };
+    const back = await req.patch(`/api/transactions/${found.items[0]?.id ?? ''}`, {
+      data: { bank: 'nubank', scope: 'all' },
+    });
+    expect(back.ok()).toBeTruthy();
+    await req.dispose();
+  }
+  await shoot(browser, {
+    file: 'editar-parcelas-bloqueada-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&q=Seguro',
+    action: async (page) => {
+      await page
+        .getByRole('button', { name: /Seguro do carro/ })
+        .first()
+        .click();
+      const editor = page.getByRole('dialog', { name: 'Editar lançamento' });
+      await editor.getByLabel('Valor').fill('350,00');
+      await expect(editor.getByText('Valor, data e tipo mudam só nesta parcela.')).toBeVisible();
+    },
+  });
   // Extra: "Só esta parcela / Esta e as próximas" fica na confirmação de excluir (só abre).
   await shoot(browser, {
     file: 'excluir-parcela-1440-claro.png',

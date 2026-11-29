@@ -3,6 +3,7 @@ import {
   deleteTransactionResponseSchema,
   listTransactionsResponseSchema,
   transactionSchema,
+  updateTransactionResponseSchema,
   type BankFilter,
   type CreateTransactionBody,
   type ListTransactionsResponse,
@@ -10,6 +11,8 @@ import {
   type TransactionDto,
   type TransactionType,
   type UpdateTransactionBody,
+  type UpdateTransactionResponse,
+  type UpdateTransactionScope,
 } from '@repo/shared';
 import {
   infiniteQueryOptions,
@@ -76,14 +79,18 @@ export function createTransaction(body: CreateTransactionBody): Promise<Transact
   }).then((r) => r.items);
 }
 
+/**
+ * Editar. Parcelado: `body.scope` = só esta (padrão), esta e as próximas ou todas; a resposta
+ * traz o lançamento pedido + `updatedCount` (quantas parcelas mudaram).
+ */
 export function updateTransaction(
   id: string,
   body: UpdateTransactionBody,
-): Promise<TransactionDto> {
+): Promise<UpdateTransactionResponse> {
   return apiRequest(`/api/transactions/${id}`, {
     method: 'PATCH',
     body,
-    schema: transactionSchema,
+    schema: updateTransactionResponseSchema,
   });
 }
 
@@ -156,6 +163,21 @@ export function restoreLists(
   snapshot: ReturnType<typeof snapshotLists>,
 ): void {
   for (const [key, data] of snapshot) queryClient.setQueryData(key, data);
+}
+
+/**
+ * A edição em lote alcança `t`? (só para o cache local): `following` = mesma compra e número ≥ o
+ * desta; `all` = a compra inteira; `this` (ou não parcelado) = só ela.
+ */
+export function inUpdateScope(
+  target: TransactionDto,
+  scope: UpdateTransactionScope,
+  t: TransactionDto,
+): boolean {
+  if (t.id === target.id) return true;
+  const inst = target.installment;
+  if (scope === 'this' || !inst || t.installment?.groupId !== inst.groupId) return false;
+  return scope === 'all' || t.installment.number >= inst.number;
 }
 
 /** Ids removidos por "esta e as próximas" numa série parcelada (para o cache local). */

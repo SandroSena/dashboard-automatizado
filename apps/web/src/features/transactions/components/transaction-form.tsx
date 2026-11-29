@@ -7,17 +7,19 @@ import {
   paymentMethodSchema,
   transactionTypeSchema,
   updateTransactionBodySchema,
+  updateTransactionScopeSchema,
   type CreateTransactionBody,
   type MeResponse,
   type TransactionDto,
   type UpdateTransactionBody,
+  type UpdateTransactionScope,
 } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { ChoiceGroup } from '@/components/ui/choice-group';
+import { ChoiceGroup, type ChoiceOption } from '@/components/ui/choice-group';
 import { FormAlert } from '@/components/ui/form-alert';
 import { Select } from '@/components/ui/select';
 import { TextField } from '@/components/ui/text-field';
@@ -46,6 +48,8 @@ const formSchema = z
     bank: z.union([bankSchema, z.literal('')]),
     paidByUserId: z.string(),
     installments: z.string(),
+    /** Edição de parcela: só esta, esta e as próximas ou todas (o `scope` do PATCH). */
+    applyTo: updateTransactionScopeSchema,
   })
   .superRefine((v, ctx) => {
     const cents = parseMoneyInput(v.amount);
@@ -94,6 +98,7 @@ const messages = fieldErrorMap<Field>({
   bank: () => 'Escolha o banco.',
   paidByUserId: () => 'Diga quem pagou.',
   installments: () => `Use de 1 a ${MAX_INSTALLMENTS} parcelas.`,
+  applyTo: () => 'Escolha em quais parcelas aplicar.',
 });
 
 /** Campos do contrato que podem voltar com erro do servidor (`amountCents` → "Valor"). */
@@ -107,6 +112,7 @@ const SERVER_FIELDS = [
   'bank',
   'paidByUserId',
   'installments',
+  'scope',
 ] as const;
 
 /** Envio já no formato do contrato (validado com os schemas de `@repo/shared`). */
@@ -134,6 +140,33 @@ export interface TransactionFormProps {
   installmentNote?: ReactNode;
 }
 
+/**
+ * Escopo da edição de uma parcela — mesmo padrão da exclusão ("Só esta parcela" / "Esta e as
+ * próximas"), mais "Todas as parcelas da compra". `locked`: só a 1ª opção fica disponível.
+ */
+function applyToOptions(
+  inst: { number: number; total: number },
+  locked: boolean,
+): ChoiceOption<UpdateTransactionScope>[] {
+  const n = String(inst.number);
+  const total = String(inst.total);
+  return [
+    { value: 'this', label: 'Só esta parcela', hint: `Parcela ${n}.` },
+    {
+      value: 'following',
+      label: 'Esta e as próximas',
+      hint: inst.number === inst.total ? 'É a última parcela.' : `Parcelas ${n} a ${total}.`,
+      disabled: locked,
+    },
+    {
+      value: 'all',
+      label: 'Todas as parcelas da compra',
+      hint: `Parcelas 1 a ${total}.`,
+      disabled: locked,
+    },
+  ];
+}
+
 function initialValues(props: TransactionFormProps): TransactionFormValues {
   const { me, today, initial, defaultScope = 'personal', defaultType = 'expense' } = props;
   const household = activeHousehold(me);
@@ -151,6 +184,7 @@ function initialValues(props: TransactionFormProps): TransactionFormValues {
     bank: effectiveScope === 'personal' ? (initial?.bank ?? '') : '',
     paidByUserId: initial?.paidByUserId ?? (household ? me.id : ''),
     installments: '1',
+    applyTo: 'this',
   };
 }
 
@@ -206,6 +240,25 @@ export function TransactionForm(props: TransactionFormProps) {
     if (failure) alertRef.current?.focus();
   }, [failure]);
 
+  // Parcela: valor, data e tipo mudam só nesta (o servidor recusa em lote) — com qualquer um
+  // deles alterado, as opções em lote ficam indisponíveis e vale "Só esta parcela".
+  const [watchedAmount, watchedDate, watchedApplyTo] = useWatch({
+    control,
+    name: ['amount', 'occurredOn', 'applyTo'],
+  });
+  const editedInstallment = initial?.installment ?? null;
+  const batchLocked =
+    initial?.installment != null &&
+    (type !== initial.type ||
+      watchedDate !== initial.occurredOn ||
+      parseMoneyInput(watchedAmount) !== initial.amountCents);
+  const applyTo: UpdateTransactionScope = batchLocked ? 'this' : watchedApplyTo;
+  // "Esta e as próximas" na última parcela altera uma só: o botão não promete "parcelas".
+  const batchSave =
+    editedInstallment != null &&
+    (applyTo === 'all' ||
+      (applyTo === 'following' && editedInstallment.number < editedInstallment.total));
+
   const submit = handleSubmit(async (values) => {
     setFailure(null);
     const amountCents = parseMoneyInput(values.amount) ?? 0;
@@ -229,6 +282,10 @@ export function TransactionForm(props: TransactionFormProps) {
           onCancel();
           return;
         }
+        const perInstallment =
+          'type' in changes || 'amountCents' in changes || 'occurredOn' in changes;
+        if (initial.installment && !perInstallment && values.applyTo !== 'this')
+          changes.scope = values.applyTo;
         await onSubmit({
           kind: 'update',
           id: initial.id,
@@ -260,7 +317,8 @@ export function TransactionForm(props: TransactionFormProps) {
       }
       const fieldErrors = fieldErrorsFromProblem(error, SERVER_FIELDS);
       fieldErrors.forEach((e, i) => {
-        const field: Field = e.field === 'amountCents' ? 'amount' : e.field;
+        const field: Field =
+          e.field === 'amountCents' ? 'amount' : e.field === 'scope' ? 'applyTo' : e.field;
         setError(field, { type: 'server', message: e.message }, { shouldFocus: i === 0 });
       });
       if (fieldErrors.length === 0) setFailure(errorMessage(error));
@@ -458,13 +516,38 @@ export function TransactionForm(props: TransactionFormProps) {
         />
       ) : null}
 
-      {initial?.installment && installmentNote ? (
-        installmentNote
-      ) : initial?.installment ? (
-        <p className="text-body-sm text-text-subtle">
-          Parcela {initial.installment.number} de {initial.installment.total}: as alterações valem
-          só para esta parcela.
-        </p>
+      {editedInstallment ? (
+        <>
+          {installmentNote ?? (
+            <p className="text-body-sm text-text-subtle">
+              Parcela {editedInstallment.number} de {editedInstallment.total}.
+            </p>
+          )}
+          <Controller
+            control={control}
+            name="applyTo"
+            render={({ field }) => (
+              <ChoiceGroup
+                legend="Aplicar as alterações em"
+                variant="cards"
+                layout="grid-3"
+                options={applyToOptions(editedInstallment, batchLocked)}
+                value={applyTo}
+                onValueChange={field.onChange}
+                inputRef={field.ref}
+                hintLive
+                hint={
+                  batchLocked
+                    ? 'Valor, data e tipo mudam só nesta parcela.'
+                    : scope === 'couple'
+                      ? 'Nas outras parcelas mudam só categoria, descrição, forma de pagamento e quem pagou.'
+                      : 'Nas outras parcelas mudam só categoria, descrição, forma de pagamento e banco.'
+                }
+                error={errors.applyTo?.message}
+              />
+            )}
+          />
+        </>
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 pt-2 tablet:flex-row tablet:items-center">
@@ -474,7 +557,7 @@ export function TransactionForm(props: TransactionFormProps) {
             Cancelar
           </Button>
           <Button type="submit" size="lg" loading={isSubmitting}>
-            {editing ? 'Salvar alterações' : 'Lançar'}
+            {!editing ? 'Lançar' : batchSave ? 'Salvar parcelas' : 'Salvar alterações'}
           </Button>
         </div>
       </div>
