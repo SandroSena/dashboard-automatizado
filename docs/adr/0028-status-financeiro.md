@@ -1,6 +1,7 @@
 # 0028 — Status financeiro: saldo transportado pessoal e ponto de partida
 
-**Status:** Aceito · 2026-11-29 (decisões do usuário; complementa 0006, 0010, 0019, 0024 e 0027)
+**Status:** Aceito · 2026-11-29 (decisões do usuário; complementa 0006, 0010, 0019, 0024 e 0027) ·
+**revisado** no mesmo dia: mostra também o **próximo mês** (seção "Revisão 2026-11-29: próximo mês")
 
 ## Contexto
 
@@ -18,7 +19,8 @@ anteriores, e mostrando quando o saldo fica mais baixo dentro do mês. Decisões
 - **Real × previsto**: real = data ≤ hoje (São Paulo, `Clock`); previsto = lançamentos já
   existentes com data futura + cobranças de recorrentes pessoais ativos ainda não geradas. O
   previsto nunca é gravado.
-- **Sem meses futuros** (mudança do usuário no mesmo dia): a página vai só até o mês corrente,
+- **Sem meses futuros** (mudança do usuário no mesmo dia; **revisto** para um mês à frente — ver
+  "Revisão 2026-11-29: próximo mês"): a página vai só até o mês corrente,
   inclusive, com o mês corrente completo (real + previsto do mês). Lançamentos com data em meses
   futuros (parcelas de janeiro etc.) não entram em número nenhum.
 
@@ -103,3 +105,82 @@ upcoming.expense = closing`, e o último ponto da série = `closing` (exceto no 
   não muda nada), RLS da tabela nova, token `read` (lê; não altera o ponto de partida → 403),
   excluir conta e as tools MCP (status; ver/definir/substituir/remover o ponto de partida; `read`
   não escreve; outro membro do casal não vê nem altera o ponto de partida de ninguém).
+
+## Revisão 2026-11-29: próximo mês
+
+**Por quê (usuário).** Sandro recebe no dia 15 e lança o salário à mão com essa data; nenhum lugar
+mostrava "salário − gastos lançados − recorrentes = quanto sobra no mês", e o status parava no mês
+corrente — nos últimos dias do mês o que importa já está no seguinte. Laura recebe no início do
+mês: a mudança tem de ser **neutra** (sem ciclo por dia de pagamento, sem fatura de cartão, sem
+receita recorrente).
+
+**Por que revisão aqui, e não um ADR 0029.** É a mesma funcionalidade, o mesmo contrato e o mesmo
+caso de uso; muda só o limite da janela ("Sem meses futuros" vira "até o próximo mês") e entra um
+número derivado. Não há tecnologia, tabela nem migração nova. Manter no 0028 evita que quem leia a
+decisão original não veja que ela foi revista.
+
+**Decisão.**
+
+1. **Dois meses: o corrente e o próximo.** Só **um** mês à frente; lançamentos com data depois do
+   fim do próximo mês continuam fora de qualquer número.
+2. **Próximo mês (`next`, só pessoal, todo previsto)**: `carryInCents` = `current.closingCents`;
+   receitas = receitas pessoais já lançadas com data nele; gastos = despesas pessoais lançadas com
+   data nele (parcelas e outras) + cobranças dos recorrentes pessoais ativos daquele mês pela
+   **mesma agenda do `forecastCharges`** (já aceita mês futuro, respeita início e cancelamento,
+   mês curto → último dia; o cursor impede duplicar com o que já foi gerado). Fim = veio +
+   receitas − gastos. `hasIncome` para o aviso "Nenhuma receita lançada em <mês> ainda". Listas
+   `income`, `expenses` e `recurring` no mesmo formato e com o mesmo limite de 100 itens do
+   `upcoming` do corrente (totais e contagens sempre exatos). Nada é gravado.
+3. **Resultado do mês** (`monthResultCents`, no corrente e no próximo) = receitas do mês inteiro −
+   gastos lançados − recorrentes que ainda vão cair, **sem** o saldo anterior;
+   `carryInCents + monthResultCents = closingCents`. Não depende da data dentro do mês, por isso
+   serve tanto a quem recebe no dia 15 quanto a quem recebe no dia 1.
+4. **Tabela `months`** ganha a linha do próximo mês com `status: 'next'` (sempre a última; fonte
+   `previous_month`).
+   **Toda linha** (inclusive `past`) traz `monthResultCents` = receitas − despesas do mês.
+   4a. **Cartão do corrente no mesmo formato do próximo** (pedido do front no mesmo dia, para não
+   fazer conta no cliente — regra 7): `current.launchedExpenseCents` = despesas lançadas no mês
+   inteiro (já aconteceu + com data futura; sem os recorrentes a cair, de modo que
+   `expenseCents = launchedExpenseCents + upcoming.recurring.totalCents`) e listas
+   `current.income`/`current.expenses` do **mês inteiro** (dias contados — com ponto de partida no
+   mês, só depois dele), mesmo formato e limite de 100 do `next`. Não há `launchedIncomeCents`:
+   receita nunca é recorrente, então `incomeCents` já é "receitas lançadas". `next` ganha
+   `launchedExpenseCents` (= `expenses.totalCents`) por simetria. `happened`/`upcoming` ficam
+   (o MCP e a série continuam usando).
+5. **"Hoje", `daily`, ponto mais baixo e `recoversOn` continuam só do mês corrente** (preferência do
+   usuário; a série não se estende ao próximo mês).
+6. **Vazio**: passa a considerar até o fim do próximo mês — sem ponto de partida, sem lançamento
+   pessoal até lá e sem recorrente a cair no corrente nem no próximo. **Se tudo começa no próximo
+   mês** (1º lançamento pessoal ou 1º recorrente só nele), o status **não** fica vazio: o mês
+   corrente aparece zerado (veio 0, série plana em 0, `happened.period` e `upcoming.period`
+   `null`), `countedFrom` é a data do 1º lançamento (ou o dia 1 do próximo, se só há recorrente) e
+   o próximo mês traz os números. Assim quem acabou de lançar uma parcela de dezembro em novembro
+   já vê o efeito.
+7. **MCP**: `get_balance_status` traz o bloco "Próximo mês — <mês>/<ano>" (veio, receitas já
+   lançadas, gastos já lançados, recorrentes, resultado com sinal, fim previsto e o aviso sem
+   receita) e a linha "Resultado de <mês>" no corrente; a descrição deixa de dizer "Não mostra
+   meses futuros" e diz que só vai até o próximo mês (depois dele não há previsão — o modelo não
+   deve somar parcelas por conta própria). Instruções do servidor e corpus atualizados
+   ("quanto vai sobrar em dezembro?", "como fica o mês que vem?").
+
+**Não muda.** Só pessoal (nunca o casal nem a metade), escopo do token/sessão + RLS, ponto de
+partida, recorrente só despesa fixa, crédito conta na data do lançamento, painel e "Previsto do
+mês" iguais. **Sem migração**: o próximo mês usa as mesmas agregações (`totals` do período) e a
+listagem já existentes, com o índice parcial `(owner_id, occurred_on)`.
+
+**Consequências.**
+
+- A conta fecha nos dois meses: `next.carryInCents = current.closingCents` e
+  `next.carryInCents + next.incomeCents − next.expenseCents = next.closingCents`, com
+  `next.expenseCents = next.expenses.totalCents + next.recurring.totalCents`.
+- Um recorrente com cursor no mês corrente aparece **nos dois** meses (a cobrança deste mês ainda
+  não gerada e a do próximo) — é o que vai acontecer; um já gerado neste mês aparece só no próximo.
+- Testes com os números reais do usuário: hoje 29/11/2026 → novembro fecha −R$ 6.395,53; dezembro
+  receitas R$ 12.999,84, gastos lançados R$ 3.398,30, recorrentes R$ 3.574,50, resultado
+  +R$ 6.027,04, fim −R$ 368,49. Hoje **02/12/2026** (escolhido por ser antes da 1ª cobrança de
+  dezembro, dia 3: os R$ 3.574,50 de dezembro ainda não foram gerados e contam no corrente, que
+  continua fechando em −R$ 368,49) → janeiro veio −R$ 368,49, sem receita (aviso), gastos lançados
+  R$ 2.894,09, recorrentes R$ 3.574,50, resultado −R$ 6.468,59, fim −R$ 6.837,08. Também: virada de
+  ano, mês curto (dia 31 → 28/02), recorrente que começa no próximo mês / depois dele / cancelado,
+  ponto de partida no mês corrente e hoje no último dia, 1º lançamento só no próximo mês, mais de
+  100 itens, isolamento (casal e outro membro não mudam nada; HTTP e MCP com RLS).

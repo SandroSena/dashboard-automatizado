@@ -93,9 +93,13 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
 - Status financeiro (ADR 0028, migração 0014): `GET /api/dashboard/balance-status` (sem
   parâmetros; **só pessoal** do scope — nunca o casal nem a metade) = saldo transportado mês a mês
   (`carryIn` + receitas − despesas = `closing`) do 1º lançamento pessoal ou do ponto de partida
-  até o **mês corrente** (sem meses futuros; lançamentos depois do fim do mês não entram), com o
-  mês corrente real + previsto (lançados com data futura no mês + recorrentes não gerados), saldo
-  de hoje, ponto mais baixo/volta ao positivo, série dia a dia e tabela. Ponto de partida
+  até o **próximo mês** (só um à frente — revisão 2026-11-29; lançamentos depois do fim do
+  próximo mês não entram), com o mês corrente real + previsto (lançados com data futura no mês +
+  recorrentes não gerados), saldo de hoje, ponto mais baixo/volta ao positivo e série dia a dia
+  (esses **só do corrente**), e `next` = próximo mês todo previsto (veio = fim do corrente +
+  receitas/despesas lançadas nele − recorrentes daquele mês pela agenda do `forecastCharges`, com
+  listas); `monthResultCents` (receitas − despesas, sem o saldo anterior) nos dois; tabela com
+  `status` `past|current|next`. Tudo começando no próximo mês não é "vazio". Ponto de partida
   (Preferências, no máx. 1, vale para o fim do dia): `GET/PUT/DELETE /api/me/starting-balance`
   (PUT/DELETE só sessão; data futura → 422) e pelo Claude (`get/set/clear_starting_balance`, write
   como as outras escritas). Excluir conta apaga o ponto de partida.
@@ -286,6 +290,7 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
 - Limpeza de vencidos: ADR 0023 (`app.cleanup_expired()` SECURITY DEFINER, migração 0011;
   `@vercel/schedules@0.0.3` fixado — beta; o deploy falha se Schedules não estiver habilitado).
 - Status financeiro: ADR 0028 (migração 0014 `starting_balances`, RLS forçado, só `owner_id`;
-  agregação no banco, previsto dos recorrentes pela mesma agenda do `forecastCharges`).
+  agregação no banco, previsto dos recorrentes pela mesma agenda do `forecastCharges`); revisão
+  2026-11-29 no próprio ADR: corrente + **próximo mês** (`next`, `monthResultCents`, sem migração).
 - Dados de exemplo do seed ficam em `infra/db/seed/dev-data.ts` (usados também nos testes de
   integração para conferir os números dos mocks).

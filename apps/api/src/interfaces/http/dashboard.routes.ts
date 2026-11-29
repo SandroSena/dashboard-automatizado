@@ -383,15 +383,21 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
             'transportado mês a mês: `carryInCents` (fim do mês anterior) + receitas − despesas = ' +
             '`closingCents`, desde o primeiro lançamento pessoal ou o ponto de partida ' +
             '(`/api/me/starting-balance`: vale para o fim daquele dia; lançamentos com data ≤ ' +
-            'ele são ignorados) até o **mês corrente** (São Paulo). Meses futuros não existem ' +
-            'aqui: lançamentos com data depois do fim do mês corrente não entram. Mês corrente ' +
+            'ele são ignorados) até o **próximo mês** (São Paulo) — só um mês à frente: ' +
+            'lançamentos com data depois do fim do próximo mês não entram. Mês corrente ' +
             'completo = real (data ≤ hoje) + previsto (lançamentos já existentes com data futura ' +
             'no mês + recorrentes pessoais ativos ainda não gerados; o previsto nunca é gravado). ' +
-            '`current`: saldo de hoje, fim do mês, quebra "já aconteceu" / "ainda vai ' +
-            'acontecer" (com listas), ponto mais baixo do mês e o dia em que volta ao positivo. ' +
-            '`daily`: série do mês corrente (`real` até hoje, `projected` depois). `months`: ' +
-            'tabela do início ao mês corrente. `empty`: sem lançamento pessoal, sem ponto de ' +
-            'partida e sem recorrente a cair (`current = null`).',
+            '`current`: saldo de hoje, fim do mês, resultado do mês (`monthResultCents` = ' +
+            'receitas − despesas com recorrentes, sem o saldo anterior), `launchedExpenseCents` ' +
+            '(gastos lançados no mês inteiro, sem os recorrentes a cair), listas `income`/`expenses` ' +
+            'do mês inteiro (mesmo formato do `next`), quebra "já aconteceu" / ' +
+            '"ainda vai acontecer" (com listas), ponto mais baixo do mês e o dia em que volta ao ' +
+            'positivo. `next`: próximo mês, todo previsto — veio = `current.closingCents`, ' +
+            'receitas e despesas já lançadas com data nele e cobranças dos recorrentes pessoais ' +
+            'ativos daquele mês (com listas), resultado e fim do mês. `daily`: série **só** do mês ' +
+            'corrente (`real` até hoje, `projected` depois). `months`: tabela do início ao ' +
+            'próximo mês (`past`/`current`/`next`, cada linha com `monthResultCents`). `empty`: sem lançamento pessoal até o fim do ' +
+            'próximo mês, sem ponto de partida e sem recorrente a cair (`current = next = null`).',
           security: anyAuth,
           response: { 200: balanceStatusSchema, ...errorResponses },
         },

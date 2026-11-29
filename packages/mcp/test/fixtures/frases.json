@@ -472,6 +472,52 @@
       }
     },
     {
+      "frase": "quanto vai sobrar em dezembro?",
+      "tool": "get_balance_status",
+      "args": {},
+      "expect": {
+        "textContains": "Previsto para o fim de dezembro",
+        "structured": {
+          "status": {
+            "month": "2026-11",
+            "next": { "month": "2026-12", "monthResultCents": 602704, "closingCents": 561474 }
+          }
+        }
+      }
+    },
+    {
+      "frase": "como fica o mês que vem?",
+      "tool": "get_balance_status",
+      "args": {},
+      "expect": {
+        "textContains": "Próximo mês — dezembro/2026",
+        "structured": {
+          "status": {
+            "next": { "month": "2026-12", "carryInCents": -41230 }
+          }
+        }
+      }
+    },
+    {
+      "frase": "quanto sobra este mês tirando o que veio de antes?",
+      "tool": "get_balance_status",
+      "args": {},
+      "expect": {
+        "textContains": "Resultado de novembro",
+        "structured": {
+          "status": {
+            "current": { "monthResultCents": -226230 }
+          }
+        }
+      }
+    },
+    {
+      "frase": "quanto vai sobrar em março?",
+      "ask": true,
+      "motivo": "get_balance_status só vai até o próximo mês (hoje é novembro → dezembro); para meses depois dele não há previsão, e o modelo não deve somar parcelas por conta própria.",
+      "pergunta": "Consigo prever só até dezembro (o mês que vem). Quer ver como fecham novembro e dezembro? As parcelas de março eu posso listar."
+    },
+    {
       "frase": "e o saldo acumulado do casal?",
       "ask": true,
       "motivo": "get_balance_status é só pessoal; para o casal o que existe é o saldo do acerto (get_household_balance), não um saldo acumulado de dinheiro.",

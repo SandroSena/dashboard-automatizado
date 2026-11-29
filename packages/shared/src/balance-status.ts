@@ -17,13 +17,18 @@ import { transactionSchema } from './transactions.js';
  *
  * Saldo **transportado**: para cada mês, `carryInCents` (fim do mês anterior) + receitas −
  * despesas = `closingCents`, que vira o `carryInCents` do mês seguinte — desde o início (primeiro
- * lançamento pessoal ou o ponto de partida) até o **mês corrente** (São Paulo), inclusive. Não há
- * meses futuros: lançamentos com data depois do fim do mês corrente (ex.: parcelas de janeiro)
- * não entram em número nenhum.
+ * lançamento pessoal ou o ponto de partida) até o **próximo mês** (São Paulo), inclusive — só
+ * **um** mês à frente (revisão de 2026-11-29 do ADR 0028). Lançamentos com data depois do fim do
+ * próximo mês (ex.: parcelas de fevereiro vistas em novembro) não entram em número nenhum.
  *
  * Mês corrente completo: real (data ≤ hoje) + previsto (lançamentos já existentes com data
- * futura no mês + cobranças de recorrentes pessoais ativos ainda não geradas no mês; o previsto
- * nunca é gravado).
+ * futura no mês + cobranças de recorrentes pessoais ativos ainda não geradas no mês). Próximo mês,
+ * todo previsto (`next`): veio = fim previsto do corrente + receitas e despesas já lançadas com
+ * data nele − cobranças dos recorrentes pessoais ativos daquele mês. O previsto nunca é gravado.
+ *
+ * Em cada um dos dois meses: `monthResultCents` = receitas − despesas (com os recorrentes), sem o
+ * saldo anterior; `carryInCents + monthResultCents = closingCents`. "Hoje", a série `daily`, o
+ * ponto mais baixo e `recoversOn` são **só do mês corrente**.
  */
 
 /** Ponto de partida (Preferências): o valor vale para o **fim** de `date`. */
@@ -57,7 +62,7 @@ export type CarryInSource = z.infer<typeof carryInSourceSchema>;
 
 const countSchema = z.number().int().min(0);
 
-/** Linha da tabela mês a mês (do início até o mês corrente, em ordem). */
+/** Linha da tabela mês a mês (do início até o próximo mês, em ordem). */
 export const balanceMonthSchema = z.object({
   month: yearMonthSchema,
   carryInCents: centsSchema,
@@ -66,8 +71,13 @@ export const balanceMonthSchema = z.object({
   expenseCents: centsSchema,
   /** `carryInCents + incomeCents − expenseCents`. */
   closingCents: centsSchema,
-  /** `current` = mês corrente (real + previsto); `past` = fechado. */
-  status: z.enum(['past', 'current']),
+  /** Resultado do mês: `incomeCents − expenseCents` (sem o saldo anterior). */
+  monthResultCents: centsSchema,
+  /**
+   * `past` = fechado; `current` = mês corrente (real + previsto); `next` = próximo mês (todo
+   * previsto; sempre a última linha).
+   */
+  status: z.enum(['past', 'current', 'next']),
   /** Houve receita lançada no mês (no corrente: real ou com data futura no mês). */
   hasIncome: z.boolean(),
 });
@@ -89,14 +99,72 @@ const futureTransactionsSchema = z.object({
   items: z.array(transactionSchema),
 });
 
+/** Cobranças de recorrentes ainda não geradas (previsto; nunca gravado). */
+const pendingRecurringSchema = z.object({
+  totalCents: centsSchema,
+  count: countSchema,
+  /** Por data (asc); no máximo 100 (`count`/`totalCents` são sempre de todos). */
+  items: z.array(
+    z.object({
+      recurringId: z.uuid(),
+      description: z.string(),
+      category: categoryRefSchema,
+      bank: bankSchema.nullable(),
+      chargeOn: isoDateSchema,
+      amountCents: positiveCentsSchema,
+    }),
+  ),
+});
+
+/**
+ * Próximo mês (todo previsto, só pessoal). `carryInCents` = `current.closingCents`;
+ * `expenseCents` = `expenses.totalCents + recurring.totalCents`; `monthResultCents` =
+ * `incomeCents − expenseCents`; `closingCents` = `carryInCents + monthResultCents`.
+ */
+export const balanceNextMonthSchema = z.object({
+  month: yearMonthSchema,
+  /** Dias contados (o mês inteiro; se tudo começa nele, do 1º lançamento ao fim). */
+  period: periodSchema,
+  /** "Veio de <mês corrente>": o fim previsto do mês corrente. */
+  carryInCents: centsSchema,
+  /** Receitas já lançadas com data no mês. */
+  incomeCents: centsSchema,
+  /** Despesas já lançadas + recorrentes do mês. */
+  expenseCents: centsSchema,
+  /** Despesas já lançadas com data no mês (= `expenses.totalCents`; sem os recorrentes). */
+  launchedExpenseCents: centsSchema,
+  /** Resultado do mês (receitas − despesas, sem o saldo anterior). */
+  monthResultCents: centsSchema,
+  /** Saldo previsto no fim do mês. */
+  closingCents: centsSchema,
+  /** `false` → aviso "Nenhuma receita lançada em <mês> ainda". */
+  hasIncome: z.boolean(),
+  /** Receitas já lançadas com data no mês (ex.: salário do dia 15). */
+  income: futureTransactionsSchema,
+  /** Despesas já lançadas com data no mês (parcelas e outras). */
+  expenses: futureTransactionsSchema,
+  /**
+   * Cobranças dos recorrentes pessoais ativos no mês, pela mesma agenda do "Previsto do mês"
+   * (respeita início e cancelamento; mês curto → último dia).
+   */
+  recurring: pendingRecurringSchema,
+});
+export type BalanceNextMonthDto = z.infer<typeof balanceNextMonthSchema>;
+
 export const balanceStatusSchema = z.object({
   /** Hoje (São Paulo) e o mês corrente. */
   today: isoDateSchema,
   month: yearMonthSchema,
-  /** Sem lançamento pessoal até o fim do mês, sem ponto de partida e sem recorrente a cair. */
+  /**
+   * Sem lançamento pessoal até o fim do **próximo** mês, sem ponto de partida e sem recorrente a
+   * cair no corrente nem no próximo.
+   */
   empty: z.boolean(),
   startingPoint: startingBalanceSchema.nullable(),
-  /** Primeiro dia contado (dia seguinte ao ponto de partida ou o 1º lançamento); `null` se vazio. */
+  /**
+   * Primeiro dia contado (dia seguinte ao ponto de partida ou o 1º lançamento; pode estar no
+   * próximo mês — então o corrente aparece zerado); `null` se vazio.
+   */
   countedFrom: isoDateSchema.nullable(),
   /** Mês corrente; `null` só quando `empty`. */
   current: z
@@ -112,11 +180,28 @@ export const balanceStatusSchema = z.object({
       /** Mês inteiro (real + previsto). */
       incomeCents: centsSchema,
       expenseCents: centsSchema,
+      /**
+       * Resultado do mês inteiro: `incomeCents − expenseCents` (com os recorrentes que ainda vão
+       * cair), sem o saldo anterior; `carryInCents + monthResultCents = closingCents`.
+       */
+      monthResultCents: centsSchema,
+      /**
+       * Despesas lançadas no mês inteiro (já aconteceu + com data futura no mês), sem os
+       * recorrentes a cair: `expenseCents = launchedExpenseCents + upcoming.recurring.totalCents`.
+       */
+      launchedExpenseCents: centsSchema,
       /** `false` → aviso "Nenhuma receita lançada em <mês> ainda". */
       hasIncome: z.boolean(),
+      /**
+       * Receitas lançadas no mês inteiro (dias contados: as que já entraram e as com data futura),
+       * mesmo formato e limite do `next.income`; `totalCents = incomeCents`.
+       */
+      income: futureTransactionsSchema,
+      /** Despesas lançadas no mês inteiro; `totalCents = launchedExpenseCents`. */
+      expenses: futureTransactionsSchema,
       /** Já aconteceu (do 1º dia contado do mês até hoje). */
       happened: z.object({
-        /** `null` = nada contado até hoje (ponto de partida é hoje). */
+        /** `null` = nada contado até hoje (ponto de partida é hoje, ou tudo começa no próximo mês). */
         period: periodSchema.nullable(),
         incomeCents: centsSchema,
         incomeCount: countSchema,
@@ -127,7 +212,7 @@ export const balanceStatusSchema = z.object({
       }),
       /** Ainda vai acontecer (de amanhã ao fim do mês). */
       upcoming: z.object({
-        /** `null` = hoje é o último dia do mês. */
+        /** `null` = hoje é o último dia do mês (ou tudo começa no próximo mês). */
         period: periodSchema.nullable(),
         /** Receitas futuras lançadas. */
         incomeCents: centsSchema,
@@ -142,20 +227,7 @@ export const balanceStatusSchema = z.object({
          * gravado). Uma cobrança de hoje (ou já vencida) ainda não gerada pela rotina das 06:00
          * aparece aqui e entra na série no dia seguinte (no último dia do mês, no próprio dia).
          */
-        recurring: z.object({
-          totalCents: centsSchema,
-          count: countSchema,
-          items: z.array(
-            z.object({
-              recurringId: z.uuid(),
-              description: z.string(),
-              category: categoryRefSchema,
-              bank: bankSchema.nullable(),
-              chargeOn: isoDateSchema,
-              amountCents: positiveCentsSchema,
-            }),
-          ),
-        }),
+        recurring: pendingRecurringSchema,
       }),
       /** Menor saldo de fim de dia no mês (real + previsto); 1ª data em caso de empate. */
       lowest: z.object({ date: isoDateSchema, balanceCents: centsSchema }),
@@ -163,11 +235,13 @@ export const balanceStatusSchema = z.object({
       recoversOn: isoDateSchema.nullable(),
     })
     .nullable(),
-  /** Tabela mês a mês, do início até o mês corrente (`status` past|current). */
+  /** Próximo mês (todo previsto); `null` só quando `empty`. */
+  next: balanceNextMonthSchema.nullable(),
+  /** Tabela mês a mês, do início até o próximo mês (`status` past|current|next). */
   months: z.array(balanceMonthSchema),
   /**
-   * Série do mês corrente, um ponto por dia: do dia 1 (ou do dia do ponto de partida, se ele cai
-   * neste mês) ao último dia. `real` até hoje; `projected` depois.
+   * Série **só do mês corrente**, um ponto por dia: do dia 1 (ou do dia do ponto de partida, se
+   * ele cai neste mês) ao último dia. `real` até hoje; `projected` depois.
    */
   daily: z.array(balancePointSchema),
 });

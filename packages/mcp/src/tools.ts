@@ -573,10 +573,16 @@ function carryInLabel(s: BalanceStatusDto): string {
   return 'Começou do zero (sem ponto de partida)';
 }
 
+/** Resultado do mês com sinal explícito: "+R$ 6.027,04" / "−R$ 6.468,59" / "R$ 0,00". */
+function signedCents(cents: number): string {
+  return cents > 0 ? `+${formatCents(cents)}` : formatCents(cents);
+}
+
 /**
  * Texto do status financeiro (tudo já calculado pela API — aqui só a frase): hoje, fim do mês,
- * ponto mais baixo, aviso sem receita, o que já aconteceu / ainda vai acontecer e os últimos
- * meses fechados.
+ * ponto mais baixo, o que já aconteceu / ainda vai acontecer, resultado do mês, aviso sem
+ * receita, o próximo mês (veio, receitas, gastos lançados, recorrentes, resultado, fim) e os
+ * últimos meses fechados.
  */
 export function balanceStatusText(s: BalanceStatusDto): string {
   const c = s.current;
@@ -623,10 +629,30 @@ export function balanceStatusText(s: BalanceStatusDto): string {
   } else {
     lines.push('- Ainda vai acontecer: nada lançado nem recorrente para o resto do mês');
   }
+  lines.push(
+    `- Resultado de ${monthName} (receitas − gastos do mês inteiro, com os recorrentes; sem o que veio antes): ${signedCents(c.monthResultCents)}`,
+  );
   if (!c.hasIncome)
     lines.push(
       `Atenção: nenhuma receita lançada em ${monthName} ainda — o fim do mês pode estar pior do que vai ser.`,
     );
+  const n = s.next;
+  if (n) {
+    const nextName = formatMonth(n.month).split('/')[0] ?? n.month;
+    lines.push(
+      `Próximo mês — ${formatMonth(n.month)} (tudo previsto; só pessoal):`,
+      `- Veio de ${monthName} (fim previsto): ${formatCents(n.carryInCents)}`,
+      `- Receitas já lançadas: ${formatCents(n.income.totalCents)} (${String(n.income.count)})`,
+      `- Gastos já lançados (parcelas e outros): ${formatCents(n.expenses.totalCents)} (${String(n.expenses.count)})`,
+      `- Recorrentes do mês: ${formatCents(n.recurring.totalCents)} (${String(n.recurring.count)})`,
+      `- Resultado de ${nextName} (receitas − gastos − recorrentes): ${signedCents(n.monthResultCents)}`,
+      `- Previsto para o fim de ${nextName}: ${formatCents(n.closingCents)}`,
+    );
+    if (!n.hasIncome)
+      lines.push(
+        `Atenção: nenhuma receita lançada em ${nextName} ainda — o fim de ${nextName} pode estar pior do que vai ser.`,
+      );
+  }
   const past = s.months
     .filter((m) => m.status === 'past')
     .slice(-3)
@@ -1240,7 +1266,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     'get_balance_status',
     {
       title: 'Status financeiro (saldo acumulado pessoal)',
-      description: `Saldo ACUMULADO pessoal de quem fala, transportado mês a mês (o que sobrou ou faltou no mês anterior entra no seguinte), até o fim do mês atual: saldo de hoje, previsto para o fim do mês (lançamentos já feitos + parcelas/receitas com data futura no mês + recorrentes ainda não lançados), ponto mais baixo do mês e quando volta ao positivo, e os meses anteriores. Use para "qual meu saldo acumulado?", "como estou financeiramente?", "vou fechar o mês no azul?", "quanto vai sobrar no fim do mês?". Só PESSOAL: nunca inclui o casal (para o casal use get_household_balance). Não mostra meses futuros. Os números vêm prontos: repita-os, não recalcule. ${today}`,
+      description: `Saldo ACUMULADO pessoal de quem fala, transportado mês a mês (o que sobrou ou faltou no mês anterior entra no seguinte), até o fim do PRÓXIMO mês. Mês atual: saldo de hoje, previsto para o fim do mês (lançamentos já feitos + parcelas/receitas com data futura no mês + recorrentes ainda não lançados), resultado do mês (receitas − gastos, sem o saldo anterior), ponto mais baixo do mês e quando volta ao positivo. Próximo mês (tudo previsto): veio do mês atual, receitas e gastos já lançados com data nele, recorrentes do mês, resultado do mês e fim do mês. Mais os meses anteriores. Use para "qual meu saldo acumulado?", "como estou financeiramente?", "vou fechar o mês no azul?", "quanto vai sobrar no fim do mês?", "quanto vai sobrar em dezembro?" (se dezembro for o mês atual ou o próximo), "como fica o mês que vem?". Só PESSOAL: nunca inclui o casal (para o casal use get_household_balance). Só vai até o próximo mês: para meses depois dele não há previsão (diga isso; parcelas desses meses aparecem em list_transactions). Os números vêm prontos: repita-os, não recalcule. ${today}`,
       annotations: readOnly,
     },
     async () => run(ctx, 'get_balance_status', () => getBalanceStatus(ctx)),

@@ -4,6 +4,7 @@ import { ChartFrame, type ChartLegendItem } from '@/components/charts/chart-fram
 import { seriesColor } from '@/components/charts/chart-theme';
 import { DataTable } from '@/components/ui/data-table';
 import { formatDateNumeric, formatMoney, formatMonthName, formatMonthTitle } from '@/lib/format';
+import { capitalize } from '../lib/text';
 import { BalanceText } from './balance-text';
 
 type Status = BalanceStatusDto;
@@ -42,9 +43,10 @@ function ChartFooter({ current }: { current: Current }) {
   );
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** "Saldo dia a dia" do mês corrente (G1), com tabela alternativa e resumo em texto. */
+/**
+ * "Saldo dia a dia" **só do mês corrente** (G1), com tabela alternativa e resumo em texto. O
+ * próximo mês não tem gráfico (só a conta).
+ */
 export function BalanceChartBlock({
   status,
   current,
@@ -109,7 +111,7 @@ export function BalanceChartBlock({
   return (
     <ChartFrame
       title="Saldo dia a dia"
-      subtitle={`${capitalize(formatMonthTitle(current.month))} · o que já está lançado`}
+      subtitle={`${capitalize(formatMonthName(current.month))} · só o mês em andamento`}
       summary={chartSummary(status, current)}
       legend={legend}
       legendPlacement="top"

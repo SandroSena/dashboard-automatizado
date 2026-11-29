@@ -6,12 +6,16 @@ import type { StartingBalance } from './starting-balance.js';
  * "Status financeiro" (ADR 0028): saldo **transportado** só dos lançamentos **pessoais** do
  * usuário (nunca a metade do casal). Para cada mês: `carryIn` (fim do mês anterior) + receitas −
  * despesas = `closing`, que vira o `carryIn` do mês seguinte — desde o início (primeiro
- * lançamento pessoal ou o ponto de partida) até o **mês corrente**, inclusive. Meses futuros não
- * existem aqui: lançamentos com data depois do fim do mês corrente não entram em número nenhum.
+ * lançamento pessoal ou o ponto de partida) até o **próximo mês**, inclusive (revisão de
+ * 2026-11-29 do ADR 0028: só **um** mês à frente). Lançamentos com data depois do fim do próximo
+ * mês não entram em número nenhum.
  *
  * Mês corrente completo: real (data ≤ hoje) + previsto (lançamentos já existentes com data
- * depois de hoje no mês + cobranças de recorrentes pessoais ativos ainda não geradas no mês). O
- * previsto nunca é gravado.
+ * depois de hoje no mês + cobranças de recorrentes pessoais ativos ainda não geradas no mês).
+ * Próximo mês, todo previsto: veio = fim previsto do corrente; receitas e despesas já lançadas
+ * com data nele + cobranças dos recorrentes pessoais ativos daquele mês. O previsto nunca é
+ * gravado. Em cada mês, **resultado do mês** = receitas − despesas (com os recorrentes), sem o
+ * saldo anterior; veio + resultado = fim do mês.
  */
 
 export interface FlowTotals {
@@ -41,7 +45,10 @@ export interface BalanceMonthRow extends FlowTotals {
   readonly carryInCents: number;
   readonly carryInSource: CarryInSource;
   readonly closingCents: number;
-  readonly status: 'past' | 'current';
+  /** Resultado do mês: `incomeCents − expenseCents` (sem o saldo anterior). */
+  readonly monthResultCents: number;
+  /** `past` = fechado; `current` = mês corrente (real + previsto); `next` = próximo (previsto). */
+  readonly status: 'past' | 'current' | 'next';
   /** Houve receita lançada no mês (no corrente: real ou com data futura no mês). */
   readonly hasIncome: boolean;
 }
@@ -65,44 +72,68 @@ export type BalanceWindow =
       readonly month: YearMonth;
       readonly firstMonth: YearMonth;
       readonly countFrom: CivilDate;
-      /** Primeiro dia contado dentro do mês corrente (`null` = nenhum: ponto de partida = último dia). */
+      /**
+       * Primeiro dia contado dentro do mês corrente (`null` = nenhum: ponto de partida = último
+       * dia, ou a contagem só começa no próximo mês).
+       */
       readonly currentFrom: CivilDate | null;
       /** Primeiro ponto da série dia a dia (dia do ponto de partida, se cair no mês; senão dia 1). */
       readonly seriesStart: CivilDate;
+      /** Próximo mês e o primeiro dia contado nele (dia 1, ou o 1º lançamento se começa nele). */
+      readonly nextMonth: YearMonth;
+      readonly nextFrom: CivilDate;
     };
 
 const maxDate = (a: CivilDate, b: CivilDate): CivilDate => (a.isAfter(b) ? a : b);
 const minMonth = (a: YearMonth, b: YearMonth): YearMonth => (a.compare(b) > 0 ? b : a);
 
 /**
- * Decide a janela. Sem ponto de partida: começa no primeiro lançamento pessoal (se for até o fim
- * do mês corrente) ou, só com recorrentes a cair, no mês corrente. Com ponto de partida: começa
- * no dia seguinte a ele. Vazio = sem ponto de partida, sem lançamento pessoal contado e sem
- * cobrança prevista.
+ * Decide a janela. Com ponto de partida: começa no dia seguinte a ele. Sem: começa no que vier
+ * primeiro entre o primeiro lançamento pessoal (se for até o fim do **próximo** mês), o dia 1 do
+ * mês corrente (se há recorrente a cair nele) e o dia 1 do próximo (se há recorrente a cair nele).
+ * Vazio = sem ponto de partida, sem lançamento pessoal até o fim do próximo mês e sem cobrança
+ * prevista no corrente nem no próximo. Se tudo começa no próximo mês, o status **não** é vazio:
+ * o mês corrente aparece zerado (veio 0, série plana em 0) e o próximo traz os números.
  */
 export function planBalanceWindow(input: {
   readonly today: CivilDate;
   readonly startingPoint: StartingBalance | null;
   /** Primeiro `occurred_on` pessoal (qualquer data). */
   readonly firstTransactionOn: CivilDate | null;
+  /** Há cobrança de recorrente a cair no mês corrente. */
   readonly hasPendingCharges: boolean;
+  /** Há cobrança de recorrente a cair no próximo mês. */
+  readonly hasNextPendingCharges: boolean;
 }): BalanceWindow {
   const month = input.today.yearMonth;
-  const first =
-    input.firstTransactionOn && !input.firstTransactionOn.isAfter(month.lastDay)
-      ? input.firstTransactionOn
-      : null;
-  let countFrom: CivilDate;
+  const nextMonth = month.next();
+  let countFrom: CivilDate | null = null;
   if (input.startingPoint) countFrom = input.startingPoint.date.addDays(1);
-  else if (first) countFrom = first;
-  else if (input.hasPendingCharges) countFrom = month.firstDay;
-  else return { empty: true, month };
+  else {
+    const candidates: CivilDate[] = [];
+    const first = input.firstTransactionOn;
+    if (first && !first.isAfter(nextMonth.lastDay)) candidates.push(first);
+    if (input.hasPendingCharges) candidates.push(month.firstDay);
+    if (input.hasNextPendingCharges) candidates.push(nextMonth.firstDay);
+    for (const c of candidates) if (!countFrom || countFrom.isAfter(c)) countFrom = c;
+  }
+  if (!countFrom) return { empty: true, month };
 
   const firstMonth = minMonth(countFrom.yearMonth, month);
   const currentFrom = countFrom.isAfter(month.lastDay) ? null : maxDate(countFrom, month.firstDay);
   const sp = input.startingPoint?.date;
   const seriesStart = sp && month.contains(sp) ? sp : month.firstDay;
-  return { empty: false, month, firstMonth, countFrom, currentFrom, seriesStart };
+  const nextFrom = maxDate(countFrom, nextMonth.firstDay);
+  return {
+    empty: false,
+    month,
+    firstMonth,
+    countFrom,
+    currentFrom,
+    seriesStart,
+    nextMonth,
+    nextFrom,
+  };
 }
 
 /**
@@ -113,6 +144,26 @@ export function planBalanceWindow(input: {
 export function effectiveChargeDate(chargeOn: CivilDate, today: CivilDate): CivilDate {
   if (chargeOn.isAfter(today)) return chargeOn;
   return today.equals(today.yearMonth.lastDay) ? today : today.addDays(1);
+}
+
+/** Próximo mês (todo previsto): veio = fim previsto do corrente. */
+export interface NextMonthTimeline {
+  readonly month: YearMonth;
+  /** = `closingCents` do mês corrente. */
+  readonly carryInCents: number;
+  /** Receitas já lançadas com data no próximo mês. */
+  readonly incomeCents: number;
+  /** Despesas já lançadas com data no próximo mês (parcelas e outras). */
+  readonly launchedExpenseCents: number;
+  /** Σ cobranças dos recorrentes pessoais ativos no próximo mês. */
+  readonly pendingRecurringCents: number;
+  /** `launchedExpenseCents + pendingRecurringCents`. */
+  readonly expenseCents: number;
+  /** Resultado do mês: `incomeCents − expenseCents` (sem o saldo anterior). */
+  readonly monthResultCents: number;
+  /** `carryInCents + monthResultCents`. */
+  readonly closingCents: number;
+  readonly hasIncome: boolean;
 }
 
 export interface BalanceTimeline {
@@ -135,17 +186,22 @@ export interface BalanceTimeline {
   readonly lowest: { readonly date: CivilDate; readonly balanceCents: number };
   /** Lowest < 0: primeiro dia depois dele com saldo ≥ 0 no mês (`null` se não volta). */
   readonly recoversOn: CivilDate | null;
+  /** Resultado do mês corrente: receitas − despesas (com recorrentes), sem o saldo anterior. */
+  readonly monthResultCents: number;
+  readonly next: NextMonthTimeline;
 }
 
 const sum = (values: readonly number[]): number =>
   Money.sum(values.map((v) => Money.ofCents(v))).cents;
 
 /**
- * Monta a tabela mês a mês (do `firstMonth` ao corrente) e a série dia a dia do mês corrente.
+ * Monta a tabela mês a mês (do `firstMonth` ao próximo mês) e a série dia a dia do mês corrente.
  * `pastMonths`: totais dos meses antes do corrente (só lançamentos ≥ `countFrom`; meses sem
  * lançamento podem faltar). `currentDays`: totais por dia do mês corrente (≥ `currentFrom`, o mês
  * inteiro, inclusive datas futuras). `pending`: cobranças ainda não geradas, já sem as de data ≤
- * ponto de partida.
+ * ponto de partida. `nextFlow`: lançados no próximo mês (≥ `nextFrom`); `nextPending`: cobranças
+ * dos recorrentes no próximo mês. A série, o "hoje", o mais baixo e o `recoversOn` são só do mês
+ * corrente (preferência do usuário).
  */
 export function buildBalanceTimeline(input: {
   readonly today: CivilDate;
@@ -154,6 +210,8 @@ export function buildBalanceTimeline(input: {
   readonly pastMonths: readonly MonthFlow[];
   readonly currentDays: readonly DayFlow[];
   readonly pending: readonly PendingCharge[];
+  readonly nextFlow: FlowTotals;
+  readonly nextPending: readonly PendingCharge[];
 }): BalanceTimeline {
   const { today, window } = input;
   const month = window.month;
@@ -172,6 +230,7 @@ export function buildBalanceTimeline(input: {
       incomeCents: flow.incomeCents,
       expenseCents: flow.expenseCents,
       closingCents: closing,
+      monthResultCents: flow.incomeCents - flow.expenseCents,
       status: 'past',
       hasIncome: flow.incomeCents > 0,
     });
@@ -202,11 +261,42 @@ export function buildBalanceTimeline(input: {
     incomeCents,
     expenseCents,
     closingCents,
+    monthResultCents: incomeCents - expenseCents,
     status: 'current',
     hasIncome,
   });
 
-  // Série dia a dia (fim de cada dia), do início da série ao último dia do mês.
+  // Próximo mês: veio = fim previsto do corrente; tudo previsto (nada dele é "real").
+  const nextMonth = window.nextMonth;
+  const nextPendingCents = sum(
+    input.nextPending.filter((c) => nextMonth.contains(c.chargeOn)).map((c) => c.amountCents),
+  );
+  const nextExpenseCents = input.nextFlow.expenseCents + nextPendingCents;
+  const nextResult = input.nextFlow.incomeCents - nextExpenseCents;
+  const next: NextMonthTimeline = {
+    month: nextMonth,
+    carryInCents: closingCents,
+    incomeCents: input.nextFlow.incomeCents,
+    launchedExpenseCents: input.nextFlow.expenseCents,
+    pendingRecurringCents: nextPendingCents,
+    expenseCents: nextExpenseCents,
+    monthResultCents: nextResult,
+    closingCents: closingCents + nextResult,
+    hasIncome: input.nextFlow.incomeCents > 0,
+  };
+  months.push({
+    month: nextMonth,
+    carryInCents: next.carryInCents,
+    carryInSource: 'previous_month',
+    incomeCents: next.incomeCents,
+    expenseCents: next.expenseCents,
+    closingCents: next.closingCents,
+    monthResultCents: next.monthResultCents,
+    status: 'next',
+    hasIncome: next.hasIncome,
+  });
+
+  // Série dia a dia (fim de cada dia), do início da série ao último dia do mês corrente.
   const delta = new Map<string, number>();
   const add = (d: CivilDate, cents: number): void => {
     delta.set(d.toString(), (delta.get(d.toString()) ?? 0) + cents);
@@ -247,5 +337,7 @@ export function buildBalanceTimeline(input: {
     pendingRecurringCents,
     lowest: { date: lowest.date, balanceCents: lowest.balanceCents },
     recoversOn,
+    monthResultCents: incomeCents - expenseCents,
+    next,
   };
 }

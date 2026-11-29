@@ -40,3 +40,29 @@ export function itemsLine(
   if (shown.length === 0) return '';
   return rest > 0 ? `${shown.join(', ')} e mais ${String(rest)}` : shown.join(', ');
 }
+
+/** "novembro" → "Novembro". */
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Apoio do "Resultado de <mês>" (o sinal nunca depende só da cor): sobra, falta, nada lançado
+ * ou empata. `nothing` = o mês não tem nenhum lançamento nem recorrente (vem das contagens da API).
+ */
+export function resultHint(resultCents: number, nothing: boolean): string {
+  if (resultCents > 0) return 'sobra no mês';
+  if (resultCents < 0) return 'falta no mês';
+  return nothing ? 'nada lançado ainda' : 'empata no mês';
+}
+
+/**
+ * Tamanho de um número em KPI que nunca passa da largura da caixa (`100cqi` do `@container`
+ * mais próximo): o do token `--text-kpi` ou menos. Estimativa pelos glifos do Inter tabular no
+ * peso do KPI (algarismo ~0,6em, ponto/vírgula ~0,3em, "R$ " ~1,5em, sinal ~0,6em) — mesma
+ * técnica do `heroFontSize`, para o texto inteiro do `MoneyText` (centavos no mesmo tamanho).
+ */
+export function kpiFontSize(cents: number, signed: boolean): string {
+  const digits = String(Math.abs(Math.trunc(cents / 100))).length + 2;
+  const seps = Math.floor((digits - 3) / 3) + 1;
+  const em = digits * 0.6 + seps * 0.3 + 1.5 + (signed || cents < 0 ? 0.6 : 0);
+  return `min(var(--text-kpi), calc(100cqi / ${em.toFixed(2)}))`;
+}

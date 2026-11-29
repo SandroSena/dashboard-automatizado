@@ -9,7 +9,11 @@ import type { Category } from '../../../domain/category.js';
 import { CivilDate, Period, YearMonth } from '../../../domain/civil-date.js';
 import type { FinancialContext } from '../../../domain/context.js';
 import { Money } from '../../../domain/money.js';
-import { forecastCharges, type RecurringExpense } from '../../../domain/recurring-expense.js';
+import {
+  forecastCharges,
+  type RecurringExpense,
+  type RecurringForecastCharge,
+} from '../../../domain/recurring-expense.js';
 import type { StartingBalance } from '../../../domain/starting-balance.js';
 import type { Transaction, TransactionType } from '../../../domain/transaction.js';
 import type { AccessScope } from '../../access-scope.js';
@@ -17,7 +21,7 @@ import type { ScopedRepositories, UnitOfWork } from '../../ports/repositories.js
 import type { Clock } from '../../ports/system.js';
 import { todayIn } from '../../support.js';
 
-/** Máximo de lançamentos futuros listados por tipo (os totais e contagens são sempre exatos). */
+/** Máximo de itens listados por lista (os totais e contagens são sempre exatos). */
 export const BALANCE_STATUS_ITEMS_LIMIT = 100;
 
 export interface PendingRecurringItem {
@@ -46,9 +50,17 @@ export interface BalanceStatusCurrent {
   readonly closingCents: number;
   readonly incomeCents: number;
   readonly expenseCents: number;
+  /** Resultado do mês: `incomeCents − expenseCents` (com recorrentes; sem o saldo anterior). */
+  readonly monthResultCents: number;
+  /** Despesas lançadas no mês inteiro (já aconteceu + com data futura; sem os recorrentes a cair). */
+  readonly launchedExpenseCents: number;
   readonly hasIncome: boolean;
+  /** Receitas lançadas no mês inteiro (dias contados), mesmo formato do `next.income`. */
+  readonly income: FutureGroup<FutureTransactionItem>;
+  /** Despesas lançadas no mês inteiro (dias contados), mesmo formato do `next.expenses`. */
+  readonly expenses: FutureGroup<FutureTransactionItem>;
   readonly happened: {
-    /** `null` = nada contado até hoje no mês (ponto de partida hoje). */
+    /** `null` = nada contado até hoje no mês (ponto de partida hoje, ou começa no próximo mês). */
     readonly period: Period | null;
     readonly incomeCents: number;
     readonly incomeCount: number;
@@ -58,7 +70,7 @@ export interface BalanceStatusCurrent {
     readonly recurringExpenseCount: number;
   };
   readonly upcoming: {
-    /** `null` = hoje é o último dia do mês (pode sobrar cobrança de hoje ainda não gerada). */
+    /** `null` = nada a contar depois de hoje no mês (hoje é o último dia, ou começa no próximo). */
     readonly period: Period | null;
     readonly incomeCents: number;
     readonly expenseCents: number;
@@ -70,6 +82,29 @@ export interface BalanceStatusCurrent {
   readonly recoversOn: CivilDate | null;
 }
 
+/** Próximo mês (todo previsto; revisão de 2026-11-29 do ADR 0028). */
+export interface BalanceStatusNext {
+  readonly month: YearMonth;
+  /** Dias contados no próximo mês (o mês inteiro, ou do 1º lançamento se tudo começa nele). */
+  readonly period: Period;
+  /** = `closingCents` do mês corrente. */
+  readonly carryInCents: number;
+  readonly incomeCents: number;
+  /** Despesas lançadas + recorrentes. */
+  readonly expenseCents: number;
+  /** Despesas lançadas com data no mês (= `expenses.totalCents`). */
+  readonly launchedExpenseCents: number;
+  readonly monthResultCents: number;
+  readonly closingCents: number;
+  readonly hasIncome: boolean;
+  /** Receitas já lançadas com data no próximo mês. */
+  readonly income: FutureGroup<FutureTransactionItem>;
+  /** Despesas já lançadas com data no próximo mês (parcelas e outras). */
+  readonly expenses: FutureGroup<FutureTransactionItem>;
+  /** Cobranças dos recorrentes pessoais ativos no próximo mês (mesma agenda do `forecastCharges`). */
+  readonly recurring: FutureGroup<PendingRecurringItem>;
+}
+
 export interface BalanceStatus {
   readonly today: CivilDate;
   readonly month: YearMonth;
@@ -78,19 +113,21 @@ export interface BalanceStatus {
   /** Primeiro dia contado (`null` se vazio). */
   readonly countedFrom: CivilDate | null;
   readonly current: BalanceStatusCurrent | null;
+  readonly next: BalanceStatusNext | null;
   readonly months: readonly BalanceMonthRow[];
   readonly daily: readonly BalancePoint[];
 }
 
 /**
  * "Status financeiro" (ADR 0028) — só **pessoal** do usuário do scope (o contexto é sempre o
- * dele; nada de casal, nem a metade). Saldo transportado mês a mês do início até o mês corrente;
- * mês corrente completo = real (data ≤ hoje) + previsto (lançamentos já existentes com data
- * futura no mês + cobranças de recorrentes pessoais ativos ainda não geradas, pela mesma agenda
- * do `forecastCharges`). Meses futuros não entram em número nenhum.
+ * dele; nada de casal, nem a metade). Saldo transportado mês a mês do início até o **próximo
+ * mês**; mês corrente completo = real (data ≤ hoje) + previsto (lançamentos já existentes com
+ * data futura no mês + cobranças de recorrentes pessoais ativos ainda não geradas, pela mesma
+ * agenda do `forecastCharges`). Próximo mês = veio (fim previsto do corrente) + lançados com data
+ * nele − cobranças dos recorrentes daquele mês. Depois do próximo mês nada entra.
  *
- * Agregações no banco (min de data, totais por mês, totais por dia do mês corrente); em memória
- * só as listas do "ainda vai acontecer" do mês corrente (limitadas).
+ * Agregações no banco (min de data, totais por mês, totais por dia do mês corrente, totais do
+ * próximo mês); em memória só as listas (limitadas) e os recorrentes ativos.
  */
 export class GetBalanceStatus {
   constructor(
@@ -101,6 +138,7 @@ export class GetBalanceStatus {
   async execute(scope: AccessScope): Promise<BalanceStatus> {
     const today = todayIn(this.clock);
     const month = today.yearMonth;
+    const nextMonth = month.next();
     const personal: FinancialContext = { kind: 'personal', ownerId: scope.userId };
 
     return await this.uow.run(scope, async (repos) => {
@@ -112,17 +150,19 @@ export class GetBalanceStatus {
         context: personal,
         status: 'active',
       });
-      const charges = forecastCharges(recurringList, {
-        month,
-        today,
-        viewerUserId: scope.userId,
-      }).filter((c) => !after || c.chargeOn.isAfter(after));
+      const chargesOf = (m: YearMonth): RecurringForecastCharge[] =>
+        forecastCharges(recurringList, { month: m, today, viewerUserId: scope.userId }).filter(
+          (c) => !after || c.chargeOn.isAfter(after),
+        );
+      const charges = chargesOf(month);
+      const nextCharges = chargesOf(nextMonth);
 
       const window = planBalanceWindow({
         today,
         startingPoint,
         firstTransactionOn: first,
         hasPendingCharges: charges.length > 0,
+        hasNextPendingCharges: nextCharges.length > 0,
       });
       if (window.empty) {
         return {
@@ -132,6 +172,7 @@ export class GetBalanceStatus {
           startingPoint: null,
           countedFrom: null,
           current: null,
+          next: null,
           months: [],
           daily: [],
         };
@@ -159,13 +200,20 @@ export class GetBalanceStatus {
           )
         : [];
 
+      const nextPeriod = Period.between(window.nextFrom, nextMonth.lastDay);
+      const nextTotals = await queries.totals(scope, personal, nextPeriod);
+
+      const toPending = (list: readonly RecurringForecastCharge[]) =>
+        list.map((c) => ({ chargeOn: c.chargeOn, amountCents: c.amount.cents }));
       const timeline = buildBalanceTimeline({
         today,
         window,
         startingPoint,
         pastMonths,
         currentDays,
-        pending: charges.map((c) => ({ chargeOn: c.chargeOn, amountCents: c.amount.cents })),
+        pending: toPending(charges),
+        nextFlow: { incomeCents: nextTotals.incomeCents, expenseCents: nextTotals.expenseCents },
+        nextPending: toPending(nextCharges),
       });
 
       const happenedPeriod =
@@ -183,6 +231,10 @@ export class GetBalanceStatus {
       const recurringExpenseCount = happenedPeriod
         ? await queries.recurringExpenseCount(scope, personal, happenedPeriod)
         : 0;
+      const currentPeriod = currentFrom ? Period.between(currentFrom, month.lastDay) : null;
+      const currentTotals = currentPeriod
+        ? await queries.totals(scope, personal, currentPeriod)
+        : { incomeCents: 0, expenseCents: 0, incomeCount: 0, expenseCount: 0 };
       const upcomingTotals = upcomingPeriod
         ? await queries.totals(scope, personal, upcomingPeriod)
         : { incomeCents: 0, expenseCents: 0, incomeCount: 0, expenseCount: 0 };
@@ -195,22 +247,36 @@ export class GetBalanceStatus {
         if (!c) throw new Error('categoria do lançamento');
         return c;
       };
-      const future = async (type: TransactionType): Promise<FutureTransactionItem[]> =>
-        upcomingPeriod
-          ? (await listFuture(repos, scope, personal, upcomingPeriod, type)).map((t) => ({
+      const listed = async (
+        period: Period | null,
+        type: TransactionType,
+      ): Promise<FutureTransactionItem[]> =>
+        period
+          ? (await listFuture(repos, scope, personal, period, type)).map((t) => ({
               transaction: t,
               category: categoryOf(t.categoryId),
             }))
           : [];
-      const recurringItems = charges.map((c) => ({
-        recurring: c.recurring,
-        category: categoryOf(c.recurring.props.categoryId),
-        chargeOn: c.chargeOn,
-        amountCents: c.amount.cents,
-      }));
+      const recurringGroup = (
+        list: readonly RecurringForecastCharge[],
+      ): FutureGroup<PendingRecurringItem> => {
+        const items = list.map((c) => ({
+          recurring: c.recurring,
+          category: categoryOf(c.recurring.props.categoryId),
+          chargeOn: c.chargeOn,
+          amountCents: c.amount.cents,
+        }));
+        return {
+          totalCents: Money.sum(items.map((i) => Money.ofCents(i.amountCents))).cents,
+          count: items.length,
+          // A agenda dá no máximo uma cobrança por recorrente/mês; o limite é só por simetria.
+          items: items.slice(0, BALANCE_STATUS_ITEMS_LIMIT),
+        };
+      };
 
-      const lastRow = timeline.months.at(-1);
-      if (!lastRow) throw new Error('mês corrente');
+      const lastCurrent = timeline.months.find((m) => m.status === 'current');
+      if (!lastCurrent) throw new Error('mês corrente');
+      const n = timeline.next;
       return {
         today,
         month,
@@ -223,9 +289,21 @@ export class GetBalanceStatus {
           carryInSource: timeline.carryInSource,
           todayBalanceCents: timeline.todayBalanceCents,
           closingCents: timeline.closingCents,
-          incomeCents: lastRow.incomeCents,
-          expenseCents: lastRow.expenseCents,
+          incomeCents: lastCurrent.incomeCents,
+          expenseCents: lastCurrent.expenseCents,
+          monthResultCents: timeline.monthResultCents,
+          launchedExpenseCents: timeline.happened.expenseCents + timeline.upcoming.expenseCents,
           hasIncome: timeline.hasIncome,
+          income: {
+            totalCents: lastCurrent.incomeCents,
+            count: currentTotals.incomeCount,
+            items: await listed(currentPeriod, 'income'),
+          },
+          expenses: {
+            totalCents: timeline.happened.expenseCents + timeline.upcoming.expenseCents,
+            count: currentTotals.expenseCount,
+            items: await listed(currentPeriod, 'expense'),
+          },
           happened: {
             period: happenedPeriod,
             incomeCents: timeline.happened.incomeCents,
@@ -241,21 +319,39 @@ export class GetBalanceStatus {
             futureIncome: {
               totalCents: timeline.upcoming.incomeCents,
               count: upcomingTotals.incomeCount,
-              items: await future('income'),
+              items: await listed(upcomingPeriod, 'income'),
             },
             futureExpenses: {
               totalCents: timeline.upcoming.expenseCents,
               count: upcomingTotals.expenseCount,
-              items: await future('expense'),
+              items: await listed(upcomingPeriod, 'expense'),
             },
-            recurring: {
-              totalCents: Money.sum(recurringItems.map((i) => Money.ofCents(i.amountCents))).cents,
-              count: recurringItems.length,
-              items: recurringItems,
-            },
+            recurring: recurringGroup(charges),
           },
           lowest: timeline.lowest,
           recoversOn: timeline.recoversOn,
+        },
+        next: {
+          month: n.month,
+          period: nextPeriod,
+          carryInCents: n.carryInCents,
+          incomeCents: n.incomeCents,
+          expenseCents: n.expenseCents,
+          launchedExpenseCents: n.launchedExpenseCents,
+          monthResultCents: n.monthResultCents,
+          closingCents: n.closingCents,
+          hasIncome: n.hasIncome,
+          income: {
+            totalCents: n.incomeCents,
+            count: nextTotals.incomeCount,
+            items: await listed(nextPeriod, 'income'),
+          },
+          expenses: {
+            totalCents: n.launchedExpenseCents,
+            count: nextTotals.expenseCount,
+            items: await listed(nextPeriod, 'expense'),
+          },
+          recurring: recurringGroup(nextCharges),
         },
         months: timeline.months,
         daily: timeline.daily,
@@ -281,7 +377,10 @@ function aggregateDays(
   return [...map].map(([date, g]) => ({ date: CivilDate.parse(date), ...g }));
 }
 
-/** Lançamentos com data futura no mês corrente, por data (asc), no máximo o limite. */
+/**
+ * Lançamentos do período (resto do mês corrente ou o próximo mês), por data (asc), no máximo o
+ * limite (os mais recentes do período, como no keyset da listagem).
+ */
 async function listFuture(
   repos: ScopedRepositories,
   scope: AccessScope,
