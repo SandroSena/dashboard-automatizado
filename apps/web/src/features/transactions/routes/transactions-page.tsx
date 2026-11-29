@@ -646,6 +646,7 @@ export function TransactionsPage() {
                 members={household?.members ?? []}
                 hasMore={list.hasNextPage}
                 showNoBank={banco === 'sem'}
+                upcomingOpen={search.proximos === 'aberto'}
                 typeFilter={
                   search.tipo === 'despesa'
                     ? 'expense'

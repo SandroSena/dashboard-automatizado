@@ -2,7 +2,7 @@ import type { MeResponse, TransactionDto } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Layers, Repeat, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChoiceGroup } from '@/components/ui/choice-group';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -231,6 +231,8 @@ export interface TransactionEditorProps {
   layout?: 'auto' | 'dialog' | 'sheet';
   /** Parcela: abre o painel "Compra parcelada" (Fase 6). */
   onOpenPurchase?: (transaction: TransactionDto) => void;
+  /** Acima do título: volta ao painel de onde se veio ("← Previsto do mês"). */
+  back?: ReactNode;
 }
 
 /** Editar (e excluir) um lançamento — aberto pela lista ou por um resultado da busca. */
@@ -244,6 +246,7 @@ export function TransactionEditor({
   onRetry,
   layout,
   onOpenPurchase,
+  back,
 }: TransactionEditorProps) {
   const update = useUpdateTransaction();
   const [deleting, setDeleting] = useState<TransactionDto | null>(null);
@@ -255,6 +258,7 @@ export function TransactionEditor({
         open={open && deleting === null}
         onOpenChange={onOpenChange}
         title="Editar lançamento"
+        back={back}
         layout={layout}
         size="lg"
       >

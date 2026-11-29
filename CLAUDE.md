@@ -88,8 +88,13 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   `POST /api/recurring/:id/cancel` (`context`/`householdId`/`status`); DTO traz `nextOccurrences`
   e `generatedCount`; lançamento gerado tem `recurringId`.
   "Previsto do mês": `GET /api/dashboard/recurring-forecast` (`context`/`householdId`/`month`/`consolidated`)
-  = cobranças ainda não geradas no mês + `forecastCents`/`spentSoFarCents`/`projectedTotalCents`
-  (casal: `yourShare`); o previsto não entra em nenhum outro total.
+  = cobranças ainda não geradas no mês + `spentSoFarCents` (corrente 1º..hoje; futuro = tudo já
+  lançado no mês) + "Ainda vai cair" `forecastCents` = `recurringCents` + `scheduledCents`
+  (despesas já lançadas com data depois de hoje no mês em andamento; receitas nunca; revisão
+  2026-11-29) → `projectedTotalCents` (casal: `yourShare` com os mesmos campos); o previsto não
+  entra em nenhum outro total. Conta completa do painel: `GET …/recurring-forecast/details`
+  (mesma query e totais + listas `spent`/`scheduled`/`recurring` com `count`/`totalCents` exatos,
+  até 500 linhas cada, `truncated`; linha = `TransactionDto` + `yourShareCents`).
 - Status financeiro (ADR 0028, migração 0014): `GET /api/dashboard/balance-status` (sem
   parâmetros; **só pessoal** do scope — nunca o casal nem a metade) = saldo transportado mês a mês
   (`carryIn` + receitas − despesas = `closing`) do 1º lançamento pessoal ou do ponto de partida

@@ -37,6 +37,8 @@ export interface TransactionListProps {
    * o que se vê; sem o filtro, o pessoal sem banco não escreve nada (§22).
    */
   showNoBank?: boolean;
+  /** "Próximos lançamentos" já aberto ao montar (`?proximos=aberto`); o toggle segue livre. */
+  upcomingOpen?: boolean;
 }
 
 function groupByDay(items: readonly TransactionDto[]) {
@@ -302,6 +304,7 @@ export function TransactionList({
   today,
   hasMore = false,
   typeFilter,
+  upcomingOpen = false,
   ...rest
 }: TransactionListProps) {
   // Uma lista: a mesma cor não se repete entre categorias diferentes; receita em positive.
@@ -326,7 +329,9 @@ export function TransactionList({
         </p>
       ) : null}
       {future.length > 0 ? (
-        <details className="group hairline-b">
+        // `open` só no primeiro render (atributo inicial): o React não volta a forçá-lo enquanto
+        // a prop não muda, então fechar/abrir continua com quem vê.
+        <details className="group hairline-b" open={upcomingOpen || undefined}>
           <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-3">
             <span className="flex flex-col">
               <span className="text-overline font-semibold text-text-subtle uppercase">

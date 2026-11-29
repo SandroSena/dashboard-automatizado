@@ -19,6 +19,7 @@ import {
   newWidgetIds,
   monthlySeriesSchema,
   monthlySummarySchema,
+  recurringForecastDetailsSchema,
   recurringForecastQuerySchema,
   recurringForecastSchema,
   saveDashboardLayoutBodySchema,
@@ -49,6 +50,7 @@ import type {
   MonthlySeries,
 } from '../../application/use-cases/dashboard/get-monthly-evolution.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
+import type { GetRecurringForecastDetails } from '../../application/use-cases/dashboard/get-recurring-forecast-details.js';
 import type { GetRecurringForecast } from '../../application/use-cases/dashboard/get-recurring-forecast.js';
 import type { GetSpendingByBank } from '../../application/use-cases/dashboard/get-spending-by-bank.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
@@ -65,6 +67,7 @@ import {
   monthlySummaryDto,
   monthWindowDto,
   periodDto,
+  recurringForecastDetailsDto,
   recurringForecastDto,
   spendingByBankDto,
   spendingByCategoryDto,
@@ -85,6 +88,7 @@ export interface DashboardRoutesDeps {
   readonly getConsolidatedPersonal: GetConsolidatedPersonal;
   readonly getUpcomingInstallments: GetUpcomingInstallments;
   readonly getRecurringForecast: GetRecurringForecast;
+  readonly getRecurringForecastDetails: GetRecurringForecastDetails;
   readonly getBalanceStatus: GetBalanceStatus;
   readonly getDailyBreakdown: GetDailyBreakdown;
   readonly getMonthRange: GetMonthRange;
@@ -349,18 +353,21 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
       {
         schema: {
           tags,
-          summary: 'Previsto do mês (recorrentes)',
+          summary: 'Previsto do mês (recorrentes e lançados com data futura)',
           description:
-            'Recorrentes ativos que **ainda vão cair** no mês (`items`, por data) e dois totais: ' +
-            '`forecastCents` ("Ainda vai cair") e `projectedTotalCents` ("Fim do mês com os ' +
-            'recorrentes" = `spentSoFarCents` + previsto). Corrente: cobranças ainda não geradas ' +
-            '(inclusive a de hoje antes da rotina das 06:00); futuro (até 24 meses): todas as do ' +
-            'mês, respeitando início e cancelamento (mês curto → último dia); passado: nenhuma. ' +
-            '`spentSoFarCents` segue a regra do resumo (pessoal: pessoais; casal: despesas do ' +
-            'casal; `consolidated=true`, só pessoal: pessoais + a parte de quem vê do casal, e os ' +
-            'recorrentes do casal entram pela metade de quem vê). Casal: `yourShare` = parte de ' +
-            'quem vê (centavo ímpar com quem criou o recorrente). O previsto não entra em nenhum ' +
-            'outro total ou gráfico.',
+            'Gasto do mês (`spentSoFarCents`) + o que **ainda vai cair** (`forecastCents` = ' +
+            '`recurringCents` + `scheduledCents`) = "Fim do mês com os recorrentes" ' +
+            '(`projectedTotalCents`). `items`/`recurringCents`: recorrentes ativos ainda não ' +
+            'lançados (corrente: os não gerados, inclusive o de hoje antes da rotina das 06:00; ' +
+            'futuro, até 24 meses: todas as cobranças do mês, respeitando início e cancelamento, ' +
+            'mês curto → último dia; passado: nenhuma). `scheduledCents`: só no mês em ' +
+            'andamento, despesas já lançadas com data depois de hoje (parcelas, avulsas; ' +
+            'receitas nunca). Gasto: corrente = 1º..hoje; futuro = tudo já lançado no mês; ' +
+            'passado = o mês todo — regra do resumo (pessoal: pessoais; casal: despesas do ' +
+            'casal; `consolidated=true`, só pessoal: pessoais + a parte de quem vê do casal, e ' +
+            'os itens do casal entram pela parte de quem vê). Casal: `yourShare` = parte de quem ' +
+            'vê (centavo ímpar com quem paga). O previsto não entra em nenhum outro total ou ' +
+            'gráfico. Listas completas: `/dashboard/recurring-forecast/details`.',
           security: anyAuth,
           querystring: recurringForecastQuerySchema,
           response: { 200: recurringForecastSchema, ...errorResponses },
@@ -369,6 +376,32 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
       async (request) =>
         recurringForecastDto(
           await deps.getRecurringForecast.execute(requireScope(request), request.query),
+        ),
+    );
+
+    app.get(
+      '/dashboard/recurring-forecast/details',
+      {
+        schema: {
+          tags,
+          summary: 'Previsto do mês — a conta completa (listas)',
+          description:
+            'Mesma query e mesmos totais do `/dashboard/recurring-forecast` (calculados na mesma ' +
+            'transação) + três listas por data, para o painel "ver a conta completa": `spent` ' +
+            '(despesas que compõem `spentSoFarCents`), `scheduled` (despesas lançadas com data ' +
+            'depois de hoje no mês em andamento — `scheduledCents`) e `recurring` (cobranças ' +
+            'ainda não geradas — `recurringCents`). Cada grupo traz `count` e `totalCents` ' +
+            'exatos e no máximo 500 linhas (`truncated`). Linhas de despesa = lançamento + ' +
+            '`yourShareCents` (casal: parte de quem vê; pessoal: `null`). Só despesas do ' +
+            'contexto pedido; consolidado = pessoais de quem vê + casais ativos pela parte dele.',
+          security: anyAuth,
+          querystring: recurringForecastQuerySchema,
+          response: { 200: recurringForecastDetailsSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        recurringForecastDetailsDto(
+          await deps.getRecurringForecastDetails.execute(requireScope(request), request.query),
         ),
     );
 

@@ -1,7 +1,7 @@
 import type { RecurringDto, RecurringForecastDto, WidgetSize } from '@repo/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { ChevronRight, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { MoneyText } from '@/components/ui/money-text';
@@ -15,6 +15,7 @@ import { BANK_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/labels';
 import { findMember, memberDotClass, memberOrder, paysText, type MemberLike } from '@/lib/members';
 import { cn } from '@/lib/utils';
 import { BlockError, CompactEmpty } from './block-states';
+import { ForecastDetailsPanel } from './forecast-details-panel';
 
 const TITLE = 'Previsto do mês';
 
@@ -45,6 +46,10 @@ const moreText = (n: number) => `e mais ${String(n)}`;
  * de `GET /api/dashboard/recurring-forecast`; a lista de recorrentes (cache da aba) só completa a
  * forma de pagamento, quem paga e diz se há algum ativo. O previsto não entra em nenhum outro
  * número do painel. Sem movimento próprio: segue o esmaecer da troca de mês; números não contam.
+ *
+ * Os dois totais e a linha "e mais N" abrem a conta completa (C1 + P1 + B1,
+ * `opcoes-previsto-detalhes`): o painel `ForecastDetailsPanel`, aberto pela URL (`?previsto`) para
+ * que o editor de um lançamento ou recorrente aberto dali possa voltar a ele.
  */
 export function RecurringForecastBlock({
   ctx,
@@ -56,6 +61,27 @@ export function RecurringForecastBlock({
 }: RecurringForecastBlockProps) {
   const consolidated = ctx.kind === 'personal' && Boolean(consolidatedHouseholdId);
   const couple = ctx.kind === 'household';
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const setPanel = (patch: {
+    previsto?: true | undefined;
+    lancamento?: string | undefined;
+    editarRecorrente?: string | undefined;
+  }) => {
+    void navigate({
+      to: '.',
+      search: (prev) => ({
+        ...prev,
+        previsto: undefined,
+        lancamento: undefined,
+        editarRecorrente: undefined,
+        ...patch,
+      }),
+    });
+  };
+  const openPanel = () => {
+    setPanel({ previsto: true });
+  };
   const forecast = useQuery(recurringForecastQueryOptions(ctx, month, consolidated));
   const own = useQuery(recurringListQueryOptions(ctx));
   const shared = useQuery({
@@ -80,7 +106,9 @@ export function RecurringForecastBlock({
     ? 'Com a sua parte do casal'
     : future
       ? `Recorrentes previstos para ${monthName}`
-      : `Recorrentes que ainda vão cair em ${monthName}`;
+      : items.length === 0 && (data?.scheduledCents ?? 0) > 0
+        ? `O que ainda vai cair em ${monthName}`
+        : `Recorrentes que ainda vão cair em ${monthName}`;
 
   const seeAll = (
     <Link
@@ -92,8 +120,10 @@ export function RecurringForecastBlock({
     </Link>
   );
 
-  // Vazios compactos (uma linha + ação), como Orçamentos e Próximas parcelas sem nada.
-  if (data && items.length === 0 && listsReady) {
+  // Nada mais a cair (nem recorrente, nem lançado com data depois de hoje — `forecastCents` da
+  // API): vazios compactos (uma linha + ação), como Orçamentos e Próximas parcelas sem nada.
+  const nothingLeft = data !== undefined && items.length === 0 && data.forecastCents === 0;
+  if (data && nothingLeft && listsReady) {
     if (noneActive) {
       return (
         <CompactEmpty
@@ -126,6 +156,12 @@ export function RecurringForecastBlock({
   const shown = items.slice(0, limit);
   const rest = items.slice(limit);
   const restCents = rest.reduce((sum, i) => sum + valueOf(i), 0);
+  // Mês passado não abre (o bloco nem mostra números); com o editor por cima, o painel espera.
+  const panelOpen =
+    Boolean(search.previsto) &&
+    !search.lancamento &&
+    !search.editarRecorrente &&
+    data?.monthStatus !== 'past';
 
   const detailOf = (i: ForecastItem): { node: ReactNode; text: string } => {
     if (i.context === 'household' && consolidated) {
@@ -162,7 +198,7 @@ export function RecurringForecastBlock({
       subtitle={subtitle}
       footer={forecast.isSuccess ? seeAll : undefined}
     >
-      {forecast.isPending || (data && items.length === 0) ? (
+      {forecast.isPending || nothingLeft ? (
         <ForecastSkeleton />
       ) : forecast.isError || !data ? (
         <BlockError
@@ -176,12 +212,20 @@ export function RecurringForecastBlock({
                 rótulo longo quebra em duas linhas sem desalinhar os valores). */}
             <dl className="grid grid-cols-1 gap-x-6 gap-y-1 @min-[24rem]:grid-cols-2">
               <Total
-                label="Ainda vai cair"
+                label={
+                  // Só com as duas origens: sem recorrente a cair, "recorrentes e" seria falso
+                  // (a linha "Lançados com data depois de hoje" logo abaixo já diz a origem).
+                  data.scheduledCents > 0 && items.length > 0
+                    ? 'Ainda vai cair · recorrentes e parcelas'
+                    : 'Ainda vai cair'
+                }
                 cents={data.forecastCents}
                 share={couple ? data.yourShare?.forecastCents : undefined}
+                onOpen={openPanel}
               />
               <Total
                 label="Fim do mês com os recorrentes"
+                onOpen={openPanel}
                 cents={data.projectedTotalCents}
                 share={couple ? data.yourShare?.projectedTotalCents : undefined}
                 sum={
@@ -194,7 +238,27 @@ export function RecurringForecastBlock({
               />
             </dl>
           </div>
+          {items.length === 0 && data.scheduledCents > 0 ? (
+            // Recorrentes do mês já lançados, mas há despesas lançadas com data depois de hoje:
+            // uma linha (o valor da API) que abre a conta completa com a lista delas.
+            <p className="hairline-t pt-1">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`Lançados com data depois de hoje, ${formatMoney(data.scheduledCents)}. Ver a conta completa`}
+                onClick={openPanel}
+                className="focus-ring transition-fast press-row flex min-h-8 w-full cursor-pointer items-center justify-between gap-3 rounded-sm text-left text-body-sm font-medium text-text underline-offset-4 hover:underline max-desktop:min-h-11"
+              >
+                <span className="min-w-0">Lançados com data depois de hoje</span>
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <MoneyText cents={data.scheduledCents} className="text-body" />
+                  <ChevronRight aria-hidden="true" className="size-4 text-text-subtle" />
+                </span>
+              </button>
+            </p>
+          ) : null}
           <ul
+            hidden={items.length === 0}
             aria-label={
               future
                 ? `Recorrentes previstos para ${monthName}`
@@ -247,23 +311,57 @@ export function RecurringForecastBlock({
               );
             })}
             {rest.length > 0 ? (
-              <li className="py-1.5 text-body-sm text-text-subtle tabular-nums">
-                {moreText(rest.length)} · <MoneyText cents={restCents} />
+              <li className="py-1">
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={`${moreText(rest.length)}, ${formatMoney(restCents)}. Ver a conta completa`}
+                  onClick={openPanel}
+                  className="focus-ring transition-fast press-row inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-sm text-body-sm font-medium text-text tabular-nums underline-offset-4 hover:underline max-desktop:min-h-11"
+                >
+                  {moreText(rest.length)} · <MoneyText cents={restCents} />
+                  <ChevronRight aria-hidden="true" className="size-4 text-text-subtle" />
+                </button>
               </li>
             ) : null}
           </ul>
+          <ForecastDetailsPanel
+            open={panelOpen}
+            onClose={() => {
+              setPanel({});
+            }}
+            ctx={ctx}
+            month={month}
+            today={today}
+            consolidated={consolidated}
+            forecast={data}
+            recurringById={byId}
+            members={members}
+            onOpenTransaction={(id) => {
+              setPanel({ previsto: true, lancamento: id });
+            }}
+            onOpenRecurring={(id) => {
+              setPanel({ previsto: true, editarRecorrente: id });
+            }}
+          />
         </>
       )}
     </SectionBlock>
   );
 }
 
-/** Um total do `dl`: rótulo, valor em `kpi-sm` (cor de texto) e as linhas de apoio. */
+/**
+ * Um total do `dl`: rótulo, valor em `kpi-sm` (cor de texto) e as linhas de apoio. Com `onOpen`
+ * (C1): o valor vira um botão com seta (no `dd`, como pede a lista de definição) cuja área de
+ * toque, por um `::after`, cobre o total inteiro — rótulo, valor e linhas (≥ 44px). Fundo leve +
+ * sublinhado só com mouse; anel de foco no total inteiro; afunda no toque (`press`).
+ */
 function Total({
   label,
   cents,
   share,
   sum,
+  onOpen,
 }: {
   label: string;
   cents: number;
@@ -271,12 +369,39 @@ function Total({
   share?: number | undefined;
   /** A conta escrita ("Gasto até agora R$ A + R$ X"). */
   sum?: ReactNode;
+  /** Abre a conta completa (painel do previsto). */
+  onOpen?: () => void;
 }) {
   return (
-    <div className="row-span-4 grid min-w-0 grid-rows-subgrid content-start not-first:mt-3 @min-[24rem]:not-first:mt-0">
+    <div
+      className={cn(
+        'row-span-4 grid min-w-0 grid-rows-subgrid content-start not-first:mt-3 @min-[24rem]:not-first:mt-0',
+        onOpen &&
+          'group/total transition-fast press relative -mx-2.5 -my-2 rounded-control px-2.5 py-2 not-first:mt-2 has-[button:focus-visible]:outline-(length:--size-focus-ring-width) has-[button:focus-visible]:outline-focus has-[button:focus-visible]:outline-solid @min-[24rem]:not-first:-mt-2 [@media(pointer:fine)]:hover:bg-interaction-hover',
+      )}
+    >
       <dt className="self-end text-overline text-text-subtle uppercase">{label}</dt>
       <dd className="font-sans text-kpi-sm text-text tabular-nums opsz-kpi">
-        <MoneyText cents={cents} />
+        {onOpen ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`${label}, ${formatMoney(cents)}. Ver a conta completa`}
+            onClick={onOpen}
+            className="inline-flex cursor-pointer items-center gap-1 outline-none select-none after:absolute after:inset-0 after:rounded-control after:content-['']"
+          >
+            <MoneyText
+              cents={cents}
+              className="decoration-text-subtle decoration-[1.5px] underline-offset-6 [@media(pointer:fine)]:group-hover/total:underline"
+            />
+            <ChevronRight
+              aria-hidden="true"
+              className="transition-fast size-5 shrink-0 text-text-subtle [@media(pointer:fine)]:group-hover/total:text-text"
+            />
+          </button>
+        ) : (
+          <MoneyText cents={cents} />
+        )}
       </dd>
       {sum ? (
         <dd className="row-start-3 text-body-sm text-text-subtle tabular-nums">{sum}</dd>

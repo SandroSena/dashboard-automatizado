@@ -10,7 +10,9 @@ import {
   consolidatedSchema,
   monthlySummarySchema,
   recurringChangeResponseSchema,
+  recurringForecastDetailsSchema,
   recurringForecastSchema,
+  type RecurringForecastDetailsDto,
   type RecurringForecastDto,
 } from '@repo/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -243,6 +245,8 @@ describe('casal e consolidado', () => {
     ] as const) {
       const c = await consolidated(person, '2026-12');
       expect(f.yourShare).toEqual({
+        recurringCents: f.yourShare?.recurringCents,
+        scheduledCents: 0,
         forecastCents: f.yourShare?.forecastCents,
         spentSoFarCents: c.householdShareCents,
         projectedTotalCents: (f.yourShare?.forecastCents ?? 0) + c.householdShareCents,
@@ -332,5 +336,296 @@ describe('isolamento', () => {
         .items.map((i) => i.description)
         .sort(),
     ).toEqual(['Aluguel', 'Pilates', 'Seguro residencial']);
+  });
+});
+
+// ─── Revisão 2026-11-29: lançados com data futura no mês + "a conta completa" ─────────────
+
+async function tx(person: Person, body: Record<string, unknown>): Promise<void> {
+  const res = await call(h.server, 'POST', '/api/transactions', { cookie: person.cookie, body });
+  expect([res.statusCode, res.statusCode === 201 ? '' : res.body]).toEqual([201, '']);
+}
+
+const personalExpense = async (
+  person: Person,
+  amountCents: number,
+  occurredOn: string,
+  extra: Record<string, unknown> = {},
+) =>
+  tx(person, {
+    context: 'personal',
+    type: 'expense',
+    amountCents,
+    categoryId: await categoryId(h, { ownerId: person.id }, 'groceries'),
+    occurredOn,
+    description: 'Mercado',
+    bank: 'itau',
+    paymentMethod: 'debit',
+    ...extra,
+  });
+
+const householdExpense = async (person: Person, amountCents: number, occurredOn: string) =>
+  tx(person, {
+    context: 'household',
+    householdId: w.casa,
+    type: 'expense',
+    amountCents,
+    categoryId: await categoryId(h, { householdId: w.casa }, 'groceries'),
+    occurredOn,
+    description: 'Feira do casal',
+    paidByUserId: person.id,
+  });
+
+async function details(person: Person, query: Query = {}): Promise<RecurringForecastDetailsDto> {
+  const res = await call(h.server, 'GET', '/api/dashboard/recurring-forecast/details', {
+    cookie: person.cookie,
+    query,
+  });
+  expect([res.statusCode, res.statusCode === 200 ? '' : res.body]).toEqual([200, '']);
+  return recurringForecastDetailsSchema.parse(res.json());
+}
+
+const sumCents = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+const topTotals = (f: RecurringForecastDto | RecurringForecastDetailsDto) => ({
+  recurringCents: f.recurringCents,
+  scheduledCents: f.scheduledCents,
+  forecastCents: f.forecastCents,
+  spentSoFarCents: f.spentSoFarCents,
+  projectedTotalCents: f.projectedTotalCents,
+  yourShare: f.yourShare,
+});
+
+/** As listas fecham com os totais (sem corte) e com o resumo do bloco. */
+function expectConsistent(d: RecurringForecastDetailsDto, f: RecurringForecastDto): void {
+  expect(topTotals(d)).toEqual(topTotals(f));
+  const unit = (i: { amountCents: number; yourShareCents: number | null }) =>
+    d.context === 'personal' ? (i.yourShareCents ?? i.amountCents) : i.amountCents;
+  for (const [group, total] of [
+    [d.spent, d.spentSoFarCents],
+    [d.scheduled, d.scheduledCents],
+    [d.recurring, d.recurringCents],
+  ] as const) {
+    expect(group.truncated).toBe(false);
+    expect(group.count).toBe(group.items.length);
+    expect(group.totalCents).toBe(total);
+    expect(sumCents(group.items.map(unit))).toBe(total);
+    if (d.context === 'household') {
+      expect(group.yourShareCents).toBe(sumCents(group.items.map((i) => i.yourShareCents ?? 0)));
+    } else {
+      expect(group.yourShareCents).toBeNull();
+    }
+  }
+  expect(d.forecastCents).toBe(d.recurringCents + d.scheduledCents);
+  expect(d.projectedTotalCents).toBe(d.spentSoFarCents + d.forecastCents);
+  expect(d.recurring.items).toEqual(f.items);
+}
+
+describe('ainda vai cair: lançados com data depois de hoje (mês em andamento)', () => {
+  it('parcela do dia 20 vista no dia 10 entra; avulsa futura entra; salário futuro não', async () => {
+    at('2026-12-10');
+    const base = await forecast(w.sandro);
+    await personalExpense(w.sandro, 90_000, '2026-11-20', {
+      description: 'Geladeira',
+      paymentMethod: 'credit',
+      installments: 3,
+    }); // 300,00 em 20/11, 20/12 e 20/01
+    await personalExpense(w.sandro, 4_500, '2026-12-28', { description: 'Farmácia' });
+    await personalExpense(w.sandro, 2_000, '2026-12-10', { description: 'Padaria' }); // hoje
+    await personalExpense(w.sandro, 7_000, '2027-01-02'); // depois do mês
+    await tx(w.sandro, {
+      context: 'personal',
+      type: 'income',
+      amountCents: 500_000,
+      categoryId: await categoryId(h, { ownerId: w.sandro.id }, 'salary'),
+      occurredOn: '2026-12-20',
+      description: 'Salário',
+      bank: 'itau',
+    });
+    const f = await forecast(w.sandro);
+    expect(topTotals(f)).toEqual({
+      recurringCents: base.recurringCents,
+      scheduledCents: base.scheduledCents + 34_500,
+      forecastCents: base.forecastCents + 34_500,
+      spentSoFarCents: base.spentSoFarCents + 2_000,
+      projectedTotalCents: base.projectedTotalCents + 36_500,
+      yourShare: null,
+    });
+    // O resumo segue 1º..hoje: o previsto não entra em outro total.
+    expect(await summaryExpense(w.sandro, { context: 'personal' })).toBe(f.spentSoFarCents);
+
+    const d = await details(w.sandro);
+    expectConsistent(d, f);
+    const scheduled = d.scheduled.items.map(
+      (i) => `${i.occurredOn} ${i.description} ${i.type} ${String(i.installment?.number ?? '-')}`,
+    );
+    expect(scheduled).toEqual(
+      expect.arrayContaining(['2026-12-20 Geladeira expense 2', '2026-12-28 Farmácia expense -']),
+    );
+    expect(
+      d.scheduled.items.every((i) => i.type === 'expense' && i.occurredOn > '2026-12-10'),
+    ).toBe(true);
+    expect(d.spent.items.every((i) => i.type === 'expense' && i.occurredOn <= '2026-12-10')).toBe(
+      true,
+    );
+    expect(d.spent.items.map((i) => i.description)).toContain('Padaria');
+    const dates = d.spent.items.map((i) => i.occurredOn);
+    expect(dates).toEqual([...dates].sort());
+    expect(d.spent.items.find((i) => i.description === 'Padaria')).toMatchObject({
+      bank: 'itau',
+      paymentMethod: 'debit',
+      paidByUserId: null,
+      yourShareCents: null,
+      recurringId: null,
+      installment: null,
+    });
+  });
+
+  it('recorrente gerado aparece no gasto com recurringId', async () => {
+    at('2026-12-10');
+    const r = await personalRec(w.sandro, { description: 'Jornal', dayOfMonth: 10 }); // gera hoje
+    const d = await details(w.sandro);
+    expect(d.spent.items.find((i) => i.description === 'Jornal')?.recurringId).toBe(r.recurring.id);
+    expect(d.recurring.items.map((i) => i.description)).not.toContain('Jornal');
+  });
+
+  it('mês futuro: "Já lançado" = tudo lançado no mês, nada agendado; passado: sem previsto', async () => {
+    const dec = await details(w.sandro, { month: '2026-12' });
+    const decForecast = await forecast(w.sandro, { month: '2026-12' });
+    expectConsistent(dec, decForecast);
+    expect(dec.scheduled).toMatchObject({ count: 0, totalCents: 0, items: [] });
+    expect(dec.spent.totalCents).toBe(
+      await summaryExpense(w.sandro, { context: 'personal', month: '2026-12' }),
+    );
+    const oct = await details(w.sandro, { month: '2026-10' });
+    expectConsistent(oct, await forecast(w.sandro, { month: '2026-10' }));
+    expect(oct).toMatchObject({ monthStatus: 'past', recurringCents: 0, scheduledCents: 0 });
+    expect(oct.spent.count).toBeGreaterThan(0);
+  });
+
+  it('casal ímpar com data futura: cada um vê a sua metade (centavo com quem pagou)', async () => {
+    at('2026-12-10');
+    const baseSandro = await household(w.sandro);
+    const baseLaura = await household(w.laura);
+    await householdExpense(w.laura, 10_001, '2026-12-20');
+    const bySandro = await household(w.sandro);
+    const byLaura = await household(w.laura);
+    expect(bySandro.scheduledCents).toBe(baseSandro.scheduledCents + 10_001);
+    expect(bySandro.yourShare?.scheduledCents).toBe(
+      (baseSandro.yourShare?.scheduledCents ?? 0) + 5_000,
+    );
+    expect(byLaura.yourShare?.scheduledCents).toBe(
+      (baseLaura.yourShare?.scheduledCents ?? 0) + 5_001,
+    );
+    expect(bySandro.yourShare?.projectedTotalCents).toBe(
+      (baseSandro.yourShare?.projectedTotalCents ?? 0) + 5_000,
+    );
+    for (const [person, f, share] of [
+      [w.sandro, bySandro, 5_000],
+      [w.laura, byLaura, 5_001],
+    ] as const) {
+      const d = await details(person, { context: 'household', householdId: w.casa });
+      expectConsistent(d, f);
+      const line = d.scheduled.items.find((i) => i.description === 'Feira do casal');
+      expect(line).toMatchObject({
+        context: 'household',
+        householdId: w.casa,
+        bank: null,
+        paidByUserId: w.laura.id,
+        amountCents: 10_001,
+        yourShareCents: share,
+      });
+      // Só despesas do casal: nada pessoal de ninguém.
+      expect([...d.spent.items, ...d.scheduled.items].every((i) => i.context === 'household')).toBe(
+        true,
+      );
+    }
+  });
+
+  it('consolidado: pessoais inteiros + casal pela parte de quem vê; gasto = o do consolidado', async () => {
+    at('2026-12-10');
+    await householdExpense(w.laura, 10_001, '2026-12-20');
+    await personalExpense(w.sandro, 3_000, '2026-12-22');
+    const f = await forecast(w.sandro, { consolidated: true });
+    const d = await details(w.sandro, { consolidated: true });
+    expectConsistent(d, f);
+    expect(f.spentSoFarCents).toBe((await consolidated(w.sandro)).totalExpenseCents);
+    expect(
+      d.scheduled.items
+        .filter((i) => i.context === 'household')
+        .every((i) => i.yourShareCents !== null),
+    ).toBe(true);
+    expect(d.scheduled.items.find((i) => i.description === 'Feira do casal')?.yourShareCents).toBe(
+      5_000,
+    );
+    const plain = await forecast(w.sandro);
+    expect(f.scheduledCents - plain.scheduledCents).toBe(
+      sumCents(
+        d.scheduled.items
+          .filter((i) => i.context === 'household')
+          .map((i) => i.yourShareCents ?? 0),
+      ),
+    );
+  });
+});
+
+describe('isolamento da conta completa', () => {
+  it('pessoais do outro membro nunca aparecem (pessoal, casal ou consolidado)', async () => {
+    at('2026-12-10');
+    await personalExpense(w.laura, 99_900, '2026-12-21', { description: 'Segredo da Laura' });
+    await personalExpense(w.laura, 88_800, '2026-12-04', { description: 'Segredo da Laura' });
+    await personalExpense(w.sandro, 77_700, '2026-12-22', { description: 'Segredo do Sandro' });
+    const descriptions = (d: RecurringForecastDetailsDto) =>
+      [...d.spent.items, ...d.scheduled.items, ...d.recurring.items].map((i) => i.description);
+    for (const query of [
+      {},
+      { consolidated: true },
+      { context: 'household', householdId: w.casa },
+    ] as Query[]) {
+      expect(descriptions(await details(w.sandro, query))).not.toContain('Segredo da Laura');
+      expect(descriptions(await details(w.laura, query))).not.toContain('Segredo do Sandro');
+    }
+    const lauraOwn = await details(w.laura);
+    expect(lauraOwn.scheduled.items.map((i) => i.description)).toContain('Segredo da Laura');
+    expect(lauraOwn.spent.items.map((i) => i.description)).toContain('Segredo da Laura');
+    const ana = await details(w.ana, { consolidated: true });
+    expect(descriptions(ana)).toEqual([]);
+    expect([ana.spentSoFarCents, ana.scheduledCents, ana.recurringCents]).toEqual([0, 0, 0]);
+  });
+
+  it('outro casal → 404; sem sessão → 401; consolidado no casal → 400; token só do dono', async () => {
+    for (const [person, householdId] of [
+      [w.ana, w.casa],
+      [w.sandro, w.ape],
+    ] as const) {
+      const res = await call(h.server, 'GET', '/api/dashboard/recurring-forecast/details', {
+        cookie: person.cookie,
+        query: { context: 'household', householdId },
+      });
+      expect(res.statusCode).toBe(404);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+    }
+    const anon = await call(h.server, 'GET', '/api/dashboard/recurring-forecast/details');
+    expect(anon.statusCode).toBe(401);
+    const bad = await call(h.server, 'GET', '/api/dashboard/recurring-forecast/details', {
+      cookie: w.sandro.cookie,
+      query: { context: 'household', householdId: w.casa, consolidated: true },
+    });
+    expect(bad.statusCode).toBe(400);
+
+    at('2026-12-10');
+    await personalExpense(w.sandro, 77_700, '2026-12-22', { description: 'Segredo do Sandro' });
+    const { token } = await createToken(h, w.laura, ['read']);
+    const res = await call(h.server, 'GET', '/api/dashboard/recurring-forecast/details', {
+      token,
+      query: { consolidated: true },
+    });
+    expect(res.statusCode).toBe(200);
+    const d = recurringForecastDetailsSchema.parse(res.json());
+    expect(
+      [...d.spent.items, ...d.scheduled.items].every(
+        (i) => i.context === 'household' || i.createdByUserId === w.laura.id,
+      ),
+    ).toBe(true);
+    expect(d.scheduled.items.map((i) => i.description)).not.toContain('Segredo do Sandro');
   });
 });

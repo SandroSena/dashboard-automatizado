@@ -14,7 +14,7 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { RotateCw } from 'lucide-react';
-import { lazy, Suspense, useEffect, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react';
 import { AppHeader, type HeaderLinkComponent, type NavItem } from '@/components/layout/app-header';
 import { ScopeTabs, type Scope } from '@/components/layout/scope-tabs';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,12 @@ const LaunchDialog = lazy(() =>
 const TransactionOverlays = lazy(() =>
   import('@/features/transactions/components/transaction-overlays').then((m) => ({
     default: m.TransactionOverlays,
+  })),
+);
+/** Editar um recorrente por cima da tela (vindo do "Previsto do mês"): só baixa quando pedido. */
+const RecurringOverlay = lazy(() =>
+  import('@/features/recurring/components/recurring-overlay').then((m) => ({
+    default: m.RecurringOverlay,
   })),
 );
 import { useTheme } from '../providers/theme-provider';
@@ -182,6 +188,9 @@ export function AppShell() {
   const launchRequested = useLaunchStore((s) => s.open || s.everOpened);
   const overlay = route.useSearch();
   const overlayRequested = Boolean(overlay.lancamento ?? overlay.compra ?? overlay.parcela);
+  // Montado a partir do primeiro pedido (e mantido, para a animação de saída).
+  const [recurringRequested, setRecurringRequested] = useState(false);
+  if (overlay.editarRecorrente && !recurringRequested) setRecurringRequested(true);
 
   return (
     <div className="min-h-dvh bg-bg pb-[calc(var(--layout-masthead-height)+env(safe-area-inset-bottom,0px))] text-text desktop:pb-0">
@@ -259,6 +268,11 @@ export function AppShell() {
       {overlayRequested ? (
         <Suspense fallback={null}>
           <TransactionOverlays me={me} />
+        </Suspense>
+      ) : null}
+      {recurringRequested ? (
+        <Suspense fallback={null}>
+          <RecurringOverlay me={me} />
         </Suspense>
       ) : null}
     </div>

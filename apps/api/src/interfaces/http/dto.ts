@@ -19,6 +19,9 @@ import type {
   ListRecurringResponse,
   PreviewRecurringResponse,
   RecurringForecastDto,
+  RecurringForecastDetailsDto,
+  RecurringForecastItemDto,
+  ForecastTransactionItemDto,
   RecurringChangeResponse,
   RecurringDto,
   SearchResponse,
@@ -38,7 +41,16 @@ import type { DailyBreakdown } from '../../application/use-cases/dashboard/get-d
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { MonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
 import type { SpendingByBank } from '../../application/use-cases/dashboard/get-spending-by-bank.js';
-import type { RecurringForecast } from '../../application/use-cases/dashboard/get-recurring-forecast.js';
+import type {
+  ForecastGroup,
+  ForecastTransactionItem,
+  RecurringForecastDetails,
+} from '../../application/use-cases/dashboard/get-recurring-forecast-details.js';
+import type {
+  ForecastTotals,
+  RecurringForecast,
+  RecurringForecastItem,
+} from '../../application/use-cases/dashboard/get-recurring-forecast.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { UpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
@@ -541,25 +553,61 @@ export function installmentPurchaseDto(r: InstallmentPurchaseView): InstallmentP
   };
 }
 
+const recurringForecastItemDto = (i: RecurringForecastItem): RecurringForecastItemDto => ({
+  recurringId: i.recurring.id,
+  ...contextDto(i.recurring.context),
+  description: i.recurring.props.description,
+  category: categoryRefDto(i.category),
+  bank: i.recurring.props.bank,
+  chargeOn: i.chargeOn.toString(),
+  amountCents: i.amountCents,
+  yourShareCents: i.yourShareCents,
+});
+
+const forecastTotalsDto = (t: ForecastTotals): ForecastTotals => ({
+  recurringCents: t.recurringCents,
+  scheduledCents: t.scheduledCents,
+  forecastCents: t.forecastCents,
+  spentSoFarCents: t.spentSoFarCents,
+  projectedTotalCents: t.projectedTotalCents,
+});
+
 export function recurringForecastDto(f: RecurringForecast): RecurringForecastDto {
   return {
     ...contextDto(f.context),
     ...monthWindowDto(f),
     consolidated: f.consolidated,
-    items: f.items.map((i) => ({
-      recurringId: i.recurring.id,
-      ...contextDto(i.recurring.context),
-      description: i.recurring.props.description,
-      category: categoryRefDto(i.category),
-      bank: i.recurring.props.bank,
-      chargeOn: i.chargeOn.toString(),
-      amountCents: i.amountCents,
-      yourShareCents: i.yourShareCents,
-    })),
-    forecastCents: f.forecastCents,
-    spentSoFarCents: f.spentSoFarCents,
-    projectedTotalCents: f.projectedTotalCents,
-    yourShare: f.yourShare,
+    items: f.items.map(recurringForecastItemDto),
+    ...forecastTotalsDto(f),
+    yourShare: f.yourShare ? forecastTotalsDto(f.yourShare) : null,
+  };
+}
+
+const forecastGroupDto = <T, D>(g: ForecastGroup<T>, item: (t: T) => D) => ({
+  count: g.count,
+  totalCents: g.totalCents,
+  yourShareCents: g.yourShareCents,
+  truncated: g.truncated,
+  items: g.items.map(item),
+});
+
+const forecastTransactionDto = (i: ForecastTransactionItem): ForecastTransactionItemDto => ({
+  ...transactionDto(i),
+  yourShareCents: i.yourShareCents,
+});
+
+export function recurringForecastDetailsDto(
+  f: RecurringForecastDetails,
+): RecurringForecastDetailsDto {
+  return {
+    ...contextDto(f.context),
+    ...monthWindowDto(f),
+    consolidated: f.consolidated,
+    ...forecastTotalsDto(f),
+    yourShare: f.yourShare ? forecastTotalsDto(f.yourShare) : null,
+    spent: forecastGroupDto(f.spent, forecastTransactionDto),
+    scheduled: forecastGroupDto(f.scheduled, forecastTransactionDto),
+    recurring: forecastGroupDto(f.recurring, recurringForecastItemDto),
   };
 }
 

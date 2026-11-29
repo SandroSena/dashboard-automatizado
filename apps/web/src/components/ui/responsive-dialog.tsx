@@ -9,6 +9,8 @@ export interface ResponsiveDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: ReactNode;
+  /** Ação acima do título (ex.: "← Previsto do mês": volta ao painel de onde se veio). */
+  back?: ReactNode;
   children: ReactNode;
   /** `auto` segue o breakpoint desktop (1024px); fixe para stories/testes. */
   layout?: 'auto' | 'dialog' | 'sheet';
@@ -26,6 +28,7 @@ export function ResponsiveDialog({
   onOpenChange,
   title,
   description,
+  back,
   children,
   layout = 'auto',
   size = 'md',
@@ -47,6 +50,7 @@ export function ResponsiveDialog({
           {...noDescription}
         >
           <DialogHeader>
+            {back ? <div className="-mt-2 -ml-3 self-start">{back}</div> : null}
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
           </DialogHeader>
@@ -60,6 +64,7 @@ export function ResponsiveDialog({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className={cn('max-h-[92dvh]', className)} {...noDescription}>
         <SheetHeader>
+          {back ? <div className="-ml-3 self-start">{back}</div> : null}
           <SheetTitle>{title}</SheetTitle>
           {description ? <SheetDescription>{description}</SheetDescription> : null}
         </SheetHeader>
