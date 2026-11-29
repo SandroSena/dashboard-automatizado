@@ -211,7 +211,7 @@
                   Node 24 + Fastify, hexagonal: domain · application · infra · interfaces
                 </text>
                 <text x="200" y="88">Schemas Zod + tipos: o contrato único front/back/MCP</text>
-                <text x="200" y="114">As 15 tools MCP (SDK v2), montadas na API em /mcp</text>
+                <text x="200" y="114">As 19 tools MCP (SDK v2), montadas na API em /mcp</text>
                 <text x="200" y="140">Design tokens: TS tipado → CSS vars + tema Tailwind v4</text>
                 <text x="200" y="166">tsconfig base compartilhados</text>
                 <text x="200" y="192">
@@ -313,9 +313,9 @@
           <rect class="node soft" x="10" y="20" width="150" height="180" rx="4" />
           <text class="t title" x="22" y="44">interfaces</text>
           <text class="s" x="22" y="66">HTTP /api/* (Fastify)</text>
-          <text class="s" x="22" y="82">MCP /mcp (15 tools)</text>
+          <text class="s" x="22" y="82">MCP /mcp (19 tools)</text>
           <text class="s" x="22" y="98">/.well-known/* (OAuth)</text>
-          <text class="s" x="22" y="114">agendador (limpeza)</text>
+          <text class="s" x="22" y="114">agendador (rotina diária)</text>
           <text class="s" x="22" y="140">valida com Zod,</text>
           <text class="s" x="22" y="156">resolve o AccessScope</text>
           <text class="s" x="22" y="172">da sessão ou do token</text>
@@ -376,7 +376,7 @@
           <text class="s" x="22" y="87">ou Claude Code</text>
           <rect class="node" x="200" y="35" width="110" height="64" rx="4" />
           <text class="t title" x="212" y="58">/mcp</text>
-          <text class="s" x="212" y="74">15 tools (SDK v2)</text>
+          <text class="s" x="212" y="74">19 tools (SDK v2)</text>
           <text class="s" x="212" y="87">Bearer fin_oat_…</text>
           <rect class="node" x="345" y="35" width="115" height="64" rx="4" />
           <text class="t title" x="357" y="58">API Fastify</text>
@@ -509,12 +509,36 @@
               pessoal; <code>context=household</code> → 400): despesas pessoais do mês por banco,
               maior primeiro, com <code>bank: null</code> para as antigas — as mesmas regras de mês
               de <code>spending-by-category</code>, nada do casal nem acertos, mesmo com o
-              consolidado ligado no painel.
+              consolidado ligado no painel. <code>recurring-forecast</code> (Previsto do mês,
+              29/11/2026): as cobranças dos recorrentes que ainda vão cair no mês
+              (<code>items</code>), "ainda vai cair" (<code>forecastCents</code>), o gasto até agora
+              e o fim do mês com eles, mais <code>yourShare</code> no casal; com
+              <code>consolidated=true</code> (só pessoal), os do casal entram pela parte de quem vê
+              e o gasto é o do consolidado. O previsto não entra em nenhum outro total. Blocos do
+              painel: <code>recurring-forecast</code> (pessoal) e
+              <code>household-recurring-forecast</code> (casal).
+            </td>
+          </tr>
+          <tr>
+            <td>Recorrentes</td>
+            <td>
+              <code>recurring</code>: <code>GET</code> (lista com
+              <code>context=all|personal|household</code> e <code>status=active|canceled|all</code>,
+              mais o <code>summary</code>: <code>monthlyTotalCents</code> dos ativos já iniciados e,
+              só no casal, <code>yourShareCents</code>), <code>POST</code> (201, com os lançamentos
+              <code>generated</code> quando a 1ª cobrança é hoje), <code>GET/PATCH /:id</code>,
+              <code>POST /:id/cancel</code> (ação, não <code>DELETE</code>: o registro fica como
+              "cancelado") e <code>POST recurring/preview</code> (as 3 próximas datas e
+              <code>generatesOnSave</code>, sem gravar). Em <code>transactions</code>, filtro
+              <code>recurringId</code> ("Ver lançamentos") e o campo <code>recurringId</code> no DTO
             </td>
           </tr>
           <tr>
             <td>Organização</td>
-            <td><code>categories</code>, <code>budgets</code></td>
+            <td>
+              <code>categories</code> (excluir uma categoria usada por recorrente → 409
+              <code>category_has_recurring</code>), <code>budgets</code>
+            </td>
           </tr>
           <tr>
             <td>Casal</td>
@@ -559,8 +583,20 @@
         nunca o "(3/10)" da parcela aberta copiado para todas. A resposta é o lançamento pedido já
         editado mais <code>updatedCount</code> (≥ 1).
       </p>
+      <p class="mt-2">
+        <b>Recorrentes</b> (29/11/2026, ADR 0027): a UI não calcula datas nem dinheiro. O DTO traz
+        <code>nextOccurrenceOn</code>, <code>nextOccurrences</code> (3 datas),
+        <code>lastOccurrenceOn</code> e <code>generatedCount</code>; a prévia usa as
+        <b>mesmas funções do domínio</b> que o salvar (<code>firstChargeForNew</code>,
+        <code>RecurringExpense.reschedule</code>, <code>chargesFrom</code>), então a frase "Próximos
+        lançamentos: …" nunca diverge do que é gravado. Receita → 400 ("Recorrente é só para despesa
+        de valor fixo"); alterar um cancelado → 409 <code>recurring_canceled</code>; mudar o início
+        depois do 1º lançamento → 422. "Sua metade" é somada recorrente a recorrente pela regra
+        50/50 (<code>Money.splitHalf</code>, centavo ímpar com quem criou), não
+        <code>floor(total/2)</code>.
+      </p>
 
-      <h3>As 15 tools MCP</h3>
+      <h3>As 19 tools MCP</h3>
       <table class="simple">
         <thead>
           <tr>
@@ -600,6 +636,13 @@
               <code>delete_category</code>
             </td>
           </tr>
+          <tr>
+            <td>Recorrentes</td>
+            <td>
+              <code>add_recurring</code>, <code>list_recurring</code> (com o total por mês e, no
+              casal, "sua metade"), <code>update_recurring</code>, <code>cancel_recurring</code>
+            </td>
+          </tr>
         </tbody>
       </table>
       <p class="mt-2">
@@ -615,8 +658,16 @@
         repassado ao mesmo caso de uso: "passa todas as parcelas da TV pro Nubank" →
         <code>all</code>; "da 3ª parcela em diante" → <code>following</code>; numa parcela, sem
         dizer se é só esta ou a compra toda, o modelo pergunta. A resposta diz "Alteradas 10
-        parcelas da compra: …" e traz <code>updated_count</code>. O corpus de frases pt-BR →
-        argumentos (<code>packages/mcp/test/fixtures/frases.json</code>) é testado.
+        parcelas da compra: …" e traz <code>updated_count</code>. <b>Recorrentes</b>: as descrições
+        das tools dizem que recorrente é <b>só despesa de valor fixo</b> — receita (salário, freela)
+        e conta de valor variável (luz, água, gás, fatura) vão mês a mês com
+        <code>add_transaction</code>; na dúvida, o modelo pergunta se o valor é sempre o mesmo.
+        Pessoal exige <code>bank</code>; casal não tem banco e o <code>paid_by</code> é sempre quem
+        criou. <code>cancel_recurring</code> só depois de confirmar com o usuário;
+        <code>list_transactions</code> e <code>search_transactions</code> marcam os gerados como
+        "recorrente". O corpus de frases pt-BR → argumentos
+        (<code>packages/mcp/test/fixtures/frases.json</code>, com as recusas de luz, água e salário)
+        é testado.
       </p>
     </section>
 
@@ -961,7 +1012,7 @@
           <h4>MCP SDK v2 <span class="ver">2.4.0</span></h4>
           <p>
             <span class="k">Para que serve</span>Implementa o protocolo que o Claude usa para chamar
-            as 15 tools do Finanças.
+            as 19 tools do Finanças.
           </p>
           <p>
             <span class="k">Por quê</span>A linha 1.x (<code>@modelcontextprotocol/sdk</code>) virou
@@ -1004,7 +1055,8 @@
         <div class="tech">
           <h4>Vercel Schedules <span class="ver">@vercel/schedules 0.0.3</span></h4>
           <p>
-            <span class="k">Para que serve</span>Dispara a limpeza diária às 06:00 de São Paulo.
+            <span class="k">Para que serve</span>Dispara a rotina diária às 06:00 de São Paulo:
+            limpeza do que venceu e os gastos recorrentes do dia.
           </p>
           <p>
             <span class="k">Por quê</span>Função privada, sem rota pública nem segredo compartilhado
@@ -1299,6 +1351,15 @@
               afunda (0,97), "menos movimento" vira fade em vez de zero. Sem biblioteca de animação.
             </td>
           </tr>
+          <tr>
+            <td class="num">0027</td>
+            <td>Gastos recorrentes</td>
+            <td>
+              Despesa de valor fixo lançada todo mês: cursor <code>next_charge_on</code> +
+              <code>UNIQUE(recurring_id, recurring_month)</code> (nunca duplica), sem retroativo,
+              rotina diária junto com a limpeza, sair do casal cancela. Migração 0013.
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -1460,6 +1521,32 @@
           aplicação, não do banco. RLS e índices não mudaram.
         </li>
         <li>
+          <b>Recorrentes</b> (tabela <code>recurring_expenses</code>, migração 0013, ADR 0027):
+          despesa de valor fixo com <code>day_of_month</code> 1–31 (mês curto → último dia),
+          <code>starts_on</code>, <code>created_on</code>, <code>next_charge_on</code>,
+          <code>last_charged_on</code>, <code>generated_count</code> e <code>canceled_at</code>.
+          <code>CHECK</code>s: exatamente um de <code>owner_id</code>/<code>household_id</code>,
+          <code>type = 'expense'</code> (e a FK composta exige categoria de despesa do mesmo
+          contexto), banco obrigatório no pessoal e proibido no casal (<code
+            >(household_id is null) = (bank is not null)</code
+          >); no casal, quem criou é membro (FK para <code>household_members</code>). RLS
+          <b>enable + force</b> no padrão das outras tabelas (pessoal só o dono; casal só membros
+          ativos) e INSERT só em nome próprio.
+        </li>
+        <li>
+          <b>Nunca duplicar</b>: <code>next_charge_on</code> é o <b>cursor</b> — a próxima cobrança
+          ainda não gerada. Gerar = <code>SELECT … FOR UPDATE</code> do recorrente, inserir o que
+          venceu (≤ hoje) e avançar o cursor na mesma transação; duas execuções em paralelo
+          serializam no lock. Segunda barreira em <code>transactions</code>:
+          <code>recurring_id</code> (FK <code>ON DELETE SET NULL</code>) +
+          <code>recurring_month</code> (1º dia do mês da cobrança, nunca reescrito) com
+          <code>UNIQUE(recurring_id, recurring_month)</code> e <code>ON CONFLICT DO NOTHING</code>.
+          Apagar ou mudar a data de um gerado nunca o faz voltar. Sem retroativo: a 1ª cobrança é a
+          primeira data ≥ max(início, criação); se for hoje, sai já ao criar. Mudanças valem do
+          cursor em diante; gerados nunca mudam. Sair do casal cancela os recorrentes do casal;
+          excluir a conta apaga os pessoais.
+        </li>
+        <li>
           <b>Excluir conta</b> apaga os dados pessoais e anonimiza o usuário para manter o histórico
           do casal.
         </li>
@@ -1470,8 +1557,9 @@
         <code>drizzle-kit generate</code> gera só o <em>up</em>; o runner próprio
         (<code>infra/db/migrator.ts</code>) exige <code>migrations/down/&lt;tag&gt;.sql</code>,
         registra o checksum e recusa migração aplicada editada (ADR 0018). Migração aplicada nunca
-        se edita: cria-se outra. Hoje são 13, de <code>0000_init</code> a
-        <code>0012_transaction_bank</code>.
+        se edita: cria-se outra. Hoje são 14, de <code>0000_init</code> a
+        <code>0013_recurring_expenses</code> (a <code>0012_transaction_bank</code> trouxe o banco
+        dos lançamentos).
       </p>
     </section>
 
@@ -1966,7 +2054,7 @@
         num banco descartável, com contagens idênticas.
       </p>
 
-      <h3>Limpeza diária (ADR 0023)</h3>
+      <h3>Rotina diária: limpeza e recorrentes (ADR 0023 e 0027)</h3>
       <p>
         A função privada <code>api/cleanup</code> roda pelo Vercel Schedules (beta) às 06:00 de São
         Paulo e executa o caso de uso <code>CleanupExpiredData</code> →
@@ -1976,13 +2064,26 @@
         abandonados. Nunca apaga dados financeiros, usuários, casais, tokens pessoais nem convites.
         Sem rota pública: só o agendador invoca. Local: <code>pnpm db:cleanup</code>.
       </p>
+      <p class="mt-2">
+        A <b>mesma função</b> (<code>schedules.cleanup-expired</code>, nome mantido de propósito)
+        também roda <code>GenerateRecurringCharges</code>: lança os gastos recorrentes vencidos.
+        Escolhida em vez de um segundo agendamento porque o Schedules é beta e o deploy falha se a
+        configuração estiver errada — dobrar o agendamento dobraria o risco sem ganho. As duas
+        etapas são <b>independentes</b> (uma falha não impede a outra; qualquer falha vira 500 no
+        painel da Vercel) e <b>idempotentes</b> (reenviar é seguro: o cursor e o
+        <code>UNIQUE</code> não deixam duplicar). Sem <code>SECURITY DEFINER</code>: a rotina lista
+        só os ids dos usuários e gera <b>no scope de cada um, com RLS valendo</b>, um recorrente por
+        transação; se ela falhar dias seguidos, a próxima execução lança tudo o que venceu (até 120
+        por vez). <code>pnpm db:cleanup</code> roda as duas etapas.
+      </p>
       <div class="box warn">
         <svg aria-hidden="true"><use href="#i-warn" /></svg>
         <div>
           <span class="box-title">Vercel Schedules é beta</span>Os deploys de preview e de produção
           com o agendamento passaram. Se um dia o recurso falhar, remova o bloco
           <code>schedules</code> do <code>vercel.json</code> e rode <code>pnpm db:cleanup</code>. Em
-          banco novo, a migração 0011 precisa estar aplicada antes do deploy.
+          banco novo, as migrações 0011 e 0013 precisam estar aplicadas antes do deploy (sem a 0013,
+          a etapa dos recorrentes falha e a limpeza segue).
         </div>
       </div>
     </section>
@@ -2194,6 +2295,16 @@
           <code>update_transaction</code>, sem migração. Revisado e aprovado pelo designer
           (<code>docs/design/review/editar-parcelas/</code>).
         </li>
+        <li>
+          <span class="when">29/11/2026 · Gastos recorrentes</span>
+          <h4>Aluguel, Netflix e academia lançados sozinhos</h4>
+          Tabela <code>recurring_expenses</code> com cursor e <code>UNIQUE</code> por mês (migração
+          0013, ADR 0027), aba Recorrentes em Lançamentos com prévia das datas vinda da API, selo
+          nos gerados, filtro "Ver lançamentos", quatro tools MCP novas (19 no total) e a rotina
+          diária junto com a limpeza. Opções em
+          <code>docs/design/opcoes/opcoes-recorrentes.pdf</code>; revisão em
+          <code>docs/design/review/recorrentes/</code>.
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2273,6 +2384,18 @@
           / "Todas as parcelas da compra"; em lote só categoria, descrição, forma de pagamento,
           banco e quem pagou; valor, data e tipo só parcela a parcela (opções em lote desabilitadas,
           com a dica); pelo Claude, se a frase não disser o alcance, ele pergunta.
+        </li>
+        <li>
+          Gastos recorrentes (29/11/2026): só <b>despesa de valor fixo</b> (receitas e contas
+          variáveis, como luz, água e salário PJ, ficam de fora — o Claude pergunta se o valor é
+          sempre o mesmo); lançado sozinho no dia (mês curto → último dia), sem nunca duplicar; sem
+          preencher meses passados; mudar o valor vale a partir do próximo lançamento ainda não
+          feito (inclusive o deste mês); cancelar para os próximos, mantém os feitos e é definitivo;
+          gerados editáveis um a um; no casal, quem paga é sempre quem criou e qualquer membro ativo
+          edita ou cancela; sair do casal cancela os do casal. Visual delegado ao designer: aba em
+          Lançamentos (N2), selo "Recorrente" (M1) e atalho no Lançar. Depois, o bloco "Previsto do
+          mês" no painel pessoal e no do casal (ainda vai cair e o fim do mês com os recorrentes; no
+          consolidado, a sua parte dos do casal).
         </li>
         <li>
           Fluxo de publicação: branch → PR → preview → <code>db:migrate:prod</code> → merge; commits

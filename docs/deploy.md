@@ -277,6 +277,13 @@ mesmo `pnpm vercel-build`). Ela roda o caso de uso `CleanupExpiredData` →
 abandonados) — nunca dados financeiros, usuários, casais ou tokens pessoais. Regras exatas na
 ADR 0023.
 
+Na mesma execução (ADR 0027, migração `0013`), a função também **lança os gastos recorrentes**
+que venceram até hoje: cada recorrente guarda a próxima cobrança ainda não gerada e avança na
+mesma transação, com `UNIQUE (recurring_id, recurring_month)` como segunda barreira — rodar duas
+vezes (ou "Run" manual) nunca duplica, e um dia perdido é completado na execução seguinte. As
+duas etapas são independentes; qualquer falha devolve 500 no histórico do Schedules. O nome do
+agendamento continua `cleanup-expired`.
+
 - **Config** (`vercel.json`): em `functions`, `"api/cleanup.mjs"` com
   `"experimentalTriggers": [{ "type": "schedule/v1beta" }]`; em `schedules`,
   `"cleanup-expired": { "schedule": "0 6 * * *", "timezone": "America/Sao_Paulo", "function": "api/cleanup" }`.
@@ -285,16 +292,19 @@ ADR 0023.
 - **Pré-requisito**: o Schedules está em beta — o deploy **falha** se o recurso não estiver
   habilitado para a conta/time na Vercel. Variável: só `DATABASE_URL` (a mesma da API).
 - **Antes do primeiro deploy com a limpeza**: `pnpm db:migrate:prod` (aplica a `0011`) →
-  `pnpm db:verify:prod`.
+  `pnpm db:verify:prod`. Os recorrentes exigem a `0013` (e o banco nos lançamentos, a `0012`)
+  aplicadas antes do deploy, também no `preview`.
 - **Ver/rodar** [Painel]: Project → **Settings → Schedules** (ou a aba Schedules do projeto) →
   `cleanup-expired`: estado, próxima execução e histórico; **Run/Invoke** dispara agora; dá para
   desativar/ativar (agendamentos estáticos não se editam no painel — mude o `vercel.json`). O log
   da execução fica nos logs da função `api/cleanup`: uma linha
   `{"level":"info","msg":"cleanup-expired","sessions":…,"total":…,"durationMs":…}` (só contagens).
 - **Preview**: o agendamento é registrado quando o deployment vira o atual do ambiente; no
-  Preview ele fica **inativo por padrão** (e o Preview não tem banco). Promover ou fazer rollback
+  Preview ele fica **inativo por padrão** (o branch `preview` do Neon existe, mas os recorrentes
+  do preview só são lançados se você rodar o agendamento à mão). Promover ou fazer rollback
   de um deployment aplica os agendamentos daquele deployment.
-- **Manual/local**: `pnpm db:cleanup` roda o mesmo caso de uso contra o banco do `.env` (dev).
+- **Manual/local**: `pnpm db:cleanup` roda as duas etapas (limpeza e recorrentes) contra o banco do
+  `.env` (dev).
 
 ## Rotina
 

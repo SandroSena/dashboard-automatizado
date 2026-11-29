@@ -891,10 +891,11 @@
       <div class="box warn">
         <svg aria-hidden="true"><use href="#i-warn" /></svg>
         <div>
-          <span class="box-title">Atenção</span>A limpeza diária (passo 17) usa o
+          <span class="box-title">Atenção</span>A rotina diária (passo 17) usa o
           <b>Vercel Schedules</b>, que ainda está em teste (beta). Se a publicação falhar por causa
-          dele, remova o bloco <code>schedules</code> do <code>vercel.json</code> e rode a limpeza à
-          mão, de vez em quando, com <code>pnpm db:cleanup</code>.
+          dele, remova o bloco <code>schedules</code> do <code>vercel.json</code> e rode a rotina à
+          mão com <code>pnpm db:cleanup</code>. Sem ela, os gastos recorrentes vencidos só são
+          lançados quando você rodar esse comando (ele lança tudo o que venceu desde a última vez).
         </div>
       </div>
 
@@ -1332,13 +1333,16 @@
       <div class="step">
         <div class="step-label">Passo<b>17</b></div>
         <div class="step-body">
-          <h3>Conferir a limpeza diária</h3>
+          <h3>Conferir a rotina diária</h3>
           <p>
-            Todo dia às 6h (horário de Brasília) o app apaga sozinho o que já venceu: sessões
-            antigas, autorizações expiradas, registros de tentativas de login. Nunca apaga
-            lançamentos, categorias ou contas. Para ver se está ligada:
-            <span class="ui">Settings</span> → <span class="ui">Schedules</span> →
-            <code>cleanup-expired</code>. Ali também dá para rodar na hora.
+            Todo dia às 6h (horário de Brasília) o app faz duas coisas sozinho. Primeiro, apaga o
+            que já venceu: sessões antigas, autorizações expiradas, registros de tentativas de login
+            (nunca apaga lançamentos, categorias ou contas). Depois, lança os
+            <b>gastos recorrentes</b> que vencem no dia, como o aluguel e a Netflix. As duas partes
+            são independentes: se uma falhar, a outra roda, e rodar de novo nunca lança nada em
+            dobro. Para ver se está ligada: <span class="ui">Settings</span> →
+            <span class="ui">Schedules</span> → <code>cleanup-expired</code> (o nome ficou o da
+            limpeza, mas é a rotina toda). Ali também dá para rodar na hora.
           </p>
         </div>
       </div>
@@ -1802,6 +1806,18 @@
           para completar depois, pela edição.
         </div>
       </div>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Exemplo: gastos recorrentes</span>A versão dos gastos recorrentes
+          traz a migração <code>0013_recurring_expenses</code> (a tabela dos recorrentes e o vínculo
+          de cada lançamento gerado). Quem vem de antes do campo Banco recebe as duas de uma vez: um
+          único <code>pnpm db:migrate:prod</code> aplica a <code>0012</code> e a <code>0013</code>,
+          em ordem. Depois, <code>pnpm db:verify:prod</code> e só então o envio. Se a versão for
+          publicada sem a <code>0013</code>, a rotina diária falha na parte dos recorrentes (a
+          limpeza continua).
+        </div>
+      </div>
 
       <h3>Problemas comuns</h3>
       <table class="simple">
@@ -1839,7 +1855,7 @@
             <td>
               O Vercel Schedules (beta) não está disponível: remova o bloco
               <code>schedules</code> do <code>vercel.json</code> e use
-              <code>pnpm db:cleanup</code> (aviso do passo 11).
+              <code>pnpm db:cleanup</code> (aviso do passo 11), que também lança os recorrentes.
             </td>
           </tr>
           <tr>

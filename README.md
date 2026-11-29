@@ -35,18 +35,20 @@ Você escreve _"gastei 45 no iFood ontem"_ e o gasto aparece no painel.
 
 ## ✨ Funcionalidades
 
-|                                 |                                                                                                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🗣️ **Lançar conversando**       | Pelo Claude (claude.ai, celular, desktop ou Claude Code): "paguei 120 de luz", "mercado 230,50 no casal", "TV de 2.400 em 10x".                                            |
-| 📊 **Painel "Mês em foco"**     | Quanto sobrou até agora, régua do mês, ritmo com estimativa do fim do mês, calendário dos dias, destaques, para onde foi o dinheiro, maiores gastos, evolução e orçamento. |
-| 💑 **Espaço do casal**          | Despesas compartilhadas divididas 50/50, quem pagou, saldo acumulado ("Laura deve R$ X para você") e registro de acerto.                                                   |
-| 🔒 **Privacidade de verdade**   | O que é pessoal só o dono vê. Nenhuma tela, total ou resposta do Claude mostra os dados pessoais da outra pessoa.                                                          |
-| 💳 **Parcelas e meses futuros** | "10x" vira 10 lançamentos mensais ligados; veja a compra inteira, as próximas parcelas e os meses que vêm pela frente.                                                     |
-| 🎯 **Orçamentos e categorias**  | Limite por categoria com aviso quando passa, 16 cores prontas ou cor personalizada.                                                                                        |
-| 🔎 **Busca rápida**             | <kbd>/</kbd> ou <kbd>Ctrl</kbd>+<kbd>K</kbd> procura em todos os lançamentos visíveis para você.                                                                           |
-| 🧩 **Painel personalizável**    | Arraste, esconda e redimensione os blocos no modo "Editar painel".                                                                                                         |
-| 🌗 **Tema claro e escuro**      | Com cor de destaque à escolha. Funciona do celular (360 px) ao monitor grande.                                                                                             |
-| 🔑 **Tokens pessoais e OAuth**  | Conecte o Claude com login OAuth 2.1 ou com um token pessoal (com escopo só leitura, se quiser).                                                                           |
+|                                 |                                                                                                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 🗣️ **Lançar conversando**       | Pelo Claude (claude.ai, celular, desktop ou Claude Code): "paguei 120 de luz", "mercado 230,50 no casal", "TV de 2.400 em 10x".                                                                  |
+| 📊 **Painel "Mês em foco"**     | Quanto sobrou até agora, régua do mês, ritmo com estimativa do fim do mês, calendário dos dias, destaques, para onde foi o dinheiro, maiores gastos, evolução e orçamento.                       |
+| 💑 **Espaço do casal**          | Despesas compartilhadas divididas 50/50, quem pagou, saldo acumulado ("Laura deve R$ X para você") e registro de acerto.                                                                         |
+| 🔒 **Privacidade de verdade**   | O que é pessoal só o dono vê. Nenhuma tela, total ou resposta do Claude mostra os dados pessoais da outra pessoa.                                                                                |
+| 💳 **Parcelas e meses futuros** | "10x" vira 10 lançamentos mensais ligados; veja a compra inteira, as próximas parcelas e os meses que vêm pela frente. Edite só uma parcela, esta e as próximas, ou todas.                       |
+| 🔁 **Gastos recorrentes**       | Aluguel, Netflix, Spotify: despesas de valor fixo lançadas sozinhas todo mês, no dia da cobrança, até você cancelar. O bloco "Previsto do mês" mostra o que ainda vai cair e como o mês termina. |
+| 🏦 **Banco em cada lançamento** | Bradesco, Itaú, Nubank ou Outros nos lançamentos pessoais, com filtro na lista e o bloco "Gastos por banco" no painel.                                                                           |
+| 🎯 **Orçamentos e categorias**  | Limite por categoria com aviso quando passa, 16 cores prontas ou cor personalizada.                                                                                                              |
+| 🔎 **Busca rápida**             | <kbd>/</kbd> ou <kbd>Ctrl</kbd>+<kbd>K</kbd> procura em todos os lançamentos visíveis para você.                                                                                                 |
+| 🧩 **Painel personalizável**    | Arraste, esconda e redimensione os blocos no modo "Editar painel".                                                                                                                               |
+| 🌗 **Tema claro e escuro**      | Com cor de destaque à escolha. Funciona do celular (360 px) ao monitor grande.                                                                                                                   |
+| 🔑 **Tokens pessoais e OAuth**  | Conecte o Claude com login OAuth 2.1 ou com um token pessoal (com escopo só leitura, se quiser).                                                                                                 |
 
 <table>
   <tr>
@@ -97,20 +99,21 @@ claude mcp add --transport http financas https://financas-familia-sena.vercel.ap
 ```
 
 <details>
-<summary>🧰 As 15 tools disponíveis</summary>
+<summary>🧰 As 19 tools disponíveis</summary>
 
-| Tool                                                      | O que faz                                                    |
-| --------------------------------------------------------- | ------------------------------------------------------------ |
-| `add_transaction`                                         | Lança receita ou despesa (pessoal ou do casal, com parcelas) |
-| `update_transaction` / `delete_transaction`               | Corrige ou apaga um lançamento                               |
-| `list_transactions` / `search_transactions`               | Lista e procura lançamentos                                  |
-| `get_installment_purchase`                                | Mostra a compra parcelada inteira                            |
-| `get_summary`                                             | Resumo do mês                                                |
-| `list_categories`                                         | Categorias disponíveis                                       |
-| `create_category` / `rename_category` / `delete_category` | Categorias pessoais de quem fala                             |
-| `set_budget`                                              | Define o orçamento de uma categoria                          |
-| `list_households` / `get_household_balance`               | Casal e saldo do acerto                                      |
-| `register_settlement`                                     | Registra um acerto entre o casal                             |
+| Tool                                                                         | O que faz                                                               |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `add_transaction`                                                            | Lança receita ou despesa (pessoal com banco, ou do casal; com parcelas) |
+| `update_transaction` / `delete_transaction`                                  | Corrige ou apaga um lançamento (uma parcela, as próximas ou todas)      |
+| `add_recurring` / `list_recurring` / `update_recurring` / `cancel_recurring` | Gastos recorrentes de valor fixo (nunca receitas ou contas variáveis)   |
+| `list_transactions` / `search_transactions`                                  | Lista e procura lançamentos                                             |
+| `get_installment_purchase`                                                   | Mostra a compra parcelada inteira                                       |
+| `get_summary`                                                                | Resumo do mês                                                           |
+| `list_categories`                                                            | Categorias disponíveis                                                  |
+| `create_category` / `rename_category` / `delete_category`                    | Categorias pessoais de quem fala                                        |
+| `set_budget`                                                                 | Define o orçamento de uma categoria                                     |
+| `list_households` / `get_household_balance`                                  | Casal e saldo do acerto                                                 |
+| `register_settlement`                                                        | Registra um acerto entre o casal                                        |
 
 Frases reais em pt-BR e os argumentos esperados ficam testados em
 [`packages/mcp/test/fixtures/frases.json`](packages/mcp/test/fixtures/frases.json).
@@ -164,7 +167,7 @@ senha `senha-dev-financas`.
 ```mermaid
 flowchart LR
     U[👤 Navegador] -->|cookie de sessão| W[React 19 + Vite<br/>apps/web]
-    C[🤖 Claude] -->|OAuth 2.1 / token<br/>MCP em /mcp| M[packages/mcp<br/>15 tools]
+    C[🤖 Claude] -->|OAuth 2.1 / token<br/>MCP em /mcp| M[packages/mcp<br/>19 tools]
     W -->|/api| A[Fastify<br/>apps/api]
     M --> UC
     A --> UC[Casos de uso<br/>domínio hexagonal]
@@ -193,14 +196,14 @@ docs/manual       Guia de instalação, manual do usuário e documentação téc
 
 ### 🧱 Tecnologias
 
-| Camada     | Escolha                                                                                                     |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| Front-end  | React 19, Vite, TanStack Router e Query, React Hook Form, Zustand, Radix UI, Tailwind v4, Recharts, dnd-kit |
-| Back-end   | Node 24, Fastify 5, Zod + OpenAPI, Drizzle ORM, Better Auth (argon2id, OAuth 2.1 com PKCE)                  |
-| IA         | Model Context Protocol (SDK v2, Streamable HTTP)                                                            |
-| Banco      | PostgreSQL 17 no Docker (dev) e 18 no Neon em São Paulo (produção)                                          |
-| Hospedagem | Vercel (web + API na mesma origem, função em `gru1`) e Vercel Schedules para a limpeza diária               |
-| Qualidade  | Vitest, Testing Library, MSW, Playwright, ESLint 10 (com jsx-a11y), Prettier, commitlint                    |
+| Camada     | Escolha                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Front-end  | React 19, Vite, TanStack Router e Query, React Hook Form, Zustand, Radix UI, Tailwind v4, Recharts, dnd-kit                         |
+| Back-end   | Node 24, Fastify 5, Zod + OpenAPI, Drizzle ORM, Better Auth (argon2id, OAuth 2.1 com PKCE)                                          |
+| IA         | Model Context Protocol (SDK v2, Streamable HTTP)                                                                                    |
+| Banco      | PostgreSQL 17 no Docker (dev) e 18 no Neon em São Paulo (produção)                                                                  |
+| Hospedagem | Vercel (web + API na mesma origem, função em `gru1`) e Vercel Schedules para a rotina diária (limpeza e lançamento dos recorrentes) |
+| Qualidade  | Vitest, Testing Library, MSW, Playwright, ESLint 10 (com jsx-a11y), Prettier, commitlint                                            |
 
 ## 🧪 Testes
 
