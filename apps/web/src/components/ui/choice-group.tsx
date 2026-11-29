@@ -24,8 +24,10 @@ export interface ChoiceGroupProps<T extends string> {
   /**
    * Só no `segmented`: `grid-2-4` = grade 2 × 2 no celular e 4 colunas do tablet em diante (o
    * Banco: quatro nomes não cabem lado a lado em 328px). Mesmo visual do segmentado.
+   * Só no `cards`: `grid-3` = empilhado no celular e 3 colunas do tablet em diante (o escopo
+   * da edição de parcelas: só esta / esta e as próximas / todas).
    */
-  layout?: 'row' | 'grid-2-4';
+  layout?: 'row' | 'grid-2-4' | 'grid-3';
   /**
    * Ref do rádio que recebe o foco quando o grupo tem erro (o marcado ou, sem nenhum, o 1º
    * habilitado) — passe o `field.ref` do React Hook Form para o foco ir ao grupo.
@@ -33,6 +35,11 @@ export interface ChoiceGroupProps<T extends string> {
   inputRef?: Ref<HTMLInputElement>;
   /** Dica abaixo do grupo (associada por `aria-describedby`). */
   hint?: ReactNode;
+  /**
+   * A dica muda conforme o resto do formulário (ex.: opções que ficam indisponíveis) — anuncia
+   * a troca ao leitor de tela (`aria-live="polite"`).
+   */
+  hintLive?: boolean;
   error?: string;
   className?: string;
 }
@@ -52,6 +59,7 @@ export function ChoiceGroup<T extends string>({
   layout = 'row',
   inputRef,
   hint,
+  hintLive = false,
   error,
   className,
 }: ChoiceGroupProps<T>) {
@@ -82,7 +90,12 @@ export function ChoiceGroup<T extends string>({
                 // Erro: contorno de 2px (borda + anel de 1px por fora, sem deslocar o layout).
                 error && 'border-negative ring-1 ring-negative',
               )
-            : 'grid gap-2 tablet:grid-cols-2',
+            : cn(
+                'grid gap-2',
+                layout === 'grid-3' ? 'tablet:grid-cols-3' : 'tablet:grid-cols-2',
+                // Erro: borda negativa nos cartões (o marcado mantém o destaque), como no `segmented`.
+                error && '[&>label]:border-negative',
+              ),
         )}
       >
         {options.map((o) => (
@@ -125,7 +138,11 @@ export function ChoiceGroup<T extends string>({
         ))}
       </div>
       {hint ? (
-        <p id={hintId} className="text-body-sm text-text-subtle">
+        <p
+          id={hintId}
+          className="text-body-sm text-text-subtle"
+          aria-live={hintLive ? 'polite' : undefined}
+        >
           {hint}
         </p>
       ) : null}

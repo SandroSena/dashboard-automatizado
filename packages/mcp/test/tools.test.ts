@@ -169,6 +169,53 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     expect(textOf(coupleUpdate)).toContain('Lançamento do casal não tem banco');
   });
 
+  it('update_transaction com scope: lote repassa o scope; não parcelado ignora', async () => {
+    const { client, backend } = await open();
+    await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 90000,
+        category: 'Compras',
+        description: 'Celular',
+        installments: 3,
+        bank: 'itau',
+      },
+    });
+    const id = backend.transactions[1]?.id as string;
+    const batch = await client.callTool({
+      name: 'update_transaction',
+      arguments: { id, bank: 'nubank', scope: 'following' },
+    });
+    expect(textOf(batch)).toMatch(/^Alteradas 2 parcelas da compra: /);
+    expect(batch.structuredContent).toMatchObject({ updated_count: 2 });
+    expect(backend.transactions.map((t) => t.bank)).toEqual(['itau', 'nubank', 'nubank']);
+    expect(backend.calls.find((c) => c.method === 'updateTransaction')?.args[1]).toEqual({
+      bank: 'nubank',
+      scope: 'following',
+    });
+
+    await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 4500,
+        category: 'ifood',
+        description: 'iFood',
+        bank: 'itau',
+      },
+    });
+    const single = backend.transactions.at(-1)?.id as string;
+    const one = await client.callTool({
+      name: 'update_transaction',
+      arguments: { id: single, amount_cents: 5000, scope: 'all' },
+    });
+    expect(textOf(one)).toMatch(/^Alterado: 24\/11 · −R\$ 50,00/);
+    expect(backend.calls.filter((c) => c.method === 'updateTransaction').at(-1)?.args[1]).toEqual({
+      amountCents: 5000,
+    });
+  });
+
   it('banco: parcelas com o mesmo banco, troca no update, filtro e "sem banco" na lista', async () => {
     const { client, backend } = await open();
     await client.callTool({

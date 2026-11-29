@@ -26,7 +26,22 @@
     {
       "origem": "editar-lancamento-1440-claro.png",
       "saida": "editar-lancamento.png",
-      "recorte": [768, 342, 2112, 1658]
+      "recorte": [768, 208, 2112, 1792]
+    },
+    {
+      "origem": "editar-parcelas-todas-1440-claro.png",
+      "saida": "editar-parcelas-todas.png",
+      "recorte": [768, 208, 2112, 1792]
+    },
+    {
+      "origem": "editar-parcelas-bloqueada-1440-claro.png",
+      "saida": "editar-parcelas-bloqueada.png",
+      "recorte": [768, 208, 2112, 1792]
+    },
+    {
+      "origem": "editar-parcelas-salvo-1440-claro.png",
+      "saida": "editar-parcelas-salvo.png",
+      "recorte": [2100, 1800, 2880, 2000]
     },
     {
       "origem": "excluir-parcela-1440-claro.png",

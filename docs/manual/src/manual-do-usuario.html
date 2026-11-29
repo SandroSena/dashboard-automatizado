@@ -997,9 +997,9 @@
       <p>
         Em <span class="ui">Lançamentos</span>, toque no lançamento para abrir
         <span class="ui">Editar lançamento</span>. Mude o que quiser e toque em
-        <span class="ui">Salvar alterações</span>. Numa compra parcelada, editar muda
-        <b>só aquela parcela</b>, e o quadro embaixo do formulário mostra de qual compra ela é, com
-        o botão <span class="ui">Ver a compra inteira</span>. Para excluir, toque em
+        <span class="ui">Salvar alterações</span>. Numa compra parcelada, o quadro embaixo do
+        formulário mostra de qual compra ela é, com o botão
+        <span class="ui">Ver a compra inteira</span>. Para excluir, toque em
         <span class="ui">Excluir</span>: numa parcela, o app pergunta se apaga
         <span class="ui">Só esta parcela</span> ou <span class="ui">Esta e as próximas</span>.
       </p>
@@ -1009,18 +1009,18 @@
             class="shot frame"
             data-cap="recortes/editar-lancamento.png"
             data-src="app"
-            data-ratio="1344/1316"
+            data-ratio="1344/1584"
             data-alt="Editar uma parcela"
           >
-            <span class="hl" style="--x: 3.7%; --y: 77.1%; --w: 92.6%; --h: 9.3%"></span
-            ><span class="mark" style="--x: 50%; --y: 86.4%">1</span
-            ><span class="hl" style="--x: 5.2%; --y: 90.6%; --w: 13.4%; --h: 5.4%"></span
-            ><span class="mark" style="--x: 21%; --y: 93.3%">2</span>
+            <span class="hl" style="--x: 3.7%; --y: 63.5%; --w: 92.6%; --h: 8.3%"></span
+            ><span class="mark" style="--x: 62%; --y: 63.5%">1</span
+            ><span class="hl" style="--x: 5.2%; --y: 91.6%; --w: 13.4%; --h: 5.4%"></span
+            ><span class="mark" style="--x: 22.5%; --y: 94.3%">2</span>
           </div>
           <figcaption>
-            Editar a parcela 3 de 10: o quadro <span class="ref">1</span> diz que a mudança vale só
-            para ela e abre a compra inteira; <span class="ui">Excluir</span>
-            <span class="ref">2</span> fica à esquerda.
+            Editar a parcela 3 de 10: o quadro <span class="ref">1</span> diz de qual compra ela é e
+            abre a compra inteira; <span class="ui">Excluir</span> <span class="ref">2</span> fica à
+            esquerda.
           </figcaption>
         </figure>
         <figure class="fig">
@@ -1033,6 +1033,90 @@
           ></div>
           <figcaption>
             Ao excluir uma parcela, o app pergunta: só esta ou esta e as próximas.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h3 id="editar-parcelas">Mudar várias parcelas de uma vez</h3>
+      <p>
+        Ao editar uma parcela, o formulário pergunta
+        <span class="ui">Aplicar as alterações em</span>:
+      </p>
+      <ul>
+        <li><span class="ui">Só esta parcela</span>: o padrão. As outras ficam como estão.</li>
+        <li>
+          <span class="ui">Esta e as próximas</span>: a parcela aberta e as que vêm depois (por
+          exemplo, da 3 à 10). As anteriores não mudam.
+        </li>
+        <li><span class="ui">Todas as parcelas da compra</span>: da primeira à última.</li>
+      </ul>
+      <p class="mt-2">
+        Em lote mudam só a <b>categoria</b>, a <b>descrição</b>, a <b>forma de pagamento</b> e o
+        <b>banco</b> (no casal, <b>quem pagou</b> no lugar do banco). Na descrição, cada parcela
+        guarda o seu número: trocar "Seguro do carro" por "Seguro do Gol" vira "Seguro do Gol
+        (1/10)", "Seguro do Gol (2/10)" e assim por diante. Com mais de uma parcela escolhida, o
+        botão vira <span class="ui">Salvar parcelas</span>.
+      </p>
+      <div class="cols-2">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/editar-parcelas-todas.png"
+            data-src="app"
+            data-ratio="1344/1584"
+            data-alt="Editar parcela com o banco trocado para Itaú e Todas as parcelas da compra marcada"
+          >
+            <span class="hl" style="--x: 2.4%; --y: 53%; --w: 95.2%; --h: 6.6%"></span
+            ><span class="mark" style="--x: 62%; --y: 61.5%">1</span
+            ><span class="hl" style="--x: 2.4%; --y: 72.4%; --w: 95.2%; --h: 17.6%"></span
+            ><span class="mark" style="--x: 62%; --y: 72.4%">2</span>
+          </div>
+          <figcaption>
+            Banco trocado para Itaú <span class="ref">1</span> em
+            <span class="ui">Todas as parcelas da compra</span> <span class="ref">2</span>; a frase
+            embaixo lembra o que muda nas outras. Depois, <span class="ui">Salvar parcelas</span>.
+          </figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/editar-parcelas-bloqueada.png"
+            data-src="app"
+            data-ratio="1344/1584"
+            data-alt="Valor mudado: só esta parcela fica disponível"
+          >
+            <span class="hl" style="--x: 3.7%; --y: 24%; --w: 45.4%; --h: 5.8%"></span
+            ><span class="mark" style="--x: 40%; --y: 27%">1</span
+            ><span class="hl" style="--x: 2.4%; --y: 72.4%; --w: 95.2%; --h: 17.6%"></span
+            ><span class="mark" style="--x: 62%; --y: 72.4%">2</span>
+          </div>
+          <figcaption>
+            Mudou o valor <span class="ref">1</span>: as opções em lote ficam indisponíveis
+            <span class="ref">2</span>, com a dica "Valor, data e tipo mudam só nesta parcela."
+          </figcaption>
+        </figure>
+      </div>
+      <div class="cols-2 mt-4">
+        <div class="box warn">
+          <svg aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <span class="box-title">Valor, data e tipo: uma parcela por vez</span>Cada parcela tem o
+            seu valor e o seu mês. Se você mexer no valor, na data ou no tipo, só
+            <span class="ui">Só esta parcela</span> fica disponível. Para mudar o valor de várias,
+            edite uma por uma (ou exclua e lance a compra de novo).
+          </div>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/editar-parcelas-salvo.png"
+            data-src="app"
+            data-ratio="780/200"
+            data-alt="Aviso: 10 parcelas atualizadas"
+          ></div>
+          <figcaption>
+            Depois de salvar, o aviso diz quantas parcelas mudaram. Ou todas mudam, ou nenhuma: se
+            algo der errado, nada fica pela metade.
           </figcaption>
         </figure>
       </div>
@@ -1240,6 +1324,18 @@
             <td>Troca o banco do lançamento (vale também para completar um antigo).</td>
           </tr>
           <tr>
+            <td class="say">passa todas as parcelas da TV pro Nubank</td>
+            <td>Troca o banco de todas as parcelas da compra da TV.</td>
+          </tr>
+          <tr>
+            <td class="say">da 3ª parcela da TV em diante, passa pro Bradesco</td>
+            <td>Troca o banco da parcela 3 e das próximas; as duas primeiras ficam como estão.</td>
+          </tr>
+          <tr>
+            <td class="say">a parcela da TV deste mês foi 320</td>
+            <td>Muda o valor só desta parcela (valor, data e tipo mudam uma parcela por vez).</td>
+          </tr>
+          <tr>
             <td class="say">crie uma categoria chamada Card Games</td>
             <td>Cria uma categoria pessoal. A cor você escolhe depois, na tela Categorias.</td>
           </tr>
@@ -1267,6 +1363,26 @@
         <figcaption>
           Ilustração. Frases sem valor, sem dono ou (no pessoal) sem banco ficam em suspenso até
           você responder. As palavras do Claude podem variar.
+        </figcaption>
+      </figure>
+      <p class="mt-4">
+        Numa compra parcelada, se a frase não disser se a mudança vale só para uma parcela ou para a
+        compra toda, o Claude também pergunta antes de alterar.
+      </p>
+      <figure class="fig">
+        <div class="frame illustration chat">
+          <div class="msg me"><span class="who">Você</span>muda a categoria da TV pra Compras</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>A TV é uma compra em 10 parcelas. Mudo só esta parcela,
+            esta e as próximas, ou todas?
+          </div>
+          <div class="msg me"><span class="who">Você</span>todas</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Alteradas 10 parcelas da compra: TV, agora em Compras.
+          </div>
+        </div>
+        <figcaption>
+          Ilustração. Valor, data e tipo o Claude muda só numa parcela por vez, como no app.
         </figcaption>
       </figure>
 

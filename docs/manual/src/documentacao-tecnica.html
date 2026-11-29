@@ -482,7 +482,10 @@
               <code>purchaseCount</code> e <code>remainingCentsTotal</code>),
               <code>search</code> (compras agrupadas em <code>results</code>); filtro
               <code>bank=bradesco|itau|nubank|other|none</code> (<code>none</code> = pessoais
-              antigos sem banco; com <code>bank</code>, o casal nunca entra)
+              antigos sem banco; com <code>bank</code>, o casal nunca entra);
+              <code>PATCH transactions/:id</code> aceita <code>scope</code>
+              (<code>this</code>/<code>following</code>/<code>all</code>, padrão
+              <code>this</code>) e responde com <code>updatedCount</code>
             </td>
           </tr>
           <tr>
@@ -538,6 +541,24 @@
         <code>bank</code> num lançamento do casal. Se tudo isso falhasse, o <code>CHECK</code> do
         Postgres ainda recusaria.
       </p>
+      <p class="mt-2">
+        <b>Editar parcelas em lote</b> (28–29/11/2026): numa parcela, o corpo do
+        <code>PATCH /api/transactions/:id</code> pode trazer <code>scope</code> —
+        <code>this</code> (só esta), <code>following</code> (esta e as de número maior) ou
+        <code>all</code> (a compra inteira, pelo <code>installment_group_id</code>). Em lote só
+        mudam <code>categoryId</code>, <code>description</code>, <code>paymentMethod</code>,
+        <code>bank</code> (pessoal) e <code>paidByUserId</code> (casal); <code>amountCents</code>,
+        <code>occurredOn</code> ou <code>type</code> com <code>scope</code> diferente de
+        <code>this</code> → <b>422</b> <code>validation_failed</code> no campo
+        <code>scope</code> (mudariam o plano da compra: soma, datas mensais, tipo da categoria). Num
+        lançamento não parcelado o <code>scope</code> é ignorado. O caso de uso
+        <code>UpdateTransaction</code> revisa cada parcela pelo domínio dentro da
+        <b>mesma transação de banco</b> (Unit of Work, com o RLS da sessão): uma parcela inválida
+        desfaz o lote inteiro. A descrição digitada vira a base da compra e cada parcela recebe o
+        seu sufixo <code>(n/t)</code> — "Seguro do Gol" grava "Seguro do Gol (1/10)" … "(10/10)",
+        nunca o "(3/10)" da parcela aberta copiado para todas. A resposta é o lançamento pedido já
+        editado mais <code>updatedCount</code> (≥ 1).
+      </p>
 
       <h3>As 15 tools MCP</h3>
       <table class="simple">
@@ -589,8 +610,13 @@
         tool devolve um erro orientando a perguntar se ele tentar sem. No casal, <code>bank</code> é
         omitido (mesmo que a frase cite um banco). <code>list_transactions</code> filtra por banco,
         <code>update_transaction</code> troca o banco de um pessoal e as respostas mostram o banco
-        nas linhas pessoais. O corpus de frases pt-BR → argumentos
-        (<code>packages/mcp/test/fixtures/frases.json</code>) é testado.
+        nas linhas pessoais. <b>Parcelas</b>: <code>update_transaction</code> ganhou
+        <code>scope</code> (<code>this</code> padrão, <code>following</code>, <code>all</code>),
+        repassado ao mesmo caso de uso: "passa todas as parcelas da TV pro Nubank" →
+        <code>all</code>; "da 3ª parcela em diante" → <code>following</code>; numa parcela, sem
+        dizer se é só esta ou a compra toda, o modelo pergunta. A resposta diz "Alteradas 10
+        parcelas da compra: …" e traz <code>updated_count</code>. O corpus de frases pt-BR →
+        argumentos (<code>packages/mcp/test/fixtures/frases.json</code>) é testado.
       </p>
     </section>
 
@@ -1417,7 +1443,9 @@
           <b>Parcelamento</b>: "10x" gera N lançamentos mensais ligados por
           <code>installment_group_id</code>. Num mês futuro, o painel mostra só o que já foi
           lançado; total da compra = soma das parcelas que existem; "falta pagar" = parcelas com
-          data depois de hoje (ADR 0024).
+          data depois de hoje (ADR 0024). Editar em lote (esta e as próximas / todas) muda só
+          categoria, descrição (cada parcela com o seu "(n/t)"), forma de pagamento, banco e quem
+          pagou, tudo numa transação; valor, data e tipo só parcela a parcela.
         </li>
         <li>
           <b>Banco</b> (coluna <code>bank</code>, migração 0012): só em lançamentos
@@ -2158,6 +2186,14 @@
           <code>--color-bank-*</code>. Escolhas do usuário a partir de um PDF de opções
           (<code>docs/design/opcoes/opcoes-banco.pdf</code>).
         </li>
+        <li>
+          <span class="when">28–29/11/2026 · Editar parcelas em lote</span>
+          <h4>Só esta, esta e as próximas ou todas</h4>
+          "Aplicar as alterações em" no formulário de edição de uma parcela (botão "Salvar
+          parcelas", aviso "N parcelas atualizadas"), <code>scope</code> no <code>PATCH</code> e no
+          <code>update_transaction</code>, sem migração. Revisado e aprovado pelo designer
+          (<code>docs/design/review/editar-parcelas/</code>).
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2231,6 +2267,12 @@
           obrigatório nos novos e ao editar um antigo, sem preencher os antigos sozinho; bloco
           "Gastos por banco" em barras (opção A), formulário com quatro botões sem nenhum marcado
           (F1) e as cores das marcas, ajustadas para contraste e daltonismo.
+        </li>
+        <li>
+          Editar parcelas (28–29/11/2026): escolha "Só esta parcela" (padrão) / "Esta e as próximas"
+          / "Todas as parcelas da compra"; em lote só categoria, descrição, forma de pagamento,
+          banco e quem pagou; valor, data e tipo só parcela a parcela (opções em lote desabilitadas,
+          com a dica); pelo Claude, se a frase não disser o alcance, ele pergunta.
         </li>
         <li>
           Fluxo de publicação: branch → PR → preview → <code>db:migrate:prod</code> → merge; commits

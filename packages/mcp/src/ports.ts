@@ -16,6 +16,7 @@ import type {
   TransactionDto,
   TransactionType,
   UpdateTransactionBody,
+  UpdateTransactionResponse,
 } from '@repo/shared';
 
 /**
@@ -54,7 +55,8 @@ export interface FinanceBackend {
   deleteCategory(id: string): Promise<{ name: string }>;
   createTransaction(body: CreateTransactionBody): Promise<readonly TransactionDto[]>;
   getTransaction(id: string): Promise<TransactionDto>;
-  updateTransaction(id: string, body: UpdateTransactionBody): Promise<TransactionDto>;
+  /** Com `body.scope` following/all altera várias parcelas; `updatedCount` = quantas. */
+  updateTransaction(id: string, body: UpdateTransactionBody): Promise<UpdateTransactionResponse>;
   deleteTransaction(id: string, scope: 'this' | 'following'): Promise<readonly string[]>;
   listTransactions(query: ListTransactionsQuery): Promise<ListTransactionsResponse>;
   searchTransactions(input: { q: string; limit: number }): Promise<SearchResponse>;

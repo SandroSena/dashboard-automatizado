@@ -14,6 +14,7 @@ import {
   deleteTransaction,
   idsToRemove,
   insertSorted,
+  inUpdateScope,
   matchesFilters,
   restoreLists,
   snapshotLists,
@@ -98,7 +99,11 @@ export function useCreateTransaction(me: MeResponse) {
   });
 }
 
-/** Editar: troca o item nas listas em cache; rollback se o servidor recusar. */
+/**
+ * Editar: troca o item nas listas em cache (parcelado em lote: as outras parcelas alcançadas
+ * recebem os campos do lote); rollback se o servidor recusar. `onSettled` busca de novo lista,
+ * compras parceladas, painel da compra, dashboard, casal e busca.
+ */
 export function useUpdateTransaction() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -114,20 +119,27 @@ export function useUpdateTransaction() {
       await queryClient.cancelQueries({ queryKey: transactionKeys.lists() });
       const snapshot = snapshotLists(queryClient);
       const detail = queryClient.getQueryData<TransactionDto>(transactionKeys.detail(id));
-      const next: TransactionDto = {
-        ...previous,
-        ...(body.type ? { type: body.type } : {}),
-        ...(body.amountCents ? { amountCents: body.amountCents } : {}),
-        ...(body.occurredOn ? { occurredOn: body.occurredOn } : {}),
+      // Campos que o lote também leva às outras parcelas (valor, data e tipo: só esta).
+      const shared: Partial<TransactionDto> = {
         ...(body.description ? { description: body.description } : {}),
         ...(body.paymentMethod !== undefined ? { paymentMethod: body.paymentMethod } : {}),
         ...(body.bank !== undefined ? { bank: body.bank } : {}),
         ...(body.paidByUserId ? { paidByUserId: body.paidByUserId } : {}),
       };
+      const next: TransactionDto = {
+        ...previous,
+        ...(body.type ? { type: body.type } : {}),
+        ...(body.amountCents ? { amountCents: body.amountCents } : {}),
+        ...(body.occurredOn ? { occurredOn: body.occurredOn } : {}),
+        ...shared,
+      };
+      const scope = body.scope ?? 'this';
       updateCachedLists(queryClient, (items, filters) =>
         items
-          .map((t) => (t.id === id ? next : t))
-          .filter((t) => t.id !== id || matchesFilters(t, filters)),
+          .map((t) =>
+            t.id === id ? next : inUpdateScope(previous, scope, t) ? { ...t, ...shared } : t,
+          )
+          .filter((t) => !inUpdateScope(previous, scope, t) || matchesFilters(t, filters)),
       );
       queryClient.setQueryData(transactionKeys.detail(id), next);
       return { snapshot, detail };
@@ -137,8 +149,8 @@ export function useUpdateTransaction() {
       restoreLists(queryClient, context.snapshot);
       queryClient.setQueryData(transactionKeys.detail(id), context.detail);
     },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(transactionKeys.detail(updated.id), updated);
+    onSuccess: ({ updatedCount: _count, ...updated }) => {
+      queryClient.setQueryData<TransactionDto>(transactionKeys.detail(updated.id), updated);
     },
     onSettled: () => invalidateAfterTransactionChange(queryClient),
   });

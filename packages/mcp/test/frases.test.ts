@@ -71,8 +71,8 @@ describe('corpus de frases (frases.json)', () => {
 
   it.each(calls.map((f) => [f.frase, f] as const))('executa pela tool: %s', async (_, f) => {
     const backend = new FakeBackend({ extraCategories: f.setup?.categories ?? [] });
-    for (const p of f.setup?.purchases ?? []) {
-      await backend.createTransaction({
+    for (const [i, p] of (f.setup?.purchases ?? []).entries()) {
+      const parcels = await backend.createTransaction({
         context: 'personal',
         type: 'expense',
         amountCents: p.amount_cents,
@@ -82,6 +82,10 @@ describe('corpus de frases (frases.json)', () => {
         bank: 'nubank',
         installments: p.installments,
       });
+      // Ids fixos para frases que editam uma parcela: compra i, parcela n.
+      for (const t of parcels) {
+        t.id = `3000000${String(i)}-0000-7000-8000-${String(t.installment?.number ?? 0).padStart(12, '0')}`;
+      }
     }
     const { client, close } = await connect({ backend, canWrite: true, today: corpus.today });
     try {

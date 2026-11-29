@@ -90,7 +90,19 @@ export type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>;
 
 export const createTransactionResponseSchema = z.object({ items: z.array(transactionSchema) });
 
-/** `PATCH /api/transactions/:id` — só este lançamento (também numa série parcelada). */
+/**
+ * Edição de parcelado: `this` (padrão) = só esta parcela; `following` = esta e as próximas
+ * (número >= o desta); `all` = todas as parcelas da compra. Lançamento não parcelado ignora o
+ * escopo (vale `this`).
+ */
+export const updateTransactionScopeSchema = z.enum(['this', 'following', 'all']);
+export type UpdateTransactionScope = z.infer<typeof updateTransactionScopeSchema>;
+
+/**
+ * `PATCH /api/transactions/:id`. Com `scope` following/all só mudam `categoryId`, `description`,
+ * `paymentMethod`, `bank` e `paidByUserId`; `amountCents`, `occurredOn` e `type` só parcela a
+ * parcela (senão 422 `validation_failed`, campo `scope`).
+ */
 export const updateTransactionBodySchema = z
   .object({
     type: transactionTypeSchema.optional(),
@@ -105,9 +117,17 @@ export const updateTransactionBodySchema = z
      */
     bank: bankSchema.optional(),
     paidByUserId: z.uuid().optional(),
+    /** Padrão `this`. */
+    scope: updateTransactionScopeSchema.optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Nada para alterar');
+  .refine((v) => Object.keys(v).some((k) => k !== 'scope'), 'Nada para alterar');
 export type UpdateTransactionBody = z.infer<typeof updateTransactionBodySchema>;
+
+/** Resposta do PATCH: o lançamento pedido (já editado) + quantas parcelas mudaram (≥ 1). */
+export const updateTransactionResponseSchema = transactionSchema.extend({
+  updatedCount: z.number().int().min(1),
+});
+export type UpdateTransactionResponse = z.infer<typeof updateTransactionResponseSchema>;
 
 /** Parcelado: `this` = só esta parcela; `following` = esta e as próximas. */
 export const deleteTransactionQuerySchema = z.object({

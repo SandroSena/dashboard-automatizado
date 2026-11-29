@@ -1232,13 +1232,38 @@ export const fakeHandlers: HttpHandler[] = [
         errors: [{ path: 'body.bank', message: 'Lançamento do casal não tem banco' }],
       });
     }
-    const { categoryId, ...rest } = parsed.data;
-    Object.assign(t, rest);
-    if (categoryId) {
-      const c = fake.categories.find((x) => x.id === categoryId);
-      if (c) t.category = categoryRef(c);
+    const { categoryId, scope: requested, ...rest } = parsed.data;
+    // Como a API: não parcelado ignora o escopo; em lote, valor/data/tipo → 422 no `scope`.
+    const scope = t.installment ? (requested ?? 'this') : 'this';
+    if (
+      scope !== 'this' &&
+      (rest.type !== undefined || rest.amountCents !== undefined || rest.occurredOn !== undefined)
+    ) {
+      return problem(422, 'validation_failed', 'Dados inválidos', {
+        errors: [
+          {
+            path: 'scope',
+            message: 'Valor, data e tipo só podem ser alterados numa parcela por vez',
+          },
+        ],
+      });
     }
-    return json(t);
+    const inst = t.installment;
+    const targets =
+      scope === 'this' || !inst
+        ? [t]
+        : fake.transactions.filter(
+            (x) =>
+              x.installment?.groupId === inst.groupId &&
+              visible(x) &&
+              (scope === 'all' || x.installment.number >= inst.number),
+          );
+    const c = categoryId ? fake.categories.find((x) => x.id === categoryId) : undefined;
+    for (const x of targets) {
+      Object.assign(x, rest);
+      if (c) x.category = categoryRef(c);
+    }
+    return json({ ...t, updatedCount: targets.length });
   }),
   http.delete('*/api/transactions/:id', async ({ request, params }) => {
     const denied = await guard(request);

@@ -234,7 +234,8 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
     updateTransaction: (id, body) =>
       guard(async () => {
         const valid = parse(updateTransactionBodySchema, body);
-        return transactionDto(await uc.updateTransaction.execute(scope, id, valid));
+        const result = await uc.updateTransaction.execute(scope, id, valid);
+        return { ...transactionDto(result), updatedCount: result.updatedCount };
       }),
 
     deleteTransaction: (id, deleteScope) =>

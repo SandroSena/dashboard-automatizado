@@ -40,6 +40,11 @@ export function installmentBaseDescription(description: string): string {
   return base.length > 0 ? base : description.trim();
 }
 
+/** A descrição termina com o sufixo de parcela ("… (3/10)")? */
+export function hasInstallmentSuffix(description: string): boolean {
+  return NUMBER_SUFFIX.test(description);
+}
+
 export function installmentStatus(date: CivilDate, today: CivilDate): InstallmentStatus {
   const c = date.compare(today);
   return c < 0 ? 'past' : c === 0 ? 'today' : 'upcoming';

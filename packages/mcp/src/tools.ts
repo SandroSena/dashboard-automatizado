@@ -357,10 +357,14 @@ export async function updateTransaction(ctx: McpContext, input: UpdateTransactio
   if (Object.keys(body).length === 0) {
     throw new McpUserError('Informe ao menos um campo para alterar.');
   }
-  const updated = await ctx.backend.updateTransaction(input.id, body);
-  return ok(`Alterado: ${transactionLine(me, updated, ctx.today).slice(2)}`, {
-    transaction: updated,
-  });
+  if (input.scope !== 'this' && current.installment) body.scope = input.scope;
+  const { updatedCount, ...updated } = await ctx.backend.updateTransaction(input.id, body);
+  const line = transactionLine(me, updated, ctx.today).slice(2);
+  const text =
+    updatedCount > 1
+      ? `Alteradas ${updatedCount} parcelas da compra: ${line}`
+      : `Alterado: ${line}`;
+  return ok(text, { transaction: updated, updated_count: updatedCount });
 }
 
 export async function getSummary(ctx: McpContext, input: GetSummaryInput) {
@@ -867,7 +871,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     'update_transaction',
     {
       title: 'Alterar lançamento',
-      description: `Altera campos de um lançamento existente (só esta parcela, se for parcelado). Obtenha o id com list_transactions ou search_transactions; se houver mais de um candidato, pergunte qual. Valores em centavos; datas AAAA-MM-DD; bank troca o banco de um lançamento pessoal ("passa pro Nubank" → bank "nubank"; o casal não tem banco). ${today}`,
+      description: `Altera campos de um lançamento existente. Obtenha o id com list_transactions ou search_transactions; se houver mais de um candidato, pergunte qual. Valores em centavos; datas AAAA-MM-DD; bank troca o banco de um lançamento pessoal ("passa pro Nubank" → bank "nubank"; o casal não tem banco). Parcelado: scope "this" (padrão, só esta parcela), "following" (esta e as próximas) ou "all" (a compra inteira: "muda a categoria de todas as parcelas da TV" → all); em lote só mudam categoria, descrição, forma de pagamento, banco e quem pagou — valor, data e tipo só parcela a parcela. ${today}`,
       inputSchema: updateTransactionInput,
       annotations: { ...write, idempotentHint: true },
     },

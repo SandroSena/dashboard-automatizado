@@ -88,7 +88,8 @@ export function DeleteTransactionDialog({
 
 /**
  * Resumo da compra no editor de uma parcela (Fase 6, opção B): "Parcela 3 de 10 de uma compra
- * de R$ 3.129,00 · As alterações valem só para esta parcela." + "Ver a compra inteira".
+ * de R$ 3.129,00" + "Ver a compra inteira". Onde as alterações valem é escolhido logo abaixo,
+ * no formulário (só esta / esta e as próximas / todas).
  */
 export function InstallmentSummary({
   transaction,
@@ -114,8 +115,6 @@ export function InstallmentSummary({
           Parcela {inst.number} de {inst.total}
           {purchase.data ? <> de uma compra de {formatMoney(purchase.data.totalCents)}</> : null}
         </span>
-        <br />
-        As alterações valem só para esta parcela.
       </p>
       <Button
         variant="secondary"
@@ -203,9 +202,19 @@ export function TransactionEditor({
             }}
             onSubmit={async (submit) => {
               if (submit.kind !== 'update') return;
-              await update.mutateAsync({ id: submit.id, body: submit.body, previous: transaction });
+              const { updatedCount } = await update.mutateAsync({
+                id: submit.id,
+                body: submit.body,
+                previous: transaction,
+              });
               onOpenChange(false);
-              toast({ tone: 'success', title: 'Lançamento atualizado' });
+              toast({
+                tone: 'success',
+                title:
+                  updatedCount > 1
+                    ? `${String(updatedCount)} parcelas atualizadas`
+                    : 'Lançamento atualizado',
+              });
             }}
             extraActions={
               <Button

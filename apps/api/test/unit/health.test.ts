@@ -118,6 +118,14 @@ describe('HTTP sem banco', () => {
     expect(byBank).toContain('"enum":["personal"]');
   });
 
+  it('OpenAPI: PATCH /api/transactions/{id} com scope this/following/all e updatedCount', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/openapi.json' });
+    const { paths } = res.json<{ paths: Record<string, Record<string, unknown>> }>();
+    const op = JSON.stringify(paths['/api/transactions/{id}']?.patch);
+    expect(op).toContain('"scope":{"type":"string","enum":["this","following","all"]');
+    expect(op).toContain('"updatedCount"');
+  });
+
   it('GET /api/me sem sessão e sem cookie → 401 sem consultar o banco', async () => {
     // getSession sem cookie não toca no banco.
     const res = await server.inject({ method: 'GET', url: '/api/me' });
