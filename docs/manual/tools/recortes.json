@@ -4,8 +4,8 @@
     {
       "origem": "convite-criar-1440-claro.png",
       "saida": "convite-criar.png",
-      "recorte": [0, 1040, 2880, 1400],
-      "tarjas": [[508, 1262, 1250, 1312]]
+      "recorte": [0, 952, 2880, 1312],
+      "tarjas": [[508, 1174, 1250, 1224]]
     },
     {
       "origem": "token-criado-1440-claro.png",
@@ -71,7 +71,7 @@
     {
       "origem": "visao-geral-consolidado-1440-claro.png",
       "saida": "visao-geral-consolidado.png",
-      "recorte": [0, 180, 2880, 1290]
+      "recorte": [0, 180, 2880, 1202]
     },
     {
       "origem": "excluir-conta-1440-claro.png",
@@ -86,7 +86,7 @@
     {
       "origem": "sair-casal-bloqueado-1440-claro.png",
       "saida": "sair-casal-bloqueado.png",
-      "recorte": [0, 4540, 2880, 5260]
+      "recorte": [0, 4482, 2880, 5202]
     },
     {
       "origem": "acerto-1440-claro.png",
@@ -101,7 +101,7 @@
     {
       "origem": "casal-ex-membro-1440-claro.png",
       "saida": "casal-ex-membro.png",
-      "recorte": [0, 4520, 2880, 6000]
+      "recorte": [0, 4464, 2880, 5944]
     },
     {
       "origem": "claude-tokens-1440-claro.png",
@@ -141,12 +141,12 @@
     {
       "origem": "painel-mes-futuro-1440-claro.png",
       "saida": "painel-mes-futuro.png",
-      "recorte": [0, 180, 2880, 2110]
+      "recorte": [0, 180, 2880, 2022]
     },
     {
       "origem": "proximas-parcelas-1440-claro.png",
       "saida": "proximas-parcelas.png",
-      "recorte": [1920, 4050, 2830, 4960]
+      "recorte": [1920, 3962, 2830, 4872]
     },
     {
       "origem": "compra-parcelada-1440-claro.png",
@@ -161,7 +161,7 @@
     {
       "origem": "busca-compra-1440-claro.png",
       "saida": "busca-compra.png",
-      "recorte": [1220, 0, 2160, 450]
+      "recorte": [1394, 0, 2334, 450]
     },
     {
       "origem": "lancamentos-1440-claro.png",
@@ -181,7 +181,7 @@
     {
       "origem": "casal-saldo-ate-hoje-1440-claro.png",
       "saida": "casal-saldo-ate-hoje.png",
-      "recorte": [0, 415, 2880, 1050]
+      "recorte": [0, 425, 2880, 1060]
     },
     {
       "origem": "sair-casal-futuras-1440-claro.png",
@@ -191,17 +191,17 @@
     {
       "origem": "visao-geral-1440-claro.png",
       "saida": "painel-topo.png",
-      "recorte": [0, 150, 2880, 1250]
+      "recorte": [0, 150, 2880, 1162]
     },
     {
       "origem": "visao-geral-1440-claro.png",
       "saida": "painel-ritmo.png",
-      "recorte": [60, 1320, 1890, 2200]
+      "recorte": [60, 1232, 1890, 2112]
     },
     {
       "origem": "visao-geral-1440-claro.png",
       "saida": "painel-dia-a-dia.png",
-      "recorte": [0, 2770, 2880, 4020]
+      "recorte": [0, 2682, 2880, 3932]
     },
     {
       "origem": "dia-aberto-1440-claro.png",
@@ -211,32 +211,32 @@
     {
       "origem": "primeiro-mes-1440-claro.png",
       "saida": "primeiro-mes-topo.png",
-      "recorte": [0, 150, 2880, 1260]
+      "recorte": [0, 150, 2880, 1172]
     },
     {
       "origem": "primeiro-mes-1440-claro.png",
       "saida": "primeiro-mes-semanas.png",
-      "recorte": [0, 3800, 2880, 4600]
+      "recorte": [0, 3712, 2880, 4512]
     },
     {
       "origem": "primeiro-mes-casal-1440-claro.png",
       "saida": "casal-blocos.png",
-      "recorte": [0, 1420, 2880, 3230]
+      "recorte": [0, 1332, 2880, 3142]
     },
     {
       "origem": "primeiro-mes-casal-1440-claro.png",
       "saida": "casal-quem-pagou-semanas.png",
-      "recorte": [0, 3690, 2880, 4480]
+      "recorte": [0, 3602, 2880, 4392]
     },
     {
       "origem": "selo-novo-1440-claro.png",
       "saida": "selo-aviso.png",
-      "recorte": [0, 850, 2880, 1110]
+      "recorte": [0, 762, 2880, 1022]
     },
     {
       "origem": "selo-novo-1440-claro.png",
       "saida": "selo-blocos.png",
-      "recorte": [0, 3600, 2880, 3780]
+      "recorte": [0, 3512, 2880, 3692]
     },
     {
       "origem": "criar-conta-360-claro.png",
@@ -317,6 +317,51 @@
       "origem": "previsto-mes-casal-1440-claro.png",
       "saida": "previsto-mes-casal.png",
       "recorte": [68, 700, 1438, 1300]
+    },
+    {
+      "origem": "status-financeiro-1440-claro.png",
+      "saida": "status-topo.png",
+      "recorte": [48, 500, 2832, 1110]
+    },
+    {
+      "origem": "status-financeiro-1440-claro.png",
+      "saida": "status-proximo.png",
+      "recorte": [1440, 520, 2832, 2110]
+    },
+    {
+      "origem": "status-salario-1440-claro.png",
+      "saida": "status-salario.png",
+      "recorte": [1440, 520, 2832, 2026]
+    },
+    {
+      "origem": "status-financeiro-1440-claro.png",
+      "saida": "status-mes-a-mes.png",
+      "recorte": [48, 2150, 2832, 3110]
+    },
+    {
+      "origem": "status-financeiro-360-claro.png",
+      "saida": "status-360.png",
+      "recorte": [0, 0, 720, 1520]
+    },
+    {
+      "origem": "ponto-partida-1440-claro.png",
+      "saida": "ponto-partida.png",
+      "recorte": [48, 760, 1680, 1380]
+    },
+    {
+      "origem": "status-ponto-1440-claro.png",
+      "saida": "status-ponto.png",
+      "recorte": [96, 3150, 1940, 3390]
+    },
+    {
+      "origem": "ponto-partida-remover-1440-claro.png",
+      "saida": "ponto-partida-remover.png",
+      "recorte": [992, 808, 1888, 1192]
+    },
+    {
+      "origem": "ponto-partida-removido-1440-claro.png",
+      "saida": "ponto-partida-removido.png",
+      "recorte": [2112, 1720, 2880, 2000]
     }
   ]
 }

@@ -211,7 +211,7 @@
                   Node 24 + Fastify, hexagonal: domain · application · infra · interfaces
                 </text>
                 <text x="200" y="88">Schemas Zod + tipos: o contrato único front/back/MCP</text>
-                <text x="200" y="114">As 19 tools MCP (SDK v2), montadas na API em /mcp</text>
+                <text x="200" y="114">As 23 tools MCP (SDK v2), montadas na API em /mcp</text>
                 <text x="200" y="140">Design tokens: TS tipado → CSS vars + tema Tailwind v4</text>
                 <text x="200" y="166">tsconfig base compartilhados</text>
                 <text x="200" y="192">
@@ -313,7 +313,7 @@
           <rect class="node soft" x="10" y="20" width="150" height="180" rx="4" />
           <text class="t title" x="22" y="44">interfaces</text>
           <text class="s" x="22" y="66">HTTP /api/* (Fastify)</text>
-          <text class="s" x="22" y="82">MCP /mcp (19 tools)</text>
+          <text class="s" x="22" y="82">MCP /mcp (23 tools)</text>
           <text class="s" x="22" y="98">/.well-known/* (OAuth)</text>
           <text class="s" x="22" y="114">agendador (rotina diária)</text>
           <text class="s" x="22" y="140">valida com Zod,</text>
@@ -376,7 +376,7 @@
           <text class="s" x="22" y="87">ou Claude Code</text>
           <rect class="node" x="200" y="35" width="110" height="64" rx="4" />
           <text class="t title" x="212" y="58">/mcp</text>
-          <text class="s" x="212" y="74">19 tools (SDK v2)</text>
+          <text class="s" x="212" y="74">23 tools (SDK v2)</text>
           <text class="s" x="212" y="87">Bearer fin_oat_…</text>
           <rect class="node" x="345" y="35" width="115" height="64" rx="4" />
           <text class="t title" x="357" y="58">API Fastify</text>
@@ -471,7 +471,12 @@
         <tbody>
           <tr>
             <td>Conta e tokens</td>
-            <td><code>me</code> (GET/PATCH/DELETE), <code>tokens</code></td>
+            <td>
+              <code>me</code> (GET/PATCH/DELETE), <code>tokens</code>,
+              <code>me/starting-balance</code> (GET com sessão ou token; PUT/DELETE só com sessão —
+              ponto de partida do Status financeiro, ADR 0028; data futura → 422; DELETE
+              idempotente, 204)
+            </td>
           </tr>
           <tr>
             <td>Lançamentos</td>
@@ -517,6 +522,27 @@
               e o gasto é o do consolidado. O previsto não entra em nenhum outro total. Blocos do
               painel: <code>recurring-forecast</code> (pessoal) e
               <code>household-recurring-forecast</code> (casal).
+            </td>
+          </tr>
+          <tr>
+            <td>Status financeiro</td>
+            <td>
+              <code>dashboard/balance-status</code> (29/11/2026, ADR 0028 e a revisão "próximo
+              mês"): sem parâmetros e <b>só pessoal</b> do escopo — nunca o casal nem a metade.
+              Saldo transportado mês a mês (<code>carryInCents</code> + receitas − despesas =
+              <code>closingCents</code>) do 1º lançamento pessoal ou do ponto de partida até o
+              <b>próximo mês</b>. <code>current</code>: o mês corrente inteiro (real + previsto:
+              lançados com data futura no mês e recorrentes ainda não gerados), "hoje",
+              <code>daily</code>, <code>lowest</code> e <code>recoversOn</code>. <code>next</code>:
+              o mês seguinte, todo previsto (veio = fim do corrente; receitas e gastos com data nele
+              + recorrentes do mês pela agenda do <code>forecastCharges</code>;
+              <code>hasIncome</code> para o aviso "Nenhuma receita lançada"). Os dois trazem
+              <code>monthResultCents</code> (receitas − gastos lançados − recorrentes a cair, sem o
+              que veio antes; <code>carryIn + monthResult = closing</code>),
+              <code>launchedExpenseCents</code> e listas de até 100 itens (totais sempre exatos).
+              <code>months</code>: uma linha por mês com <code>monthResultCents</code> e
+              <code>status</code> <code>past</code>/<code>current</code>/<code>next</code> (o
+              próximo é sempre a última). Depois do próximo mês nada entra.
             </td>
           </tr>
           <tr>
@@ -596,7 +622,7 @@
         <code>floor(total/2)</code>.
       </p>
 
-      <h3>As 19 tools MCP</h3>
+      <h3>As 23 tools MCP</h3>
       <table class="simple">
         <thead>
           <tr>
@@ -643,6 +669,15 @@
               casal, "sua metade"), <code>update_recurring</code>, <code>cancel_recurring</code>
             </td>
           </tr>
+          <tr>
+            <td>Status financeiro (só pessoal)</td>
+            <td>
+              <code>get_balance_status</code> (só leitura: veio do mês anterior, hoje, resultado e
+              fim do mês corrente e do próximo, ponto mais baixo, aviso sem receita),
+              <code>get_starting_balance</code>, <code>set_starting_balance</code> e
+              <code>clear_starting_balance</code>
+            </td>
+          </tr>
         </tbody>
       </table>
       <p class="mt-2">
@@ -665,9 +700,18 @@
         Pessoal exige <code>bank</code>; casal não tem banco e o <code>paid_by</code> é sempre quem
         criou. <code>cancel_recurring</code> só depois de confirmar com o usuário;
         <code>list_transactions</code> e <code>search_transactions</code> marcam os gerados como
-        "recorrente". O corpus de frases pt-BR → argumentos
-        (<code>packages/mcp/test/fixtures/frases.json</code>, com as recusas de luz, água e salário)
-        é testado.
+        "recorrente". <b>Status financeiro</b> (ADR 0028): <code>get_balance_status</code> chama o
+        mesmo <code>GetBalanceStatus</code> da rota, com o escopo do token; a descrição diz que é só
+        pessoal (o casal é <code>get_household_balance</code>), que vai só até o próximo mês e que o
+        modelo deve repetir os números, não recalcular. <code>set_starting_balance</code> recebe o
+        valor <b>sem sinal</b> e <code>situation</code> (<code>had_money</code> = tinha,
+        <code>owed</code> = estava devendo) — o modelo erra menos escolhendo uma palavra do que
+        pondo o sinal; data futura é recusada; sem data ou sem "tinha/devia", o modelo pergunta.
+        <code>clear_starting_balance</code> é <code>destructiveHint</code> e só roda depois de
+        confirmar. As escritas exigem o escopo de escrita, como <code>add_transaction</code>; um
+        conector já ligado precisa ser reconectado para enxergar as tools novas. O corpus de frases
+        pt-BR → argumentos (<code>packages/mcp/test/fixtures/frases.json</code>, com as recusas de
+        luz, água e salário) é testado.
       </p>
     </section>
 
@@ -1012,7 +1056,7 @@
           <h4>MCP SDK v2 <span class="ver">2.4.0</span></h4>
           <p>
             <span class="k">Para que serve</span>Implementa o protocolo que o Claude usa para chamar
-            as 19 tools do Finanças.
+            as 23 tools do Finanças.
           </p>
           <p>
             <span class="k">Por quê</span>A linha 1.x (<code>@modelcontextprotocol/sdk</code>) virou
@@ -1360,6 +1404,16 @@
               rotina diária junto com a limpeza, sair do casal cancela. Migração 0013.
             </td>
           </tr>
+          <tr>
+            <td class="num">0028</td>
+            <td>Status financeiro</td>
+            <td>
+              Saldo transportado só pessoal, ponto de partida opcional (tabela
+              <code>starting_balances</code>, migração 0014), tudo calculado no banco e nada gravado
+              por mês. Revisto no mesmo dia: vai até o <b>próximo mês</b> e ganha o "resultado do
+              mês" (sem migração).
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -1419,13 +1473,17 @@
           <rect class="node" x="415" y="112" width="185" height="50" rx="4" />
           <text class="t title" x="427" y="134">budgets</text>
           <text class="s" x="427" y="150">categoria · mês · valor</text>
-          <rect class="node" x="215" y="162" width="185" height="56" rx="4" />
-          <text class="t title" x="227" y="184">settlements</text>
-          <text class="s" x="227" y="202">só casal · from → to · valor</text>
-          <rect class="node" x="415" y="175" width="185" height="70" rx="4" />
-          <text class="t title" x="427" y="197">dashboard_layouts</text>
-          <text class="s" x="427" y="215">personal_access_tokens</text>
-          <text class="s" x="427" y="230">(por usuário, RLS)</text>
+          <rect class="node" x="215" y="158" width="185" height="46" rx="4" />
+          <text class="t title" x="227" y="178">settlements</text>
+          <text class="s" x="227" y="195">só casal · from → to · valor</text>
+          <rect class="node" x="215" y="212" width="185" height="42" rx="4" />
+          <text class="t title" x="227" y="230">recurring_expenses</text>
+          <text class="s" x="227" y="246">dia do mês · valor fixo · cursor</text>
+          <rect class="node" x="415" y="172" width="185" height="82" rx="4" />
+          <text class="t title" x="427" y="192">dashboard_layouts</text>
+          <text class="s" x="427" y="208">personal_access_tokens</text>
+          <text class="s" x="427" y="223">starting_balances (só owner)</text>
+          <text class="s" x="427" y="238">(por usuário, RLS)</text>
           <path class="edge" d="M150 55 H213" marker-end="url(#ma)" />
           <text class="lbl" x="158" y="49">owner</text>
           <path class="edge" d="M150 215 H170 V110 H213" marker-end="url(#ma)" />
@@ -1547,8 +1605,27 @@
           excluir a conta apaga os pessoais.
         </li>
         <li>
-          <b>Excluir conta</b> apaga os dados pessoais e anonimiza o usuário para manter o histórico
-          do casal.
+          <b>Ponto de partida</b> (tabela <code>starting_balances</code>, migração 0014, ADR 0028):
+          <code>owner_id not null</code> com <code>UNIQUE(owner_id)</code> (no máximo um por
+          pessoa), <code>balance_on date</code> e <code>amount_cents bigint</code>
+          <b>com sinal</b> (<code>CHECK</code> de até R$ 100 milhões, contra erro de digitação). Não
+          há <code>household_id</code>: não existe ponto de partida do casal, e a regra "exatamente
+          um dono" fica atendida por construção, como em <code>dashboard_layouts</code>. RLS
+          <b>enable + force</b> com uma política só (<code>owner_id = app.current_user_id()</code>)
+          e a tabela na lista do <code>db:verify</code>. Vale para o <b>fim</b> do dia: o saldo soma
+          os lançamentos depois dele.
+        </li>
+        <li>
+          <b>Status financeiro</b>: derivado, nunca gravado. <code>planBalanceWindow</code> e
+          <code>buildBalanceTimeline</code> (domínio puro) montam a janela e a conta; o banco agrega
+          por mês e por dia (índice parcial <code>(owner_id, occurred_on)</code>), sem carregar o
+          histórico. Só lançamentos com <code>owner_id</code> de quem vê; o casal não entra em
+          número nenhum. O previsto dos recorrentes usa a mesma agenda do "Previsto do mês".
+        </li>
+        <li>
+          <b>Excluir conta</b> apaga os dados pessoais (inclusive o ponto de partida, apagado de
+          forma explícita, porque o usuário é anonimizado e não removido) e anonimiza o usuário para
+          manter o histórico do casal.
         </li>
       </ul>
 
@@ -1557,9 +1634,9 @@
         <code>drizzle-kit generate</code> gera só o <em>up</em>; o runner próprio
         (<code>infra/db/migrator.ts</code>) exige <code>migrations/down/&lt;tag&gt;.sql</code>,
         registra o checksum e recusa migração aplicada editada (ADR 0018). Migração aplicada nunca
-        se edita: cria-se outra. Hoje são 14, de <code>0000_init</code> a
-        <code>0013_recurring_expenses</code> (a <code>0012_transaction_bank</code> trouxe o banco
-        dos lançamentos).
+        se edita: cria-se outra. Hoje são 15, de <code>0000_init</code> a
+        <code>0014_starting_balances</code> (a <code>0012_transaction_bank</code> trouxe o banco dos
+        lançamentos e a <code>0013_recurring_expenses</code>, os recorrentes).
       </p>
     </section>
 
@@ -1798,6 +1875,17 @@
           de até 200ms, sem deslocamento nem escala.
         </li>
         <li>
+          <b>Previsto é tracejado</b> em todo o app: mês futuro no painel, linha "ainda vai
+          acontecer" do gráfico e o cartão do <b>próximo mês</b> no Status financeiro (§24), sempre
+          com o texto junto ("Próximo mês", "Previsto"). No Status, "Resultado" em verde ou vermelho
+          com sinal e "sobra/falta no mês"; "Fim de &lt;mês&gt;" em tinta neutra.
+        </li>
+        <li>
+          <b>Folhas no celular</b> (§25): sem alça, com um X de 40px fora da rolagem; os filtros de
+          Lançamentos abaixo de 1024px ficam em "Filtros (n)". No app instalado, áreas seguras e a
+          cor da barra do sistema seguindo o tema.
+        </li>
+        <li>
           Componentes base shadcn/ui (Radix) adaptados aos tokens, com stories claro/escuro no
           Storybook. Telas passam por parecer do designer antes de ficarem prontas
           (<code>docs/design/review/</code>).
@@ -1920,7 +2008,8 @@
             <td><code>pnpm --filter @repo/web test:e2e</code></td>
             <td>
               Playwright com o Edge: lançar, casal e acerto, autorizar (OAuth), editar painel,
-              breakpoint 1440 e capturas. Projetos <code>desktop</code> (1500×1000) e
+              recorrentes, Status financeiro (pelo menu, os dois meses, o ponto de partida em
+              Preferências), breakpoint 1440 e capturas. Projetos <code>desktop</code> (1500×1000) e
               <code>mobile-360</code>.
             </td>
           </tr>
@@ -1929,6 +2018,15 @@
       <p class="mt-4">
         <code>pnpm check</code> = lint (zero warnings) + Prettier + typecheck + unitários, e roda ao
         fim de cada fase. Commits seguem Conventional Commits (commitlint no hook do Husky).
+      </p>
+      <p class="mt-2">
+        <b>Capturas.</b> As de revisão de design saem de specs com <code>CAPTURE=1</code> (o do
+        Status financeiro, <code>status-financeiro-capturas</code>, responde a API com cenários
+        fixos: dezembro como próximo, próximo sem receita, tudo começando no próximo mês, pior caso,
+        vazio, carregando e erro). As destes documentos saem de
+        <code>pnpm --filter @repo/web capture:manual</code>, num banco descartável com o seed; o
+        teste "status financeiro, ponto de partida e o celular" lança um salário com data 15/12,
+        define e remove um ponto de partida e fotografa o menu e os filtros no celular.
       </p>
       <div class="box tip">
         <svg aria-hidden="true"><use href="#i-tip" /></svg>
@@ -2086,6 +2184,30 @@
           a etapa dos recorrentes falha e a limpeza segue).
         </div>
       </div>
+
+      <h3>Como uma versão nova foi publicada (Status financeiro, 29/11/2026)</h3>
+      <ol>
+        <li>
+          <b>Cópia de segurança</b> da produção antes de tudo: <code>pnpm db:backup:prod</code>.
+        </li>
+        <li>
+          <b>Migração</b> <code>0014_starting_balances</code> no banco de preview e na produção
+          (<code>db:migrate:preview</code>, <code>db:migrate:prod</code>) e
+          <code>db:verify:prod</code>, antes do merge. A revisão "próximo mês" não teve migração.
+        </li>
+        <li>
+          <b>Preview com dados de verdade</b>: o banco do branch <code>preview</code> foi trocado
+          por uma cópia da produção, levando só os dados do app (usuários, casal, categorias,
+          orçamentos, layouts, recorrentes, lançamentos, acertos e ponto de partida) e
+          <b>nenhuma</b> sessão, token pessoal ou credencial OAuth. O usuário testou o deploy de
+          preview com os próprios números antes do merge.
+        </li>
+        <li>
+          <b>Merge</b> na <code>main</code> (a Vercel publica sozinha) e conferência:
+          <code>tools/list</code> no <code>/mcp</code> responde <b>23 tools</b>. Quem já tinha o
+          conector no claude.ai reconecta para ver as tools novas.
+        </li>
+      </ol>
     </section>
 
     <!-- ══════════════════════════════ 9. EVOLUIR ══════════════════════════════ -->
@@ -2315,6 +2437,30 @@
           0025). Comparação antes/depois em <code>docs/design/review/layout-padrao/</code>, aprovada
           pelo usuário no app rodando localmente.
         </li>
+        <li>
+          <span class="when">29/11/2026 · Status financeiro</span>
+          <h4>Quanto sobra no mês, carregando o que veio antes</h4>
+          Página nova no menu, entre Lançamentos e Orçamentos, só pessoal: saldo transportado mês a
+          mês, "hoje", ponto mais baixo, gráfico dia a dia e a tabela Mês a mês; ponto de partida
+          opcional em Preferências (migração 0014, ADR 0028) e pelo Claude (<code
+            >get_balance_status</code
+          >
+          e <code>get/set/clear_starting_balance</code>, 23 tools). No mesmo dia, a revisão "próximo
+          mês": dois cartões lado a lado (este mês e o próximo) com "Resultado de &lt;mês&gt;" e
+          "Fim de &lt;mês&gt;", sem migração. Opções em
+          <code>docs/design/opcoes/opcoes-status-financeiro.pdf</code> e
+          <code>opcoes-status-proximo-mes.pdf</code>; revisão em
+          <code>docs/design/review/status-proximo-mes/</code>.
+        </li>
+        <li>
+          <span class="when">29/11/2026 · Auditoria de acabamento</span>
+          <h4>As telas revistas com as skills do Emil</h4>
+          Menu do celular com X (sem alça) e fechando ao navegar, filtros de Lançamentos numa folha
+          "Filtros (n)" abaixo de 1024px, primeiro nome nos rótulos compactos do casal, descrições
+          em duas linhas no celular, datas curtas em Recorrentes, áreas seguras do app instalado e a
+          cor da barra do sistema seguindo o tema (o hash do CSP mudou junto). Antes e depois em
+          <code>docs/design/review/auditoria-emil/</code>.
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2408,8 +2554,17 @@
           consolidado, a sua parte dos do casal).
         </li>
         <li>
-          Fluxo de publicação: branch → PR → preview → <code>db:migrate:prod</code> → merge; commits
-          e deploy só com autorização.
+          Status financeiro (29/11/2026): página própria, <b>só pessoal</b>; saldo transportado de
+          um mês para o outro; ponto de partida opcional (vale para o fim do dia); sem receita
+          recorrente (o salário varia e é lançado à mão, com a data em que cai); ponto mais baixo e
+          aviso "nenhuma receita lançada". Depois, mostrar também o <b>próximo mês</b>, lado a lado
+          (layout A), com o resultado de cada mês; "Hoje", gráfico e ponto mais baixo só no mês
+          corrente. Gestão de fatura de cartão ficou para depois: a compra conta na data dela, e o
+          fim do próximo mês já mostra se o resto do salário atual mais o próximo cobrem a fatura.
+        </li>
+        <li>
+          Fluxo de publicação: branch → PR → backup → preview (com cópia da produção, sem sessões
+          nem tokens) → <code>db:migrate:prod</code> → merge; commits e deploy só com autorização.
         </li>
         <li>
           Entrega final em três PDFs, com linguagem fácil, muitas figuras e um guia de instalação
