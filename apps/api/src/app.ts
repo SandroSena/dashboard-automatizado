@@ -36,6 +36,7 @@ import {
   GetStartingBalance,
   SetStartingBalance,
 } from './application/use-cases/balance-status/starting-balance.js';
+import { GetRecurringForecastDetails } from './application/use-cases/dashboard/get-recurring-forecast-details.js';
 import { GetRecurringForecast } from './application/use-cases/dashboard/get-recurring-forecast.js';
 import { GetUpcomingInstallments } from './application/use-cases/dashboard/get-upcoming-installments.js';
 import { GetMe } from './application/use-cases/get-me.js';
@@ -271,6 +272,7 @@ export function buildApp(deps: AppDeps): App {
       getDailyBreakdown,
       getUpcomingInstallments: new GetUpcomingInstallments(uow, clock),
       getRecurringForecast: new GetRecurringForecast(uow, clock),
+      getRecurringForecastDetails: new GetRecurringForecastDetails(uow, clock),
       getBalanceStatus,
       getMonthRange: new GetMonthRange(uow, clock),
       getBudgetVsActual: new GetBudgetVsActual(uow, clock),

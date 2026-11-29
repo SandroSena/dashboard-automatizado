@@ -2,6 +2,7 @@ import {
   listRecurringResponseSchema,
   previewRecurringResponseSchema,
   recurringChangeResponseSchema,
+  recurringForecastDetailsSchema,
   recurringForecastSchema,
   recurringSchema,
   type CreateRecurringBody,
@@ -10,6 +11,7 @@ import {
   type PreviewRecurringResponse,
   type RecurringChangeResponse,
   type RecurringDto,
+  type RecurringForecastDetailsDto,
   type RecurringForecastDto,
   type UpdateRecurringBody,
 } from '@repo/shared';
@@ -117,6 +119,36 @@ export const recurringForecastQueryOptions = (
           ...(consolidated && ctx.kind === 'personal' ? { consolidated: true } : {}),
         })}`,
         { schema: recurringForecastSchema, signal },
+      ),
+  });
+
+/**
+ * `GET /api/dashboard/recurring-forecast/details` (mesma query): a conta completa do painel de
+ * detalhes — totais + `spent`/`scheduled`/`recurring` com contagens e somas da API. Só é buscado
+ * quando o painel abre; fica sob `recurringForecastKeys.all()` (e portanto sob `dashboard`), então
+ * lançamentos e recorrentes o invalidam junto com o bloco.
+ */
+export const recurringForecastDetailsQueryOptions = (
+  ctx: FinanceContext,
+  month: string,
+  consolidated = false,
+) =>
+  queryOptions({
+    queryKey: [
+      ...recurringForecastKeys.all(),
+      'details',
+      contextKey(ctx),
+      month,
+      consolidated,
+    ] as const,
+    queryFn: ({ signal }): Promise<RecurringForecastDetailsDto> =>
+      apiRequest(
+        `/api/dashboard/recurring-forecast/details${toSearch({
+          ...contextParams(ctx),
+          month,
+          ...(consolidated && ctx.kind === 'personal' ? { consolidated: true } : {}),
+        })}`,
+        { schema: recurringForecastDetailsSchema, signal },
       ),
   });
 

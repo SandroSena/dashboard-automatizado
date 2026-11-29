@@ -40,6 +40,7 @@ import {
   type MonthlySummaryDto,
   type PersonalTokenDto,
   type RecurringDto,
+  type RecurringForecastDetailsDto,
   type RecurringForecastDto,
   type SettlementDto,
   type SpendingByBankDto,
@@ -49,12 +50,13 @@ import {
   type TransactionDto,
   type UpcomingInstallmentsDto,
   newWidgetIds,
+  FORECAST_DETAILS_LIMIT,
   DEFAULT_HOUSEHOLD_LAYOUT,
   DEFAULT_PERSONAL_LAYOUT,
 } from '@repo/shared';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
-import { addMonths, civilDateOf, monthOf, monthRange } from '@/lib/format';
+import { addDays, addMonths, civilDateOf, monthOf, monthRange } from '@/lib/format';
 import { recoversScenario } from './balance-status-fixtures';
 
 // ─── Estado ───────────────────────────────────────────────────────────────────────────────
@@ -1197,9 +1199,8 @@ const recurringShare = (r: RecurringDto) =>
  * "Previsto do mês" (ADR 0027) como a API: corrente = cobranças ainda não lançadas; futuro = as
  * do mês (início respeitado); passado = nenhuma. Gasto até agora com a regra do resumo.
  */
-export function forecastOf(ctx: Ctx, month: string, consolidated: boolean): RecurringForecastDto {
+function forecastParts(ctx: Ctx, month: string, consolidated: boolean) {
   const status = monthStatusOf(month);
-  const w = window(month);
   const active = fake.recurring
     .filter(visibleRecurring)
     .map(recurringView)
@@ -1230,37 +1231,112 @@ export function forecastOf(ctx: Ctx, month: string, consolidated: boolean): Recu
             ];
           })
           .sort((a, b) => a.chargeOn.localeCompare(b.chargeOn));
-  const expenses = (c: Ctx) =>
-    sum(
-      fake.transactions.filter(
-        (t) => t.type === 'expense' && visible(t) && inCtx(t, c) && inRange(t.occurredOn, w),
-      ),
-    );
+  const w = window(month);
+  const range = monthRange(month);
   const hhId = fake.user?.households[0]?.id;
-  const hhSpent = hhId ? expenses({ context: 'household', householdId: hhId }) : 0;
-  const spentSoFarCents = consolidated
-    ? expenses({ context: 'personal' }) + Math.floor(hhSpent / 2)
-    : expenses(ctx);
-  const forecastCents = items.reduce(
+  const hhCtx: Ctx | null = hhId ? { context: 'household', householdId: hhId } : null;
+  // Gasto: corrente = 1º..hoje; futuro/passado = o mês todo. Lançados com data futura no mês em
+  // andamento ("Ainda vai cair" junto dos recorrentes; receitas nunca).
+  const expensesIn = (c: Ctx, r: { from: string; to: string }) =>
+    fake.transactions.filter(
+      (t) => t.type === 'expense' && visible(t) && inCtx(t, c) && inRange(t.occurredOn, r),
+    );
+  const scheduledRange =
+    status === 'current' && w.to < range.to ? { from: addDays(w.to, 1), to: range.to } : null;
+  const partOf = (c: Ctx, r: { from: string; to: string } | null) => {
+    const list = r ? expensesIn(c, r) : [];
+    return { list, cents: sum(list), share: list.reduce((a, t) => a + txShare(t), 0) };
+  };
+  const pick = (r: { from: string; to: string } | null) => {
+    if (consolidated) {
+      const own = partOf({ context: 'personal' }, r);
+      const hh = hhCtx ? partOf(hhCtx, r) : { list: [], cents: 0, share: 0 };
+      return { list: [...own.list, ...hh.list], cents: own.cents + hh.share, share: 0 };
+    }
+    return partOf(ctx, r);
+  };
+  const spent = pick(w);
+  const scheduled = pick(scheduledRange);
+  const recurringCents = items.reduce(
     (a, i) => a + (consolidated && i.yourShareCents !== null ? i.yourShareCents : i.amountCents),
     0,
   );
-  const shareForecast = items.reduce((a, i) => a + (i.yourShareCents ?? 0), 0);
+  const shareRecurring = items.reduce((a, i) => a + (i.yourShareCents ?? 0), 0);
+  const forecastCents = recurringCents + scheduled.cents;
   return {
     ...ctxFields(ctx, month),
     consolidated,
     items,
+    recurringCents,
+    scheduledCents: scheduled.cents,
     forecastCents,
-    spentSoFarCents,
-    projectedTotalCents: spentSoFarCents + forecastCents,
+    spentSoFarCents: spent.cents,
+    projectedTotalCents: spent.cents + forecastCents,
     yourShare:
       ctx.context === 'household'
         ? {
-            forecastCents: shareForecast,
-            spentSoFarCents: Math.floor(spentSoFarCents / 2),
-            projectedTotalCents: Math.floor(spentSoFarCents / 2) + shareForecast,
+            recurringCents: shareRecurring,
+            scheduledCents: scheduled.share,
+            forecastCents: shareRecurring + scheduled.share,
+            spentSoFarCents: spent.share,
+            projectedTotalCents: spent.share + shareRecurring + scheduled.share,
           }
         : null,
+    lists: { spent: spent.list, scheduled: scheduled.list },
+  };
+}
+
+/** Parte de quem vê numa despesa do casal (centavo ímpar com quem pagou); pessoal: `null`. */
+function txShare(t: TransactionDto): number {
+  if (t.context !== 'household') return 0;
+  const half = Math.floor(t.amountCents / 2);
+  return t.paidByUserId === fake.user?.id ? t.amountCents - half : half;
+}
+
+/** "Previsto do mês" (ADR 0027): o bloco, como a API. */
+export function forecastOf(ctx: Ctx, month: string, consolidated: boolean): RecurringForecastDto {
+  const dto: RecurringForecastDto & { lists?: unknown } = forecastParts(ctx, month, consolidated);
+  delete dto.lists;
+  return dto;
+}
+
+/** `recurring-forecast/details`: os mesmos totais + as listas (ordem por data, teto de 500). */
+export function forecastDetailsOf(
+  ctx: Ctx,
+  month: string,
+  consolidated: boolean,
+): RecurringForecastDetailsDto {
+  const { lists, items, ...totals } = forecastParts(ctx, month, consolidated);
+  const couple = ctx.context === 'household';
+  const row = (t: TransactionDto) => ({
+    ...t,
+    yourShareCents: t.context === 'household' ? txShare(t) : null,
+  });
+  const group = (list: TransactionDto[]) => {
+    const sorted = [...list].sort((a, b) => a.occurredOn.localeCompare(b.occurredOn));
+    const kept = sorted.slice(-FORECAST_DETAILS_LIMIT);
+    return {
+      count: list.length,
+      totalCents: list.reduce(
+        (a, t) => a + (consolidated && t.context === 'household' ? txShare(t) : t.amountCents),
+        0,
+      ),
+      yourShareCents: couple ? list.reduce((a, t) => a + txShare(t), 0) : null,
+      truncated: list.length > kept.length,
+      items: kept.map(row),
+    };
+  };
+  return {
+    ...totals,
+    spent: group(lists.spent),
+    scheduled: group(lists.scheduled),
+    recurring: {
+      count: items.length,
+      totalCents: totals.recurringCents,
+      yourShareCents: couple ? (totals.yourShare?.recurringCents ?? 0) : null,
+      truncated: false,
+      items,
+    },
   };
 }
 
@@ -1839,6 +1915,15 @@ export const fakeHandlers: HttpHandler[] = [
     if (ctx instanceof Response) return ctx;
     const consolidated = sp.get('consolidated') === 'true';
     return json(forecastOf(ctx, sp.get('month') ?? thisMonth(), consolidated));
+  }),
+  http.get('*/api/dashboard/recurring-forecast/details', async ({ request }) => {
+    const denied = await guard(request);
+    if (denied) return denied;
+    const sp = new URL(request.url).searchParams;
+    const ctx = readCtx(sp);
+    if (ctx instanceof Response) return ctx;
+    const consolidated = sp.get('consolidated') === 'true';
+    return json(forecastDetailsOf(ctx, sp.get('month') ?? thisMonth(), consolidated));
   }),
   http.get('*/api/dashboard/upcoming-installments', async ({ request }) => {
     const denied = await guard(request);

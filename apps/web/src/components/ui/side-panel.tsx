@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { LoadingIsolation } from './skeleton';
@@ -18,6 +18,8 @@ export interface SidePanelProps {
   /** Linha logo abaixo do título (ex.: categoria · pagamento · contexto). */
   meta?: ReactNode;
   children: ReactNode;
+  /** Rodapé fixo abaixo da área que rola (ações sempre à mão, mesmo com a lista longa). */
+  footer?: ReactNode;
   /** `auto` segue o breakpoint desktop (1024px); fixe para stories/testes. */
   layout?: 'auto' | 'panel' | 'sheet';
   className?: string;
@@ -36,12 +38,22 @@ export function SidePanel({
   back,
   meta,
   children,
+  footer,
   layout = 'auto',
   className,
 }: SidePanelProps) {
   const desktopQuery = useMediaQuery(DESKTOP_QUERY, true);
   const panel = layout === 'auto' ? desktopQuery : layout === 'panel';
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Quem abriu (aberto pela URL, sem `Dialog.Trigger`): o foco volta para ele ao fechar. Layout
+  // effect: roda antes de o `FocusScope` mover o foco para o título.
+  const openerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open && document.activeElement instanceof HTMLElement) {
+      openerRef.current = document.activeElement;
+    }
+  }, [open]);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -49,11 +61,23 @@ export function SidePanel({
         <LoadingIsolation>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-fade-in data-[state=closed]:animate-scrim-sheet-out" />
           <DialogPrimitive.Content
+            ref={contentRef}
             data-slot="overlay"
             aria-describedby={undefined}
             onOpenAutoFocus={(e) => {
               e.preventDefault();
               titleRef.current?.focus();
+            }}
+            onCloseAutoFocus={(e) => {
+              const opener = openerRef.current;
+              openerRef.current = null;
+              // Outro overlay abriu no lugar (ex.: o editor de uma linha): o foco fica com ele.
+              const other = [
+                ...document.querySelectorAll('[data-slot="overlay"][data-state="open"]'),
+              ].some((el) => el !== contentRef.current);
+              if (other || !opener?.isConnected || opener === document.body) return;
+              e.preventDefault();
+              opener.focus();
             }}
             className={cn(
               'fixed z-50 flex flex-col bg-surface-overlay text-text shadow-overlay',
@@ -96,6 +120,11 @@ export function SidePanel({
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-6 tablet:px-6">
               {children}
             </div>
+            {footer ? (
+              <div className="hairline-t bg-surface-overlay px-4 pt-2.5 pb-3 tablet:px-6 tablet:py-3">
+                {footer}
+              </div>
+            ) : null}
           </DialogPrimitive.Content>
         </LoadingIsolation>
       </DialogPrimitive.Portal>

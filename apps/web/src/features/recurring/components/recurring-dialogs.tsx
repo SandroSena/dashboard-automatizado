@@ -105,6 +105,8 @@ export interface RecurringDialogProps {
   draft?: RecurringDraft | null;
   onSubmit: (submit: RecurringSubmit) => Promise<void>;
   onCancelRecurring: (r: RecurringDto) => void;
+  /** Acima do título: volta ao painel de onde se veio ("← Previsto do mês"). */
+  back?: ReactNode;
 }
 
 /** Diálogo (folha no celular) de criar, editar ou ver um recorrente cancelado. */
@@ -122,6 +124,7 @@ export function RecurringDialog({
   draft,
   onSubmit,
   onCancelRecurring,
+  back,
 }: RecurringDialogProps) {
   const close = () => {
     onOpenChange(false);
@@ -135,6 +138,7 @@ export function RecurringDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
+      back={back}
       description={
         mode === 'create' ? (
           'Uma despesa que o app lança sozinho todo mês, no dia da cobrança.'

@@ -645,7 +645,11 @@ export function MonthHighlightsBlock({
                   aria-label={`${h.label}: ${h.actionLabel ?? ''}`}
                   onClick={() => {
                     const id = h.action?.id;
-                    void navigate({ to: '.', search: (prev) => ({ ...prev, lancamento: id }) });
+                    void navigate({
+                      to: '.',
+                      resetScroll: false,
+                      search: (prev) => ({ ...prev, lancamento: id }),
+                    });
                   }}
                   className="focus-ring transition-fast flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left press-row hover:bg-interaction-hover"
                 >

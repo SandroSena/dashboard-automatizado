@@ -390,47 +390,100 @@ export const recurringForecastQuerySchema = z
 export type RecurringForecastQuery = z.infer<typeof recurringForecastQuerySchema>;
 
 const forecastTotalsSchema = z.object({
-  /** "Ainda vai cair": soma das cobranças previstas (`items`). */
+  /** Recorrentes ativos que ainda não foram lançados no mês (soma de `items`). */
+  recurringCents: centsSchema,
+  /**
+   * Despesas **já lançadas com data depois de hoje** no mês em andamento (parcelas, avulsas;
+   * receitas nunca). Mês futuro ou passado: 0 (no futuro todo o lançado já está no gasto).
+   */
+  scheduledCents: centsSchema,
+  /** "Ainda vai cair" = `recurringCents + scheduledCents`. */
   forecastCents: centsSchema,
-  /** Gasto do mês até agora, com a mesma regra do resumo do painel nesse contexto. */
+  /**
+   * Gasto do mês, com a mesma regra do resumo do painel nesse contexto: mês em andamento =
+   * 1º..hoje ("Gasto até agora"); futuro = tudo já lançado no mês ("Já lançado"); passado = o
+   * mês todo.
+   */
   spentSoFarCents: centsSchema,
   /** "Fim do mês com os recorrentes" = `spentSoFarCents + forecastCents`. */
   projectedTotalCents: centsSchema,
 });
 
+const recurringForecastItemSchema = z.object({
+  recurringId: z.uuid(),
+  /** De onde vem a cobrança (no consolidado aparecem os dois). */
+  context: contextKindSchema,
+  householdId: z.uuid().nullable(),
+  description: z.string(),
+  category: categoryRefSchema,
+  /** Só pessoal; `null` no casal. */
+  bank: bankSchema.nullable(),
+  chargeOn: isoDateSchema,
+  amountCents: positiveCentsSchema,
+  /** Cobrança do casal: a parte de quem vê. Pessoal: `null` (é toda sua). */
+  yourShareCents: centsSchema.nullable(),
+});
+export type RecurringForecastItemDto = z.infer<typeof recurringForecastItemSchema>;
+
 /**
- * "Previsto do mês" (ADR 0027). `items`: cobranças de recorrentes **ativos** que a rotina ainda
- * vai lançar no mês, por data — corrente: as ainda não geradas (inclusive a de hoje antes das
- * 06:00); futuro (até 24 meses à frente): todas as do mês (início e cancelamento respeitados;
- * mês curto → último dia); passado: nenhuma (`forecastCents = 0`, fim do mês = gasto real).
- * O previsto **não entra** em nenhum outro total ou gráfico. Gasto: pessoal = só pessoais;
- * casal = despesas do casal; consolidado = pessoais + a parte de quem vê do casal. No casal,
- * `yourShare` traz a parte de quem vê (centavo ímpar com quem criou o recorrente = quem paga);
- * fora dele, `null`. No consolidado os totais já são a parte de quem vê (casal pela metade).
+ * "Previsto do mês" (ADR 0027, revisão 2026-11-29). `items`: cobranças de recorrentes **ativos**
+ * que a rotina ainda vai lançar no mês, por data — corrente: as ainda não geradas (inclusive a
+ * de hoje antes das 06:00); futuro (até 24 meses à frente): todas as do mês (início e
+ * cancelamento respeitados; mês curto → último dia); passado: nenhuma. "Ainda vai cair"
+ * (`forecastCents`) = recorrentes (`recurringCents`) + despesas já lançadas com data depois de
+ * hoje no mês em andamento (`scheduledCents`). O previsto **não entra** em nenhum outro total
+ * ou gráfico. Gasto: pessoal = só pessoais; casal = despesas do casal; consolidado = pessoais +
+ * a parte de quem vê do casal. No casal, `yourShare` traz a parte de quem vê (centavo ímpar com
+ * quem paga); fora dele, `null`. No consolidado os totais já são a parte de quem vê.
  */
 export const recurringForecastSchema = z.object({
   ...contextFields,
   consolidated: z.boolean(),
-  items: z.array(
-    z.object({
-      recurringId: z.uuid(),
-      /** De onde vem a cobrança (no consolidado aparecem os dois). */
-      context: contextKindSchema,
-      householdId: z.uuid().nullable(),
-      description: z.string(),
-      category: categoryRefSchema,
-      /** Só pessoal; `null` no casal. */
-      bank: bankSchema.nullable(),
-      chargeOn: isoDateSchema,
-      amountCents: positiveCentsSchema,
-      /** Cobrança do casal: a parte de quem vê. Pessoal: `null` (é toda sua). */
-      yourShareCents: centsSchema.nullable(),
-    }),
-  ),
+  items: z.array(recurringForecastItemSchema),
   ...forecastTotalsSchema.shape,
   yourShare: forecastTotalsSchema.nullable(),
 });
 export type RecurringForecastDto = z.infer<typeof recurringForecastSchema>;
+
+/** Teto de linhas por lista em `recurring-forecast/details` (contagens e totais são exatos). */
+export const FORECAST_DETAILS_LIMIT = 500;
+
+/** Despesa lançada no painel de detalhes: o lançamento + a parte de quem vê (casal). */
+export const forecastTransactionItemSchema = transactionSchema.extend({
+  /** Despesa do casal: a parte de quem vê (centavo ímpar com quem pagou). Pessoal: `null`. */
+  yourShareCents: centsSchema.nullable(),
+});
+export type ForecastTransactionItemDto = z.infer<typeof forecastTransactionItemSchema>;
+
+const forecastGroupShape = {
+  /** Quantidade exata (mesmo quando `items` passa do teto e vem cortado). */
+  count: z.number().int().nonnegative(),
+  /** Total exato, na unidade dos totais do topo (consolidado: casal pela parte de quem vê). */
+  totalCents: centsSchema,
+  /** Só no casal: a parte de quem vê no total; fora dele, `null`. */
+  yourShareCents: centsSchema.nullable(),
+  /** `true` = `count` passou de `FORECAST_DETAILS_LIMIT` e `items` traz só os mais recentes. */
+  truncated: z.boolean(),
+};
+
+/**
+ * `GET /api/dashboard/recurring-forecast/details` (mesma query) — "a conta completa" do painel.
+ * Mesmos totais do `recurring-forecast` (calculados na mesma transação) + as listas por data:
+ * `spent` (despesas que compõem `spentSoFarCents`), `scheduled` (lançadas com data depois de
+ * hoje no mês em andamento — `scheduledCents`) e `recurring` (cobranças ainda não geradas —
+ * `recurringCents`). Só despesas; casal: `yourShareCents` por linha e por grupo; consolidado:
+ * pessoais inteiros + linhas do casal com `yourShareCents` (os totais já são a parte de quem vê).
+ */
+export const recurringForecastDetailsSchema = z.object({
+  ...contextFields,
+  consolidated: z.boolean(),
+  ...forecastTotalsSchema.shape,
+  yourShare: forecastTotalsSchema.nullable(),
+  spent: z.object({ ...forecastGroupShape, items: z.array(forecastTransactionItemSchema) }),
+  scheduled: z.object({ ...forecastGroupShape, items: z.array(forecastTransactionItemSchema) }),
+  recurring: z.object({ ...forecastGroupShape, items: z.array(recurringForecastItemSchema) }),
+});
+export type RecurringForecastDetailsDto = z.infer<typeof recurringForecastDetailsSchema>;
 
 // ─── Até onde vai o seletor de mês ────────────────────────────────────────────────────────
 

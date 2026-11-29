@@ -24,6 +24,11 @@ export const transactionsSearchSchema = z.object({
   ver: z.enum(['dia']).optional().catch(undefined),
   /** Só os gerados por um recorrente ("Ver lançamentos" do recorrente — ADR 0027). */
   recorrente: z.uuid().optional().catch(undefined),
+  /**
+   * `proximos=aberto`: a seção "Próximos lançamentos/Próximas parcelas" já vem aberta ("Ver em
+   * Lançamentos" do painel do Previsto do mês); fechar e abrir de novo continua na mão de quem vê.
+   */
+  proximos: z.enum(['aberto']).optional().catch(undefined),
 });
 export type TransactionsSearch = z.output<typeof transactionsSearchSchema>;
 

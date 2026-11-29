@@ -59,6 +59,7 @@ describe('HTTP sem banco', () => {
         '/api/dashboard/month-range',
         '/api/dashboard/daily',
         '/api/dashboard/recurring-forecast',
+        '/api/dashboard/recurring-forecast/details',
         '/api/dashboard/balance-status',
         '/api/me/starting-balance',
         '/api/transactions/installments/{groupId}',
@@ -75,6 +76,9 @@ describe('HTTP sem banco', () => {
     expect(text).toContain('"enum":["only"]');
     expect(text).toContain('"remainingCentsTotal"');
     expect(text).toContain('"resultTotal"');
+    // Previsto do mês com detalhes (ADR 0027, revisão 2026-11-29).
+    expect(text).toContain('"scheduledCents"');
+    expect(text).toContain('"truncated"');
     // Fase 7: daily (estimativa), pace/count no resumo e blocos novos do layout.
     expect(text).toContain('"cumulativeExpenseCents"');
     expect(text).toContain('"enum":["daily-average"]');

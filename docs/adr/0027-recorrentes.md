@@ -121,3 +121,35 @@ SET NULL`) + `recurring_month` (1º dia do mês da cobrança, nunca reescrito pe
   cria outro se quiser.
 - Reverter = `pnpm db:rollback` da 0013 (lançamentos gerados viram comuns) e remover a etapa da
   rotina diária.
+
+## Revisão 2026-11-29: "Ainda vai cair" com os lançados de data futura e a conta completa
+
+Decidido com o usuário (design aprovado em `docs/design/opcoes/src/opcoes-previsto-detalhes.html`).
+
+- **Correção**: no mês em andamento, uma despesa **já lançada com data depois de hoje** dentro do
+  mês (parcela do dia 20 vista no dia 10, avulsa agendada) ficava fora de "Gasto até agora"
+  (1º..hoje) e de "Ainda vai cair" (só recorrentes) — o "Fim do mês com os recorrentes" saía menor.
+  Agora "Ainda vai cair" (`forecastCents`) = `recurringCents` (recorrentes não gerados, como antes)
+  \+ `scheduledCents` (despesas lançadas de amanhã ao fim do mês; **receitas nunca** — salário
+  futuro não entra; no último dia do mês, 0). `projectedTotalCents = spentSoFarCents +
+forecastCents`. Mês futuro: o "Já lançado" (`spentSoFarCents`) já conta tudo lançado no mês, então
+  `scheduledCents = 0` e "Ainda vai cair" = recorrentes; mês passado: como antes (tudo 0, fim =
+  gasto real). Casal: `yourShare` tem os mesmos cinco campos pela parte de quem vê
+  (`householdShares`, centavo ímpar com quem pagou); consolidado: pessoais inteiros + casal pela
+  parte de quem vê. É a mesma regra que o Status financeiro (ADR 0028) já usava para o "previsto"
+  do mês corrente; o Status tem consultas próprias e não mudou.
+- **Conta completa** num endpoint irmão, `GET /api/dashboard/recurring-forecast/details` (mesma
+  query), em vez de engordar o `recurring-forecast`: o bloco carrega em toda visita ao painel (e
+  nos dois contextos), enquanto o painel de detalhes abre poucas vezes; mandar até 1.500 linhas a
+  cada carga seria custo sem uso. Os dois usam o mesmo cálculo (`computeRecurringForecast`), e o
+  `details` o roda **na mesma transação** das listas — totais e linhas sempre batem.
+  Traz os totais do topo + `spent` (despesas que compõem o gasto), `scheduled` (lançadas com data
+  futura no mês) e `recurring` (cobranças não geradas), cada uma com `count`/`totalCents`/
+  `yourShareCents` (só casal) **exatos** e até 500 linhas por data (`truncated` se passar; o corte
+  guarda as mais recentes, como a listagem). Linha de despesa = o `TransactionDto` (categoria,
+  banco, forma de pagamento, `paidByUserId`, `installment`, `recurringId`) + `yourShareCents`.
+- Privacidade: só o contexto pedido do scope (pessoal = só os do dono; casal = só despesas do casal
+  ativo, fora do scope → 404; consolidado = pessoais do dono + casais ativos dele). RLS segue como
+  2ª camada; testes de isolamento HTTP (sessão e token) em `test/integration/recurring-forecast.test.ts`.
+- Sem migração (consultas existentes: `totals`, `householdShares`, `transactions.list`). Sem tool
+  MCP afetada (nenhuma usa o previsto; `get_summary`/`list_recurring` seguem iguais).

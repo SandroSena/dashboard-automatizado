@@ -618,7 +618,8 @@ manchete, medidor do mês, gráficos e orçamento continuam só com o que foi la
   membro + "Você paga"/"Laura paga") · valor à direita. Cobrança de hoje ainda não lançada
   aparece como **"hoje"**. Até **3** itens no `sm` e **5** no `md`/`lg`; o resto vira uma linha
   "e mais N · R$ Z". Rodapé (`BlockFooter`): "ver recorrentes" → `/lancamentos/recorrentes` no
-  mesmo escopo. Linhas não abrem editor (o bloco é leitura; o editar fica na aba).
+  mesmo escopo. As linhas da lista do bloco continuam só leitura; o que abre é a **conta
+  completa** (abaixo): os dois totais e a linha "e mais N · R$ Z" (revisto em 29/11/2026).
 - **Casal**: totais e itens pelo valor cheio do casal; embaixo de cada total, "Sua metade:
   R$ x" (da API, centavo ímpar com quem criou o recorrente — ADR 0027 §11). "Gasto até agora" =
   despesas do casal no mês. Só dados do endpoint do casal.
@@ -651,6 +652,67 @@ manchete, medidor do mês, gráficos e orçamento continuam só com o que foi la
   com `aria-label` "Recorrentes que ainda vão cair em novembro"; cada item lido como "30 de
   novembro, Curso de inglês, R$ 389,00, Itaú, Pix". A cor de membro sempre com o nome escrito.
 - **Movimento**: o do painel (esmaecer da troca de mês, 220ms); números não contam.
+
+#### 23.3.1 A conta completa (29/11/2026 — `opcoes-previsto-detalhes.pdf`, escolhidas C1 + P1 + B1)
+
+- **"Ainda vai cair" com os lançados de data futura** (ADR 0027, revisão de 29/11): no mês em
+  andamento, "Ainda vai cair" = recorrentes não gerados + despesas já lançadas com data depois de
+  hoje (`scheduledCents`). Quando há alguma (`scheduledCents > 0`), o rótulo do total vira
+  **"Ainda vai cair · recorrentes e parcelas"** (só com as duas origens; sem recorrente a cair,
+  fica "Ainda vai cair"). O vazio compacto "Os recorrentes de novembro já
+  foram todos lançados." só aparece com `forecastCents = 0`; se os recorrentes já saíram mas há
+  lançados com data depois de hoje, o bloco mostra os totais (clicáveis), o subtítulo "O que
+  ainda vai cair em novembro" e, no lugar da lista, uma linha-botão "Lançados com data depois de
+  hoje · R$ X ›" (`scheduledCents` da API; o bloco não tem a contagem) que abre o painel.
+- **C1 — o valor vira botão**: cada total ganha uma seta `›` depois do valor (`size-5`,
+  `text-subtle`). O botão fica no `dd` (o `dl` continua) e, por um `::after`, a área de toque é
+  o **total inteiro** (rótulo + valor + linhas de apoio, ≥ 44px). Só com mouse
+  (`hover` + `pointer: fine`): fundo `interaction-hover` no total e valor sublinhado; teclado:
+  anel de foco (2px `focus`) no total inteiro; toque: afunda (`press`, 0,97), sem hover preso.
+  Nome lido: "Fim do mês com os recorrentes, R$ 6.972,80. Ver a conta completa"
+  (`aria-haspopup="dialog"`). A linha **"e mais N · R$ Z"** também vira botão (texto em `text`,
+  peso 500, seta; ≥ 44px no celular).
+- **P1 — onde abre**: o `SidePanel` da "Compra parcelada" (560px à direita; folha que sobe no
+  celular, X de 40px), aberto pela URL (`?previsto=true`). Mês passado não abre. Esc fecha e o
+  foco volta ao valor clicado. Sobretítulo "Previsto do mês · Pessoal | Casal | Com a sua parte
+  do casal"; título "Dezembro de 2026"; meta com o estado do mês ("Em andamento · hoje é 10 de
+  dezembro" / "Mês que vem · ainda não começou" / "Ainda não começou").
+- **A conta em três linhas** (tabela, valores à direita, `tabular-nums`): "Gasto até agora"
+  (mês futuro: "Já lançado") com "N lançamentos" · "+ Ainda vai cair" com "N recorrentes" (ou
+  "N parcelas e N recorrentes") · "= Fim do mês com os recorrentes" sobre a régua de 2px, em
+  `kpi-sm`. Casal: duas colunas **Casal | Sua metade** (da API). Consolidado: nota "Itens do
+  casal entram pela sua parte (metade)."
+- **B1 — duas seções**, cada uma com sobretítulo + "N itens · R$ X" e uma frase de origem:
+  1. **"Gasto até agora"** — "Despesas lançadas de 1º de dezembro até hoje." (futuro: **"Já
+     lançado"** — "Parcelas e lançamentos com data em dezembro."). Todos os lançamentos
+     (`spent`); gerado por recorrente leva o ícone de repetição.
+  2. **"Ainda vai cair"** com o selo tracejado **"Previsto"** (texto; o tracejado é reforço) —
+     "O app lança cada um sozinho, no dia." (corrente: "Recorrentes que o app ainda vai lançar
+     este mês, no dia de cada um."). Com lançados de data futura, a seção se divide em
+     **"Lançados com data depois de hoje"** (`scheduled`, "1 parcela · R$ X") e **"Recorrentes"**
+     (`recurring`, com o selo), cada uma com o subtotal.
+- **Linhas** (botão, ≥ 52px): data · descrição (até 2 linhas) com a meta (pessoal: ponto +
+  categoria · banco · pagamento; casal: ponto da pessoa + "você pagou"/"Laura pagou" — no que vai
+  cair, "Você paga"/"Laura paga" — · categoria; consolidado: categoria · "Casal · Sua parte") ·
+  valor **sem sinal, cor do texto** (casal: "sua metade R$ x" embaixo; consolidado: a sua parte)
+  · seta. No celular a categoria sai da meta. Tocar num **lançamento** abre o editor por cima
+  (`?lancamento=` + `?previsto`) com **"← Previsto do mês"**, que volta ao painel; tocar num
+  **recorrente** abre "Editar recorrente" por cima (`?editarRecorrente=`), com a mesma volta.
+  Fechar o editor fecha tudo. Cada linha é lida inteira ("15 de dezembro, Plano de saúde,
+  R$ 462,91, previsto, Saúde, Bradesco, Boleto").
+- **Rodapé fixo** (fora da rolagem): **"Ver em Lançamentos"** (o mês, mesmo escopo, só
+  despesas, `proximos=aberto` — a seção "Próximos lançamentos/Próximas parcelas" já vem aberta;
+  consolidado: `contexto=todos`) e **"Ver recorrentes"**. Botões secundários; 44px no celular,
+  lado a lado.
+- **Estados**: a conta aparece na hora (vem do bloco); as listas (`GET
+/api/dashboard/recurring-forecast/details`, buscado só ao abrir) carregam em 3 linhas de
+  esqueleto; erro só nelas ("Não foi possível carregar os lançamentos." + "Tentar de novo");
+  vazio: "Nada lançado em janeiro ainda." / "Nenhuma despesa lançada em dezembro até hoje." /
+  "Nada mais vai cair em dezembro."; lista cortada pela API (> 500): "mostrando os 500 mais
+  recentes · Ver em Lançamentos" (contagens e somas continuam exatas). Plural certo ("1
+  lançamento").
+- **Movimento**: só o do `SidePanel` (desliza da direita / folha sobe; com menos movimento, só
+  esmaece). Números não contam, linhas não entram em cascata.
 
 _Origem: skill `dataviz-financeiro` (total previsto separado do realizado, rótulos
 explícitos, estados vazio/erro), Atlassian (cartões de resumo com o cálculo visível), GOV.UK
