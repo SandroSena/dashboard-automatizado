@@ -480,7 +480,9 @@
               <code>transactions/installments/:groupId</code> (a compra inteira),
               <code>transactions/installment-purchases</code> (uma linha por compra, com
               <code>purchaseCount</code> e <code>remainingCentsTotal</code>),
-              <code>search</code> (compras agrupadas em <code>results</code>)
+              <code>search</code> (compras agrupadas em <code>results</code>); filtro
+              <code>bank=bradesco|itau|nubank|other|none</code> (<code>none</code> = pessoais
+              antigos sem banco; com <code>bank</code>, o casal nunca entra)
             </td>
           </tr>
           <tr>
@@ -500,7 +502,11 @@
               <code>pace</code> (régua do mês: <code>spentShare</code>, <code>monthShare</code>,
               <code>status</code> <code>ok</code>/<code>ahead</code>/<code>none</code>, margem de 5
               p.p.). O <code>layout</code> devolve <code>newWidgetIds</code> (blocos do catálogo
-              ausentes do layout salvo, com o selo "Novo").
+              ausentes do layout salvo, com o selo "Novo"). <code>spending-by-bank</code> (só
+              pessoal; <code>context=household</code> → 400): despesas pessoais do mês por banco,
+              maior primeiro, com <code>bank: null</code> para as antigas — as mesmas regras de mês
+              de <code>spending-by-category</code>, nada do casal nem acertos, mesmo com o
+              consolidado ligado no painel.
             </td>
           </tr>
           <tr>
@@ -523,6 +529,15 @@
           </tr>
         </tbody>
       </table>
+      <p class="mt-2">
+        <b>Validação do banco</b> (o mesmo padrão das outras regras): o que o Zod do contrato vê
+        sozinho vira <b>400</b> — <code>POST /transactions</code> pessoal sem <code>bank</code>, com
+        banco fora da lista ou <code>null</code>, casal com <code>bank</code>, e
+        <code>PATCH</code> com <code>bank: null</code> (não dá para apagar o banco). O que depende
+        do lançamento já gravado é do domínio e vira <b>422</b>: <code>PATCH</code> com
+        <code>bank</code> num lançamento do casal. Se tudo isso falhasse, o <code>CHECK</code> do
+        Postgres ainda recusaria.
+      </p>
 
       <h3>As 15 tools MCP</h3>
       <table class="simple">
@@ -568,7 +583,13 @@
       </table>
       <p class="mt-2">
         Regra de contexto: menção a "casal" → casal; sem menção → pessoal; na dúvida, o modelo
-        pergunta. O corpus de frases pt-BR → argumentos
+        pergunta. <b>Banco</b>: <code>add_transaction</code> exige <code>bank</code> no pessoal ("no
+        Nubank" → <code>nubank</code>, "no Itaú" → <code>itau</code>, outro banco citado →
+        <code>other</code>); sem banco dito, o modelo pergunta "Em qual banco?" antes de lançar, e a
+        tool devolve um erro orientando a perguntar se ele tentar sem. No casal, <code>bank</code> é
+        omitido (mesmo que a frase cite um banco). <code>list_transactions</code> filtra por banco,
+        <code>update_transaction</code> troca o banco de um pessoal e as respostas mostram o banco
+        nas linhas pessoais. O corpus de frases pt-BR → argumentos
         (<code>packages/mcp/test/fixtures/frases.json</code>) é testado.
       </p>
     </section>
@@ -1298,21 +1319,22 @@
           <text class="s" x="212" y="26" style="font-weight: 650; letter-spacing: 0.1em">
             FINANCEIRAS · owner_id XOR household_id · RLS FORÇADO
           </text>
-          <rect class="node" x="215" y="40" width="185" height="100" rx="4" />
+          <rect class="node" x="215" y="40" width="185" height="108" rx="4" />
           <text class="t title" x="227" y="62">transactions</text>
           <text class="s" x="227" y="80">type · amount_cents (bigint)</text>
           <text class="s" x="227" y="94">occurred_on (date) · category_id</text>
           <text class="s" x="227" y="108">paid_by_user_id (casal)</text>
-          <text class="s" x="227" y="122">installment_group/number/total</text>
+          <text class="s" x="227" y="122">bank (só pessoal; null = antigo)</text>
+          <text class="s" x="227" y="136">installment_group/number/total</text>
           <rect class="node" x="415" y="40" width="185" height="60" rx="4" />
           <text class="t title" x="427" y="62">categories</text>
           <text class="s" x="427" y="80">system_key · cor · apelidos</text>
           <rect class="node" x="415" y="112" width="185" height="50" rx="4" />
           <text class="t title" x="427" y="134">budgets</text>
           <text class="s" x="427" y="150">categoria · mês · valor</text>
-          <rect class="node" x="215" y="155" width="185" height="56" rx="4" />
-          <text class="t title" x="227" y="177">settlements</text>
-          <text class="s" x="227" y="195">só casal · from → to · valor</text>
+          <rect class="node" x="215" y="162" width="185" height="56" rx="4" />
+          <text class="t title" x="227" y="184">settlements</text>
+          <text class="s" x="227" y="202">só casal · from → to · valor</text>
           <rect class="node" x="415" y="175" width="185" height="70" rx="4" />
           <text class="t title" x="427" y="197">dashboard_layouts</text>
           <text class="s" x="427" y="215">personal_access_tokens</text>
@@ -1320,7 +1342,7 @@
           <path class="edge" d="M150 55 H213" marker-end="url(#ma)" />
           <text class="lbl" x="158" y="49">owner</text>
           <path class="edge" d="M150 215 H170 V110 H213" marker-end="url(#ma)" />
-          <path class="edge" d="M150 230 H190 V183 H213" marker-end="url(#ma)" />
+          <path class="edge" d="M150 230 H190 V190 H213" marker-end="url(#ma)" />
         </svg>
         <figcaption>
           As tabelas principais. A seta de cima liga ao dono pessoal (<code>owner_id</code>); as de
@@ -1398,6 +1420,18 @@
           data depois de hoje (ADR 0024).
         </li>
         <li>
+          <b>Banco</b> (coluna <code>bank</code>, migração 0012): só em lançamentos
+          <b>pessoais</b> — Bradesco, Itaú, Nubank ou Outros (<code>bradesco</code>,
+          <code>itau</code>, <code>nubank</code>, <code>other</code>). Dois <code>CHECK</code> no
+          banco: <code>transactions_bank_chk</code> (lista fixa ou <code>null</code>) e
+          <code>transactions_household_no_bank_chk</code> (<code
+            >household_id is null or bank is null</code
+          >: o casal nunca tem banco). A coluna é <i>nullable</i> e não houve preenchimento
+          retroativo: pessoais antigos ficam "Sem banco". Obrigatório em pessoal novo (todas as
+          parcelas recebem o mesmo) e, na edição, não volta a <code>null</code> — regras da
+          aplicação, não do banco. RLS e índices não mudaram.
+        </li>
+        <li>
           <b>Excluir conta</b> apaga os dados pessoais e anonimiza o usuário para manter o histórico
           do casal.
         </li>
@@ -1408,8 +1442,8 @@
         <code>drizzle-kit generate</code> gera só o <em>up</em>; o runner próprio
         (<code>infra/db/migrator.ts</code>) exige <code>migrations/down/&lt;tag&gt;.sql</code>,
         registra o checksum e recusa migração aplicada editada (ADR 0018). Migração aplicada nunca
-        se edita: cria-se outra. Hoje são 12, de <code>0000_init</code> a
-        <code>0011_cleanup_expired</code>.
+        se edita: cria-se outra. Hoje são 13, de <code>0000_init</code> a
+        <code>0012_transaction_bank</code>.
       </p>
     </section>
 
@@ -1600,6 +1634,18 @@
           categoria em todos os gráficos.
         </li>
         <li>
+          <b>Bancos</b> (§22, decisão do usuário): <code>--color-bank-bradesco</code>,
+          <code>-itau</code>, <code>-nubank</code> e <code>-other</code>. São as cores das marcas
+          <b>ajustadas</b>, não as originais: uma busca em OKLCH perto da matiz de cada marca
+          (<code>docs/design/opcoes/tools/cores-bancos.mjs</code>) achou a cor mais próxima que
+          passa 3:1 em todas as superfícies, nos dois temas, e fica longe o bastante do vermelho de
+          despesa, do amarelo de atenção e das cores de categoria, inclusive simulando daltonismo
+          (testado em <code>tokens.test.ts</code>). No escuro o Nubank clareia para passar 3:1.
+          Regra de uso: a cor aparece só na barra e no marcador do bloco "Gastos por banco", com o
+          nome sempre escrito; "Outros" é cinza e "Sem banco" é uma barra vazada tracejada. Na lista
+          o banco é só texto ("Nubank · Crédito"). Sem logotipos.
+        </li>
+        <li>
           <b>Escala sequencial</b> <code>--color-seq-1..4</code> (Fase 7, calendário "Dias do mês"):
           4 faixas misturadas em OKLab a partir da cor de destaque. O número usa
           <code>text</code> nas faixas 1–2 e <code>accent-contrast</code> nas 3–4, com ≥ 4,5:1
@@ -1674,6 +1720,22 @@
           <div class="swatch">
             <i style="background: var(--color-member-b)"></i
             ><span><code>--color-member-b</code><br />2º do casal</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-bank-bradesco)"></i
+            ><span><code>--color-bank-bradesco</code><br />Bradesco</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-bank-itau)"></i
+            ><span><code>--color-bank-itau</code><br />Itaú</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-bank-nubank)"></i
+            ><span><code>--color-bank-nubank</code><br />Nubank</span>
+          </div>
+          <div class="swatch">
+            <i style="background: var(--color-bank-other)"></i
+            ><span><code>--color-bank-other</code><br />Outros</span>
           </div>
         </div>
         <figcaption>
@@ -2087,6 +2149,15 @@
           <b>4</b> estes documentos refeitos com as capturas novas e uma revisão final do conjunto.
           Cada fase com parecer do designer.
         </li>
+        <li>
+          <span class="when">28/11/2026 · Banco nos lançamentos</span>
+          <h4>Bradesco, Itaú, Nubank ou Outros</h4>
+          Coluna <code>bank</code> só nos pessoais (migração 0012, com <code>CHECK</code> que proíbe
+          banco no casal), filtro Banco na lista, bloco "Gastos por banco" no painel
+          (<code>spending-by-bank</code>), o Claude pedindo o banco e tokens
+          <code>--color-bank-*</code>. Escolhas do usuário a partir de um PDF de opções
+          (<code>docs/design/opcoes/opcoes-banco.pdf</code>).
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2154,6 +2225,12 @@
           Redesenho premium (26/11/2026): manter Tinta &amp; Papel, blocos sem cartão também no
           escuro, soma do dia em Lançamentos como "saiu · entrou" (nunca um líquido sem nome) e, em
           "Pessoal e casal", o casal pelo total, explicado numa nota única no alto da lista.
+        </li>
+        <li>
+          Banco nos lançamentos (28/11/2026): só nos pessoais (Bradesco, Itaú, Nubank, Outros),
+          obrigatório nos novos e ao editar um antigo, sem preencher os antigos sozinho; bloco
+          "Gastos por banco" em barras (opção A), formulário com quatro botões sem nenhum marcado
+          (F1) e as cores das marcas, ajustadas para contraste e daltonismo.
         </li>
         <li>
           Fluxo de publicação: branch → PR → preview → <code>db:migrate:prod</code> → merge; commits
