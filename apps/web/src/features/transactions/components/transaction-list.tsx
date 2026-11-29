@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { CategoryTag } from '@/components/ui/data-table';
 import { MoneyText } from '@/components/ui/money-text';
-import { civilDateOf, formatDateShort, formatDayHeading } from '@/lib/format';
+import { civilDateOf, formatDateShort, formatDayHeading, formatMoney } from '@/lib/format';
 import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
 import {
   BANK_NONE_LABEL,
@@ -70,10 +70,30 @@ function Row({
 }: RowProps & { t: TransactionDto }) {
   const payer = t.context === 'household' ? findMember(members, t.paidByUserId) : undefined;
   const cents = signedCents(t);
+  // Nome lido montado uma vez: a linha tem o pagamento duas vezes no DOM (celular e desktop) e
+  // separadores visuais ("·") que não devem entrar no que o leitor de tela fala.
+  const personal = t.context !== 'household';
+  const spoken = [
+    baseDescription(t),
+    t.installment
+      ? `parcela ${String(t.installment.number)} de ${String(t.installment.total)}`
+      : null,
+    t.recurringId ? 'recorrente' : null,
+    showContext && !personal ? 'casal' : null,
+    t.category.name,
+    personal ? null : paidByText(payer),
+    personal && t.bank ? `banco ${bankLineLabel(t.bank)}` : null,
+    personal && !t.bank && showNoBank ? BANK_NONE_LABEL : null,
+    t.paymentMethod ? PAYMENT_METHOD_LABEL[t.paymentMethod] : null,
+    `${formatMoney(t.amountCents)}, ${t.type === 'income' ? 'receita' : 'despesa'} de ${formatDateShort(t.occurredOn)}`,
+  ]
+    .filter((p): p is string => p !== null)
+    .join(', ');
   return (
     <li className="hairline-b">
       <button
         type="button"
+        aria-label={spoken}
         onClick={() => {
           onOpen(t);
         }}

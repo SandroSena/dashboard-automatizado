@@ -488,7 +488,9 @@ describe('Lançamentos (lista)', () => {
     setMedia(WIDE_HEADER, true);
     session.user = meSolo;
     const h = renderApp('/lancamentos');
-    const [row] = await h.screen.findAllByRole('button', { name: /Seguro do carro.*3\/10/ });
+    const [row] = await h.screen.findAllByRole('button', {
+      name: /Seguro do carro.*parcela 3 de 10/,
+    });
     if (!row) throw new Error('linha');
     await h.user.click(row);
     const dialog = await h.screen.findByRole('dialog', { name: 'Editar lançamento' });
@@ -502,7 +504,7 @@ describe('Lançamentos (lista)', () => {
     });
     await waitFor(() => {
       expect(
-        h.screen.queryByRole('button', { name: /Seguro do carro.*3\/10/ }),
+        h.screen.queryByRole('button', { name: /Seguro do carro.*parcela 3 de 10/ }),
       ).not.toBeInTheDocument();
     });
   });
