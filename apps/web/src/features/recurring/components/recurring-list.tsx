@@ -23,7 +23,7 @@ export function byNextOccurrence(a: RecurringDto, b: RecurringDto): number {
   return a.description.localeCompare(b.description, 'pt-BR');
 }
 
-/** "Próximo: 12/12" · "Próximo: amanhã, 30/11" · "Começa em 05/01/2027" · "Cancelado em …". */
+/** "Próximo: 12 dez" · "Próximo: amanhã, 30 nov" · "Começa em 05/01/2027" · "Cancelado em …". */
 function whenNext(r: RecurringDto, today: string): { text: string; soon: boolean } {
   if (r.status === 'canceled') {
     return {

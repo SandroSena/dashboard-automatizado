@@ -71,7 +71,14 @@ export function Button({
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : icon}
+      {loading ? (
+        <LoaderCircle
+          aria-hidden="true"
+          className="motion-safe:animate-spin reduced-motion:animate-[spin_1.6s_linear_infinite]"
+        />
+      ) : (
+        icon
+      )}
       {children}
     </button>
   );

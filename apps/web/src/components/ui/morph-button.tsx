@@ -41,7 +41,10 @@ export function MorphButton({ state, labels, className, disabled, ...props }: Mo
       {layer(
         'loading',
         <>
-          <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+          <LoaderCircle
+            aria-hidden="true"
+            className="motion-safe:animate-spin reduced-motion:animate-[spin_1.6s_linear_infinite]"
+          />
           {labels.loading}
         </>,
       )}

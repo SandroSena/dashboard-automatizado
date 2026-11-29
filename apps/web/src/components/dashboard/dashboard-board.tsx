@@ -458,7 +458,10 @@ function EditBar<Id extends string>({
               role="status"
               className="inline-flex items-center gap-1.5 text-label text-text-subtle"
             >
-              <LoaderCircle aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-3.5 motion-safe:animate-spin reduced-motion:animate-[spin_1.6s_linear_infinite]"
+              />
               Salvando seu painel…
             </p>
           ) : editor.dirty ? (
