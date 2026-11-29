@@ -231,7 +231,13 @@ export function SearchField({
         return;
       }
       case 'Escape': {
-        if (open) {
+        // Busca aberta no lugar do cabeçalho (celular, desktop estreito): 1º Esc limpa, 2º fecha
+        // (auditoria B4; antes eram três).
+        if (expanded && onBack && (open || query)) {
+          e.preventDefault();
+          updateQuery('');
+          setDismissed(true);
+        } else if (open) {
           e.preventDefault();
           setDismissed(true);
           setActiveIndex(-1);
@@ -271,7 +277,7 @@ export function SearchField({
           setActiveIndex(options.indexOf(r));
         }}
         className={cn(
-          'relative grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-2 px-4 py-2',
+          'press-row transition-fast relative grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-2 px-4 py-2',
           isActive &&
             'bg-interaction-hover before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:bg-accent',
         )}

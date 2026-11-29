@@ -74,10 +74,13 @@ export function TransactionLines({
             onOpen?.();
             void navigate({ to: '.', search: (prev) => ({ ...prev, lancamento: t.id }) });
           }}
-          className="focus-ring transition-fast grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5 text-left hover:bg-interaction-hover"
+          className="focus-ring transition-fast grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5 text-left press-row hover:bg-interaction-hover"
         >
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate text-body text-text" title={t.description}>
+            <span
+              className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1"
+              title={t.description}
+            >
               {name}
             </span>
             <span className="inline-flex min-w-0 items-center gap-1.5 text-body-sm text-text-subtle">

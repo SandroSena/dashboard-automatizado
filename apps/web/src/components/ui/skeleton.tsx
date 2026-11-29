@@ -1,4 +1,13 @@
-import type { ComponentProps } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -19,23 +28,95 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-interface SkeletonGroupProps extends ComponentProps<'div'> {
+interface LoadingRegionValue {
+  /** Registra um carregamento em andamento; devolve a função que o encerra. */
+  register: () => () => void;
+}
+
+const LoadingRegionContext = createContext<LoadingRegionValue | null>(null);
+
+/**
+ * Um só anúncio de carregamento por tela (auditoria M4): dentro de uma `LoadingRegion`, cada
+ * skeleton (`LoadingStatus`, `Skeleton*`) fica mudo (`aria-hidden`) e a região tem **um**
+ * `role="status"` que diz `label` enquanto qualquer um carrega, com `aria-busy` no contêiner.
+ * Fora de uma região (bloco solto, stories, testes), cada skeleton se anuncia sozinho.
+ * O contêiner é `display: contents` (não mexe no layout de quem o envolve).
+ */
+export function LoadingRegion({
+  label = 'Carregando…',
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
+  const [pending, setPending] = useState(0);
+  const register = useCallback(() => {
+    setPending((n) => n + 1);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      setPending((n) => n - 1);
+    };
+  }, []);
+  const value = useMemo(() => ({ register }), [register]);
+  return (
+    <LoadingRegionContext value={value}>
+      <div className="contents" aria-busy={pending > 0}>
+        {children}
+      </div>
+      <span role="status" className="sr-only">
+        {pending > 0 ? label : ''}
+      </span>
+    </LoadingRegionContext>
+  );
+}
+
+/**
+ * Overlays (diálogo, folha, painel) saem da região da tela: o Radix esconde o resto da página do
+ * leitor de tela enquanto estão abertos, então o skeleton de dentro volta a se anunciar sozinho.
+ */
+export function LoadingIsolation({ children }: { children: ReactNode }) {
+  return <LoadingRegionContext value={null}>{children}</LoadingRegionContext>;
+}
+
+type LoadingStatusProps = {
+  /** Texto anunciado ao leitor de tela enquanto carrega (fora de uma `LoadingRegion`). */
+  label: string;
+  /** `span` para skeleton dentro de texto (ex.: a frase do topo). */
+  as?: 'div' | 'span';
+} & Omit<ComponentProps<'div'>, 'role'>;
+
+/**
+ * Contêiner de skeleton: `role="status"` + `label` em sr-only quando está sozinho; mudo
+ * (`aria-hidden`) dentro de uma `LoadingRegion`, que faz o anúncio único da tela.
+ */
+export function LoadingStatus({ label, as = 'div', children, ...props }: LoadingStatusProps) {
+  const region = useContext(LoadingRegionContext);
+  useEffect(() => region?.register(), [region]);
+  const Tag = as;
+  if (region) {
+    return (
+      <Tag aria-hidden="true" data-loading={label} {...props}>
+        {children}
+      </Tag>
+    );
+  }
+  return (
+    <Tag role="status" aria-live="polite" data-loading={label} {...props}>
+      <span className="sr-only">{label}</span>
+      {children}
+    </Tag>
+  );
+}
+
+interface SkeletonGroupProps extends Omit<ComponentProps<'div'>, 'role'> {
   /** Texto anunciado ao leitor de tela enquanto carrega. */
   label?: string;
 }
 
-function SkeletonGroup({
-  label = 'Carregando…',
-  className,
-  children,
-  ...props
-}: SkeletonGroupProps) {
-  return (
-    <div role="status" aria-live="polite" className={className} {...props}>
-      <span className="sr-only">{label}</span>
-      {children}
-    </div>
-  );
+function SkeletonGroup({ label = 'Carregando…', ...props }: SkeletonGroupProps) {
+  return <LoadingStatus label={label} {...props} />;
 }
 
 /** Linhas de texto. */

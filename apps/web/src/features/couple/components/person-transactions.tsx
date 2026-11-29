@@ -86,7 +86,10 @@ export function PersonTransactions({
                   {formatDateShort(t.occurredOn)}
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-body text-text" title={t.description}>
+                  <span
+                    className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1"
+                    title={t.description}
+                  >
                     {t.description}
                   </span>
                   <CategoryTag name={t.category.name} color={markOf(marks, t.category.id)} />

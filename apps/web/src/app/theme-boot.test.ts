@@ -3,6 +3,7 @@ import { UI_STORE_KEY } from '@/stores/ui-store';
 import { setMedia } from '@/test/match-media';
 import { ACCENT_CSS_KEY, ACCENT_STYLE_ID } from './providers/theme-provider';
 import { bootTheme, bootThemeInlineScript } from './theme-boot';
+import { applyThemeColor, THEME_COLOR } from './theme-color';
 
 const html = () => document.documentElement;
 const saveUi = (theme: string) => {
@@ -11,6 +12,17 @@ const saveUi = (theme: string) => {
     JSON.stringify({ state: { theme, accent: 'vinho' }, version: 1 }),
   );
 };
+
+/** As duas metas do `index.html` (claro e escuro do sistema). */
+const addThemeColorMetas = () =>
+  (['light', 'dark'] as const).map((scheme) => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.setAttribute('media', `(prefers-color-scheme: ${scheme})`);
+    meta.content = THEME_COLOR[scheme];
+    document.head.appendChild(meta);
+    return meta;
+  });
 
 beforeEach(() => {
   html().removeAttribute('data-theme');
@@ -28,6 +40,33 @@ describe('bootTheme (script anti-flash do index.html)', () => {
     for (const key of [UI_STORE_KEY, ACCENT_CSS_KEY, ACCENT_STYLE_ID]) {
       expect(source).toMatch(new RegExp(`['"]${key}['"]`));
     }
+  });
+
+  it('repete as cores do theme-color dos tokens (--color-bg)', () => {
+    const source = bootTheme.toString();
+    expect(source).toMatch(new RegExp(`['"]${THEME_COLOR.light}['"]`));
+    expect(source).toMatch(new RegExp(`['"]${THEME_COLOR.dark}['"]`));
+  });
+
+  it('com tema fixo, as duas metas theme-color recebem a cor do tema (auditoria M2)', () => {
+    const metas = addThemeColorMetas();
+    saveUi('dark');
+    bootTheme(window);
+    expect(metas.map((m) => m.content)).toEqual([THEME_COLOR.dark, THEME_COLOR.dark]);
+    metas.forEach((m) => {
+      m.remove();
+    });
+  });
+
+  it('no automático, cada meta theme-color fica com a cor do seu esquema', () => {
+    const metas = addThemeColorMetas();
+    applyThemeColor(document, 'light', 'light');
+    expect(metas.map((m) => m.content)).toEqual([THEME_COLOR.light, THEME_COLOR.light]);
+    applyThemeColor(document, 'system', 'dark');
+    expect(metas.map((m) => m.content)).toEqual([THEME_COLOR.light, THEME_COLOR.dark]);
+    metas.forEach((m) => {
+      m.remove();
+    });
   });
 
   it('aplica o tema escuro salvo antes do React montar', () => {

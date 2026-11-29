@@ -322,7 +322,7 @@ export function ClaudeTokensPage() {
             />
           ) : active.length === 0 ? (
             <p className="text-body text-text-subtle">
-              Nenhum token ativo. Crie um ao lado para conectar o Claude.
+              Nenhum token ativo. Crie um token para conectar o Claude.
             </p>
           ) : (
             <ul>

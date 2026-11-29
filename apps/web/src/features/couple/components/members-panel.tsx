@@ -119,7 +119,9 @@ export function FutureExpensesReason({
               className="flex flex-col gap-1 py-2 hairline-b tablet:flex-row tablet:items-center tablet:gap-3"
             >
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-body text-text">{p.description}</span>
+                <span className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1">
+                  {p.description}
+                </span>
                 <span className="text-body-sm text-text-subtle">
                   {p.installmentGroupId
                     ? `${plural(p.count, 'parcela a vencer', 'parcelas a vencer')} · ${formatMoney(p.totalCents)} · até ${formatMonthAxis(p.lastDate)}`
@@ -201,23 +203,29 @@ export function MembersPanel({
     <SectionBlock title="Membros" subtitle={household.name}>
       <ul className="flex flex-col">
         {members.map((m) => (
-          <li key={m.userId} className="flex items-center gap-3 py-2 hairline-b">
+          // Celular: o selo desce para baixo do texto e o avatar fica no topo — ao lado, ele
+          // espremia a data em duas linhas (auditoria B12).
+          <li key={m.userId} className="flex items-start gap-3 py-2 hairline-b tablet:items-center">
             <Avatar displayName={m.displayName} member={memberOrder(m)} size="sm" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-body text-text">
-                {m.isCurrentUser ? `Você (${m.displayName})` : m.displayName}
+            <span className="flex min-w-0 flex-1 flex-col gap-1 tablet:flex-row tablet:items-center tablet:gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-body wrap-break-word text-text">
+                  {m.isCurrentUser ? `Você (${m.displayName})` : m.displayName}
+                </span>
+                <span className="text-body-sm text-text-subtle">
+                  {m.former && m.leftAt
+                    ? `Saiu em ${formatDateLong(civilDateOf(new Date(m.leftAt)))}`
+                    : `Desde ${formatDateLong(civilDateOf(new Date(m.joinedAt)))}`}
+                </span>
               </span>
-              <span className="text-body-sm text-text-subtle">
-                {m.former && m.leftAt
-                  ? `Saiu em ${formatDateLong(civilDateOf(new Date(m.leftAt)))}`
-                  : `Desde ${formatDateLong(civilDateOf(new Date(m.joinedAt)))}`}
-              </span>
+              {m.former ? (
+                <Badge className="self-start tablet:self-auto">ex-membro</Badge>
+              ) : m.role === 'owner' ? (
+                <Badge tone="accent" className="self-start tablet:self-auto">
+                  criou o casal
+                </Badge>
+              ) : null}
             </span>
-            {m.former ? (
-              <Badge>ex-membro</Badge>
-            ) : m.role === 'owner' ? (
-              <Badge tone="accent">criou o casal</Badge>
-            ) : null}
           </li>
         ))}
       </ul>

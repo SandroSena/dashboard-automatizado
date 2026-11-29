@@ -9,6 +9,7 @@ import {
   SkeletonHBars,
   SkeletonLineChart,
 } from '@/components/ui/skeleton';
+import { blockActionClass } from '@/components/ui/text-link';
 import { cn } from '@/lib/utils';
 
 export interface ChartLegendItem {
@@ -107,8 +108,12 @@ export function ChartLegend({
       )}
     >
       {items.map((item) => (
-        <li key={item.label} className="inline-flex items-center gap-1.5">
-          <LegendSwatch color={item.color} shape={item.shape} />
+        // Marcador na altura da 1ª linha: com rótulo longo em 2 linhas ele não fica no meio
+        // (auditoria M6).
+        <li key={item.label} className="inline-flex items-start gap-1.5">
+          <span className="flex h-lh shrink-0 items-center">
+            <LegendSwatch color={item.color} shape={item.shape} />
+          </span>
           {item.label}
         </li>
       ))}
@@ -168,7 +173,7 @@ export function ChartFrame({
             onClick={() => {
               setView((v) => (v === 'chart' ? 'table' : 'chart'));
             }}
-            className="focus-ring rounded-sm text-body-sm text-text-subtle underline-offset-4 hover:text-text hover:underline"
+            className={blockActionClass}
           >
             {showTable ? 'ver gráfico' : 'ver tabela'}
           </button>

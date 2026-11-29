@@ -27,7 +27,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { KpiStat, KpiStrip, type KpiValue } from '@/components/ui/kpi-stat';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { blockActionClass } from '@/components/ui/text-link';
 import { errorMessage } from '@/lib/api-client';
 import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
@@ -904,12 +904,11 @@ export function TopExpensesBlock({
       }
     >
       {q.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Carregando maiores gastos…</span>
+        <LoadingStatus label="Carregando maiores gastos…" className="flex flex-col gap-3">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-8 w-full" />
           ))}
-        </div>
+        </LoadingStatus>
       ) : q.isError ? (
         <BlockError
           message="Não foi possível carregar os maiores gastos."
@@ -1003,12 +1002,11 @@ export function BudgetBlock({
       }
     >
       {budgets.isPending ? (
-        <div role="status" className="flex flex-col gap-4">
-          <span className="sr-only">Carregando orçamentos…</span>
+        <LoadingStatus label="Carregando orçamentos…" className="flex flex-col gap-4">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
           ))}
-        </div>
+        </LoadingStatus>
       ) : budgets.isError ? (
         <BlockError
           message="Não foi possível carregar os orçamentos."

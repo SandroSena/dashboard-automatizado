@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { blockActionClass } from '@/components/ui/text-link';
 import { recurringForecastQueryOptions, recurringListQueryOptions } from '@/lib/api/recurring';
 import type { FinanceContext } from '@/lib/finance-context';
@@ -230,7 +230,10 @@ export function RecurringForecastBlock({
                     {isToday ? 'hoje' : formatDateShort(i.chargeOn)}
                   </span>
                   <span aria-hidden="true" className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-body text-text" title={i.description}>
+                    <span
+                      className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1"
+                      title={i.description}
+                    >
                       {i.description}
                     </span>
                     {detail.node ? (
@@ -290,8 +293,7 @@ function Total({
 /** Carregando: dois números e três linhas (o tempo mínimo vem da troca de mês, §21). */
 function ForecastSkeleton() {
   return (
-    <div role="status" className="flex flex-col gap-4">
-      <span className="sr-only">Carregando o previsto do mês…</span>
+    <LoadingStatus label="Carregando o previsto do mês…" className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-x-6">
         {[0, 1].map((k) => (
           <div key={k} className="flex flex-col gap-2">
@@ -305,6 +307,6 @@ function ForecastSkeleton() {
           <Skeleton key={k} className="h-8 w-full" />
         ))}
       </div>
-    </div>
+    </LoadingStatus>
   );
 }

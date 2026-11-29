@@ -1,4 +1,4 @@
-import { addDays, formatDateNumeric } from '@/lib/format';
+import { addDays, formatDateNumeric, formatDateShort } from '@/lib/format';
 
 /**
  * Textos dos gastos recorrentes (ADR 0027). Só apresentação: as datas (`nextOccurrenceOn`,
@@ -16,12 +16,10 @@ export function everyDayText(day: number, lower = false): string {
   return day >= 29 ? `${base} (ou o último)` : base;
 }
 
-/** Sufixo de proximidade: "hoje, 29/11" · "amanhã, 30/11" · "12/12" · "05/01/2027" (outro ano). */
+/** Sufixo de proximidade: "hoje, 29 nov" · "amanhã, 30 nov" · "12 dez" · "05/01/2027" (outro ano). */
 export function nextDateText(next: string, today: string): string {
   const short =
-    next.slice(0, 4) === today.slice(0, 4)
-      ? formatDateNumeric(next)
-      : formatDateNumeric(next, true);
+    next.slice(0, 4) === today.slice(0, 4) ? formatDateShort(next) : formatDateNumeric(next, true);
   if (next === today) return `hoje, ${short}`;
   if (next === addDays(today, 1)) return `amanhã, ${short}`;
   return short;

@@ -149,9 +149,9 @@ describe('Banco na linha (L2, §22)', () => {
     expect(screen.getAllByText('·')[0]).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('pessoal sem forma de pagamento: só o banco', () => {
+  it('pessoal sem forma de pagamento: só o banco ("Outros" vira "Outro banco" — auditoria B8)', () => {
     renderList([tx({ description: 'Padaria', bank: 'other', paymentMethod: null })]);
-    expect(plain(rowOf(/^Padaria/)?.textContent ?? '')).toContain('Outros');
+    expect(plain(rowOf(/^Padaria/)?.textContent ?? '')).toContain('Outro banco');
     expect(screen.queryByText('·')).toBeNull();
   });
 

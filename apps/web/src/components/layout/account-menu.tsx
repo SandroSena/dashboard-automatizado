@@ -101,13 +101,16 @@ function Identity({
   displayName,
   email,
   member,
+  inSheet = false,
 }: {
   displayName: string;
   email: string;
   member: MemberOrder;
+  /** Na folha, reserva o canto do botão Fechar (X de 40px). */
+  inSheet?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className={cn('flex items-center gap-3 px-4', inSheet ? 'pt-0 pr-14 pb-3' : 'py-3')}>
       <Avatar displayName={displayName} member={member} />
       <div className="min-w-0 leading-tight">
         <p className="truncate text-body font-semibold text-text">{displayName}</p>
@@ -196,7 +199,7 @@ export function AccountMenu(props: AccountMenuProps) {
           <SheetDescription className="sr-only">
             Preferências e conta de {displayName}
           </SheetDescription>
-          <Identity displayName={displayName} email={email} member={member} />
+          <Identity displayName={displayName} email={email} member={member} inSheet />
           <div className="hairline-t pb-2">
             <p className={sectionLabelClass}>Preferências</p>
             <div className="flex items-center justify-between gap-3 px-4 py-2">
@@ -214,7 +217,7 @@ export function AccountMenu(props: AccountMenuProps) {
                     type="button"
                     role="radio"
                     aria-checked={theme === o.value}
-                    className={cn(segmentClass, 'focus-ring')}
+                    className={cn(segmentClass, 'focus-ring h-(--size-control-lg) px-3')}
                     onClick={() => {
                       onThemeChange(o.value);
                     }}
@@ -224,7 +227,7 @@ export function AccountMenu(props: AccountMenuProps) {
                 ))}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
               <span id={accentLabelId} className="text-body whitespace-nowrap text-text">
                 Cor de destaque
               </span>
@@ -236,7 +239,7 @@ export function AccountMenu(props: AccountMenuProps) {
                     role="radio"
                     aria-checked={accent === p.id}
                     aria-label={p.label}
-                    className={cn(swatchItemClass, 'focus-ring')}
+                    className={cn(swatchItemClass, 'focus-ring size-10')}
                     onClick={() => {
                       onAccentChange(p.id);
                     }}

@@ -5,12 +5,18 @@ import { useId } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/load-error';
-import { MoneyFigure } from '@/components/ui/money-figure';
+import { heroFontSize, MoneyFigure } from '@/components/ui/money-figure';
 import { MoneyText } from '@/components/ui/money-text';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { civilDateOf, formatDateShort, formatMoney, formatPercent } from '@/lib/format';
 import { enter } from '@/lib/motion';
-import { byJoinOrder, memberDotClass, memberName, memberOrder } from '@/lib/members';
+import {
+  byJoinOrder,
+  memberDotClass,
+  memberName,
+  memberOrder,
+  memberShortName,
+} from '@/lib/members';
 import { cn } from '@/lib/utils';
 import { balanceSentence } from '../lib/balance';
 
@@ -34,11 +40,10 @@ export function BalanceFigure({
   const b = balance.data;
   if (balance.isPending) {
     return (
-      <div role="status" className="mb-5 flex flex-col gap-3">
-        <span className="sr-only">Carregando o saldo do acerto…</span>
+      <LoadingStatus label="Carregando o saldo do acerto…" className="mb-5 flex flex-col gap-3">
         <Skeleton className="h-4 w-44" />
         <Skeleton className="h-16 w-full max-w-sm" />
-      </div>
+      </LoadingStatus>
     );
   }
   if (balance.isError || !b) {
@@ -52,6 +57,7 @@ export function BalanceFigure({
   }
   const sentence = balanceSentence(b, formatMoney);
   const owed = sentence.kind === 'owed';
+  const amountCents = owed ? (sentence.amountCents ?? 0) : 0;
   // O avatar é o da outra pessoa (quem deve a você, ou a quem você deve).
   const other = owed
     ? b.members.find(
@@ -83,8 +89,10 @@ export function BalanceFigure({
         data-testid="balance-amount"
         className="mb-5 block font-semibold text-hero text-text"
         {...enter('figure', 60)}
+        // Valor de milhão não corta no 360 (o `@container` é a coluna do número, no OverviewHero).
+        style={{ ...enter('figure', 60).style, fontSize: heroFontSize(amountCents) }}
       >
-        <MoneyFigure cents={owed ? (sentence.amountCents ?? 0) : 0} variant="hero" />
+        <MoneyFigure cents={amountCents} variant="hero" />
       </strong>
     </>
   );
@@ -149,11 +157,10 @@ export function WhoPaid({
       </div>
 
       {spending.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Carregando quem pagou…</span>
+        <LoadingStatus label="Carregando quem pagou…" className="flex flex-col gap-3">
           <Skeleton className="h-9 w-full" />
           <Skeleton className="h-4 w-2/3" />
-        </div>
+        </LoadingStatus>
       ) : spending.isError || !data ? (
         <LoadError
           message="Não foi possível carregar quem pagou."
@@ -197,12 +204,16 @@ export function WhoPaid({
                   key={m.userId}
                   className={cn('flex min-w-0 flex-col gap-0.5', i > 0 && 'items-end text-right')}
                 >
-                  <span className="inline-flex items-center gap-1.5 text-body-sm font-medium text-text">
-                    <span
-                      aria-hidden="true"
-                      className={cn('size-2 shrink-0 rounded-full', memberDotClass[memberOrder(m)])}
-                    />
-                    {memberName(m)} pagou
+                  {/* Rótulo compacto: só o primeiro nome (auditoria M6); o completo no `title`.
+                      Marcador alinhado à 1ª linha se ainda assim quebrar. */}
+                  <span
+                    className="inline-flex items-start gap-1.5 text-body-sm font-medium text-text"
+                    title={memberName(m)}
+                  >
+                    <span aria-hidden="true" className="flex h-lh shrink-0 items-center">
+                      <span className={cn('size-2 rounded-full', memberDotClass[memberOrder(m)])} />
+                    </span>
+                    {memberShortName(m)} pagou
                   </span>
                   <span className="text-body-sm text-text-subtle tabular-nums">
                     <MoneyText cents={m.paidCents} className="font-semibold text-text" /> ·{' '}

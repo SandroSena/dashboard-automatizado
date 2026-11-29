@@ -184,7 +184,7 @@ export function AppShell() {
   const overlayRequested = Boolean(overlay.lancamento ?? overlay.compra ?? overlay.parcela);
 
   return (
-    <div className="min-h-dvh bg-bg pb-(--layout-masthead-height) text-text desktop:pb-0">
+    <div className="min-h-dvh bg-bg pb-[calc(var(--layout-masthead-height)+env(safe-area-inset-bottom,0px))] text-text desktop:pb-0">
       <a
         href={`#${MAIN_ID}`}
         className="focus-ring sr-only z-50 rounded-control bg-surface-overlay px-3 py-2 text-body font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

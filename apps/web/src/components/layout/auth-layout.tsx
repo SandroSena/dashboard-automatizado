@@ -59,7 +59,7 @@ export function AuthLayout({
     <div ref={rootRef} className="@container min-h-dvh bg-bg text-text">
       <title>{documentTitle}</title>
       <div className="mx-auto grid min-h-dvh max-w-(--layout-max-width) grid-cols-1 desktop:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <header className="flex min-w-0 flex-col justify-between gap-6 px-(--layout-gutter) pt-7 pb-2 desktop:border-r desktop:border-border desktop:px-16 desktop:py-12">
+        <header className="flex min-w-0 flex-col justify-between gap-6 px-(--layout-gutter) pt-[calc(--spacing(7)+env(safe-area-inset-top,0px))] pb-2 desktop:border-r desktop:border-border desktop:px-16 desktop:py-12">
           <div className="min-w-0">
             <p
               className="flex flex-wrap justify-between gap-x-4 rule-t hairline-b py-2 text-label text-text-subtle"

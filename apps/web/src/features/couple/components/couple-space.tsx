@@ -43,8 +43,8 @@ import { MoneyFigure } from '@/components/ui/money-figure';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
 import { Select } from '@/components/ui/select';
-import { Skeleton, SkeletonKpi } from '@/components/ui/skeleton';
-import { blockActionClass, textLinkClass } from '@/components/ui/text-link';
+import { Skeleton, SkeletonKpi, LoadingStatus } from '@/components/ui/skeleton';
+import { blockActionClass, hitAreaClass, textLinkClass } from '@/components/ui/text-link';
 import { toast } from '@/components/ui/toast';
 import { categoriesOfKind, categoriesQueryOptions } from '@/lib/api/categories';
 import { queryRoots } from '@/lib/api/keys';
@@ -71,9 +71,11 @@ import { useMonthSwap } from '@/lib/motion';
 import {
   byJoinOrder,
   findMember,
+  firstName,
   memberDotClass,
   memberName,
   memberOrder,
+  memberShortName,
   paidByText,
   type MemberLike,
 } from '@/lib/members';
@@ -286,7 +288,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
     paidByText(findMember(household.members, t.paidByUserId));
   const memberSeries = members.map((m) => ({
     userId: m.userId,
-    label: memberName(m),
+    label: memberShortName(m),
     order: memberOrder(m),
     former: m.former,
   }));
@@ -344,7 +346,8 @@ export function CoupleSpace(props: CoupleSpaceProps) {
 
   const monthTitle = capitalize(formatMonthTitle(month));
   // "Sandro e Laura" — membros ativos, na ordem de entrada (nomes da sessão/API).
-  const coupleNames = activeMembers.map((m) => m.displayName).join(' e ');
+  // Sobretítulo compacto: só o primeiro nome de cada um (auditoria M6).
+  const coupleNames = activeMembers.map((m) => firstName(m.displayName)).join(' e ');
   const alone = activeMembers.length < 2;
   const whoPaidPeriod = n === 1 ? formatMonthName(month) : periodLabel;
 
@@ -571,7 +574,7 @@ const legendOf = (s: readonly MemberSeries[]) =>
 const seriesOf = (members: readonly (MemberLike & { paidCents: number })[]): MemberSeries[] =>
   byJoinOrder(members)
     .filter((m) => !m.former || m.paidCents > 0)
-    .map((m) => ({ userId: m.userId, label: memberName(m), order: memberOrder(m) }));
+    .map((m) => ({ userId: m.userId, label: memberShortName(m), order: memberOrder(m) }));
 
 /** Gastos por pessoa no período (KPIs e por categoria): mesma query nos dois blocos. */
 function useSpending({ householdId, month, fromMonth, categoryId }: SpendingProps) {
@@ -624,15 +627,17 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
                 .filter((m) => !m.former || m.paidCents > 0)
                 .map((m) => (
                   <dl key={m.userId} className="flex min-w-0 flex-col gap-1">
-                    <dt className="inline-flex items-center gap-1.5 text-overline text-text-subtle uppercase">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'size-2 shrink-0 rounded-full',
-                          memberDotClass[memberOrder(m)],
-                        )}
-                      />
-                      {m.isCurrentUser ? 'Você pagou' : `${memberName(m)} pagou`}
+                    {/* Sobretítulo: só o primeiro nome (auditoria M6); o completo no `title`. */}
+                    <dt
+                      className="inline-flex items-start gap-1.5 text-overline text-text-subtle uppercase"
+                      title={memberName(m)}
+                    >
+                      <span aria-hidden="true" className="flex h-lh shrink-0 items-center">
+                        <span
+                          className={cn('size-2 rounded-full', memberDotClass[memberOrder(m)])}
+                        />
+                      </span>
+                      {`${memberShortName(m)} pagou`}
                     </dt>
                     <dd className="mt-1.5 mb-1 font-sans text-stat text-text tabular-nums opsz-kpi">
                       <MoneyFigure cents={m.paidCents} />
@@ -641,7 +646,7 @@ function HouseholdSummaryBlock(props: SpendingProps & { onPerson: (m: MemberLike
                       <span>{formatPercent(m.share)} do total</span>
                       <button
                         type="button"
-                        className={textLinkClass}
+                        className={cn(textLinkClass, hitAreaClass)}
                         aria-label={`ver despesas pagas por ${m.isCurrentUser ? 'você' : memberName(m)}`}
                         onClick={() => {
                           onPerson(m);
@@ -906,11 +911,10 @@ function SettlementsBlock({
   return (
     <SectionBlock title="Acertos" subtitle="Transferências entre vocês. Não contam como gasto">
       {q.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Carregando acertos…</span>
+        <LoadingStatus label="Carregando acertos…" className="flex flex-col gap-3">
           <Skeleton className="h-6 w-full" />
           <Skeleton className="h-6 w-full" />
-        </div>
+        </LoadingStatus>
       ) : q.isError ? (
         <LoadError
           message="Não foi possível carregar os acertos."
@@ -1010,11 +1014,10 @@ function LatestExpenses({
       }
     >
       {q.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Carregando despesas…</span>
+        <LoadingStatus label="Carregando despesas…" className="flex flex-col gap-3">
           <Skeleton className="h-6 w-full" />
           <Skeleton className="h-6 w-full" />
-        </div>
+        </LoadingStatus>
       ) : q.isError ? (
         <LoadError
           message="Não foi possível carregar as despesas."
@@ -1040,7 +1043,10 @@ function LatestExpenses({
                   {formatDateShort(t.occurredOn)}
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-body text-text" title={t.description}>
+                  <span
+                    className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1"
+                    title={t.description}
+                  >
                     {t.description}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-1.5 text-body-sm text-text-subtle">

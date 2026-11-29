@@ -63,6 +63,8 @@ export function Toaster() {
   return (
     <ToastPrimitive.Provider
       duration={TOAST_DURATION_MS}
+      // O Radix dispensa só por distância (padrão 50px): um peteleco curto já basta (auditoria B3).
+      swipeThreshold={32}
       label="Notificação"
       swipeDirection="right"
     >
@@ -113,7 +115,8 @@ export function Toaster() {
       ))}
       <ToastPrimitive.Viewport
         className={cn(
-          'fixed inset-x-0 top-0 z-100 flex flex-col gap-2 p-4 outline-none',
+          'fixed inset-x-0 top-0 z-100 flex flex-col gap-2 p-4 pt-[max(var(--space-200),env(safe-area-inset-top,0px))] outline-none',
+          'desktop:pt-4 desktop:pb-[max(var(--space-200),env(safe-area-inset-bottom,0px))]',
           'desktop:top-auto desktop:right-0 desktop:bottom-0 desktop:left-auto desktop:w-96',
         )}
       />

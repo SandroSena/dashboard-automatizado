@@ -4,7 +4,7 @@ import { TransactionLines } from '@/components/dashboard/transaction-lines';
 import { useFreshIds } from '@/components/dashboard/use-fresh-ids';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SectionBlock } from '@/components/ui/section-header';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { blockActionClass } from '@/components/ui/text-link';
 import { transactionsInfiniteOptions } from '@/lib/api/transactions';
 import { formatMonthName, monthRange } from '@/lib/format';
@@ -43,12 +43,11 @@ export function RecentTransactionsBlock({ month, today }: { month: string; today
       }
     >
       {q.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Carregando lançamentos recentes…</span>
+        <LoadingStatus label="Carregando lançamentos recentes…" className="flex flex-col gap-3">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-8 w-full" />
           ))}
-        </div>
+        </LoadingStatus>
       ) : q.isError ? (
         <BlockError
           message="Não foi possível carregar os lançamentos recentes."

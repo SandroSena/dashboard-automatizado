@@ -2,6 +2,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Select as SelectPrimitive } from 'radix-ui';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { FieldError } from './text-field';
 
 export const SelectRoot = SelectPrimitive.Root;
 export const SelectValue = SelectPrimitive.Value;
@@ -208,11 +209,8 @@ export function Select({
           )}
         </SelectContent>
       </SelectRoot>
-      {error ? (
-        <p id={errorId} className="text-body-sm text-negative">
-          {error}
-        </p>
-      ) : null}
+      {/* Mesmo erro (com ícone) dos outros campos (auditoria B13). */}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </div>
   );
 }

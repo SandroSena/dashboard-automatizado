@@ -68,11 +68,14 @@ function NavLinks({
   nav,
   Link,
   vertical = false,
+  onNavigate,
   compact = false,
 }: {
   nav: readonly NavItem[];
   Link: HeaderLinkComponent;
   vertical?: boolean;
+  /** Chamado ao tocar num item (a folha "Menu" fecha ao navegar — auditoria A1). */
+  onNavigate?: () => void;
   /** Desktop estreito (1024–1280px): itens mais juntos (16px) para os 5 itens caberem. */
   compact?: boolean;
 }) {
@@ -93,11 +96,12 @@ function NavLinks({
           <Link
             href={item.href}
             aria-current={item.current ? 'page' : undefined}
+            onClick={onNavigate}
             className={cn(
               'focus-ring transition-fast inline-flex items-center text-body whitespace-nowrap text-text-subtle hover:text-text',
               'aria-[current=page]:font-medium aria-[current=page]:text-text',
               vertical
-                ? 'h-11 w-full px-4 aria-[current=page]:bg-interaction-hover'
+                ? 'press-row h-11 w-full px-4 aria-[current=page]:bg-interaction-hover'
                 : 'h-(--size-control-md)',
             )}
           >
@@ -142,6 +146,28 @@ export function AppHeader({
   const desktop = layout === 'auto' ? isDesktopQuery : layout === 'desktop';
   const roomy = useMediaQuery(ROOMY_HEADER_QUERY, true);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // A busca aberta no lugar do cabeçalho fecha ao escolher um resultado ou "ver todos" e quando a
+  // página muda (ficava por cima do painel do lançamento e da folha do dia — auditoria B4).
+  const currentHref = nav.find((item) => item.current)?.href ?? null;
+  const [searchPage, setSearchPage] = useState(currentHref);
+  if (searchPage !== currentHref) {
+    setSearchPage(currentHref);
+    setSearchOpen(false);
+  }
+  const openSearch = search
+    ? {
+        ...search,
+        onSelect: (result: Parameters<SearchFieldProps['onSelect']>[0]) => {
+          setSearchOpen(false);
+          search.onSelect(result);
+        },
+        onSeeAll: (query: string) => {
+          setSearchOpen(false);
+          search.onSeeAll(query);
+        },
+      }
+    : undefined;
   // Desktop estreito: a busca é só a lupa; `/` e Ctrl+K abrem o campo (como o inline faria).
   const compactSearch = desktop && !roomy && Boolean(search);
   useEffect(() => {
@@ -162,21 +188,21 @@ export function AppHeader({
   // Fio inferior só depois de rolar (protótipo `.mast.scrolled`); o cabeçalho fica preso no topo.
   const scrolled = useScrolled();
   const shell = cn(
-    'sticky top-0 z-30 border-b-(length:--size-hairline-width) bg-bg transition-fast dark:bg-surface',
+    'sticky top-0 z-30 border-b-(length:--size-hairline-width) bg-bg pt-[env(safe-area-inset-top,0px)] transition-fast dark:bg-surface',
     scrolled ? 'border-border' : 'border-transparent',
     className,
   );
   const inner =
     'mx-auto flex h-(--layout-masthead-height) max-w-(--layout-max-width) items-center px-(--layout-gutter)';
 
-  if (desktop && compactSearch && searchOpen && search) {
+  if (desktop && compactSearch && searchOpen && openSearch) {
     return (
       <header className={shell}>
         <div className={cn(inner, 'gap-8')}>
           <Brand Link={Link} />
           <div className="flex min-w-0 flex-1 items-center">
             <SearchField
-              {...search}
+              {...openSearch}
               enableShortcut={false}
               layout="expanded"
               focusOnMount
@@ -240,12 +266,12 @@ export function AppHeader({
   return (
     <>
       <header className={shell}>
-        {searchOpen && search ? (
+        {searchOpen && openSearch ? (
           // Altura mínima (não fixa) e alinhado ao topo: com `h-` fixa + `items-center`, a
           // lista de resultados transbordava para cima e escondia o campo no 360 (parecer Fase 6).
           <div className="mx-auto flex min-h-(--layout-masthead-height) max-w-(--layout-max-width) items-start px-(--layout-gutter) py-3">
             <SearchField
-              {...search}
+              {...openSearch}
               enableShortcut={false}
               layout="expanded"
               focusOnMount
@@ -283,10 +309,10 @@ export function AppHeader({
       <div
         role="group"
         aria-label="Ações principais"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[2fr_3fr] items-center gap-2 hairline-t bg-surface px-(--layout-gutter) pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[2fr_3fr] items-center gap-2 hairline-t bg-surface pr-[calc(var(--layout-gutter)+env(safe-area-inset-right,0px))] pb-[env(safe-area-inset-bottom,0px)] pl-[calc(var(--layout-gutter)+env(safe-area-inset-left,0px))]"
       >
         <div className="flex h-(--layout-masthead-height) items-center">
-          <Sheet>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button
                 variant="ghost"
@@ -298,9 +324,16 @@ export function AppHeader({
               </Button>
             </SheetTrigger>
             <SheetContent aria-describedby={undefined}>
-              <SheetTitle className="px-4 pt-2 pb-3">Menu</SheetTitle>
+              <SheetTitle className="px-4 pt-1 pr-14 pb-3">Menu</SheetTitle>
               <nav aria-label="Principal" className="hairline-t pb-4">
-                <NavLinks nav={nav} Link={Link} vertical />
+                <NavLinks
+                  nav={nav}
+                  Link={Link}
+                  vertical
+                  onNavigate={() => {
+                    setMenuOpen(false);
+                  }}
+                />
               </nav>
             </SheetContent>
           </Sheet>

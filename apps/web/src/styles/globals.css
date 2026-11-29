@@ -219,6 +219,9 @@
   body {
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
+    /* Com `viewport-fit=cover`, no celular deitado o conteúdo não fica sob o recorte lateral
+       (0 em todo o resto). */
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
 
   ::selection {
@@ -279,19 +282,39 @@
   stroke-linejoin: round;
 }
 
-/* Transições curtas por token: cor/fundo/borda/opacidade com `ease` (150ms); escala e
-   deslocamento de resposta com ease-out forte (160ms). Nunca `transition: all`. */
+/* Transições curtas por token: cor/fundo/borda/opacidade com `ease` (150ms); escala,
+   deslocamento e giro de resposta com ease-out forte (160ms). Nunca `transition: all`.
+   `rotate` entra porque o Tailwind v4 gira pela propriedade `rotate` (a seta de "Próximas
+   parcelas" pulava enquanto a de Recorrentes girava — auditoria B1); com menos movimento o
+   giro é na hora. */
 @utility transition-fast {
   transition-property:
-    color, background-color, border-color, opacity, box-shadow, scale, translate, transform;
+    color, background-color, border-color, opacity, box-shadow, scale, translate, rotate, transform;
   transition-duration:
     var(--motion-duration-hover), var(--motion-duration-hover), var(--motion-duration-hover),
     var(--motion-duration-hover), var(--motion-duration-hover), var(--motion-duration-press),
-    var(--motion-duration-press), var(--motion-duration-press);
+    var(--motion-duration-press), var(--motion-duration-press), var(--motion-duration-press);
   transition-timing-function:
     var(--motion-easing-gentle), var(--motion-easing-gentle), var(--motion-easing-gentle),
     var(--motion-easing-gentle), var(--motion-easing-gentle), var(--motion-easing-out),
-    var(--motion-easing-out), var(--motion-easing-out);
+    var(--motion-easing-out), var(--motion-easing-out), var(--motion-easing-out);
+  @variant reduced-motion {
+    transition-property:
+      color, background-color, border-color, opacity, box-shadow, scale, translate, transform;
+  }
+}
+
+/* Linha tocável de lista (lançamentos, parcelas, recorrentes, bancos, resultados da busca): no
+   toque responde pela cor, como os botões (o `hover:` é só para mouse). Linha não afunda (ADR
+   0026 §6). Segurar o dedo não seleciona o texto da linha-botão nem abre o menu do iOS
+   (auditoria A3 e B5). */
+@utility press-row {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  &:active:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--color-interaction-pressed);
+  }
 }
 
 /* Movimento na tela (thumb do switch): ease-in-out forte; a cor segue com `ease`. Com menos

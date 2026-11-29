@@ -102,7 +102,7 @@ export function ChoiceGroup<T extends string>({
           <label
             key={o.value}
             className={cn(
-              'transition-fast relative flex cursor-pointer items-center gap-2',
+              'group/choice transition-fast relative flex cursor-pointer items-center gap-2',
               'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
               'has-disabled:cursor-not-allowed has-disabled:opacity-50',
               variant === 'segmented'
@@ -131,7 +131,13 @@ export function ChoiceGroup<T extends string>({
             ) : (
               <span className="flex min-w-0 flex-col">
                 <span className="text-body font-medium text-text">{o.label}</span>
-                {o.hint ? <span className="text-body-sm text-text-subtle">{o.hint}</span> : null}
+                {/* Marcado (fundo `accent-subtle`): a dica sobe para `text`; o `text-subtle` dava
+                    3,48:1 no escuro (auditoria A2) e AA pede 4,5:1. */}
+                {o.hint ? (
+                  <span className="text-body-sm text-text-subtle group-has-checked/choice:text-text">
+                    {o.hint}
+                  </span>
+                ) : null}
               </span>
             )}
           </label>

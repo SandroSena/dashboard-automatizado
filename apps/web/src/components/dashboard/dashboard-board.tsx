@@ -48,7 +48,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { FormAlert } from '@/components/ui/form-alert';
 import { IconButton } from '@/components/ui/icon-button';
 import { SectionBadgeContext } from '@/components/ui/section-header';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { DESKTOP_QUERY, useMediaQuery, usePrefersReducedMotion } from '@/hooks/use-media-query';
 import type { WidgetSize } from '@repo/shared';
 import {
@@ -169,11 +169,10 @@ export function DashboardBoard<Id extends string>({
   let blocks: ReactNode;
   if (editor.status === 'loading') {
     blocks = (
-      <div role="status" className="flex flex-col gap-8">
-        <span className="sr-only">Carregando o painel…</span>
+      <LoadingStatus label="Carregando o painel…" className="flex flex-col gap-8">
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-64 w-full" />
-      </div>
+      </LoadingStatus>
     );
   } else if (inlineEditing) {
     blocks = (
@@ -459,7 +458,10 @@ function EditBar<Id extends string>({
               role="status"
               className="inline-flex items-center gap-1.5 text-label text-text-subtle"
             >
-              <LoaderCircle aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-3.5 motion-safe:animate-spin reduced-motion:animate-[spin_1.6s_linear_infinite]"
+              />
               Salvando seu painel…
             </p>
           ) : editor.dirty ? (

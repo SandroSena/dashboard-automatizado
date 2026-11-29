@@ -8,7 +8,7 @@ import { CategoryDot } from '@/components/ui/data-table';
 import { FormAlert } from '@/components/ui/form-alert';
 import { MoneyText } from '@/components/ui/money-text';
 import { SidePanel } from '@/components/ui/side-panel';
-import { Skeleton, SkeletonLines } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonLines, LoadingStatus } from '@/components/ui/skeleton';
 import { installmentPurchaseQueryOptions } from '@/lib/api/installments';
 import { errorMessage, isApiError } from '@/lib/api-client';
 import { categoryMarks, markOf } from '@/lib/category-marks';
@@ -164,15 +164,14 @@ export function PurchasePanel({
     );
   } else if (!p) {
     body = (
-      <div role="status" className="flex flex-col gap-4">
-        <span className="sr-only">Carregando a compra…</span>
+      <LoadingStatus label="Carregando a compra…" className="flex flex-col gap-4">
         <Skeleton className="h-4 w-1/2" />
         <div className="grid grid-cols-2 gap-4">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
         <SkeletonLines lines={6} label="Carregando as parcelas" />
-      </div>
+      </LoadingStatus>
     );
   } else {
     body = (
@@ -368,7 +367,7 @@ function PurchaseDetails({
                     onOpenInstallment(i.id);
                   }}
                   className={cn(
-                    'focus-ring transition-fast grid w-full cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto_auto] items-center gap-3 py-2.5 pr-2 text-left hover:bg-interaction-hover tablet:px-2',
+                    'focus-ring transition-fast grid w-full cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto_auto] items-center gap-3 py-2.5 pr-2 text-left press-row hover:bg-interaction-hover tablet:px-2',
                     isMarked &&
                       'relative bg-interaction-hover before:absolute before:inset-y-0 before:left-0 before:w-0.75 before:bg-accent',
                   )}
