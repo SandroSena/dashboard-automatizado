@@ -1,7 +1,7 @@
 import { waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HOUSEHOLD_ID, LAURA_ID, meCouple, meSolo, SANDRO_ID, session } from '@/test/api-mocks';
-import { fake, thisMonth, today } from '@/test/fake-api';
+import { fake, showHighlights, thisMonth, today } from '@/test/fake-api';
 import { addMonths, formatMonthName } from '@/lib/format';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
@@ -249,6 +249,7 @@ describe('Criar casal e convidar', () => {
 
 describe('Mês em foco no casal (Fase 7)', () => {
   it('Ritmo, Dias e Destaques do casal só com despesas do casal', async () => {
+    showHighlights(HOUSEHOLD_ID);
     setMedia(DESKTOP, true);
     session.user = meCouple;
     const h = renderApp('/?escopo=casal');

@@ -1,8 +1,8 @@
 import type { BudgetVsActualDto, MonthlySummaryDto } from '@repo/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { meCouple, meSolo, session } from '@/test/api-mocks';
-import { CAT, fake, thisMonth } from '@/test/fake-api';
+import { HOUSEHOLD_ID, meCouple, meSolo, session } from '@/test/api-mocks';
+import { CAT, fake, showHighlights, thisMonth } from '@/test/fake-api';
 import { setMedia } from '@/test/match-media';
 import { addMonths, formatMonthAxis } from '@/lib/format';
 import { currentHref, renderApp } from '@/test/render-app';
@@ -195,6 +195,7 @@ describe('topo do painel: número principal e frase de apoio (Fase 2 premium)', 
 
 describe('Visão geral pessoal (dados reais)', () => {
   it('KPIs, manchete, categorias, maiores gastos e orçamento vêm da API', async () => {
+    showHighlights(HOUSEHOLD_ID);
     session.user = meSolo;
     const h = renderApp('/');
     const kpis = await h.screen.findByLabelText('Resumo do mês');

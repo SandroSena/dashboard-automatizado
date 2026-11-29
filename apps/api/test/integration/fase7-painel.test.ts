@@ -278,13 +278,14 @@ describe('layout: blocos novos (newWidgetIds)', () => {
       body: { context: 'personal', layout: { version: 1, widgets: fase5 } },
     });
     expect(saved.statusCode).toBe(200);
+    // Na ordem do catálogo (= layout padrão, revisto em 2026-11-29).
     const expected = [
       'month-pace',
+      'recurring-forecast',
       'month-days',
-      'highlights',
       'recent-transactions',
       'spending-by-bank',
-      'recurring-forecast',
+      'highlights',
     ];
     expect(dashboardLayoutResponseSchema.parse(saved.json()).newWidgetIds).toEqual(expected);
     expect((await layoutOf(w.bruno)).newWidgetIds).toEqual(expected);
@@ -319,8 +320,8 @@ describe('layout: blocos novos (newWidgetIds)', () => {
     expect(dashboardLayoutResponseSchema.parse(res.json()).newWidgetIds).toEqual([
       'household-pace',
       'household-days',
-      'household-highlights',
       'household-recurring-forecast',
+      'household-highlights',
     ]);
     // Ana (mesmo casal) não herda o layout dele.
     expect((await layoutOf(w.ana, query)).newWidgetIds).toEqual([]);

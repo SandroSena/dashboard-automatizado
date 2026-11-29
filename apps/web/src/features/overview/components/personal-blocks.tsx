@@ -100,9 +100,9 @@ const PERSONAL_BLOCK_TEXT: Readonly<
 
 /**
  * Catálogo dos blocos do painel pessoal na ordem, largura e visibilidade do padrão do contrato
- * (`DEFAULT_PERSONAL_LAYOUT`, opção A "Mês em foco", Fase 7): Resumo G · Ritmo M + Para onde foi
- * P · Dias, Destaques e Recentes P · Evolução P + Orçamento M · Gastos por banco P + Próximas
- * parcelas P + Previsto do mês P; Fluxo de caixa e Maiores gastos ficam ocultos (no catálogo de "Editar
+ * (`DEFAULT_PERSONAL_LAYOUT`, revisto em 2026-11-29): Resumo G · Ritmo M + Para onde foi P ·
+ * Orçamento M + Previsto do mês P · Dias, Recentes e Gastos por banco P · Evolução M + Próximas
+ * parcelas P; Destaques, Fluxo de caixa e Maiores gastos ficam ocultos (no catálogo de "Editar
  * painel").
  */
 export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = DEFAULT_PERSONAL_LAYOUT.map(

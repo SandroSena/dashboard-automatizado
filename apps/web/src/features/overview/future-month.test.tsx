@@ -1,7 +1,7 @@
 import { waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HOUSEHOLD_ID, LAURA_ID, meCouple, meSolo, session } from '@/test/api-mocks';
-import { addPurchase, CAT, fake, thisMonth } from '@/test/fake-api';
+import { addPurchase, CAT, fake, showHighlights, thisMonth } from '@/test/fake-api';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
 import { plain } from '@/test/text';
@@ -33,6 +33,7 @@ const future = () => addMonths(thisMonth(), 3);
 
 describe('Painel num mês futuro (Fase 6, opção A)', () => {
   it('faixa, "—" com motivo, "Já lançado" sem variação e manchete do que já está lançado', async () => {
+    showHighlights(HOUSEHOLD_ID);
     session.user = meSolo;
     seedPersonalPurchases();
     const h = renderApp(`/?mes=${future()}`);

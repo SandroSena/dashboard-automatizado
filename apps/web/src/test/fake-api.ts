@@ -46,6 +46,8 @@ import {
   type TransactionDto,
   type UpcomingInstallmentsDto,
   newWidgetIds,
+  DEFAULT_HOUSEHOLD_LAYOUT,
+  DEFAULT_PERSONAL_LAYOUT,
 } from '@repo/shared';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { z } from 'zod';
@@ -420,6 +422,37 @@ export interface PurchaseOptions {
  * Compra parcelada completa (todas as parcelas, inclusive as futuras), como a API cria ao
  * lançar "em N vezes". Devolve o `groupId`.
  */
+/**
+ * Destaques saíram do layout padrão (2026-11-29): os testes que olham esses blocos salvam um
+ * painel com eles visíveis, como faria quem os mostra em "Editar painel". `householdId` também
+ * liga os Destaques do casal.
+ */
+export function showHighlights(householdId?: string): void {
+  const updatedAt = '2026-11-20T12:00:00.000Z';
+  fake.layouts.set('personal', {
+    updatedAt,
+    layout: {
+      version: 1,
+      widgets: DEFAULT_PERSONAL_LAYOUT.map((w) => ({
+        ...w,
+        visible: w.visible || w.id === 'highlights',
+      })),
+    },
+  });
+  if (householdId) {
+    fake.layouts.set(`household:${householdId}`, {
+      updatedAt,
+      layout: {
+        version: 1,
+        widgets: DEFAULT_HOUSEHOLD_LAYOUT.map((w) => ({
+          ...w,
+          visible: w.visible || w.id === 'household-highlights',
+        })),
+      },
+    });
+  }
+}
+
 export function addPurchase(o: PurchaseOptions): string {
   const c = fake.categories.find((x) => x.id === o.categoryId);
   if (!c) throw new Error(`categoria ${o.categoryId}`);

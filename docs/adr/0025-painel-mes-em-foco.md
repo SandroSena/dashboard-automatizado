@@ -49,6 +49,12 @@ novos **entram no fim com selo "Novo"** para quem já personalizou; casal **comp
    `DEFAULT_HOUSEHOLD_LAYOUT` (`@repo/shared`, ordem da opção A; Fluxo de caixa e Maiores gastos
    ocultos no padrão pessoal — confirmado). Blocos do casal seguem só Metade/Inteira (ADR 0022
    inalterado, decisão do usuário).
+   **Revisto em 2026-11-29** (aprovado pelo usuário): cada linha responde a uma pergunta —
+   pessoal Resumo · Ritmo M + Para onde foi P · Orçamento M + Previsto P · Dias, Recentes e
+   Gastos por banco P · Evolução M + Próximas parcelas P; casal Resumo · Ritmo + Por categoria ·
+   Últimas despesas + Dias · Previsto + Acertos · Quem pagou (inteira). **Destaques** (pessoal e
+   casal) passa a vir oculto: repetia a média por dia do Resumo, a estimativa do Ritmo e a 1ª
+   categoria. Só muda o padrão (layouts salvos ficam como estão); ordem dos enums acompanha.
 4. **Selo "Novo" sem migração**: `GET/PUT /api/dashboard/layout` devolvem `newWidgetIds` =
    ids do catálogo do contexto ausentes do layout **salvo** (`null` → `[]`). O front os põe no
    fim, visíveis, com o selo; salvar o painel (ou "dispensar" = salvar o layout normalizado)
