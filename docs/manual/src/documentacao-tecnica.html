@@ -516,11 +516,17 @@
               de <code>spending-by-category</code>, nada do casal nem acertos, mesmo com o
               consolidado ligado no painel. <code>recurring-forecast</code> (Previsto do mês,
               29/11/2026): as cobranças dos recorrentes que ainda vão cair no mês
-              (<code>items</code>), "ainda vai cair" (<code>forecastCents</code>), o gasto até agora
-              e o fim do mês com eles, mais <code>yourShare</code> no casal; com
-              <code>consolidated=true</code> (só pessoal), os do casal entram pela parte de quem vê
-              e o gasto é o do consolidado. O previsto não entra em nenhum outro total. Blocos do
-              painel: <code>recurring-forecast</code> (pessoal) e
+              (<code>items</code>), "ainda vai cair" (<code>forecastCents</code> =
+              <code>recurringCents</code> + <code>scheduledCents</code>, as despesas já lançadas de
+              amanhã ao fim do mês em andamento; receitas nunca), o gasto até agora e o fim do mês
+              com eles, mais <code>yourShare</code> no casal; com <code>consolidated=true</code> (só
+              pessoal), os do casal entram pela parte de quem vê e o gasto é o do consolidado.
+              <code>recurring-forecast/details</code> (mesma query): a conta completa — os mesmos
+              totais, calculados na mesma transação, e as listas <code>spent</code>,
+              <code>scheduled</code> e <code>recurring</code>, cada uma com
+              <code>count</code>/<code>totalCents</code>/<code>yourShareCents</code> exatos e até
+              500 linhas (<code>truncated</code> se passar). O previsto não entra em nenhum outro
+              total. Blocos do painel: <code>recurring-forecast</code> (pessoal) e
               <code>household-recurring-forecast</code> (casal).
             </td>
           </tr>
@@ -620,6 +626,25 @@
         depois do 1º lançamento → 422. "Sua metade" é somada recorrente a recorrente pela regra
         50/50 (<code>Money.splitHalf</code>, centavo ímpar com quem criou), não
         <code>floor(total/2)</code>.
+      </p>
+      <p class="mt-2">
+        <b>A conta completa do Previsto do mês</b> (29/11/2026, revisão do ADR 0027): o bloco
+        carrega em toda visita ao painel, por isso as listas ficam num endpoint irmão,
+        <code>GET /api/dashboard/recurring-forecast/details</code>, buscado só quando o painel abre.
+        Os dois usam o mesmo <code>computeRecurringForecast</code>; o <code>details</code> o roda na
+        <b>mesma transação</b> das listas, então totais e linhas sempre batem. Cada linha de despesa
+        é o <code>TransactionDto</code> (categoria, banco, pagamento, <code>paidByUserId</code>,
+        <code>installment</code>, <code>recurringId</code>) mais <code>yourShareCents</code> no
+        casal. Privacidade: só o contexto pedido do escopo (casal fora dele → 404; consolidado =
+        pessoais do dono + casais ativos dele), com RLS como segunda camada e testes de isolamento
+        por sessão e por token. Sem migração e sem tool MCP nova. No front, o painel abre pela URL:
+        <code>?previsto=true</code> (o <code>SidePanel</code> da compra parcelada, folha no
+        celular), <code>?lancamento=</code> ou <code>?editarRecorrente=</code> junto com
+        <code>previsto</code> põem o editor por cima com "← Previsto do mês", e "Ver em Lançamentos"
+        leva <code>tipo=despesa&amp;proximos=aberto</code> (a seção "Próximos lançamentos" já
+        aberta). As navegações que só abrem ou fecham um overlay passam
+        <code>resetScroll: false</code> ao TanStack Router: antes, abrir ou fechar um painel levava
+        a página ao topo.
       </p>
 
       <h3>As 23 tools MCP</h3>
@@ -1401,7 +1426,9 @@
             <td>
               Despesa de valor fixo lançada todo mês: cursor <code>next_charge_on</code> +
               <code>UNIQUE(recurring_id, recurring_month)</code> (nunca duplica), sem retroativo,
-              rotina diária junto com a limpeza, sair do casal cancela. Migração 0013.
+              rotina diária junto com a limpeza, sair do casal cancela. Migração 0013. Revisto em
+              29/11: "ainda vai cair" inclui as despesas já lançadas com data futura no mês e ganha
+              a conta completa (<code>recurring-forecast/details</code>, sem migração).
             </td>
           </tr>
           <tr>
@@ -1881,6 +1908,12 @@
           com sinal e "sobra/falta no mês"; "Fim de &lt;mês&gt;" em tinta neutra.
         </li>
         <li>
+          <b>O valor que vira botão</b> (§23.3.1): os totais do Previsto do mês ganham uma seta › e
+          a área de toque é o total inteiro (≥ 44px); hover só com mouse, anel de foco no total,
+          "afunda" no toque. A conta completa abre no mesmo <code>SidePanel</code> da compra
+          parcelada, com rodapé fixo e o selo tracejado "Previsto".
+        </li>
+        <li>
           <b>Folhas no celular</b> (§25): sem alça, com um X de 40px fora da rolagem; os filtros de
           Lançamentos abaixo de 1024px ficam em "Filtros (n)". No app instalado, áreas seguras e a
           cor da barra do sistema seguindo o tema.
@@ -2008,9 +2041,10 @@
             <td><code>pnpm --filter @repo/web test:e2e</code></td>
             <td>
               Playwright com o Edge: lançar, casal e acerto, autorizar (OAuth), editar painel,
-              recorrentes, Status financeiro (pelo menu, os dois meses, o ponto de partida em
-              Preferências), breakpoint 1440 e capturas. Projetos <code>desktop</code> (1500×1000) e
-              <code>mobile-360</code>.
+              recorrentes, Previsto do mês (a conta completa: abrir pelo valor sem a página rolar,
+              voltar do editor, Ver em Lançamentos), Status financeiro (pelo menu, os dois meses, o
+              ponto de partida em Preferências), breakpoint 1440 e capturas. Projetos
+              <code>desktop</code> (1500×1000) e <code>mobile-360</code>.
             </td>
           </tr>
         </tbody>
@@ -2026,7 +2060,11 @@
         vazio, carregando e erro). As destes documentos saem de
         <code>pnpm --filter @repo/web capture:manual</code>, num banco descartável com o seed; o
         teste "status financeiro, ponto de partida e o celular" lança um salário com data 15/12,
-        define e remove um ponto de partida e fotografa o menu e os filtros no celular.
+        define e remove um ponto de partida e fotografa o menu e os filtros no celular; o "previsto
+        do mês" cria um recorrente para o dia 30 e uma compra em 3x que começa amanhã, fotografa a
+        conta completa (computador, celular, casal, editor por cima e Ver em Lançamentos) e apaga
+        tudo no fim. O cenário "só parcela a cair" da revisão de design
+        (<code>previsto-detalhes-capturas</code>) responde a API interceptando as duas rotas.
       </p>
       <div class="box tip">
         <svg aria-hidden="true"><use href="#i-tip" /></svg>
@@ -2461,6 +2499,17 @@
           cor da barra do sistema seguindo o tema (o hash do CSP mudou junto). Antes e depois em
           <code>docs/design/review/auditoria-emil/</code>.
         </li>
+        <li>
+          <span class="when">29/11/2026 · A conta completa do previsto</span>
+          <h4>De onde vem o fim do mês</h4>
+          Os totais do "Previsto do mês" viram botões (seta ›) que abrem um painel lateral com a
+          conta em três linhas e cada lançamento que entra nela; tocar num item abre a edição com "←
+          Previsto do mês". Correção junto: no mês em andamento, parcelas e gastos já lançados com
+          data mais para frente passam a entrar em "Ainda vai cair". Endpoint novo
+          <code>recurring-forecast/details</code>, sem migração, ADR 0027 revisado. Opções em
+          <code>docs/design/opcoes/opcoes-previsto-detalhes.pdf</code> (escolhidas C1 + P1 + B1);
+          revisão em <code>docs/design/review/previsto-detalhes/</code>.
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2561,6 +2610,12 @@
           (layout A), com o resultado de cada mês; "Hoje", gráfico e ponto mais baixo só no mês
           corrente. Gestão de fatura de cartão ficou para depois: a compra conta na data dela, e o
           fim do próximo mês já mostra se o resto do salário atual mais o próximo cobrem a fatura.
+        </li>
+        <li>
+          Previsto do mês (29/11/2026): o valor vira botão (C1), a conta abre no painel lateral da
+          compra parcelada (P1) e a lista se divide em "Gasto até agora" e "Ainda vai cair" (B1);
+          parcelas e gastos já lançados com data futura no mês contam no "Ainda vai cair", receitas
+          nunca.
         </li>
         <li>
           Fluxo de publicação: branch → PR → backup → preview (com cópia da produção, sem sessões

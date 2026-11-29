@@ -1237,6 +1237,7 @@ test('previsto do mês: painel pessoal, casal e com a parte do casal', async ({
   browser,
   playwright,
 }) => {
+  test.setTimeout(300_000); // 6 blocos + a conta completa (painéis, editor e Lançamentos)
   // O seed só cobra a partir de dezembro: para novembro ter o que "ainda vai cair", um pessoal e
   // um do casal (da Laura) no dia 30 — cancelados no fim, para não mudar as capturas seguintes.
   const sandro = await api(playwright, 'sandro');
@@ -1273,6 +1274,24 @@ test('previsto do mês: painel pessoal, casal e com a parte do casal', async ({
     expect(res.ok(), await res.text()).toBeTruthy();
     made.push({ req, id: ((await res.json()) as { recurring: { id: string } }).recurring.id });
   }
+  // Revisão de 29/11 (PR #27): uma compra em 3x com a 1ª parcela amanhã (30/11) — no mês em
+  // andamento, entra em "Ainda vai cair" junto com o recorrente ("recorrentes e parcelas").
+  // Apagada no fim, como os recorrentes.
+  const phone = await sandro.post('/api/transactions', {
+    data: {
+      context: 'personal',
+      type: 'expense',
+      amountCents: 44_970,
+      categoryId: await categoryId(sandro, 'shopping'),
+      occurredOn: '2026-11-30',
+      description: 'Fone de ouvido',
+      paymentMethod: 'credit',
+      bank: 'nubank',
+      installments: 3,
+    },
+  });
+  expect(phone.ok(), await phone.text()).toBeTruthy();
+  const phoneIds = ((await phone.json()) as { items: { id: string }[] }).items.map((t) => t.id);
 
   const shots: {
     path: string;
@@ -1352,6 +1371,104 @@ test('previsto do mês: painel pessoal, casal e com a parte do casal', async ({
     await context.close();
   }
 
+  // A conta completa (PR #27, design §23.3.1): o valor com a seta abre o painel lateral (folha no
+  // celular). Dezembro (o mês que vem no seed) tem os recorrentes a cair e a parcela já lançada;
+  // novembro, a parcela de amanhã e o recorrente do dia 30.
+  const openPanel = async (page: Page, path: string, overline: string) => {
+    await page.goto(path);
+    await settle(page);
+    const block = page.getByRole('region', { name: 'Previsto do mês' });
+    await block.scrollIntoViewIfNeeded();
+    await block.getByRole('button', { name: /^Fim do mês com os recorrentes, / }).click();
+    const dialog = page.getByRole('dialog', { name: /^[A-Z][a-zç]+ de \d{4}$/ });
+    await expect(dialog.getByText(overline)).toBeVisible();
+    await expect(dialog.getByRole('list').first()).toBeVisible();
+    await page.mouse.move(1, 1);
+    await settle(page);
+    return dialog;
+  };
+  const panels: { file: string; size: Size; path: string; overline: string }[] = [
+    {
+      file: 'previsto-painel-1440-claro.png',
+      size: 'desktop',
+      path: '/?mes=2026-12',
+      overline: 'Previsto do mês · Pessoal',
+    },
+    {
+      file: 'previsto-painel-360-claro.png',
+      size: 'mobile',
+      path: '/?mes=2026-12',
+      overline: 'Previsto do mês · Pessoal',
+    },
+    {
+      file: 'previsto-painel-corrente-1440-claro.png',
+      size: 'desktop',
+      path: '/',
+      overline: 'Previsto do mês · Pessoal',
+    },
+    {
+      file: 'previsto-painel-casal-1440-claro.png',
+      size: 'desktop',
+      path: '/?escopo=casal&mes=2026-12',
+      overline: 'Previsto do mês · Casal',
+    },
+  ];
+  for (const s of panels) {
+    const context = await newContext(browser, s.size, 'sandro');
+    const page = await context.newPage();
+    const dialog = await openPanel(page, s.path, s.overline);
+    if (s.file.startsWith('previsto-painel-corrente')) {
+      // Novembro: a lista do gasto é longa; a captura mostra a parte "Ainda vai cair".
+      await dialog
+        .getByRole('heading', { name: 'Lançados com data depois de hoje' })
+        .evaluate((el) => {
+          el.closest('section')?.parentElement?.scrollIntoView({ block: 'start' });
+        });
+      await page.waitForTimeout(600);
+    }
+    await snap(page, s.file);
+    await context.close();
+  }
+
+  // Tocar numa linha: o editor abre por cima, com "← Previsto do mês".
+  {
+    const context = await newContext(browser, 'desktop', 'sandro');
+    const page = await context.newPage();
+    const dialog = await openPanel(page, '/?mes=2026-12', 'Previsto do mês · Pessoal');
+    await dialog
+      .getByRole('list', { name: /^Já lançado em / })
+      .getByRole('button')
+      .first()
+      .click();
+    const editor = page.getByRole('dialog', { name: 'Editar lançamento' });
+    await expect(
+      editor.getByRole('button', { name: 'Voltar para o previsto do mês' }),
+    ).toBeVisible();
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(900);
+    await snap(page, 'previsto-editor-1440-claro.png');
+    await context.close();
+  }
+
+  // "Ver em Lançamentos" (novembro): o mês, só despesas, com "Próximos lançamentos" já aberto.
+  {
+    const context = await newContext(browser, 'desktop', 'sandro');
+    const page = await context.newPage();
+    const dialog = await openPanel(page, '/', 'Previsto do mês · Pessoal');
+    await dialog.getByRole('link', { name: 'Ver em Lançamentos' }).click();
+    await expect(page).toHaveURL(/proximos=aberto/);
+    await settle(page);
+    await expect(page.locator('details[open]').first()).toBeVisible();
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(400);
+    await snap(page, 'previsto-ver-lancamentos-1440-claro.png');
+    await context.close();
+  }
+
+  for (const id of phoneIds) {
+    const del = await sandro.delete(`/api/transactions/${id}`);
+    expect(del.ok() || del.status() === 404, await del.text()).toBeTruthy();
+  }
   for (const { req, id } of made) {
     expect((await req.post(`/api/recurring/${id}/cancel`)).ok()).toBeTruthy();
   }
