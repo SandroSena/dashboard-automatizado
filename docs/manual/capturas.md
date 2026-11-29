@@ -192,3 +192,19 @@ O mesmo teste refaz as capturas do painel em `docs/design/review/banco/` (`banco
 `banco-revisao-painel-*`). Recortes ajustados à janela mais alta: `lancar-preenchido`,
 `lancar-parcelas`, `editar-lancamento`; `proximas-parcelas` passou a recortar só a coluna da
 direita (o bloco divide a linha com "Gastos por banco").
+
+## Editar parcelas em lote (29/11/2026)
+
+Feitas pelo teste "lançar, parcelas e editar" do `manual.desktop-only.spec.ts` (rodada só desse
+teste: `pnpm --filter @repo/web capture:manual -g "entrar como Sandro|lançar, parcelas e editar"`).
+O banco do "Seguro do carro" volta para Nubank pela API depois do "salvar", para não mudar as
+capturas da fase 6.
+
+| Captura                                    | Uso no manual                                                    |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `editar-parcelas-todas-1440-claro.png`     | `recortes/editar-parcelas-todas.png` (Itaú + Todas) + destaques  |
+| `editar-parcelas-bloqueada-1440-claro.png` | `recortes/editar-parcelas-bloqueada.png` (valor mudado)          |
+| `editar-parcelas-salvo-1440-claro.png`     | `recortes/editar-parcelas-salvo.png` ("10 parcelas atualizadas") |
+
+`editar-lancamento` foi refeita (o formulário ganhou "Aplicar as alterações em") e o recorte
+passou a pegar o diálogo inteiro (`[768, 208, 2112, 1792]`).

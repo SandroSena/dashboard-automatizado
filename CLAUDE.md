@@ -85,6 +85,9 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   lançado (`monthStatus`); seletor até `month-range.maxSelectableMonth` (≤ 24 meses à frente).
 - Parcelas: `GET /api/transactions/installments/:groupId` (compra inteira) e
   `GET /api/transactions?installments=only` — ADR 0024.
+- Editar parcelado: `PATCH /api/transactions/:id` com `scope` no corpo (`this`|`following`|`all`;
+  decidido em 2026-11-28) → `updatedCount`. Em lote só categoria, descrição (cada parcela mantém o
+  seu "(n/t)"), forma de pagamento, banco e quem pagou; valor/data/tipo só parcela a parcela (422).
 - Convite: link `<origem>/convite#<token>` (token só no fragmento/corpo, nunca em URL da API).
 - OAuth/consentimento/conexões: `/api/oauth/*` (contrato do front em `docs/mcp-oauth-contract.md`).
 
