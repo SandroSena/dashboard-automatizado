@@ -166,6 +166,39 @@ describe('Shell autenticado', () => {
     ).toBeTruthy();
   });
 
+  it('mobile: a folha Menu fecha ao navegar por um link (auditoria A1)', async () => {
+    session.user = meSolo;
+    const { screen, user, history } = renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: /, Sandro$/ });
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Menu' });
+    await user.click(within(sheet).getByRole('link', { name: 'Lançamentos' }));
+    await waitFor(() => {
+      expect(history.location.pathname).toBe('/lancamentos');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('mobile: folhas sem alça fecham pelo X de 40px (auditoria M3)', async () => {
+    session.user = meSolo;
+    const { screen, user } = renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: /, Sandro$/ });
+    const trigger = screen.getByRole('button', { name: 'Menu' });
+    await user.click(trigger);
+    const sheet = await screen.findByRole('dialog', { name: 'Menu' });
+    const close = within(sheet).getByRole('button', { name: 'Fechar' });
+    expect(close).toHaveClass('size-(--size-control-lg)');
+    // Folha só de links: o Radix não foca link ao abrir, então o foco vai para o X.
+    expect(close).toHaveFocus();
+    await user.click(close);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    });
+    expect(trigger).toHaveFocus();
+  });
+
   it('cabeçalho: preso no topo, fio só depois de rolar e indicador sob o item ativo', async () => {
     setMedia(DESKTOP, true);
     session.user = meCouple;

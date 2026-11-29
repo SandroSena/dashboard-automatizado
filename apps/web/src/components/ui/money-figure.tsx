@@ -19,6 +19,27 @@ export interface MoneyFigureProps extends Omit<ComponentProps<'span'>, 'children
 }
 
 /**
+ * Largura do número grande em `em` (estimativa pelos glifos do Inter tabular no peso do hero:
+ * algarismo ~0,57em, ponto ~0,28em; "R$" e centavos menores ~1,5em; o "−" ~0,2em).
+ */
+function heroWidthEm(cents: Cents): number {
+  const p = moneyParts(cents);
+  const digits = p.integer.replace(/\D/g, '').length;
+  const seps = p.integer.length - digits;
+  return digits * 0.57 + seps * 0.28 + 1.5 + (p.sign ? 0.2 : 0);
+}
+
+/**
+ * Tamanho do número grande (`variant="hero"`): o do token, mas nunca mais largo que a coluna —
+ * `100cqi` do `@container` mais próximo, que precisa ser a caixa onde o número mora. Assim
+ * R$ 1.234.567,89 cabe inteiro em 360px em vez de ser cortado (mesma técnica do Status
+ * financeiro). Use em `style={{ fontSize }}` no elemento com `text-hero`.
+ */
+export function heroFontSize(cents: Cents): string {
+  return `min(var(--text-hero), calc(100cqi / ${heroWidthEm(cents).toFixed(2)}))`;
+}
+
+/**
  * Número em destaque com "R$" e centavos menores em `text-subtle` (redesenho premium, Fase 2).
  * A parte visual é `aria-hidden`; o leitor de tela recebe o valor completo ("R$ 3.566,53"),
  * igual ao do `MoneyText`. Só formata: o valor vem pronto da API.

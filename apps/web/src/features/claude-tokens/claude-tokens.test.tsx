@@ -45,7 +45,7 @@ describe('Tokens do Claude', () => {
     const confirm = await h.screen.findByRole('alertdialog');
     await h.user.click(within(confirm).getByRole('button', { name: 'Revogar token' }));
     expect(
-      await h.screen.findByText('Nenhum token ativo. Crie um ao lado para conectar o Claude.'),
+      await h.screen.findByText('Nenhum token ativo. Crie um token para conectar o Claude.'),
     ).toBeVisible();
     await waitFor(() => {
       expect(fake.tokens[0]?.revokedAt).not.toBeNull();

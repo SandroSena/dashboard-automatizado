@@ -8,7 +8,9 @@
  *
  * Restrições: a função precisa ser **autocontida** (sem imports nem referências externas —
  * ela é serializada com `Function#toString`). Por isso as chaves estão repetidas como literais;
- * o teste garante que batem com `UI_STORE_KEY` e `ACCENT_CSS_KEY`.
+ * o teste garante que batem com `UI_STORE_KEY` e `ACCENT_CSS_KEY` (e as cores do `theme-color`
+ * com `THEME_COLOR`). Mudou este código → atualizar o hash do CSP no `vercel.json`
+ * (`node scripts/check-csp.mjs --print`).
  * Se um dia houver CSP, liberar o script por hash.
  */
 export function bootTheme(win: Window): void {
@@ -24,6 +26,14 @@ export function bootTheme(win: Window): void {
         (theme === 'system' && win.matchMedia('(prefers-color-scheme: dark)').matches);
       root.setAttribute('data-theme', dark ? 'dark' : 'light');
       root.setAttribute('data-theme-preference', theme);
+      // Barra do navegador no celular acompanha o tema escolhido (mesma regra do
+      // `applyThemeColor`): Claro/Escuro fixos pintam as duas metas com a cor do tema.
+      if (theme !== 'system') {
+        const color = dark ? '#0b0f18' : '#f8f5ef';
+        doc.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+          meta.setAttribute('content', color);
+        });
+      }
     }
     const css = win.localStorage.getItem('financas:accent-css');
     if (css && !doc.getElementById('accent')) {

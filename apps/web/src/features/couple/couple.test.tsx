@@ -35,6 +35,28 @@ describe('Espaço do casal', () => {
     expect(plain(kpis.textContent)).toMatch(/80,0% do total/);
   });
 
+  it('nome longo do par: rótulos compactos só com o primeiro nome (auditoria M6)', async () => {
+    const longName = 'Maria Aparecida dos Santos Cavalcanti de Albuquerque';
+    session.user = {
+      ...meCouple,
+      households: meCouple.households.map((hh) => ({
+        ...hh,
+        members: hh.members.map((m) =>
+          m.userId === LAURA_ID ? { ...m, displayName: longName } : m,
+        ),
+      })),
+    };
+    const h = renderApp('/?escopo=casal');
+    const kpis = await h.screen.findByLabelText('Gastos do casal');
+    await waitFor(() => {
+      expect(plain(kpis.textContent)).toContain('Maria pagou');
+    });
+    expect(plain(kpis.textContent)).not.toContain(`${longName} pagou`);
+    // O nome completo continua à mão (dica) e na frase do acerto, onde cabe.
+    expect(within(kpis).getByTitle(longName)).toHaveTextContent('Maria pagou');
+    expect(await balanceText(h)).toContain(longName);
+  });
+
   it('do lado da Laura: "Você deve R$ X para Sandro"', async () => {
     session.user = {
       ...meCouple,

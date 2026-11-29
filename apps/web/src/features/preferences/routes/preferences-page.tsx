@@ -21,7 +21,7 @@ const THEME_LABEL: Record<ThemePreference, { label: string; hint: string }> = {
 };
 
 const optionClass = cn(
-  'transition-fast flex min-h-10 cursor-pointer items-center gap-3 rounded-control border border-border px-3 py-2',
+  'group/choice transition-fast flex min-h-10 cursor-pointer items-center gap-3 rounded-control border border-border px-3 py-2',
   'hover:bg-interaction-hover has-checked:border-accent has-checked:bg-accent-subtle',
   'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
 );
@@ -60,7 +60,7 @@ export function PreferencesPage() {
                   <span className="text-body font-medium text-text">
                     {THEME_LABEL[value].label}
                   </span>
-                  <span className="ml-auto text-body-sm text-text-subtle">
+                  <span className="ml-auto text-body-sm text-text-subtle group-has-checked/choice:text-text">
                     {THEME_LABEL[value].hint}
                   </span>
                 </label>

@@ -6,7 +6,7 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi } from '@tanstack/react-router';
-import { Plus, Repeat, Search, X } from 'lucide-react';
+import { Plus, Repeat, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MobileScopeTabs, useScope } from '@/app/layouts/app-shell';
 import { LaunchesTabs, MobileLaunchesHeader } from '@/components/layout/launches-tabs';
@@ -17,9 +17,18 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { LoadError } from '@/components/ui/load-error';
 import { SegmentedFilter } from '@/components/ui/segmented-filter';
 import { Select } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { LoadingRegion, LoadingStatus, Skeleton } from '@/components/ui/skeleton';
 import { inputClass } from '@/components/ui/text-field';
 import { textLinkClass } from '@/components/ui/text-link';
+import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { categoriesQueryOptions } from '@/lib/api/categories';
 import { summaryQueryOptions } from '@/lib/api/dashboard-month';
 import { useMaxSelectableMonth } from '@/lib/api/month-range';
@@ -75,8 +84,7 @@ function useDebounced<T>(value: T, ms: number): T {
 
 function ListSkeleton() {
   return (
-    <div role="status" aria-live="polite" className="flex flex-col">
-      <span className="sr-only">Carregando lançamentos…</span>
+    <LoadingStatus label="Carregando lançamentos…" className="flex flex-col">
       <div className="hairline-b pt-4 pb-2">
         <Skeleton className="h-3 w-32" />
       </div>
@@ -89,7 +97,7 @@ function ListSkeleton() {
           <Skeleton className="h-4 w-20" />
         </div>
       ))}
-    </div>
+    </LoadingStatus>
   );
 }
 
@@ -289,10 +297,13 @@ export function TransactionsPage() {
         'Tudo o que você lançou, do mais recente ao mais antigo.'
       )
     ) : (
-      <span role="status" className="inline-block w-full max-w-md">
-        <span className="sr-only">Carregando o resumo do mês…</span>
+      <LoadingStatus
+        as="span"
+        label="Carregando o resumo do mês…"
+        className="inline-block w-full max-w-md"
+      >
         <Skeleton className="h-5 w-full" />
-      </span>
+      </LoadingStatus>
     );
   const noResults = !list.isPending && !list.isError && list.count === 0;
   const show: Show = search.parcelados
@@ -303,8 +314,108 @@ export function TransactionsPage() {
         ? 'receitas'
         : 'todos';
 
-  return (
+  // Celular e tablet: os filtros vão para a folha "Filtros (n)" (auditoria M8, decidido em
+  // 2026-11-29). n = filtros da folha com valor (a busca fica à vista e não conta).
+  const desktop = useMediaQuery(DESKTOP_QUERY, true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = [
+    search.mes,
+    search.categoria,
+    search.pagamento,
+    banco,
+    search.contexto === 'todos' ? search.contexto : undefined,
+  ].filter(Boolean).length;
+  const clearSheetFilters = () => {
+    void navigate({
+      search: (prev) => ({
+        ...prev,
+        mes: undefined,
+        categoria: undefined,
+        pagamento: undefined,
+        banco: undefined,
+        contexto: undefined,
+      }),
+    });
+  };
+  const filterFields = (
     <>
+      <MonthSelect
+        label="Período"
+        labelHidden={false}
+        allowAll
+        value={search.mes ?? ALL_MONTHS}
+        currentMonth={monthOf(today)}
+        maxMonth={maxMonth}
+        onValueChange={(v) => {
+          setFilter({ mes: v === ALL_MONTHS ? undefined : v });
+        }}
+        className="col-span-2 tablet:col-span-1"
+      />
+      <Select
+        label="Categoria"
+        options={[{ value: ALL, label: 'Todas' }, ...categoryOptions]}
+        value={search.categoria ?? ALL}
+        onValueChange={(v) => {
+          setFilter({ categoria: v === ALL ? undefined : v });
+        }}
+        // Celular: com o Banco, a Categoria ocupa a linha e Pagamento | Banco ficam lado a lado.
+        className={showBank ? 'col-span-2 tablet:col-span-1' : undefined}
+      />
+      <Select
+        label="Pagamento"
+        options={[
+          { value: ALL, label: 'Todos' },
+          ...PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] })),
+        ]}
+        value={search.pagamento ?? ALL}
+        onValueChange={(v) => {
+          setFilter({ pagamento: PAYMENT_METHODS.find((m) => m === v) });
+        }}
+      />
+      {showBank ? (
+        <Select
+          label="Banco"
+          options={[
+            { value: ALL, label: 'Todos' },
+            ...BANKS.map((b) => ({ value: bankUrlValue(b), label: BANK_LABEL[b] })),
+            { separator: 'sem-banco' },
+            { value: bankUrlValue(null), label: BANK_NONE_LABEL },
+          ]}
+          value={banco ?? ALL}
+          onValueChange={(v) => {
+            setFilter({ banco: BANK_URL_VALUES.find((b) => b === v) });
+          }}
+        />
+      ) : null}
+      {household ? (
+        <Select
+          label="Contexto"
+          options={[
+            { value: 'todos', label: 'Pessoal e casal' },
+            { value: 'pessoal', label: 'Pessoal' },
+            { value: 'casal', label: 'Casal' },
+          ]}
+          value={context === 'all' ? 'todos' : context === 'household' ? 'casal' : 'pessoal'}
+          onValueChange={(v) => {
+            void navigate({
+              search: (prev) => ({
+                ...prev,
+                categoria: undefined,
+                // O casal não tem banco: o filtro sai junto.
+                ...(v === 'casal' ? { banco: undefined } : {}),
+                contexto: v === 'todos' ? 'todos' : undefined,
+                ...(v === 'pessoal' || v === 'casal' ? { escopo: v } : {}),
+              }),
+            });
+          }}
+          className="col-span-2 tablet:col-span-1"
+        />
+      ) : null}
+    </>
+  );
+
+  return (
+    <LoadingRegion label="Carregando lançamentos…">
       <title>Lançamentos · Finanças</title>
       <PageTitle
         mobileBetween={<MobileLaunchesHeader scopeTabs={<MobileScopeTabs />} />}
@@ -359,14 +470,17 @@ export function TransactionsPage() {
         role="search"
         aria-label="Filtrar lançamentos"
         className={cn(
-          '-mt-2 grid grid-cols-2 items-end gap-3 tablet:grid-cols-3 desktop:-mt-4',
-          // Busca + 5 filtros (com Banco e Contexto) ou busca + 4.
-          showBank && household
-            ? 'desktop:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]'
-            : 'desktop:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]',
+          '-mt-2 grid items-end gap-3 desktop:-mt-4',
+          !desktop
+            ? // Celular e tablet (auditoria M8): só a busca e o botão "Filtros (n)"; o resto na folha.
+              'grid-cols-[minmax(0,1fr)_auto]'
+            : // Busca + 5 filtros (com Banco e Contexto) ou busca + 4.
+              showBank && household
+              ? 'grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]'
+              : 'grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]',
         )}
       >
-        <div className="relative col-span-2 tablet:col-span-3 desktop:col-span-1">
+        <div className="relative min-w-0">
           <label htmlFor="busca-lancamentos" className="sr-only">
             Buscar na descrição
           </label>
@@ -381,83 +495,42 @@ export function TransactionsPage() {
             onChange={(e) => {
               setQ(e.target.value);
             }}
-            placeholder="Buscar na descrição"
+            // Ao lado do botão "Filtros (n)" o texto inteiro não cabia no 360.
+            placeholder={desktop ? 'Buscar na descrição' : 'Buscar'}
             autoComplete="off"
             className={cn(inputClass, 'pl-9')}
           />
         </div>
-        <MonthSelect
-          label="Período"
-          labelHidden={false}
-          allowAll
-          value={search.mes ?? ALL_MONTHS}
-          currentMonth={monthOf(today)}
-          maxMonth={maxMonth}
-          onValueChange={(v) => {
-            setFilter({ mes: v === ALL_MONTHS ? undefined : v });
-          }}
-          className="col-span-2 tablet:col-span-1"
-        />
-        <Select
-          label="Categoria"
-          options={[{ value: ALL, label: 'Todas' }, ...categoryOptions]}
-          value={search.categoria ?? ALL}
-          onValueChange={(v) => {
-            setFilter({ categoria: v === ALL ? undefined : v });
-          }}
-          // Celular: com o Banco, a Categoria ocupa a linha e Pagamento | Banco ficam lado a lado.
-          className={showBank ? 'col-span-2 tablet:col-span-1' : undefined}
-        />
-        <Select
-          label="Pagamento"
-          options={[
-            { value: ALL, label: 'Todos' },
-            ...PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] })),
-          ]}
-          value={search.pagamento ?? ALL}
-          onValueChange={(v) => {
-            setFilter({ pagamento: PAYMENT_METHODS.find((m) => m === v) });
-          }}
-        />
-        {showBank ? (
-          <Select
-            label="Banco"
-            options={[
-              { value: ALL, label: 'Todos' },
-              ...BANKS.map((b) => ({ value: bankUrlValue(b), label: BANK_LABEL[b] })),
-              { separator: 'sem-banco' },
-              { value: bankUrlValue(null), label: BANK_NONE_LABEL },
-            ]}
-            value={banco ?? ALL}
-            onValueChange={(v) => {
-              setFilter({ banco: BANK_URL_VALUES.find((b) => b === v) });
-            }}
-          />
-        ) : null}
-        {household ? (
-          <Select
-            label="Contexto"
-            options={[
-              { value: 'todos', label: 'Pessoal e casal' },
-              { value: 'pessoal', label: 'Pessoal' },
-              { value: 'casal', label: 'Casal' },
-            ]}
-            value={context === 'all' ? 'todos' : context === 'household' ? 'casal' : 'pessoal'}
-            onValueChange={(v) => {
-              void navigate({
-                search: (prev) => ({
-                  ...prev,
-                  categoria: undefined,
-                  // O casal não tem banco: o filtro sai junto.
-                  ...(v === 'casal' ? { banco: undefined } : {}),
-                  contexto: v === 'todos' ? 'todos' : undefined,
-                  ...(v === 'pessoal' || v === 'casal' ? { escopo: v } : {}),
-                }),
-              });
-            }}
-            className="col-span-2 tablet:col-span-1"
-          />
-        ) : null}
+        {desktop ? (
+          filterFields
+        ) : (
+          <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <SheetTrigger asChild>
+              <Button variant="secondary" size="lg" icon={<SlidersHorizontal aria-hidden="true" />}>
+                {activeFilterCount > 0 ? `Filtros (${String(activeFilterCount)})` : 'Filtros'}
+              </Button>
+            </SheetTrigger>
+            <SheetContent aria-describedby={undefined}>
+              <SheetHeader>
+                <SheetTitle>Filtros</SheetTitle>
+              </SheetHeader>
+              {/* Cada mudança já vale (a URL e a lista acompanham por trás da folha). */}
+              <div className="flex flex-col gap-4 px-4 pb-4">{filterFields}</div>
+              <div className="flex items-center gap-2 hairline-t px-4 pt-3 pb-4">
+                {activeFilterCount > 0 ? (
+                  <Button variant="ghost" size="lg" onClick={clearSheetFilters}>
+                    Limpar
+                  </Button>
+                ) : null}
+                <SheetClose asChild>
+                  <Button size="lg" className="flex-1">
+                    Ver lançamentos
+                  </Button>
+                </SheetClose>
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
         {(hasFilters && !noResults) || search.parcelados ? (
           <div className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-3">
             {/* Sem resultado, o "Limpar filtros" é só o do estado vazio (um botão, não dois). */}
@@ -604,7 +677,7 @@ export function TransactionsPage() {
           </>
         )}
       </div>
-    </>
+    </LoadingRegion>
   );
 }
 

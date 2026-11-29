@@ -19,7 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { DeltaText, deltaDirection } from '@/components/ui/kpi-stat';
 import { MoneyText } from '@/components/ui/money-text';
 import { SectionBlock } from '@/components/ui/section-header';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import {
   dailyQueryOptions,
   spendingByCategoryQueryOptions,
@@ -621,12 +621,11 @@ export function MonthHighlightsBlock({
       subtitle={`O que vale notar em ${name}`}
     >
       {pending ? (
-        <div role="status" className="flex flex-col gap-4">
-          <span className="sr-only">Carregando destaques…</span>
+        <LoadingStatus label="Carregando destaques…" className="flex flex-col gap-4">
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-14 w-full" />
           ))}
-        </div>
+        </LoadingStatus>
       ) : failed ? (
         <RetryAlert
           message="Não foi possível carregar os destaques."
@@ -648,7 +647,7 @@ export function MonthHighlightsBlock({
                     const id = h.action?.id;
                     void navigate({ to: '.', search: (prev) => ({ ...prev, lancamento: id }) });
                   }}
-                  className="focus-ring transition-fast flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left hover:bg-interaction-hover"
+                  className="focus-ring transition-fast flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left press-row hover:bg-interaction-hover"
                 >
                   {body(h)}
                 </button>
@@ -662,7 +661,7 @@ export function MonthHighlightsBlock({
                     ...(household ? { escopo: 'casal' as const } : {}),
                   }}
                   aria-label={`${h.label}: ${h.actionLabel ?? ''}`}
-                  className="focus-ring transition-fast flex items-center justify-between gap-3 py-3 hover:bg-interaction-hover"
+                  className="focus-ring transition-fast flex items-center justify-between gap-3 py-3 press-row hover:bg-interaction-hover"
                 >
                   {body(h)}
                 </Link>

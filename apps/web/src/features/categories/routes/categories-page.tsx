@@ -136,26 +136,35 @@ export function CategoriesPage() {
 
   const row = (c: CategoryDto) => (
     <li key={c.id} className="flex items-center gap-3 py-2.5 hairline-b">
-      <CategoryDot color={ownMark(c)} className="size-3" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        {/* O nome quebra em duas linhas no celular em vez de ser cortado (parecer da Fase 4). */}
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span
-            className={cn(
-              'min-w-0 text-body break-words',
-              c.archived ? 'text-text-subtle' : 'text-text',
-            )}
-          >
-            {c.name}
-          </span>
-          {c.systemKey ? <Badge>padrão</Badge> : null}
-          {c.archived ? <Badge>arquivada</Badge> : null}
+      {/* A bolinha fica na altura da 1ª linha quando o nome quebra (auditoria B10). */}
+      <span className="flex min-w-0 flex-1 items-start gap-3">
+        <span aria-hidden="true" className="flex h-lh shrink-0 items-center text-body">
+          <CategoryDot color={ownMark(c)} className="size-3" />
         </span>
-        {c.aliases.length > 0 ? (
-          <span className="truncate text-body-sm text-text-subtle">
-            Apelidos: {c.aliases.join(', ')}
+        <span className="flex min-w-0 flex-1 flex-col">
+          {/* O nome quebra em duas linhas no celular em vez de ser cortado (parecer da Fase 4). */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span
+              className={cn(
+                'min-w-0 text-body break-words',
+                c.archived ? 'text-text-subtle' : 'text-text',
+              )}
+            >
+              {c.name}
+            </span>
+            {c.systemKey ? <Badge>padrão</Badge> : null}
+            {c.archived ? <Badge>arquivada</Badge> : null}
           </span>
-        ) : null}
+          {c.aliases.length > 0 ? (
+            // Celular: até 2 linhas (o `title` não funciona no toque); desktop: 1 linha.
+            <span
+              className="line-clamp-2 text-body-sm wrap-break-word text-text-subtle desktop:line-clamp-1"
+              title={c.aliases.join(', ')}
+            >
+              Apelidos: {c.aliases.join(', ')}
+            </span>
+          ) : null}
+        </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
         <IconButton

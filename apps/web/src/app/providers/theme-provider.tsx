@@ -2,6 +2,7 @@ import { accentPresets, accentStyleSheet, deriveAccent, type AccentPresetId } fr
 import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { usePrefersDark } from '@/hooks/use-media-query';
 import { useUiStore, type ThemePreference } from '@/stores/ui-store';
+import { applyThemeColor } from '../theme-color';
 
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -75,6 +76,7 @@ export interface ThemeProviderProps {
  * Aplica o tema e a cor de destaque guardados no store de UI (persistido):
  * - `<html data-theme="light|dark">` com o tema **resolvido** (o `system` acompanha
  *   `prefers-color-scheme` ao vivo) e `data-theme-preference` com a escolha;
+ * - `<meta name="theme-color">` acompanhando o tema escolhido (`applyThemeColor`);
  * - `<style id="accent">` com os tokens gerados por `deriveAccent` (claro e escuro).
  * Motion: `prefers-reduced-motion` já é tratado nos tokens e no globals.css (ADR 0026).
  */
@@ -91,6 +93,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
     document.documentElement.setAttribute('data-theme-preference', theme);
+    applyThemeColor(document, theme, resolvedTheme);
   }, [resolvedTheme, theme]);
 
   useLayoutEffect(() => {

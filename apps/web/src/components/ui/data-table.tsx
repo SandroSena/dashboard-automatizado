@@ -328,7 +328,7 @@ export function CategoryTag({
   );
 }
 
-/** Célula com descrição e categoria empilhadas; a descrição trunca (texto completo no `title`). */
+/** Célula com descrição e categoria empilhadas; a descrição quebra em até 2 linhas abaixo de 1024px e trunca em 1 no desktop (texto completo no `title`). */
 export function DescriptionCell({
   description,
   category,
@@ -340,7 +340,10 @@ export function DescriptionCell({
 }) {
   return (
     <span className="flex min-w-0 flex-col leading-tight">
-      <span className="truncate text-text" title={description}>
+      <span
+        className="line-clamp-2 wrap-break-word text-text desktop:line-clamp-1"
+        title={description}
+      >
         {description}
       </span>
       <CategoryTag name={category} color={color} />

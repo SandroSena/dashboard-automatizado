@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createLazyRoute, getRouteApi } from '@tanstack/react-router';
+import { LoadingRegion } from '@/components/ui/skeleton';
 import { CoupleSpace } from '@/features/couple/components/couple-space';
 import { PersonalOverview } from '@/features/overview/components/personal-overview';
 import { useNow } from '@/hooks/use-now';
@@ -29,7 +30,8 @@ function HomePage() {
 
   if (scope === 'couple' && household) {
     return (
-      <>
+      // Um só "Carregando…" para a tela inteira (auditoria M4).
+      <LoadingRegion label="Carregando o espaço do casal…">
         <title>Espaço do casal · Finanças</title>
         <CoupleSpace
           me={me}
@@ -50,12 +52,12 @@ function HomePage() {
           }}
           scopeTabs={<MobileScopeTabs />}
         />
-      </>
+      </LoadingRegion>
     );
   }
 
   return (
-    <>
+    <LoadingRegion label="Carregando o painel…">
       <title>Visão geral · Finanças</title>
       <PersonalOverview
         me={me}
@@ -71,7 +73,7 @@ function HomePage() {
         startEditing={search.editar === true}
         onStartEditingConsumed={onEditConsumed}
       />
-    </>
+    </LoadingRegion>
   );
 }
 

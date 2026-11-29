@@ -21,6 +21,24 @@ export function memberName(m: MemberLike | undefined): string {
   return m.former ? `${m.displayName} (ex-membro)` : m.displayName;
 }
 
+/** Primeiro nome ("Maria Aparecida Cavalcanti" → "Maria"); nome de uma palavra fica igual. */
+export function firstName(displayName: string): string {
+  return displayName.trim().split(/\s+/)[0] ?? displayName;
+}
+
+/**
+ * Versão curta do `memberName` para rótulos compactos (sobretítulo "X pagou", legendas, barra de
+ * quem pagou): só o primeiro nome (auditoria M6, decidido em 2026-11-29) — um nome de 60
+ * caracteres ocupava 3 ou 4 linhas. O nome completo continua onde já cabe (títulos, frases,
+ * formulários) e no `title`/nome acessível de quem usa este.
+ */
+export function memberShortName(m: MemberLike | undefined): string {
+  if (!m) return 'Ex-membro';
+  if (m.isCurrentUser) return 'Você';
+  const first = firstName(m.displayName);
+  return m.former ? `${first} (ex-membro)` : first;
+}
+
 /** "você pagou" · "Laura pagou" · "Laura (ex-membro) pagou". */
 export function paidByText(m: MemberLike | undefined): string {
   if (!m) return 'ex-membro pagou';

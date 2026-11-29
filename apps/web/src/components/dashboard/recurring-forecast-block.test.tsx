@@ -474,7 +474,7 @@ describe('Previsto do mês (§23.3)', () => {
     return screen.findByText('Carregando o previsto do mês…');
   });
 
-  it('pior caso: descrição longa trunca (com title) e valor grande não quebra', async () => {
+  it('pior caso: descrição longa vai a 2 linhas no celular e 1 no desktop (com title) e valor grande não quebra', async () => {
     const long =
       'Mensalidade da pós-graduação em Gestão Financeira e Controladoria — turma noturna';
     useApi({
@@ -489,7 +489,7 @@ describe('Previsto do mês (§23.3)', () => {
     renderBlock();
     const region = await screen.findByRole('region', { name: 'Previsto do mês' });
     const desc = await within(region).findByText(long);
-    expect(desc).toHaveClass('truncate');
+    expect(desc).toHaveClass('line-clamp-2', 'desktop:line-clamp-1');
     expect(desc).toHaveAttribute('title', long);
     // Sem forma de pagamento: só o banco, sem "·" sobrando.
     expect(within(region).getByText('Outros')).toBeInTheDocument();

@@ -307,8 +307,12 @@ describe('Filtro "Só parcelados" (opção C) e lista por compra (L2)', () => {
     seedSeguro(); // crédito
     const h = renderApp(`/lancamentos?parcelados=true&mes=${thisMonth()}&pagamento=pix`);
     expect(await h.screen.findByText('Nenhuma compra parcelada com esses filtros')).toBeVisible();
-    await h.user.click(h.screen.getByRole('combobox', { name: 'Pagamento' }));
+    // Celular: os filtros ficam na folha "Filtros (n)" (mês e pagamento ativos).
+    await h.user.click(h.screen.getByRole('button', { name: 'Filtros (2)' }));
+    const sheet = await h.screen.findByRole('dialog', { name: 'Filtros' });
+    await h.user.click(within(sheet).getByRole('combobox', { name: 'Pagamento' }));
     await h.user.click(await h.screen.findByRole('option', { name: 'Crédito' }));
+    await h.user.click(within(sheet).getByRole('button', { name: 'Ver lançamentos' }));
     const list = await h.screen.findByRole('list', { name: 'Compras parceladas' });
     expect(
       await within(list).findByRole('button', { name: /^Seguro do carro, 10x/ }),

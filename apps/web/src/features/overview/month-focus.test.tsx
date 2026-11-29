@@ -267,8 +267,19 @@ describe('Ritmo do mês', () => {
     // O daily não responde: os blocos que dependem dele ficam no skeleton.
     server.use(http.get('*/api/dashboard/daily', () => delay('infinite')));
     const h = renderApp('/');
-    expect(await h.screen.findByText('Carregando Ritmo do mês')).toBeInTheDocument();
-    expect(await h.screen.findByText('Carregando Dias do mês')).toBeInTheDocument();
+    // Os skeletons ficam mudos; a tela anuncia "Carregando…" uma vez só (auditoria M4).
+    await waitFor(() => {
+      expect(document.querySelector('[data-loading="Carregando Ritmo do mês"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-loading="Carregando Dias do mês"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    const loading = h.screen
+      .getAllByRole('status')
+      .filter((s) => s.textContent.includes('Carregando'));
+    expect(loading).toHaveLength(1);
+    expect(loading[0]).toHaveTextContent('Carregando o painel…');
   });
 });
 

@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { transactionsInfiniteOptions } from '@/lib/api/transactions';
 import type { FinanceContext } from '@/lib/finance-context';
 import { formatDayHeading } from '@/lib/format';
@@ -68,11 +68,10 @@ function DayList({
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   if (q.isPending) {
     return (
-      <div role="status" className="flex flex-col gap-3">
-        <span className="sr-only">Carregando os lançamentos do dia…</span>
+      <LoadingStatus label="Carregando os lançamentos do dia…" className="flex flex-col gap-3">
         <Skeleton className="h-8 w-full" />
         <Skeleton className="h-8 w-full" />
-      </div>
+      </LoadingStatus>
     );
   }
   if (q.isError) {

@@ -122,7 +122,7 @@ function Ready({ view }: { view: Extract<ConsentView, { kind: 'ready' }> }) {
             <div
               key={s.scope}
               className={cn(
-                'flex items-start gap-3 rounded-control border border-border px-3 py-2.5',
+                'group/choice flex items-start gap-3 rounded-control border border-border px-3 py-2.5',
                 'has-checked:border-accent has-checked:bg-accent-subtle',
                 'has-focus-visible:outline-(length:--size-focus-ring-width) has-focus-visible:outline-offset-(--size-focus-ring-offset) has-focus-visible:outline-focus has-focus-visible:outline-solid',
               )}
@@ -142,7 +142,10 @@ function Ready({ view }: { view: Extract<ConsentView, { kind: 'ready' }> }) {
                 <label htmlFor={writeId} className="cursor-pointer text-body font-medium text-text">
                   Permitir também lançar e alterar
                 </label>
-                <span id={`${writeId}-desc`} className="text-body-sm text-text-subtle">
+                <span
+                  id={`${writeId}-desc`}
+                  className="text-body-sm text-text-subtle group-has-checked/choice:text-text"
+                >
                   {ACCESS_HINT.write} Sem isso: {ACCESS_LABEL.read.toLowerCase()}.
                 </span>
               </span>

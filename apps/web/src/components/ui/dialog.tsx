@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
+import { LoadingIsolation } from './skeleton';
 import { iconButtonVariants } from './icon-button';
 
 export const Dialog = DialogPrimitive.Root;
@@ -31,25 +32,27 @@ export function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        data-slot="overlay"
-        className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-var(--space-400))] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4',
-          'rounded-overlay border border-border bg-surface-overlay p-6 text-text shadow-overlay',
-          'data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out',
-          className,
-        )}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close
-          aria-label={closeLabel}
-          className={cn(iconButtonVariants({ size: 'md' }), 'absolute top-3 right-3')}
+      <LoadingIsolation>
+        <DialogOverlay />
+        <DialogPrimitive.Content
+          data-slot="overlay"
+          className={cn(
+            'fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-var(--space-400))] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-4',
+            'rounded-overlay border border-border bg-surface-overlay p-6 text-text shadow-overlay',
+            'data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out',
+            className,
+          )}
+          {...props}
         >
-          <X aria-hidden="true" />
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
+          {children}
+          <DialogPrimitive.Close
+            aria-label={closeLabel}
+            className={cn(iconButtonVariants({ size: 'md' }), 'absolute top-3 right-3')}
+          >
+            <X aria-hidden="true" />
+          </DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </LoadingIsolation>
     </DialogPrimitive.Portal>
   );
 }

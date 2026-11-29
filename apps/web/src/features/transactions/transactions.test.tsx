@@ -559,3 +559,49 @@ describe('Lançamentos (lista)', () => {
     );
   });
 });
+
+describe('Filtros no celular (auditoria M8)', () => {
+  it('abaixo de 1024px: busca à vista e o resto na folha "Filtros (n)"; Limpar zera a folha', async () => {
+    session.user = meCouple;
+    const h = renderApp(`/lancamentos?pagamento=pix&categoria=${CAT.groceries}`);
+    await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    const filtersArea = h.screen.getByRole('search', { name: 'Filtrar lançamentos' });
+    expect(
+      within(filtersArea).getByRole('searchbox', { name: 'Buscar na descrição' }),
+    ).toBeVisible();
+    expect(within(filtersArea).queryByRole('combobox', { name: 'Pagamento' })).toBeNull();
+
+    await h.user.click(within(filtersArea).getByRole('button', { name: 'Filtros (2)' }));
+    const sheet = await h.screen.findByRole('dialog', { name: 'Filtros' });
+    for (const label of ['Período', 'Categoria', 'Pagamento', 'Banco', 'Contexto']) {
+      expect(within(sheet).getByRole('combobox', { name: label })).toBeVisible();
+    }
+    // Cada escolha vale na hora (URL), e o contador acompanha.
+    await h.user.click(within(sheet).getByRole('combobox', { name: 'Banco' }));
+    await h.user.click(await h.screen.findByRole('option', { name: 'Nubank' }));
+    await waitFor(() => {
+      expect(currentHref(h.history)).toContain('banco=nubank');
+    });
+
+    await h.user.click(within(sheet).getByRole('button', { name: 'Limpar' }));
+    await waitFor(() => {
+      expect(currentHref(h.history)).toBe('/lancamentos');
+    });
+    await h.user.click(within(sheet).getByRole('button', { name: 'Ver lançamentos' }));
+    await waitFor(() => {
+      expect(h.screen.queryByRole('dialog', { name: 'Filtros' })).not.toBeInTheDocument();
+    });
+    expect(within(filtersArea).getByRole('button', { name: 'Filtros' })).toBeVisible();
+  });
+
+  it('no desktop os filtros continuam em linha, sem a folha', async () => {
+    setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
+    session.user = meSolo;
+    const h = renderApp('/lancamentos');
+    await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    const filtersArea = h.screen.getByRole('search', { name: 'Filtrar lançamentos' });
+    expect(within(filtersArea).getByRole('combobox', { name: 'Pagamento' })).toBeVisible();
+    expect(within(filtersArea).queryByRole('button', { name: /^Filtros/ })).toBeNull();
+  });
+});

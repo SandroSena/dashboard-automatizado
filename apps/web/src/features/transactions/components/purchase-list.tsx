@@ -75,11 +75,14 @@ function PurchaseRow({
         onClick={() => {
           onOpen(p.groupId, shown?.id);
         }}
-        className="focus-ring transition-fast grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 text-left hover:bg-interaction-hover tablet:grid-cols-[minmax(0,1fr)_auto_auto] tablet:px-2"
+        className="focus-ring transition-fast grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 text-left press-row hover:bg-interaction-hover tablet:grid-cols-[minmax(0,1fr)_auto_auto] tablet:px-2"
       >
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-body text-text" title={p.description}>
+            <span
+              className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1"
+              title={p.description}
+            >
               {p.description}
             </span>
             <Badge>

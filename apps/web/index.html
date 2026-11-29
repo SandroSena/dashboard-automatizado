@@ -2,7 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: sem ele os env(safe-area-inset-*) valem 0 e o iPhone instalado recorta
+         a barra inferior (auditoria M1). As áreas seguras são descontadas no cabeçalho, na barra
+         inferior, nas folhas e nos toasts. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Finanças</title>
     <!-- Ícone do app: opção B, cor fixa (gerado por scripts/gen-icons.mjs — design-system-v0 §20). -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />

@@ -85,7 +85,7 @@ export function BankBars({ items, month }: BankBarsProps) {
               search={{ mes: month, banco: bankUrlValue(item.bank) }}
               className={cn(
                 'focus-ring transition-fast grid min-h-11 grid-cols-[minmax(0,1fr)_auto_3rem_1rem] items-center gap-x-2.5 gap-y-1.5 rounded-sm px-1 py-2',
-                'hover:bg-interaction-hover',
+                'press-row hover:bg-interaction-hover',
               )}
             >
               <span className="flex min-w-0 items-center gap-2">

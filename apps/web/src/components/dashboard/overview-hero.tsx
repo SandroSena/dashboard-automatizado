@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { MoneyFigure } from '@/components/ui/money-figure';
-import { Skeleton } from '@/components/ui/skeleton';
+import { heroFontSize, MoneyFigure } from '@/components/ui/money-figure';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { formatGreeting } from '@/lib/greeting';
 import { enter } from '@/lib/motion';
 
@@ -99,7 +99,8 @@ export function OverviewHero({
 
       <div
         data-swap={figureSwaps ? '' : undefined}
-        className="mt-6 min-w-0 desktop:col-start-1 desktop:row-start-3 desktop:mt-5"
+        // `@container`: o número grande (e o `--text-hero`, em `cqi`) mede a própria coluna.
+        className="@container mt-6 min-w-0 desktop:col-start-1 desktop:row-start-3 desktop:mt-5"
       >
         {figureSlot ??
           (figure ? (
@@ -112,16 +113,17 @@ export function OverviewHero({
                 data-testid="hero-figure"
                 className="mb-5 text-hero text-text"
                 {...enter('figure', 60)}
+                // Valor de milhão não corta no 360: encolhe até caber na coluna.
+                style={{ ...enter('figure', 60).style, fontSize: heroFontSize(figure.cents) }}
               >
                 <MoneyFigure cents={figure.cents} variant="hero" negativeTone={figure.negative} />
               </p>
             </>
           ) : (
-            <div role="status" className="mb-5 flex flex-col gap-3">
-              <span className="sr-only">Carregando o saldo do mês…</span>
+            <LoadingStatus label="Carregando o saldo do mês…" className="mb-5 flex flex-col gap-3">
               <Skeleton className="h-4 w-36" />
               <Skeleton className="h-16 w-full max-w-md" />
-            </div>
+            </LoadingStatus>
           ))}
         {/* `div`: a frase pode ser um skeleton enquanto carrega. */}
         <div
@@ -129,10 +131,13 @@ export function OverviewHero({
           {...enter('rise', 130, 6)}
         >
           {lede ?? (
-            <span role="status" aria-live="polite" className="inline-block w-full max-w-md">
-              <span className="sr-only">Carregando o resumo…</span>
+            <LoadingStatus
+              as="span"
+              label="Carregando o resumo…"
+              className="inline-block w-full max-w-md"
+            >
               <Skeleton className="h-5 w-full" />
-            </span>
+            </LoadingStatus>
           )}
         </div>
         {actions ? (

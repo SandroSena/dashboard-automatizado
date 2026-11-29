@@ -24,6 +24,13 @@ export const PAYMENT_METHODS = Object.keys(PAYMENT_METHOD_LABEL) as PaymentMetho
 export const BANK_LABEL: Readonly<Record<Bank, string>> = BANK_LABELS;
 /** Ordem fixa dos bancos (botões do formulário, filtro e desempate do bloco do painel). */
 export const BANKS: readonly Bank[] = bankSchema.options;
+/**
+ * Banco na linha de um lançamento, ao lado da categoria: "Outros" vira "Outro banco" — "Outros ·
+ * Outros" (categoria e banco) parecia repetido (auditoria B8). Filtros e formulário seguem
+ * com `BANK_LABEL`.
+ */
+export const bankLineLabel = (bank: Bank): string =>
+  bank === 'other' ? 'Outro banco' : BANK_LABEL[bank];
 /** Lançamento pessoal antigo, de antes do campo Banco (só no filtro e no bloco do painel). */
 export const BANK_NONE_LABEL = 'Sem banco';
 

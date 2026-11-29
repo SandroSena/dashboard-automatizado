@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/data-table';
 import { MoneyText } from '@/components/ui/money-text';
 import { BlockFooter, SectionBlock } from '@/components/ui/section-header';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, LoadingStatus } from '@/components/ui/skeleton';
 import { blockActionClass } from '@/components/ui/text-link';
 import { categoriesQueryOptions } from '@/lib/api/categories';
 import { categoryMarks, colorFields, markOf } from '@/lib/category-marks';
@@ -102,12 +102,11 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
       }
     >
       {q.isPending ? (
-        <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Carregando próximas parcelas…</span>
+        <LoadingStatus label="Carregando próximas parcelas…" className="flex flex-col gap-3">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-8 w-full" />
           ))}
-        </div>
+        </LoadingStatus>
       ) : q.isError ? (
         <BlockError
           message="Não foi possível carregar as próximas parcelas."
@@ -151,7 +150,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
                       });
                     }}
                     className={cn(
-                      'focus-ring transition-fast grid w-full cursor-pointer items-center gap-x-3 py-1.5 text-left hover:bg-interaction-hover',
+                      'focus-ring transition-fast grid w-full cursor-pointer items-center gap-x-3 py-1.5 text-left press-row hover:bg-interaction-hover',
                       'grid-cols-[3.5rem_minmax(0,1fr)_auto_auto]',
                     )}
                   >
@@ -159,7 +158,10 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
                       {formatDateShort(i.date)}
                     </span>
                     <span className="flex min-w-0 flex-col leading-tight">
-                      <span className="truncate text-body text-text" title={i.description}>
+                      <span
+                        className="line-clamp-2 text-body wrap-break-word text-text desktop:line-clamp-1"
+                        title={i.description}
+                      >
                         {name}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-body-sm text-text-subtle">
@@ -226,7 +228,7 @@ function InstallmentsTimeline({
                 cents={m.totalCents}
                 className="mt-2 block text-lead font-semibold tracking-tight text-text"
               />
-              <span className="block truncate text-body-sm text-text-subtle">
+              <span className="line-clamp-2 text-body-sm wrap-break-word text-text-subtle desktop:line-clamp-1">
                 {single
                   ? `${name} · ${String(single.installment.number)} de ${String(single.installment.total)}`
                   : inMonth.length > 1
@@ -274,7 +276,7 @@ function InstallmentsTimeline({
                   onClick={() => {
                     onOpen(single.groupId, single.transactionId);
                   }}
-                  className="focus-ring transition-fast flex w-full cursor-pointer flex-col items-stretch rounded-sm pr-2 text-left tabular-nums hover:bg-interaction-hover"
+                  className="focus-ring transition-fast flex w-full cursor-pointer flex-col items-stretch rounded-sm pr-2 text-left tabular-nums press-row hover:bg-interaction-hover"
                 >
                   {content}
                 </button>
