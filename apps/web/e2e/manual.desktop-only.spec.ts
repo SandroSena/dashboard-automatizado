@@ -1375,6 +1375,153 @@ async function categoryId(
   return c.id;
 }
 
+/**
+ * Status financeiro (ADR 0028 + revisão "próximo mês") e o ponto de partida em Preferências, com
+ * o seed (hoje = 29/11/2026: novembro em andamento e dezembro como próximo, sem receita). Depois
+ * lança um "Salário" com data 15/12 (o caso de uso: salário lançado à mão com data futura) e
+ * captura de novo; define o ponto de partida, mostra o status com ele, remove pelo diálogo e
+ * captura o aviso com "Desfazer". No fim apaga o salário: nada fica para os testes seguintes.
+ * Também as telas do celular da auditoria (PR #24): o menu com o X e os filtros em folha.
+ */
+test('status financeiro, ponto de partida e o celular', async ({ browser, playwright }) => {
+  const status = async (page: Page) => {
+    await expect(page.getByRole('heading', { level: 1, name: 'Status financeiro' })).toBeVisible();
+    await expect(page.getByRole('region', { name: / Em andamento$/ })).toBeVisible();
+  };
+  await shoot(browser, {
+    file: 'status-financeiro-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/status-financeiro',
+    fullPage: true,
+    action: status,
+  });
+  await shoot(browser, {
+    file: 'status-financeiro-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/status-financeiro',
+    fullPage: true,
+    action: status,
+  });
+
+  // O salário de dezembro lançado à mão, com a data em que cai.
+  const sandro = await api(playwright, 'sandro');
+  const salary = await sandro.post('/api/transactions', {
+    data: {
+      context: 'personal',
+      type: 'income',
+      amountCents: 1_100_000,
+      categoryId: await categoryId(sandro, 'salary'),
+      occurredOn: '2026-12-15',
+      description: 'Salário',
+      paymentMethod: 'transfer',
+      bank: 'itau',
+    },
+  });
+  expect(salary.ok(), await salary.text()).toBeTruthy();
+  const salaryId = ((await salary.json()) as { items: { id: string }[] }).items[0]?.id ?? '';
+  await shoot(browser, {
+    file: 'status-salario-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/status-financeiro',
+    fullPage: true,
+    action: status,
+  });
+  expect((await sandro.delete(`/api/transactions/${salaryId}`)).ok()).toBeTruthy();
+
+  // Ponto de partida: preencher, salvar, ver no status, remover (diálogo) e o aviso com Desfazer.
+  const context = await newContext(browser, 'desktop', 'sandro');
+  const page = await context.newPage();
+  await page.goto('/preferencias#ponto-de-partida');
+  await settle(page);
+  const section = page.locator('#ponto-de-partida');
+  await section.getByLabel('Data').fill('2026-08-31');
+  await section.getByText('Tinha dinheiro', { exact: true }).click();
+  await section.getByLabel('Valor').fill('2.300,00');
+  await section.getByLabel('Valor').blur();
+  await expect(section.getByText(/^Em 31 de agosto de 2026 você tinha/)).toBeVisible();
+  const centerSection = async () => {
+    await section.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+    });
+    await page.waitForTimeout(700);
+  };
+  await centerSection();
+  await snap(page, 'ponto-partida-1440-claro.png');
+  await section.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Ponto de partida salvo', { exact: true })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Remover ponto de partida' })).toBeVisible();
+
+  const withStart = await newContext(browser, 'desktop', 'sandro');
+  const statusPage = await withStart.newPage();
+  await statusPage.goto('/status-financeiro');
+  await settle(statusPage);
+  await status(statusPage);
+  await expect(statusPage.getByText(/você tinha R\$\s2\.300,00/)).toBeVisible();
+  await snap(statusPage, 'status-ponto-1440-claro.png', true);
+  await withStart.close();
+
+  // Espera o aviso "salvo" sair para não aparecer junto do diálogo.
+  await expect(page.getByText('Ponto de partida salvo', { exact: true })).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await centerSection();
+  await section.getByRole('button', { name: 'Remover ponto de partida' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Remover o ponto de partida?' });
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(700);
+  await snap(page, 'ponto-partida-remover-1440-claro.png');
+  await dialog.getByRole('button', { name: 'Remover ponto de partida' }).click();
+  await expect(page.getByText('Ponto de partida removido', { exact: true })).toBeVisible();
+  await page.waitForTimeout(700);
+  await snap(page, 'ponto-partida-removido-1440-claro.png');
+  await context.close();
+  const left = (await (await sandro.get('/api/me/starting-balance')).json()) as {
+    startingBalance: unknown;
+  };
+  expect(left.startingBalance).toBeNull();
+  await sandro.dispose();
+
+  // Celular: o menu em folha com o X (sem alça) e os filtros de Lançamentos em "Filtros (n)".
+  await shoot(browser, {
+    file: 'menu-celular-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/status-financeiro',
+    fullPage: false,
+    action: async (p) => {
+      await p
+        .getByRole('group', { name: 'Ações principais' })
+        .getByRole('button', { name: 'Menu' })
+        .click();
+      await expect(p.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'lancamentos-filtros-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&banco=nubank',
+    fullPage: false,
+    action: async (p) => {
+      await expect(p.getByRole('button', { name: 'Filtros (2)' })).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'filtros-folha-360-claro.png',
+    size: 'mobile',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&banco=nubank',
+    fullPage: false,
+    action: async (p) => {
+      await p.getByRole('button', { name: 'Filtros (2)' }).click();
+      await expect(p.getByRole('dialog', { name: 'Filtros' })).toBeVisible();
+    },
+  });
+});
+
 test('Claude: token criado e lista de tokens', async ({ browser, playwright }) => {
   const context = await newContext(browser, 'desktop', 'sandro');
   const page = await context.newPage();

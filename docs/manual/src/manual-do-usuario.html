@@ -111,6 +111,13 @@
               ><span class="pg" data-for="recorrentes"></span>
             </li>
             <li>
+              <a href="#status">Status financeiro</a><span class="pg" data-for="status"></span>
+            </li>
+            <li>
+              <a href="#ponto-partida">Ponto de partida do saldo</a
+              ><span class="pg" data-for="ponto-partida"></span>
+            </li>
+            <li>
               <a href="#categorias">Categorias</a><span class="pg" data-for="categorias"></span>
             </li>
             <li>
@@ -157,9 +164,9 @@
           data-src="app"
           data-alt="Topo da Visão geral com o menu, a busca, Pessoal e Casal, Lançar e a conta"
         >
-          <span class="mark" style="--x: 25%; --y: 50%">1</span>
-          <span class="mark" style="--x: 55.1%; --y: 50%">2</span>
-          <span class="mark" style="--x: 72.5%; --y: 50%">3</span>
+          <span class="mark" style="--x: 25.3%; --y: 50%">1</span>
+          <span class="mark" style="--x: 49%; --y: 50%">2</span>
+          <span class="mark" style="--x: 72.4%; --y: 50%">3</span>
           <span class="mark" style="--x: 82.1%; --y: 50%">4</span>
           <span class="mark" style="--x: 92.2%; --y: 50%">5</span>
         </div>
@@ -169,8 +176,8 @@
         <li>
           <span class="ref">1</span
           ><span
-            ><b>Menu:</b> Visão geral, Lançamentos, Orçamentos e Categorias. Um traço embaixo mostra
-            onde você está e desliza quando você muda de tela.</span
+            ><b>Menu:</b> Visão geral, Lançamentos, Status financeiro, Orçamentos e Categorias. Um
+            traço embaixo mostra onde você está e desliza quando você muda de tela.</span
           >
         </li>
         <li>
@@ -211,8 +218,8 @@
           data-src="app"
           data-alt="Cabeçalho numa tela de 1024 pontos, com a busca virando lupa"
         >
-          <span class="hl" style="--x: 54.6%; --y: 10%; --w: 4.1%; --h: 33%"></span>
-          <span class="mark" style="--x: 56.7%; --y: 76%">1</span>
+          <span class="hl" style="--x: 63.3%; --y: 10%; --w: 4%; --h: 33%"></span>
+          <span class="mark" style="--x: 65.3%; --y: 76%">1</span>
         </div>
         <figcaption>Numa tela de 1024 pontos, a busca vira a lupa.</figcaption>
       </figure>
@@ -250,6 +257,11 @@
             embaixo da tela. A busca é a lupa, no alto. Pessoal e Casal viram dois botões largos,
             fáceis de tocar.
           </p>
+          <p>
+            Toque em <span class="ui">Menu</span>: as telas abrem numa folha que sobe de baixo.
+            Toque numa delas e a folha fecha sozinha; para fechar sem escolher, use o <b>X</b> no
+            canto.
+          </p>
           <p>Tudo o que este manual mostra no computador funciona igual no celular.</p>
         </div>
         <figure class="fig">
@@ -261,6 +273,34 @@
             data-alt="Visão geral no celular"
           ></div>
           <figcaption>A Visão geral no celular.</figcaption>
+        </figure>
+      </div>
+      <div class="split mt-4" style="grid-template-columns: 1fr 52mm">
+        <div>
+          <p>
+            A folha do menu lista as cinco telas e marca a que está aberta
+            <span class="ref">1</span>. O <b>X</b> <span class="ref">2</span> fica sempre no mesmo
+            lugar, mesmo que a lista role.
+          </p>
+          <p class="subtle">
+            As outras folhas do app (os filtros de Lançamentos, a compra parcelada) funcionam do
+            mesmo jeito: X no canto, sem precisar arrastar.
+          </p>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="menu-celular-360-claro.png"
+            data-src="app"
+            data-ratio="720/1520"
+            data-alt="Menu do celular aberto, com o X no canto"
+          >
+            <span class="hl" style="--x: 0%; --y: 80.5%; --w: 100%; --h: 5.8%"></span>
+            <span class="mark" style="--x: 70%; --y: 83.4%">1</span>
+            <span class="hl" style="--x: 85.5%; --y: 63.6%; --w: 12.5%; --h: 4.2%"></span>
+            <span class="mark" style="--x: 81.5%; --y: 65.7%">2</span>
+          </div>
+          <figcaption>O menu no celular.</figcaption>
         </figure>
       </div>
 
@@ -620,6 +660,10 @@
                   No iPhone, o atalho pede o login uma vez: ele guarda a entrada separada do Safari.
                 </li>
                 <li>Precisa de internet, como o site.</li>
+                <li>
+                  Em celulares com entalhe ou câmera na tela, nada fica escondido atrás dela. A cor
+                  da barra do sistema acompanha o tema: clara no Claro, escura no Escuro.
+                </li>
                 <li>Não é app de loja: não manda notificações e se atualiza sozinho.</li>
               </ul>
             </div>
@@ -780,7 +824,8 @@
         </figure>
       </div>
       <p class="mt-4">
-        Mais abaixo, em Preferências, ficam os atalhos para <span class="ui">Editar painel</span>,
+        Mais abaixo, em Preferências, ficam os atalhos para <span class="ui">Editar painel</span>, o
+        <span class="ui">Ponto de partida do saldo</span> (usado pelo Status financeiro), os atalhos
         para <span class="ui">Conexões e tokens do Claude</span>, para o espaço do casal e para
         <span class="ui">Excluir conta</span>. Cada um tem um capítulo neste manual.
       </p>
@@ -1347,6 +1392,21 @@
             </td>
           </tr>
           <tr>
+            <td class="say">qual meu saldo acumulado?</td>
+            <td>
+              Mostra o Status financeiro: o que veio do mês passado, o saldo de hoje e como o mês
+              termina. Nada é lançado.
+            </td>
+          </tr>
+          <tr>
+            <td class="say">quanto vai sobrar em dezembro?</td>
+            <td>O resultado e o fim previsto do mês que vem, com o que já está lançado.</td>
+          </tr>
+          <tr>
+            <td class="say">em 31/08 eu tinha 2.300 na conta</td>
+            <td>Define o <b>ponto de partida</b> do saldo (veja "Status financeiro").</td>
+          </tr>
+          <tr>
             <td class="say">crie uma categoria chamada Card Games</td>
             <td>Cria uma categoria pessoal. A cor você escolhe depois, na tela Categorias.</td>
           </tr>
@@ -1436,19 +1496,19 @@
           class="shot frame"
           data-cap="recortes/painel-topo.png"
           data-src="app"
-          data-ratio="2880/1100"
+          data-ratio="2880/1012"
           data-alt="Topo da Visão geral: saldo grande, mês, medidor do mês e resumo"
         >
-          <span class="hl" style="--x: 2.4%; --y: 29.1%; --w: 53.5%; --h: 38.2%"></span>
-          <span class="mark" style="--x: 2.4%; --y: 67.3%">1</span>
-          <span class="hl" style="--x: 58.7%; --y: 5.8%; --w: 21%; --h: 9.1%"></span>
-          <span class="mark" style="--x: 69.2%; --y: 19.5%">2</span>
-          <span class="hl" style="--x: 79.9%; --y: 4.2%; --w: 17.6%; --h: 12.7%"></span>
-          <span class="mark" style="--x: 88.7%; --y: 21%">3</span>
-          <span class="hl" style="--x: 57.6%; --y: 35.5%; --w: 39.6%; --h: 32.3%"></span>
-          <span class="mark" style="--x: 97.2%; --y: 51.6%">4</span>
-          <span class="hl" style="--x: 2.4%; --y: 71.8%; --w: 95.1%; --h: 27.3%"></span>
-          <span class="mark" style="--x: 50%; --y: 71.8%">5</span>
+          <span class="hl" style="--x: 2.4%; --y: 31.6%; --w: 53.5%; --h: 32.8%"></span>
+          <span class="mark" style="--x: 2.4%; --y: 64.4%">1</span>
+          <span class="hl" style="--x: 58.7%; --y: 6.3%; --w: 21%; --h: 9.9%"></span>
+          <span class="mark" style="--x: 69.2%; --y: 21.1%">2</span>
+          <span class="hl" style="--x: 79.9%; --y: 4.5%; --w: 17.6%; --h: 13.8%"></span>
+          <span class="mark" style="--x: 88.7%; --y: 22.8%">3</span>
+          <span class="hl" style="--x: 57.6%; --y: 29.8%; --w: 39.6%; --h: 35.2%"></span>
+          <span class="mark" style="--x: 97.2%; --y: 47.4%">4</span>
+          <span class="hl" style="--x: 2.4%; --y: 69.4%; --w: 95.1%; --h: 29.6%"></span>
+          <span class="mark" style="--x: 50%; --y: 69.4%">5</span>
         </div>
         <figcaption>O alto da Visão geral de Sandro em 29 de novembro de 2026.</figcaption>
       </figure>
@@ -1765,13 +1825,13 @@
           class="shot frame"
           data-cap="recortes/primeiro-mes-topo.png"
           data-src="app"
-          data-ratio="2880/1110"
+          data-ratio="2880/1022"
           data-alt="Visão geral no primeiro mês"
         >
-          <span class="hl" style="--x: 2.4%; --y: 28.8%; --w: 53.5%; --h: 36%"></span>
-          <span class="mark" style="--x: 2.4%; --y: 64.8%">1</span>
-          <span class="hl" style="--x: 2.4%; --y: 67.5%; --w: 95.1%; --h: 30.7%"></span>
-          <span class="mark" style="--x: 50%; --y: 67.5%">2</span>
+          <span class="hl" style="--x: 2.4%; --y: 31.3%; --w: 53.5%; --h: 30.5%"></span>
+          <span class="mark" style="--x: 2.4%; --y: 61.8%">1</span>
+          <span class="hl" style="--x: 2.4%; --y: 64.7%; --w: 95.1%; --h: 33.4%"></span>
+          <span class="mark" style="--x: 50%; --y: 64.7%">2</span>
         </div>
         <figcaption>
           <span class="ref">1</span> "Sobram até agora", em letras grandes.
@@ -1899,7 +1959,7 @@
           class="shot frame"
           data-cap="recortes/visao-geral-consolidado.png"
           data-src="app"
-          data-ratio="2880/1110"
+          data-ratio="2880/1022"
           data-alt="Visão geral com a minha parte do casal"
         ></div>
         <figcaption>
@@ -2017,6 +2077,47 @@
       <p class="subtle mt-2">
         Nada encontrado? <span class="ui">Limpar filtros</span> volta à lista completa.
       </p>
+      <div class="split mt-4" style="grid-template-columns: 1fr 52mm 52mm">
+        <div>
+          <h4>No celular</h4>
+          <p>
+            No celular (e em telas com menos de 1024 pontos), fica à vista só a busca. Os outros
+            filtros moram no botão <span class="ui">Filtros</span>; o número entre parênteses diz
+            quantos estão ligados <span class="ref">1</span>.
+          </p>
+          <p>
+            Toque nele: a folha abre com Período, Categoria, Pagamento, Banco e Contexto. Cada
+            mudança já vale na lista. <span class="ui">Ver lançamentos</span> fecha a folha
+            <span class="ref">2</span>; <span class="ui">Limpar</span> tira todos.
+          </p>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="lancamentos-filtros-360-claro.png"
+            data-src="app"
+            data-ratio="720/1520"
+            data-alt="Lançamentos no celular com o botão Filtros (2)"
+          >
+            <span class="hl" style="--x: 57.8%; --y: 54.8%; --w: 38%; --h: 5.6%"></span>
+            <span class="mark" style="--x: 77%; --y: 62.5%">1</span>
+          </div>
+          <figcaption>"Filtros (2)": mês e banco.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="filtros-folha-360-claro.png"
+            data-src="app"
+            data-ratio="720/1520"
+            data-alt="Folha de filtros aberta no celular"
+          >
+            <span class="hl" style="--x: 30%; --y: 92.4%; --w: 66%; --h: 5.6%"></span>
+            <span class="mark" style="--x: 62%; --y: 88%">2</span>
+          </div>
+          <figcaption>A folha dos filtros.</figcaption>
+        </figure>
+      </div>
       <figure class="fig">
         <div
           class="shot frame"
@@ -2147,15 +2248,15 @@
           class="shot frame"
           data-cap="recortes/painel-mes-futuro.png"
           data-src="app"
-          data-ratio="2880/1930"
+          data-ratio="2880/1842"
           data-alt="Painel de fevereiro de 2027, um mês futuro"
         >
-          <span class="hl" style="--x: 57.6%; --y: 25.8%; --w: 39.4%; --h: 8.1%"></span
-          ><span class="mark" style="--x: 55.8%; --y: 29.8%">1</span
-          ><span class="hl" style="--x: 2.4%; --y: 36.5%; --w: 95.1%; --h: 15.3%"></span
-          ><span class="mark" style="--x: 50%; --y: 36.5%">2</span
-          ><span class="hl" style="--x: 2.4%; --y: 56.5%; --w: 62.8%; --h: 42%"></span
-          ><span class="mark" style="--x: 2.4%; --y: 56.5%">3</span>
+          <span class="hl" style="--x: 57.6%; --y: 24%; --w: 39.4%; --h: 6.6%"></span
+          ><span class="mark" style="--x: 55.8%; --y: 27.3%">1</span
+          ><span class="hl" style="--x: 2.4%; --y: 34.6%; --w: 95.1%; --h: 14.2%"></span
+          ><span class="mark" style="--x: 50%; --y: 34.6%">2</span
+          ><span class="hl" style="--x: 2.4%; --y: 55.4%; --w: 62.8%; --h: 41%"></span
+          ><span class="mark" style="--x: 2.4%; --y: 55.4%">3</span>
         </div>
         <figcaption>Fevereiro de 2027, visto em novembro de 2026.</figcaption>
       </figure>
@@ -2641,6 +2742,374 @@
       </figure>
     </section>
 
+    <!-- ══════════════════════════════ 7d. STATUS FINANCEIRO ══════════════════════════════ -->
+    <section class="sheet flow chap doc-usuario">
+      <div class="chapter">
+        <p class="overline">Manual do usuário · Todo dia</p>
+        <h2 id="status">Status financeiro</h2>
+        <p>
+          Quanto sobra (ou falta) neste mês e no próximo, e com quanto você chega ao fim de cada um,
+          carregando o que sobrou ou faltou nos meses anteriores. Fica no menu, entre Lançamentos e
+          Orçamentos.
+        </p>
+      </div>
+
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Só seu</span>O Status financeiro soma só os seus lançamentos
+          pessoais. As despesas do casal (nem a sua metade) não entram, e a outra pessoa não vê nada
+          desta tela.
+        </div>
+      </div>
+
+      <h3>Este mês e o próximo, lado a lado</h3>
+      <p>
+        À esquerda, o mês em andamento; à direita, o próximo, com a borda <b>tracejada</b> porque
+        ainda é previsão. Cada um tem dois números grandes:
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/status-topo.png"
+          data-src="app"
+          data-ratio="2784/610"
+          data-alt="Status financeiro: novembro em andamento e dezembro como próximo mês"
+        >
+          <span class="hl" style="--x: 1.2%; --y: 26.9%; --w: 24.3%; --h: 32.8%"></span>
+          <span class="mark" style="--x: 18%; --y: 26.9%">1</span>
+          <span class="hl" style="--x: 24.5%; --y: 26.9%; --w: 24.3%; --h: 32.8%"></span>
+          <span class="mark" style="--x: 41%; --y: 26.9%">2</span>
+          <span class="hl" style="--x: 1.2%; --y: 60.3%; --w: 42.2%; --h: 24.3%"></span>
+          <span class="mark" style="--x: 30%; --y: 60.3%">3</span>
+          <span class="hl" style="--x: 51.2%; --y: 7.4%; --w: 26.6%; --h: 17.2%"></span>
+          <span class="mark" style="--x: 78.9%; --y: 16%">4</span>
+        </div>
+        <figcaption>
+          Novembro e dezembro de 2026, com os dados de exemplo: <span class="ref">1</span> resultado
+          do mês, <span class="ref">2</span> fim do mês, <span class="ref">3</span> hoje e o ponto
+          mais baixo, <span class="ref">4</span> o próximo mês, tracejado.
+        </figcaption>
+      </figure>
+      <dl class="terms">
+        <dt>Resultado de &lt;mês&gt;</dt>
+        <dd>
+          O que <b>sobra ou falta</b> só naquele mês: receitas − gastos lançados − recorrentes que
+          ainda vão cair. Verde com <b>+</b> e "sobra no mês"; vermelho com <b>−</b> e "falta no
+          mês".
+        </dd>
+        <dt>Fim de &lt;mês&gt;</dt>
+        <dd>
+          Com quanto você <b>termina</b> o mês: o resultado mais o que <b>veio</b> do mês anterior.
+          O fim de um mês é o começo do seguinte.
+        </dd>
+        <dt>Hoje</dt>
+        <dd>
+          Só no mês em andamento: o saldo até hoje e o <b>ponto mais baixo</b> do mês, com o dia em
+          que ele acontece (e quando volta ao positivo).
+        </dd>
+      </dl>
+
+      <h3>A conta, linha a linha</h3>
+      <p>
+        Embaixo dos números, cada cartão abre a conta: receitas do mês, gastos lançados, recorrentes
+        que ainda vão cair, o resultado, o que veio do mês anterior e o fim. Toque em
+        <span class="ui">Ver …</span> para ver a lista de cada linha.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/status-proximo.png"
+          data-src="app"
+          data-ratio="1392/1590"
+          data-alt="Cartão de dezembro: falta no mês, mas termina positivo; nenhuma receita lançada"
+        >
+          <span class="hl" style="--x: 2.4%; --y: 21.9%; --w: 78.6%; --h: 5.8%"></span>
+          <span class="mark" style="--x: 83.2%; --y: 24.8%">1</span>
+          <span class="hl" style="--x: 2.4%; --y: 27.4%; --w: 78.6%; --h: 5.8%"></span>
+          <span class="mark" style="--x: 83.2%; --y: 30.3%">2</span>
+          <span class="hl" style="--x: 2.4%; --y: 64.3%; --w: 95.1%; --h: 12.2%"></span>
+          <span class="mark" style="--x: 2.4%; --y: 64.3%">3</span>
+          <span class="hl" style="--x: 2.4%; --y: 76.2%; --w: 95.1%; --h: 22.9%"></span>
+          <span class="mark" style="--x: 2.4%; --y: 76.2%">4</span>
+        </div>
+        <figcaption>
+          Dezembro sem salário lançado: <span class="ref">1</span> quando o mês falta mas o fim
+          ainda é positivo (ou o contrário), uma frase explica; <span class="ref">2</span> o aviso
+          "Nenhuma receita lançada em dezembro ainda"; <span class="ref">3</span> os recorrentes que
+          vão cair; <span class="ref">4</span> resultado, o que veio e o fim.
+        </figcaption>
+      </figure>
+
+      <h3>Exemplo: o salário que cai no dia 15</h3>
+      <p>
+        O app não adivinha receitas: o salário varia e entra quando você lança. Lance o salário
+        assim que souber o valor, <b>com a data em que ele cai</b> (por exemplo, 15 de dezembro),
+        pelo botão Lançar ou pelo Claude. Ele já entra na conta do próximo mês.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/status-salario.png"
+          data-src="app"
+          data-ratio="1392/1506"
+          data-alt="Cartão de dezembro com o salário de 15/12 lançado"
+        >
+          <span class="hl" style="--x: 2.4%; --y: 39.2%; --w: 95.1%; --h: 12.9%"></span>
+          <span class="mark" style="--x: 2.4%; --y: 39.2%">1</span>
+          <span class="hl" style="--x: 2.4%; --y: 74.9%; --w: 95.1%; --h: 9%"></span>
+          <span class="mark" style="--x: 2.4%; --y: 74.9%">2</span>
+          <span class="hl" style="--x: 49%; --y: 9.6%; --w: 48.6%; --h: 13.3%"></span>
+          <span class="mark" style="--x: 49%; --y: 9.6%">3</span>
+        </div>
+        <figcaption>
+          Com o salário de 15/12 lançado: <span class="ref">1</span> ele aparece nas receitas de
+          dezembro, <span class="ref">2</span> o resultado vira "sobra no mês" e
+          <span class="ref">3</span> o fim de dezembro sobe.
+        </figcaption>
+      </figure>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Vai dar para pagar a fatura?</span>Olhe o
+          <b>Fim do próximo mês</b>. Ele junta o que sobra deste mês com o salário do mês que vem e
+          tira os gastos já lançados e os recorrentes. Se ficar positivo, o resto do salário atual
+          mais o próximo cobrem a fatura e as contas. As compras no cartão já estão lá, cada uma na
+          data em que foi feita, então <b>não lance a fatura</b> de novo.
+        </div>
+      </div>
+
+      <h3>Saldo dia a dia e Mês a mês</h3>
+      <p>
+        O gráfico mostra o saldo de cada dia do mês em andamento: linha cheia para o que já
+        aconteceu, tracejada para o que ainda vai acontecer, e um ponto no mais baixo. Ao lado (ou
+        embaixo, em telas menores), a tabela <b>Mês a mês</b> mostra, para cada mês desde o seu
+        primeiro lançamento, o que veio, as receitas, os gastos, o resultado e o fim.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/status-mes-a-mes.png"
+          data-src="app"
+          data-ratio="2784/960"
+          data-alt="Gráfico Saldo dia a dia e tabela Mês a mês"
+        >
+          <span class="hl" style="--x: 35.7%; --y: 27.1%; --w: 2.7%; --h: 47.3%"></span>
+          <span class="mark" style="--x: 39.4%; --y: 50.7%">1</span>
+          <span class="hl" style="--x: 8.8%; --y: 62.6%; --w: 13.4%; --h: 7.4%"></span>
+          <span class="mark" style="--x: 7.7%; --y: 66.3%">2</span>
+          <span class="hl" style="--x: 41.9%; --y: 61%; --w: 56.9%; --h: 35.7%"></span>
+          <span class="mark" style="--x: 41.9%; --y: 61%">3</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> Hoje, no gráfico. <span class="ref">2</span> O dia mais baixo
+          do mês. <span class="ref">3</span> A linha do mês em andamento e a do <b>Próximo</b>,
+          tracejada.
+        </figcaption>
+      </figure>
+
+      <h3>Como a conta é feita</h3>
+      <ul>
+        <li>
+          <b>Só o que está lançado.</b> Gastos do dia a dia que você ainda não lançou não aparecem.
+        </li>
+        <li><b>Compra no cartão conta na data da compra</b>, não no dia em que a fatura é paga.</li>
+        <li>
+          <b>O próximo mês</b> soma o que já tem data nele (receitas, gastos com data marcada e
+          parcelas) e os recorrentes do mês. Meses depois dele não entram.
+        </li>
+        <li><b>O casal não entra.</b> Nem a sua metade.</li>
+      </ul>
+      <p class="subtle">
+        O mesmo texto fica no pé da página, com o ponto de partida e o link "Ajustar ponto de
+        partida".
+      </p>
+
+      <div class="split mt-4" style="grid-template-columns: 1fr 52mm">
+        <div>
+          <h4>No celular</h4>
+          <p>
+            Os dois meses ficam um embaixo do outro: primeiro o mês em andamento, depois o próximo.
+            O gráfico e a tabela vêm em seguida; na tabela, a coluna do mês fica parada enquanto
+            você arrasta para o lado.
+          </p>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="recortes/status-360.png"
+            data-src="app"
+            data-ratio="720/1520"
+            data-alt="Status financeiro no celular"
+          ></div>
+          <figcaption>O começo da página no celular.</figcaption>
+        </figure>
+      </div>
+
+      <h3 id="ponto-partida">Ponto de partida do saldo</h3>
+      <p>
+        Sem ponto de partida, o saldo começa em <b>R$ 0,00</b> no seu primeiro lançamento. Se você
+        já tinha dinheiro (ou estava devendo) quando começou a usar o app, diga quanto em
+        <span class="ui">Preferências</span> → <span class="ui">Ponto de partida do saldo</span>
+        (ou pelo link "Ajustar ponto de partida", no pé do Status financeiro).
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/ponto-partida.png"
+          data-src="app"
+          data-ratio="1632/620"
+          data-alt="Ponto de partida do saldo: 31/08/2026, tinha dinheiro, R$ 2.300,00"
+        >
+          <span class="hl" style="--x: 2.1%; --y: 33.9%; --w: 29.2%; --h: 15.8%"></span>
+          <span class="mark" style="--x: 16.7%; --y: 33.9%">1</span>
+          <span class="hl" style="--x: 31.5%; --y: 33.9%; --w: 37%; --h: 15.8%"></span>
+          <span class="mark" style="--x: 50%; --y: 33.9%">2</span>
+          <span class="hl" style="--x: 68.8%; --y: 33.9%; --w: 29.2%; --h: 15.8%"></span>
+          <span class="mark" style="--x: 83.3%; --y: 33.9%">3</span>
+          <span class="hl" style="--x: 2.1%; --y: 59.7%; --w: 72.1%; --h: 18.7%"></span>
+          <span class="mark" style="--x: 76%; --y: 69%">4</span>
+        </div>
+        <figcaption>
+          <span class="ref">1</span> A data. <span class="ref">2</span> Tinha dinheiro ou estava
+          devendo. <span class="ref">3</span> O valor, sempre positivo. <span class="ref">4</span> A
+          frase que confere tudo antes de salvar.
+        </figcaption>
+      </figure>
+      <ul class="mt-2">
+        <li>
+          O valor vale para o <b>fim do dia</b> escolhido: o saldo soma só o que você lançou
+          <b>depois</b> dele.
+        </li>
+        <li>É um só. Salvar de novo troca o anterior. A data não pode ser no futuro.</li>
+      </ul>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/status-ponto.png"
+          data-src="app"
+          data-ratio="1844/240"
+          data-alt="Pé do Status financeiro com o ponto de partida"
+        >
+          <span class="hl" style="--x: 2.1%; --y: 65.4%; --w: 69.2%; --h: 23.3%"></span>
+          <span class="mark" style="--x: 72.9%; --y: 77.1%">1</span>
+        </div>
+        <figcaption>
+          No pé do Status financeiro: <span class="ref">1</span> "Ponto de partida: você tinha R$
+          2.300,00 no fim de 31/08/2026".
+        </figcaption>
+      </figure>
+
+      <h4 class="mt-4">Remover</h4>
+      <p>
+        <span class="ui">Remover ponto de partida</span> pede confirmação. Removido, o saldo volta a
+        começar em R$ 0,00 no primeiro lançamento, e o aviso oferece
+        <span class="ui">Desfazer</span> por alguns segundos.
+      </p>
+      <div class="cols-2">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/ponto-partida-remover.png"
+            data-src="app"
+            data-ratio="896/384"
+            data-alt="Remover o ponto de partida?"
+          ></div>
+          <figcaption>A confirmação diz o que está sendo removido.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/ponto-partida-removido.png"
+            data-src="app"
+            data-ratio="768/280"
+            data-alt="Ponto de partida removido, com Desfazer"
+          >
+            <span class="hl" style="--x: 14.1%; --y: 62.9%; --w: 18.4%; --h: 20%"></span>
+            <span class="mark" style="--x: 36.3%; --y: 72.9%">1</span>
+          </div>
+          <figcaption><span class="ref">1</span> Desfazer traz o ponto de volta.</figcaption>
+        </figure>
+      </div>
+
+      <h3>Pelo Claude</h3>
+      <p>
+        O Claude lê o Status financeiro e cuida do ponto de partida. Os números são os mesmos da
+        tela. Conectou o Claude antes desta página existir? Reconecte o conector (Guia de
+        instalação, passo 21) para ele ganhar essas ferramentas.
+      </p>
+      <table class="simple">
+        <thead>
+          <tr>
+            <th style="width: 44%">Você escreve</th>
+            <th>O que acontece</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="say">qual meu saldo acumulado?</td>
+            <td>O que veio do mês passado, o saldo de hoje e como o mês termina.</td>
+          </tr>
+          <tr>
+            <td class="say">vou fechar o mês no azul?</td>
+            <td>O fim do mês e o ponto mais baixo, com o dia.</td>
+          </tr>
+          <tr>
+            <td class="say">quanto vai sobrar em dezembro?</td>
+            <td>O resultado e o fim previsto do próximo mês.</td>
+          </tr>
+          <tr>
+            <td class="say">como fica o mês que vem?</td>
+            <td>O próximo mês inteiro: receitas e gastos já lançados, recorrentes e o fim.</td>
+          </tr>
+          <tr>
+            <td class="say">meu ponto de partida é 01/11 com 2 mil na conta</td>
+            <td>
+              Define o ponto de partida: tinha <span class="num">R$ 2.000,00</span> no fim de 01/11.
+            </td>
+          </tr>
+          <tr>
+            <td class="say">em 31/10 eu estava devendo 500</td>
+            <td>Define o ponto de partida como dívida de <span class="num">R$ 500,00</span>.</td>
+          </tr>
+          <tr>
+            <td class="say">apaga meu ponto de partida</td>
+            <td>Mostra o atual e pede confirmação antes de remover.</td>
+          </tr>
+        </tbody>
+      </table>
+      <figure class="fig mt-4">
+        <div class="frame illustration chat">
+          <div class="msg me">
+            <span class="who">Você</span>meu ponto de partida é 1º de novembro
+          </div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Quanto você tinha (ou devia) no fim de 01/11?
+          </div>
+          <div class="msg me"><span class="who">Você</span>tinha 2 mil na conta</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Ponto de partida definido (fim de 01/11/2026: tinha R$
+            2.000,00). Só pessoal; lançamentos com data até esse dia deixam de contar no saldo
+            acumulado.
+          </div>
+          <div class="msg me"><span class="who">Você</span>quanto vai sobrar em março?</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Consigo prever só até dezembro (o mês que vem). Quer ver
+            como fecham novembro e dezembro? As parcelas de março eu posso listar.
+          </div>
+          <div class="msg me"><span class="who">Você</span>e o saldo acumulado do casal?</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>O status financeiro é só pessoal. Para o casal eu consigo
+            dizer quem deve quanto para quem (o acerto). Quer ver isso?
+          </div>
+        </div>
+        <figcaption>
+          Ilustração. Sem a data ou sem "tinha/devia", o Claude pergunta; depois do próximo mês e no
+          casal, ele explica o que dá para ver. As palavras do Claude podem variar.
+        </figcaption>
+      </figure>
+    </section>
+
     <!-- ══════════════════════════════ 8. CATEGORIAS ══════════════════════════════ -->
     <section class="sheet flow chap doc-usuario">
       <div class="chapter">
@@ -2979,8 +3448,8 @@
           data-ratio="2880/635"
           data-alt="Saldo do acerto acumulado até hoje"
         >
-          <span class="hl" style="--x: 2.4%; --y: 52.5%; --w: 51.8%; --h: 20.5%"></span
-          ><span class="mark" style="--x: 56.3%; --y: 62.5%">1</span>
+          <span class="hl" style="--x: 2.4%; --y: 39.5%; --w: 51.8%; --h: 17%"></span
+          ><span class="mark" style="--x: 56.3%; --y: 48%">1</span>
         </div>
         <figcaption>
           <span class="ref">1</span> "Saldo acumulado desde o início até hoje (29 nov)… parcelas

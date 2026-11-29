@@ -655,3 +655,65 @@ manchete, medidor do mês, gráficos e orçamento continuam só com o que foi la
 _Origem: skill `dataviz-financeiro` (total previsto separado do realizado, rótulos
 explícitos, estados vazio/erro), Atlassian (cartões de resumo com o cálculo visível), GOV.UK
 (dizer de onde vem o número), Carbon (estados vazios compactos)._
+
+## 24. Status financeiro (29/11/2026 — `opcoes-status-financeiro.pdf` e `opcoes-status-proximo-mes.pdf`)
+
+Página própria, **só pessoal**, no menu entre Lançamentos e Orçamentos (L1). Regras do produto no
+[ADR 0028](../adr/0028-status-financeiro.md) e na revisão "próximo mês"; tudo pronto da API
+(`GET /api/dashboard/balance-status`), o front não soma dinheiro. Capturas aprovadas em
+`docs/design/review/status-financeiro/` e `docs/design/review/status-proximo-mes/`.
+
+- **Layout A**: dois cartões lado a lado a partir de 1024px (empilhados antes, o corrente
+  primeiro), com as linhas da conta alinhadas entre si (`subgrid`). O corrente tem a régua cheia
+  e o selo "Em andamento"; o próximo, régua **tracejada** e selo tracejado "Próximo mês" — o
+  tracejado é o código de "previsto" do app inteiro (§18), sempre com texto junto.
+- **N2 — dois números por mês**: "Resultado de <mês>" (receitas − gastos lançados − recorrentes
+  a cair; verde com "+" e "sobra no mês", vermelho com "−" e "falta no mês" — nunca só cor) e "Fim
+  de <mês>" (+ o que veio do mês anterior; neutro, em tinta). Quando os sinais diferem, uma frase
+  explica ("Em dezembro falta R$ X, mas ainda termina positivo graças aos R$ Y que vêm de
+  novembro").
+- **Conta aberta (R1)**: Receitas do mês · Gastos lançados · Recorrentes que ainda vão cair · =
+  Resultado (faixa `surface-sunken`) · ↳ Veio de <mês> · = Fim (régua). Cada linha com contagem,
+  os 3 primeiros itens e "Ver N …" para abrir a lista.
+- **Só no mês corrente**: "Hoje, 29 de novembro: R$ X", a frase do ponto mais baixo (fio verde
+  "positivo o mês todo" ou vermelho "chega a −R$ X no dia N · volta ao positivo no dia M") e o
+  gráfico "Saldo dia a dia" (linha cheia = aconteceu, tracejada = ainda vai acontecer, ponto no
+  mais baixo, linha do zero; "ver tabela").
+- **Mês a mês**: tabela com Veio do anterior, Receitas, Gastos, Resultado do mês e Fim do mês;
+  coluna Mês fixa; estado escrito (Fechado, Em andamento, Próximo); o próximo em itálico com fio
+  tracejado. Aviso discreto "Nenhuma receita lançada em <mês> ainda" (ícone de informação, não
+  alerta).
+- **"Como a conta é feita"**: letra pequena com os limites (só o que está lançado e é pessoal;
+  compra no cartão conta na data da compra; meses depois do próximo não entram) e o ponto de
+  partida, com o link "Ajustar ponto de partida".
+- **Ponto de partida (S2, Preferências)**: Data + "Nesse dia você" `ChoiceGroup` **Tinha dinheiro
+  | Estava devendo** + Valor "sempre positivo" (o sinal nunca é digitado) e a frase de
+  conferência ("Em 31 de agosto de 2026 você tinha R$ 2.300,00…"). Remover pede confirmação
+  ("Remover o ponto de partida?", foco em Cancelar, ação `negative`) e o aviso oferece "Desfazer".
+- Nenhum token novo.
+
+_Origem: GOV.UK (frase de conferência antes de salvar; rótulos de estado escritos), Carbon
+(tabela de dados com coluna fixa), Atlassian (ação destrutiva com saída segura e desfazer), skill
+`dataviz-financeiro` (linha para evolução, tracejado = previsto, resumo textual e "ver tabela"),
+Spectrum (copy direta: "sobra no mês" / "falta no mês")._
+
+## 25. Auditoria de acabamento com as skills do Emil (29/11/2026, PR #24)
+
+Revisão do app inteiro com `.claude/skills/emil-design-eng` e afins. Antes e depois em
+`docs/design/review/auditoria-emil/`.
+
+- **Folhas** (menu do celular, filtros, compra parcelada): sem alça; botão **X de 40px** no canto,
+  fora da rolagem. O menu fecha ao tocar num item.
+- **Filtros de Lançamentos abaixo de 1024px**: busca à vista + botão **"Filtros (n)"** (n = filtros
+  com valor) que abre uma folha com Período, Categoria, Pagamento, Banco, Contexto, "Limpar" e
+  "Ver lançamentos". Cada mudança já vale.
+- **Casal**: rótulos compactos usam o primeiro nome; descrições em até 2 linhas no celular (em
+  vez de cortar numa só). Recorrentes com datas curtas ("Próximo: 12 dez").
+- **App instalado**: `viewport-fit=cover` + áreas seguras (`env(safe-area-inset-*)`) no
+  cabeçalho e na barra inferior; `theme-color` segue o tema claro/escuro.
+- Retorno ao toque nas linhas, um só aviso de carregamento por tela, números grandes que cabem
+  valores de milhão em 360px, spinner mais lento com "menos movimento".
+
+_Origem: Apple HIG (áreas seguras, cor da barra de status), Material 3 (bottom sheet com fechar
+explícito), Emil Kowalski (retorno imediato ao toque, menos movimento sem perder o estado),
+GOV.UK (filtros com contagem e "Limpar")._

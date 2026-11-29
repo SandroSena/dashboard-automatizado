@@ -260,3 +260,42 @@ capturas não dependem da ordem dos blocos e ficaram).
   até o fim do conteúdo (não da célula esticada), e as figuras mantêm 896×626 e 896×584.
 - Legendas com data passaram para 29 nov. As capturas de revisão em `docs/design/review/banco` e
   `recorrentes` que o spec também grava foram restauradas (são histórico).
+
+## Status financeiro, ponto de partida e auditoria (29/11/2026)
+
+Feitas pelo teste "status financeiro, ponto de partida e o celular" do
+`manual.desktop-only.spec.ts`. As duas rodadas inteiras foram refeitas, porque o cabeçalho ganhou
+"Status financeiro" no menu e a auditoria com as skills do Emil (PR #24) mudou o número grande do
+painel (88px mais baixo), o menu e os filtros do celular. O teste lança um "Salário" de
+R$ 11.000,00 com data 15/12 (o caso de uso do usuário), define o ponto de partida (31/08/2026,
+tinha R$ 2.300,00), remove pelo diálogo e apaga o salário no fim.
+
+Com o seed (hoje 29/11/2026), novembro é o mês em andamento e dezembro o próximo, **sem receita**
+lançada: a captura mostra o aviso "Nenhuma receita lançada em dezembro ainda" e a frase "falta
+R$ X, mas ainda termina positivo". A do salário mostra o mesmo cartão com o salário de 15/12.
+
+| Captura                                 | Uso no manual                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| `status-financeiro-1440-claro.png`      | `recortes/status-topo.png`, `status-proximo.png`, `status-mes-a-mes.png` |
+| `status-salario-1440-claro.png`         | `recortes/status-salario.png` (dezembro com o salário de 15/12)          |
+| `status-financeiro-360-claro.png`       | `recortes/status-360.png` (o começo da página no celular)                |
+| `status-ponto-1440-claro.png`           | `recortes/status-ponto.png` (pé com o ponto de partida)                  |
+| `ponto-partida-1440-claro.png`          | `recortes/ponto-partida.png` (Preferências, antes de salvar)             |
+| `ponto-partida-remover-1440-claro.png`  | `recortes/ponto-partida-remover.png` (confirmação)                       |
+| `ponto-partida-removido-1440-claro.png` | `recortes/ponto-partida-removido.png` (aviso com Desfazer)               |
+| `menu-celular-360-claro.png`            | inteira (menu em folha com o X)                                          |
+| `lancamentos-filtros-360-claro.png`     | inteira ("Filtros (2)")                                                  |
+| `filtros-folha-360-claro.png`           | inteira (a folha dos filtros)                                            |
+
+Os destaques do capítulo novo foram calculados pelas caixas (`MANUAL_BOXES`), com 14px de folga
+em x e 10px em y para a borda não cobrir o texto.
+
+**Recortes ajustados** (comparando as capturas antigas com as novas, deslocamento vertical por
+correlação): `painel-topo`, `primeiro-mes-topo`, `visao-geral-consolidado` e `painel-mes-futuro`
+ficaram 88px mais baixos (destaques recalculados); `painel-ritmo`, `painel-dia-a-dia`,
+`primeiro-mes-semanas`, `casal-blocos`, `casal-quem-pagou-semanas`, `selo-aviso`, `selo-blocos`,
+`proximas-parcelas` e `convite-criar` (com a tarja) subiram 88px; `sair-casal-bloqueado` e
+`casal-ex-membro` subiram 58 e 56px; `casal-saldo-ate-hoje` foi refeito (o número do saldo ficou
+menor) e `busca-compra` andou 174px para a direita (o menu ficou mais largo). Destaques do topo
+de todas as telas e da lupa em 1024px reposicionados. As capturas de revisão em
+`docs/design/review/` que o spec também grava foram restauradas (são histórico).

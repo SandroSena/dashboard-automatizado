@@ -619,7 +619,7 @@
           <h3>Preparar o banco de dados</h3>
           <div class="cmd">
             <div class="cmd-head"><span>Terminal</span><span>na pasta do projeto</span></div>
-            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:up</span><span class="out">liga dois bancos no Docker: o do app e o dos testes</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:migrate</span><span class="out">cria as tabelas e as regras de privacidade</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:seed</span><span class="out">coloca os dados de exemplo</span></pre>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:up</span><span class="out">liga dois bancos no Docker: o do app e o dos testes</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:migrate</span><span class="out">cria as tabelas e as regras de privacidade (15 migrações, até a 0014_starting_balances)</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:seed</span><span class="out">coloca os dados de exemplo</span></pre>
           </div>
           <figure class="fig">
             <div
@@ -1078,7 +1078,7 @@
           </p>
           <div class="cmd">
             <div class="cmd-head"><span>Terminal</span><span>na pasta do projeto</span></div>
-            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:migrate:prod</span><span class="out">aplica as migrações e cria o acesso financas_api</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:status:prod</span><span class="out">todas as migrações marcadas [x]</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:verify:prod</span><span class="out">ok: … (o acesso do app não consegue pular as regras de privacidade)</span></pre>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:migrate:prod</span><span class="out">aplica as migrações e cria o acesso financas_api</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:status:prod</span><span class="out">as 15 migrações marcadas [x], a última é a 0014_starting_balances</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm db:verify:prod</span><span class="out">ok: … (o acesso do app não consegue pular as regras de privacidade)</span></pre>
           </div>
           <p class="subtle">
             Nunca rode <code>pnpm db:seed</code> aqui: os dados de exemplo são só para o computador
@@ -1632,7 +1632,19 @@
         <div>
           <span class="box-title">Teste</span>Escreva no Claude: <i>gastei 45 no iFood ontem</i>.
           Ele responde com "Lançado: R$ 45,00 · Restaurantes e delivery · …" e o gasto aparece no
-          painel.
+          painel. Depois, <i>qual meu saldo acumulado?</i>: ele responde com os números do Status
+          financeiro.
+        </div>
+      </div>
+      <div class="box warn">
+        <svg aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <span class="box-title">Já tinha conectado antes?</span>O Finanças oferece hoje
+          <b>23 ferramentas</b> ao Claude (as últimas são as do Status financeiro e do ponto de
+          partida). Um conector ligado antes delas não as enxerga sozinho: em
+          <span class="ui">Personalizar</span> → <span class="ui">Conectores</span>, abra o
+          Finanças, desconecte e conecte de novo (passos 18 e 19). No Claude Code, basta abrir uma
+          conversa nova.
         </div>
       </div>
     </section>
@@ -1818,6 +1830,16 @@
           limpeza continua).
         </div>
       </div>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Exemplo: Status financeiro</span>A página Status financeiro traz a
+          migração <code>0014_starting_balances</code> (o ponto de partida do saldo). A ordem é a
+          mesma: <code>pnpm db:backup:prod</code> (uma cópia antes, por garantia),
+          <code>pnpm db:migrate:prod</code>, <code>pnpm db:verify:prod</code> e só então o envio.
+          Depois, reconecte o Claude para ele ver as ferramentas novas (aviso do passo 21).
+        </div>
+      </div>
 
       <h3>Problemas comuns</h3>
       <table class="simple">
@@ -1864,6 +1886,13 @@
               A permissão ficou "Só consultar". Em Preferências →
               <span class="ui">Conexões e tokens do Claude</span>, desconecte e conecte de novo,
               marcando <span class="ui">Permitir também lançar e alterar</span>.
+            </td>
+          </tr>
+          <tr>
+            <td>O Claude diz que não sabe o saldo acumulado</td>
+            <td>
+              O conector é de antes do Status financeiro. Desconecte e conecte de novo (aviso do
+              passo 21); depois disso ele tem as 23 ferramentas.
             </td>
           </tr>
           <tr>
