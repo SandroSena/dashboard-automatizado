@@ -92,7 +92,7 @@ export function MonthsList({ months, className }: MonthsListProps) {
                 key={h}
                 scope="col"
                 className={cn(
-                  'h-8 px-2 text-overline font-semibold text-text-subtle uppercase first:pl-0 last:pr-0',
+                  'h-10 px-3 text-overline font-semibold text-text-subtle uppercase',
                   i === 0 ? 'text-left' : 'text-right',
                 )}
               >
@@ -111,28 +111,30 @@ export function MonthsList({ months, className }: MonthsListProps) {
                 m.status === 'current' && 'bg-surface-sunken dark:bg-surface-raised',
               )}
             >
-              <th scope="row" className="py-2 pr-2 pl-0 text-left align-middle font-normal">
-                <span className="block font-semibold text-text">{formatMonthAxis(m.month)}</span>
+              <th scope="row" className="px-3 py-3.5 text-left align-middle font-normal">
+                <span className="mb-0.5 block font-semibold text-text">
+                  {formatMonthAxis(m.month)}
+                </span>
                 <MonthStatus m={m} />
               </th>
-              <td className="px-2 py-2 text-right align-middle tabular-nums">
+              <td className="px-3 py-3.5 text-right align-middle tabular-nums">
                 <CarryIn m={m} />
               </td>
-              <td className="px-2 py-2 text-right align-middle tabular-nums">
+              <td className="px-3 py-3.5 text-right align-middle tabular-nums">
                 {m.incomeCents > 0 ? (
                   <MoneyText cents={m.incomeCents} sign="always" tone="semantic" />
                 ) : (
                   <span className="text-text-subtle">—</span>
                 )}
               </td>
-              <td className="px-2 py-2 text-right align-middle tabular-nums">
+              <td className="px-3 py-3.5 text-right align-middle tabular-nums">
                 {m.expenseCents > 0 ? (
                   <MoneyText cents={-m.expenseCents} sign="always" tone="semantic" />
                 ) : (
                   <span className="text-text-subtle">—</span>
                 )}
               </td>
-              <td className="py-2 pr-0 pl-2 text-right align-middle font-semibold tabular-nums">
+              <td className="px-3 py-3.5 text-right align-middle font-semibold tabular-nums">
                 <BalanceText cents={m.closingCents} />
               </td>
             </tr>
@@ -146,12 +148,12 @@ export function MonthsList({ months, className }: MonthsListProps) {
             key={m.month}
             aria-current={m.status === 'current' ? 'date' : undefined}
             className={cn(
-              'flex items-start justify-between gap-3 px-2 py-3 hairline-b',
+              'flex items-start justify-between gap-4 px-3 py-3.5 hairline-b',
               m.status === 'current' && 'bg-surface-sunken dark:bg-surface-raised',
             )}
           >
             <div className="min-w-0">
-              <p className="font-semibold text-text">{formatMonthAxis(m.month)}</p>
+              <p className="mb-0.5 font-semibold text-text">{formatMonthAxis(m.month)}</p>
               <MonthStatus m={m} />
             </div>
             {/* Valores nunca quebram; a origem "(ponto de partida)" desce para a sua linha (com
