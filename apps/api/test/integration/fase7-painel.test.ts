@@ -262,7 +262,7 @@ describe('layout: blocos novos (newWidgetIds)', () => {
   const layoutOf = async (person: Person, query: Record<string, string> = {}) =>
     dashboardLayoutResponseSchema.parse((await get(person, '/api/dashboard/layout', query)).json());
 
-  it('nunca salvo → nenhum novo; layout da Fase 5 → os 4 novos; salvar com eles → some', async () => {
+  it('nunca salvo → nenhum novo; layout da Fase 5 → os 5 novos; salvar com eles → some', async () => {
     expect((await layoutOf(w.bruno)).newWidgetIds).toEqual([]);
     const fase5 = [
       'summary',
@@ -278,7 +278,13 @@ describe('layout: blocos novos (newWidgetIds)', () => {
       body: { context: 'personal', layout: { version: 1, widgets: fase5 } },
     });
     expect(saved.statusCode).toBe(200);
-    const expected = ['month-pace', 'month-days', 'highlights', 'recent-transactions'];
+    const expected = [
+      'month-pace',
+      'month-days',
+      'highlights',
+      'recent-transactions',
+      'spending-by-bank',
+    ];
     expect(dashboardLayoutResponseSchema.parse(saved.json()).newWidgetIds).toEqual(expected);
     expect((await layoutOf(w.bruno)).newWidgetIds).toEqual(expected);
 

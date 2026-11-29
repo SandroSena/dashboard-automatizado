@@ -10,7 +10,7 @@ import type pg from 'pg';
 import { CivilDate } from '../../../domain/civil-date.js';
 import { defaultCategoriesFor } from '../../../domain/default-categories.js';
 import { Money } from '../../../domain/money.js';
-import { planInstallments, type PaymentMethod } from '../../../domain/transaction.js';
+import { planInstallments, type Bank, type PaymentMethod } from '../../../domain/transaction.js';
 
 export const DEV_PASSWORD = 'senha-dev-financas';
 
@@ -21,9 +21,28 @@ interface Row {
   key: string;
   cents: number;
   pm: PaymentMethod;
+  /** `null` = lançamento "antigo" (anterior ao campo banco). */
+  bank: Bank | null;
   type?: 'income';
   paidBy?: 'sandro' | 'laura';
 }
+
+/**
+ * Banco de exemplo dos pessoais pela forma de pagamento (variado). Outubro de Sandro fica sem
+ * banco (simula antigos) e o casal nunca tem banco.
+ */
+const BANK_BY_METHOD: Record<PaymentMethod, Bank> = {
+  credit: 'nubank',
+  debit: 'itau',
+  pix: 'bradesco',
+  boleto: 'bradesco',
+  transfer: 'itau',
+  cash: 'other',
+  other: 'other',
+};
+
+/** Banco da compra parcelada de exemplo (seguro do carro, no crédito). */
+export const SEED_INSTALLMENT_BANK: Bank = 'nubank';
 
 const e = (on: string, desc: string, key: string, cents: number, pm: PaymentMethod): Row => ({
   on,
@@ -31,6 +50,7 @@ const e = (on: string, desc: string, key: string, cents: number, pm: PaymentMeth
   key,
   cents,
   pm,
+  bank: BANK_BY_METHOD[pm],
 });
 const inc = (on: string, desc: string, key: string, cents: number): Row => ({
   on,
@@ -38,6 +58,7 @@ const inc = (on: string, desc: string, key: string, cents: number): Row => ({
   key,
   cents,
   pm: 'transfer',
+  bank: BANK_BY_METHOD.transfer,
   type: 'income',
 });
 
@@ -86,20 +107,25 @@ export const SANDRO_NOV: Row[] = [
   e('2026-11-20', 'Saque', 'other', 50_000, 'cash'),
 ];
 
-/** Sandro, outubro/2026 (comparação "vs out/26": gasto 8.550,00, recebido 13.000,00). */
-export const SANDRO_OCT: Row[] = [
-  inc('2026-10-05', 'Salário', 'salary', 1_100_000),
-  inc('2026-10-20', 'Projeto freelance', 'freelance', 200_000),
-  e('2026-10-05', 'Aluguel', 'housing', 240_000, 'pix'),
-  e('2026-10-10', 'Condomínio', 'housing', 45_000, 'boleto'),
-  e('2026-10-14', 'Pão de Açúcar', 'groceries', 150_000, 'credit'),
-  e('2026-10-18', 'Restaurantes do mês', 'restaurants', 80_000, 'credit'),
-  e('2026-10-09', 'Combustível', 'transport', 50_000, 'debit'),
-  e('2026-10-21', 'Exames', 'health', 40_000, 'pix'),
-  e('2026-10-25', 'Viagem de fim de semana', 'leisure', 60_000, 'credit'),
-  e('2026-10-04', 'Assinaturas', 'subscriptions', 28_960, 'credit'),
-  e('2026-10-28', 'Diversos', 'other', 129_750, 'debit'),
-];
+/**
+ * Sandro, outubro/2026 (comparação "vs out/26": gasto 8.550,00, recebido 13.000,00). Sem banco:
+ * simula lançamentos antigos, anteriores ao campo.
+ */
+export const SANDRO_OCT: Row[] = (
+  [
+    inc('2026-10-05', 'Salário', 'salary', 1_100_000),
+    inc('2026-10-20', 'Projeto freelance', 'freelance', 200_000),
+    e('2026-10-05', 'Aluguel', 'housing', 240_000, 'pix'),
+    e('2026-10-10', 'Condomínio', 'housing', 45_000, 'boleto'),
+    e('2026-10-14', 'Pão de Açúcar', 'groceries', 150_000, 'credit'),
+    e('2026-10-18', 'Restaurantes do mês', 'restaurants', 80_000, 'credit'),
+    e('2026-10-09', 'Combustível', 'transport', 50_000, 'debit'),
+    e('2026-10-21', 'Exames', 'health', 40_000, 'pix'),
+    e('2026-10-25', 'Viagem de fim de semana', 'leisure', 60_000, 'credit'),
+    e('2026-10-04', 'Assinaturas', 'subscriptions', 28_960, 'credit'),
+    e('2026-10-28', 'Diversos', 'other', 129_750, 'debit'),
+  ] satisfies Row[]
+).map((r) => ({ ...r, bank: null }));
 
 export const LAURA: Row[] = [
   inc('2026-10-05', 'Salário', 'salary', 950_000),
@@ -111,20 +137,22 @@ export const LAURA: Row[] = [
 ];
 
 /** Casal: Sandro pagou 1.387,10 e Laura 162,40 → "Laura deve R$ 612,35 para você". */
-export const HOUSEHOLD: Row[] = [
-  { ...e('2026-10-12', 'Mercado do mês', 'groceries', 20_000, 'credit'), paidBy: 'sandro' },
-  {
-    ...e('2026-11-03', 'Pão de Açúcar — compra do mês', 'groceries', 64_270, 'credit'),
-    paidBy: 'sandro',
-  },
-  { ...e('2026-11-07', 'Hortifruti', 'groceries', 7_400, 'pix'), paidBy: 'laura' },
-  { ...e('2026-11-09', 'iFood — jantar', 'restaurants', 8_840, 'credit'), paidBy: 'laura' },
-  { ...e('2026-11-10', 'Conta de luz', 'utilities', 28_900, 'boleto'), paidBy: 'sandro' },
-  { ...e('2026-11-12', 'Internet', 'utilities', 12_990, 'debit'), paidBy: 'sandro' },
-  { ...e('2026-11-15', 'Farmácia', 'health', 9_850, 'debit'), paidBy: 'sandro' },
-  { ...e('2026-11-18', 'Gás', 'utilities', 13_500, 'pix'), paidBy: 'sandro' },
-  { ...e('2026-11-22', 'Cinema', 'leisure', 9_200, 'credit'), paidBy: 'sandro' },
-];
+export const HOUSEHOLD: Row[] = (
+  [
+    { ...e('2026-10-12', 'Mercado do mês', 'groceries', 20_000, 'credit'), paidBy: 'sandro' },
+    {
+      ...e('2026-11-03', 'Pão de Açúcar — compra do mês', 'groceries', 64_270, 'credit'),
+      paidBy: 'sandro',
+    },
+    { ...e('2026-11-07', 'Hortifruti', 'groceries', 7_400, 'pix'), paidBy: 'laura' },
+    { ...e('2026-11-09', 'iFood — jantar', 'restaurants', 8_840, 'credit'), paidBy: 'laura' },
+    { ...e('2026-11-10', 'Conta de luz', 'utilities', 28_900, 'boleto'), paidBy: 'sandro' },
+    { ...e('2026-11-12', 'Internet', 'utilities', 12_990, 'debit'), paidBy: 'sandro' },
+    { ...e('2026-11-15', 'Farmácia', 'health', 9_850, 'debit'), paidBy: 'sandro' },
+    { ...e('2026-11-18', 'Gás', 'utilities', 13_500, 'pix'), paidBy: 'sandro' },
+    { ...e('2026-11-22', 'Cinema', 'leisure', 9_200, 'credit'), paidBy: 'sandro' },
+  ] satisfies Row[]
+).map((r) => ({ ...r, bank: null })); // o casal nunca tem banco (só pessoal)
 
 export const BUDGETS_NOV = [
   ['restaurants', 70_000],
@@ -190,8 +218,8 @@ async function insertRows(
     if (!categoryId) throw new Error(`categoria ${r.key} ausente`);
     await client.query(
       `insert into transactions (id, owner_id, household_id, type, amount_cents, occurred_on, description,
-         payment_method, category_id, paid_by_user_id, created_by_user_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+         payment_method, bank, category_id, paid_by_user_id, created_by_user_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
         randomUUIDv7(),
         'ownerId' in ctx ? ctx.ownerId : null,
@@ -201,6 +229,7 @@ async function insertRows(
         r.on,
         r.desc,
         r.pm,
+        r.bank,
         categoryId,
         r.paidBy ? users[r.paidBy] : null,
         createdBy,
@@ -250,8 +279,8 @@ export async function applySampleData(
   for (const p of planInstallments(Money.ofCents(312_900), 10, CivilDate.parse('2026-09-08'))) {
     await client.query(
       `insert into transactions (id, owner_id, type, amount_cents, occurred_on, description, payment_method,
-         category_id, created_by_user_id, installment_group_id, installment_number, installment_total)
-       values ($1, $2, 'expense', $3, $4, $5, 'credit', $6, $2, $7, $8, 10)`,
+         bank, category_id, created_by_user_id, installment_group_id, installment_number, installment_total)
+       values ($1, $2, 'expense', $3, $4, $5, 'credit', $9, $6, $2, $7, $8, 10)`,
       [
         randomUUIDv7(),
         sandro,
@@ -261,6 +290,7 @@ export async function applySampleData(
         sandroCats.get('transport'),
         groupId,
         p.number,
+        SEED_INSTALLMENT_BANK,
       ],
     );
   }

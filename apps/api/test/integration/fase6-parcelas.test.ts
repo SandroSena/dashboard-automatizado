@@ -78,6 +78,7 @@ async function lauraPhone(): Promise<string> {
     categoryId: await categoryId(h, { ownerId: w.laura.id }, 'shopping'),
     occurredOn: '2026-11-24',
     description: 'Celular',
+    bank: 'nubank',
     installments: 12,
   });
   const groupId = items[0]?.installment?.groupId;
@@ -805,6 +806,7 @@ describe('GET /api/transactions/installment-purchases', () => {
       categoryId: await categoryId(h, { ownerId: w.laura.id }, 'shopping'),
       occurredOn: '2026-11-24',
       description: 'Celular',
+      bank: 'nubank',
       paymentMethod: 'credit',
       installments: 12,
     });

@@ -216,6 +216,7 @@ describe('adaptador MCP → casos de uso', () => {
         categoryId: '01900000-0000-7000-8000-000000000001',
         occurredOn: '2026-11-24',
         description: 'x',
+        bank: 'nubank' as const,
       })
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(McpUserError);

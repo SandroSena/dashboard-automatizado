@@ -21,7 +21,7 @@ import type { Invite } from '../../src/domain/invite.js';
 import { Money } from '../../src/domain/money.js';
 import { PersonalToken } from '../../src/domain/personal-token.js';
 import type { Settlement } from '../../src/domain/settlement.js';
-import type { Transaction } from '../../src/domain/transaction.js';
+import type { Bank, Transaction } from '../../src/domain/transaction.js';
 
 const inPeriod = (t: Transaction, p: Period): boolean => p.contains(t.props.occurredOn);
 
@@ -130,6 +130,7 @@ export class InMemoryStore implements UnitOfWork {
         .filter((t) => !f.categoryId || t.categoryId === f.categoryId)
         .filter((t) => !f.type || t.props.type === f.type)
         .filter((t) => !f.paymentMethod || t.props.paymentMethod === f.paymentMethod)
+        .filter((t) => !f.bank || (t.isHousehold ? false : (t.props.bank ?? 'none') === f.bank))
         .filter((t) => !f.paidByUserId || t.props.paidByUserId === f.paidByUserId)
         .filter(
           (t) => !f.search || t.props.description.toLowerCase().includes(f.search.toLowerCase()),
@@ -172,6 +173,9 @@ export class InMemoryStore implements UnitOfWork {
         .filter((g) => !f.categoryId || g.ref.categoryId === f.categoryId)
         .filter((g) => !f.type || g.ref.props.type === f.type)
         .filter((g) => !f.paymentMethod || g.ref.props.paymentMethod === f.paymentMethod)
+        .filter(
+          (g) => !f.bank || (g.ref.isHousehold ? false : (g.ref.props.bank ?? 'none') === f.bank),
+        )
         .filter(
           (g) =>
             !f.search || g.ref.props.description.toLowerCase().includes(f.search.toLowerCase()),
@@ -288,6 +292,15 @@ export class InMemoryStore implements UnitOfWork {
           map.set(t.categoryId, { totalCents: g.totalCents + t.amount.cents, count: g.count + 1 });
         }
         return Promise.resolve([...map].map(([categoryId, g]) => ({ categoryId, ...g })));
+      },
+      spendingByBank: (_s, context, period) => {
+        assertCtx(context);
+        const map = new Map<Bank | null, { totalCents: number; count: number }>();
+        for (const t of expensesIn(context, period)) {
+          const g = map.get(t.props.bank) ?? { totalCents: 0, count: 0 };
+          map.set(t.props.bank, { totalCents: g.totalCents + t.amount.cents, count: g.count + 1 });
+        }
+        return Promise.resolve([...map].map(([bank, g]) => ({ bank, ...g })));
       },
       monthlyTotals: (_s, context, period, categoryId) => {
         assertCtx(context);

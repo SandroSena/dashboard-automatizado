@@ -154,6 +154,7 @@ async function setup() {
       categoryId: cat(scope.userId, key),
       occurredOn,
       description: extra.description ?? 'x',
+      bank: 'nubank' as const,
     });
   const household = (
     scope: AccessScope,

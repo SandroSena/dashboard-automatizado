@@ -16,7 +16,12 @@ import type { Invite } from '../../domain/invite.js';
 import type { Money } from '../../domain/money.js';
 import type { PersonalToken } from '../../domain/personal-token.js';
 import type { Settlement } from '../../domain/settlement.js';
-import type { PaymentMethod, Transaction, TransactionType } from '../../domain/transaction.js';
+import type {
+  Bank,
+  PaymentMethod,
+  Transaction,
+  TransactionType,
+} from '../../domain/transaction.js';
 import type { AccessScope } from '../access-scope.js';
 
 export interface UserProfile {
@@ -81,6 +86,9 @@ export interface CategoryRepository {
   hasTransactions(scope: AccessScope, id: string): Promise<boolean>;
 }
 
+/** Filtro por banco: um banco ou `none` (só pessoais antigos sem banco). Casal nunca casa. */
+export type BankFilter = Bank | 'none';
+
 export interface TransactionFilter {
   /** Sem contexto = tudo que o scope vê (pessoal + casais). */
   readonly context?: FinancialContext;
@@ -89,6 +97,7 @@ export interface TransactionFilter {
   readonly categoryId?: string;
   readonly type?: TransactionType;
   readonly paymentMethod?: PaymentMethod;
+  readonly bank?: BankFilter;
   /** Só casal: quem pagou. */
   readonly paidByUserId?: string;
   /** Busca por descrição (ILIKE + índice pg_trgm). */
@@ -111,6 +120,7 @@ export interface InstallmentPurchaseFilter {
   readonly categoryId?: string;
   readonly type?: TransactionType;
   readonly paymentMethod?: PaymentMethod;
+  readonly bank?: BankFilter;
   readonly search?: string;
 }
 
@@ -253,6 +263,13 @@ export interface CategoryTotal {
   readonly count: number;
 }
 
+export interface BankTotal {
+  /** `null` = despesas antigas sem banco. */
+  readonly bank: Bank | null;
+  readonly totalCents: number;
+  readonly count: number;
+}
+
 export interface MonthTotals {
   readonly month: string;
   readonly incomeCents: number;
@@ -313,6 +330,12 @@ export interface DashboardQueries {
     context: FinancialContext,
     period: Period,
   ): Promise<CategoryTotal[]>;
+  /** Despesas do período por banco (`null` = sem banco). */
+  spendingByBank(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<BankTotal[]>;
   /** Totais por mês (`YYYY-MM`) dentro do período (só meses com lançamentos). */
   monthlyTotals(
     scope: AccessScope,

@@ -64,6 +64,7 @@ describe('token pessoal no /mcp', () => {
       amount_cents: 4500,
       category: 'ifood',
       description: 'iFood',
+      bank: 'nubank',
     });
     expect(add.isError).toBe(true);
     expect(add.text).toContain('só permissão de leitura');
@@ -83,8 +84,9 @@ describe('token pessoal no /mcp', () => {
       amount_cents: 5000,
       category: 'uber',
       description: 'Uber MCP',
+      bank: 'nubank',
     });
-    expect(personal.text).toBe('Lançado: R$ 50,00 · Transporte · 24/11 · Pessoal');
+    expect(personal.text).toBe('Lançado: R$ 50,00 · Transporte · 24/11 · Pessoal · Nubank');
     const couple = await callTool(client, 'add_transaction', {
       type: 'expense',
       amount_cents: 12000,
@@ -117,6 +119,7 @@ describe('token pessoal no /mcp', () => {
       amount_cents: 300000,
       category: 'Compras',
       description: 'TV',
+      bank: 'nubank',
       installments: 10,
       payment_method: 'credit',
     });

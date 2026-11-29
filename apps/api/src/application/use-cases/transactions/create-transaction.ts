@@ -2,6 +2,7 @@ import { CivilDate } from '../../../domain/civil-date.js';
 import { NotFoundError } from '../../../domain/errors.js';
 import {
   Transaction,
+  type Bank,
   type NewTransactionContext,
   type PaymentMethod,
   type TransactionType,
@@ -19,6 +20,8 @@ export interface CreateTransactionInput extends ContextInput {
   readonly occurredOn: string;
   readonly description: string;
   readonly paymentMethod?: PaymentMethod | null | undefined;
+  /** Obrigatório no pessoal (todas as parcelas recebem o mesmo); proibido no casal. */
+  readonly bank?: Bank | undefined;
   /** Obrigatório no casal (membro ativo). */
   readonly paidByUserId?: string | undefined;
   /** 2–120: gera N lançamentos mensais vinculados. */
@@ -58,6 +61,7 @@ export class CreateTransaction {
         occurredOn,
         description: input.description,
         paymentMethod: input.paymentMethod ?? null,
+        bank: input.bank,
         category,
         createdByUserId: scope.userId,
       };

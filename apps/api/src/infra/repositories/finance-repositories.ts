@@ -70,6 +70,7 @@ function transactionColumns(t: Transaction) {
     occurredOn: p.occurredOn.toString(),
     description: p.description,
     paymentMethod: p.paymentMethod,
+    bank: p.bank,
     categoryId: p.categoryId,
     paidByUserId: p.paidByUserId,
     createdByUserId: p.createdByUserId,
@@ -92,6 +93,14 @@ export function transactionConditions(
   if (filter.categoryId) where.push(eq(transactions.categoryId, filter.categoryId));
   if (filter.type) where.push(eq(transactions.type, filter.type));
   if (filter.paymentMethod) where.push(eq(transactions.paymentMethod, filter.paymentMethod));
+  if (filter.bank) {
+    where.push(
+      // `none` = só pessoais sem banco (os antigos); o casal nunca casa com o filtro de banco.
+      filter.bank === 'none'
+        ? sql`${transactions.bank} is null and ${transactions.ownerId} is not null`
+        : eq(transactions.bank, filter.bank),
+    );
+  }
   if (filter.paidByUserId) where.push(eq(transactions.paidByUserId, filter.paidByUserId));
   if (filter.search) {
     where.push(ilike(transactions.description, `%${likeEscape(filter.search)}%`));
@@ -332,6 +341,13 @@ function purchaseGroupParts(
   if (filter.type) having.push(sql`${refOf(t.type)} = ${filter.type}`);
   if (filter.paymentMethod) {
     having.push(sql`${refOf(t.paymentMethod)} = ${filter.paymentMethod}`);
+  }
+  if (filter.bank) {
+    having.push(
+      filter.bank === 'none'
+        ? sql`${refOf(t.bank)} is null and ${refOf(t.ownerId)} is not null`
+        : sql`${refOf(t.bank)} = ${filter.bank}`,
+    );
   }
   if (filter.search) {
     having.push(sql`${refOf(t.description)} ilike ${`%${likeEscape(filter.search)}%`}`);

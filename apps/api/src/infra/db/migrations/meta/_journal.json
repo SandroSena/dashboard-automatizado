@@ -85,6 +85,13 @@
       "when": 1795603939050,
       "tag": "0011_cleanup_expired",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795913155647,
+      "tag": "0012_transaction_bank",
+      "breakpoints": true
     }
   ]
 }

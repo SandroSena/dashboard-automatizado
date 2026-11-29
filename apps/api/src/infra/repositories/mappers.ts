@@ -54,6 +54,7 @@ export function toTransaction(r: TransactionRow): Transaction {
     occurredOn: CivilDate.parse(r.occurredOn),
     description: r.description,
     paymentMethod: r.paymentMethod,
+    bank: r.bank,
     categoryId: r.categoryId,
     paidByUserId: r.paidByUserId,
     createdByUserId: r.createdByUserId,

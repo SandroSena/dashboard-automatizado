@@ -107,6 +107,7 @@ describe('layout do painel', () => {
       'month-days',
       'highlights',
       'recent-transactions',
+      'spending-by-bank',
     ]);
     expect(
       newWidgetIds('household', {

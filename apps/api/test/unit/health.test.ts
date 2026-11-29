@@ -104,6 +104,20 @@ describe('HTTP sem banco', () => {
     }
   });
 
+  it('OpenAPI: banco (bank) nos lançamentos, filtro bank e GET /api/dashboard/spending-by-bank', async () => {
+    const res = await server.inject({ method: 'GET', url: '/api/openapi.json' });
+    const { paths } = res.json<{ paths: Record<string, Record<string, unknown>> }>();
+    const banks = '"enum":["bradesco","itau","nubank","other"]';
+    expect(JSON.stringify(paths['/api/transactions']?.post)).toContain(banks);
+    expect(JSON.stringify(paths['/api/transactions/{id}']?.patch)).toContain(banks);
+    const filter = '["bradesco","itau","nubank","other","none"]';
+    expect(JSON.stringify(paths['/api/transactions']?.get)).toContain(filter);
+    expect(JSON.stringify(paths['/api/transactions/installment-purchases']?.get)).toContain(filter);
+    const byBank = JSON.stringify(paths['/api/dashboard/spending-by-bank']?.get);
+    expect(byBank).toContain(banks);
+    expect(byBank).toContain('"enum":["personal"]');
+  });
+
   it('GET /api/me sem sessão e sem cookie → 401 sem consultar o banco', async () => {
     // getSession sem cookie não toca no banco.
     const res = await server.inject({ method: 'GET', url: '/api/me' });

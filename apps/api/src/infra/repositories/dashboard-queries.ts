@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, gte, isNotNull, lte, sql } from 'drizzle-orm';
 import type { AccessScope } from '../../application/access-scope.js';
 import type {
   BalanceTotals,
+  BankTotal,
   CategoryTotal,
   ContextTotals,
   DailyTotalsRow,
@@ -146,6 +147,23 @@ export class DrizzleDashboardQueries implements DashboardQueries {
       .where(and(contextWhere(scope, context), eq(t.type, 'expense'), inPeriod(period)))
       .groupBy(t.categoryId);
     return rows.map((r) => ({ categoryId: r.categoryId, totalCents: n(r.total), count: r.count }));
+  }
+
+  async spendingByBank(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<BankTotal[]> {
+    const rows = await this.tx
+      .select({
+        bank: t.bank,
+        total: sql<string>`sum(${t.amountCents})`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(t)
+      .where(and(contextWhere(scope, context), eq(t.type, 'expense'), inPeriod(period)))
+      .groupBy(t.bank);
+    return rows.map((r) => ({ bank: r.bank, totalCents: n(r.total), count: r.count }));
   }
 
   async monthlyTotals(

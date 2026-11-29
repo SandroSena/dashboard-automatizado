@@ -1,5 +1,7 @@
 import {
   aliasesSchema,
+  bankFilterSchema,
+  bankSchema,
   categoryNameSchema,
   descriptionSchema,
   isoDateSchema,
@@ -55,6 +57,10 @@ const memberRef = z
   .max(80)
   .describe('Nome do membro do casal (ex.: "Laura") ou "eu" para quem está falando.');
 
+const bankRef = bankSchema.describe(
+  'Banco (só lançamento PESSOAL): "nubank", "itau", "bradesco" ou "other" (qualquer outro banco). "no Nubank" → nubank; "no Itaú"/"no Itau" → itau; "no Bradesco" → bradesco; outro banco citado (Inter, Santander, C6, Caixa…) → other. O casal não tem banco.',
+);
+
 export const addTransactionInput = z.object({
   type: transactionTypeSchema.describe('"expense" (gasto) ou "income" (receita).'),
   amount_cents: amountCents,
@@ -69,6 +75,11 @@ export const addTransactionInput = z.object({
     .optional()
     .describe(
       'pix, debit, credit, cash, boleto, transfer ou other. "no cartão"/"em 10x" → credit.',
+    ),
+  bank: bankRef
+    .optional()
+    .describe(
+      'OBRIGATÓRIO no pessoal; PROIBIDO no casal (omita com context "household"). "nubank", "itau", "bradesco" ou "other": "no Nubank" → nubank; "no Itaú"/"no Itau" → itau; "no Bradesco" → bradesco; outro banco citado → other. Pessoal sem banco dito pelo usuário → PERGUNTE antes de lançar (não chute). Parcelado: todas as parcelas recebem o mesmo banco.',
     ),
   context: contextSchema.default('personal'),
   household: householdRef.optional(),
@@ -100,6 +111,11 @@ export const listTransactionsInput = z.object({
   to: isoDateSchema.optional().describe('Data final AAAA-MM-DD (inclusiva).'),
   category: categoryRef.optional(),
   type: transactionTypeSchema.optional(),
+  bank: bankFilterSchema
+    .optional()
+    .describe(
+      'Filtra pelo banco (só pessoais têm banco): "nubank", "itau", "bradesco", "other" ou "none" (só pessoais antigos, sem banco). Com bank, lançamentos do casal nunca aparecem.',
+    ),
   search: z.string().trim().min(1).max(100).optional().describe('Texto na descrição.'),
   installments_only: z
     .boolean()
@@ -125,6 +141,11 @@ export const updateTransactionInput = z.object({
   occurred_on: isoDateSchema.optional(),
   description: descriptionSchema.optional(),
   payment_method: paymentMethodSchema.nullable().optional().describe('null remove a forma.'),
+  bank: bankRef
+    .optional()
+    .describe(
+      'Troca o banco ("nubank", "itau", "bradesco" ou "other") — só de lançamento pessoal (o casal não tem banco). Não dá para remover o banco.',
+    ),
   paid_by: memberRef.optional().describe('Só no casal: quem pagou.'),
 });
 export type UpdateTransactionInput = z.infer<typeof updateTransactionInput>;

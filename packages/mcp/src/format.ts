@@ -76,3 +76,6 @@ export const PAYMENT_LABELS: Record<string, string> = {
   transfer: 'transferência',
   other: 'outro',
 };
+
+/** Rótulos pt-BR dos bancos (os mesmos de `@repo/shared`). */
+export { BANK_LABELS } from '@repo/shared';

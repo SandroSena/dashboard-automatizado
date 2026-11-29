@@ -132,8 +132,9 @@ describe('create_category / rename_category / delete_category via MCP', () => {
       amount_cents: 3500,
       category: 'Card Games',
       description: 'Booster',
+      bank: 'nubank',
     });
-    expect(add.text).toBe('Lançado: R$ 35,00 · Card Games · 24/11 · Pessoal');
+    expect(add.text).toBe('Lançado: R$ 35,00 · Card Games · 24/11 · Pessoal · Nubank');
   });
 
   it('Sandro não renomeia/exclui categoria da Laura nem do casal (por nome ou id)', async () => {
@@ -211,6 +212,7 @@ describe('create_category / rename_category / delete_category via MCP', () => {
       amount_cents: 3500,
       category: 'Card Games',
       description: 'Booster',
+      bank: 'nubank',
     });
     const withTx = await callTool(sandro, 'delete_category', { category: 'Card Games' });
     expect(withTx.isError).toBe(true);

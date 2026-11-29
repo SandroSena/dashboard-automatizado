@@ -20,6 +20,8 @@ import {
   monthlySummarySchema,
   saveDashboardLayoutBodySchema,
   setBudgetBodySchema,
+  spendingByBankQuerySchema,
+  spendingByBankSchema,
   spendingByCategorySchema,
   topExpensesQuerySchema,
   topExpensesSchema,
@@ -43,6 +45,7 @@ import type {
   MonthlySeries,
 } from '../../application/use-cases/dashboard/get-monthly-evolution.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
+import type { GetSpendingByBank } from '../../application/use-cases/dashboard/get-spending-by-bank.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { GetTopExpenses } from '../../application/use-cases/dashboard/get-top-expenses.js';
 import type { GetUpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
@@ -56,6 +59,7 @@ import {
   monthlySummaryDto,
   monthWindowDto,
   periodDto,
+  spendingByBankDto,
   spendingByCategoryDto,
   transactionDto,
   upcomingInstallmentsDto,
@@ -66,6 +70,7 @@ import { requireScope } from './security.js';
 export interface DashboardRoutesDeps {
   readonly getMonthlySummary: GetMonthlySummary;
   readonly getSpendingByCategory: GetSpendingByCategory;
+  readonly getSpendingByBank: GetSpendingByBank;
   readonly getMonthlyEvolution: GetMonthlyEvolution;
   readonly getCashFlow: GetCashFlow;
   readonly getTopExpenses: GetTopExpenses;
@@ -171,6 +176,28 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           await deps.getSpendingByCategory.execute(requireScope(request), request.query),
         );
       },
+    );
+
+    app.get(
+      '/dashboard/spending-by-bank',
+      {
+        schema: {
+          tags,
+          summary: 'Gastos por banco',
+          description:
+            'Só pessoal (o casal não tem banco; `context=household` → 400). Despesas pessoais do ' +
+            'mês por banco (maior primeiro), mesmas regras de `spending-by-category`: mês corrente ' +
+            'até hoje, futuro só o já lançado; nada do casal nem acertos. `bank: null` = despesas ' +
+            'pessoais antigas sem banco.',
+          security: anyAuth,
+          querystring: spendingByBankQuerySchema,
+          response: { 200: spendingByBankSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        spendingByBankDto(
+          await deps.getSpendingByBank.execute(requireScope(request), request.query),
+        ),
     );
 
     app.get(

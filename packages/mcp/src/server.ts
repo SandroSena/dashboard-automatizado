@@ -13,6 +13,7 @@ const INSTRUCTIONS = [
   'Finanças: controle de gastos pessoal e do casal (pt-BR, BRL).',
   'Use add_transaction para lançar o que o usuário disser que gastou/recebeu; valores sempre em centavos inteiros e datas no fuso America/Sao_Paulo.',
   'Sem menção ao casal o lançamento é pessoal. O casal só tem despesas, divididas 50/50, com quem pagou (paid_by).',
+  'Todo lançamento PESSOAL novo precisa do banco (Nubank, Itaú, Bradesco ou outro); se o usuário não disser, pergunte antes de lançar. Lançamentos do casal não têm banco.',
   'Se o contexto, o valor, a categoria ou a data forem ambíguos, pergunte antes de lançar. Depois de lançar, confirme ao usuário com o texto devolvido pela tool.',
   'Os dados pessoais de um membro nunca são visíveis ao outro; não tente buscar dados de outra pessoa.',
   'create_category, rename_category e delete_category mexem só nas categorias pessoais de quem fala (as do casal, pela tela Categorias do app); confirme com o usuário antes de excluir.',

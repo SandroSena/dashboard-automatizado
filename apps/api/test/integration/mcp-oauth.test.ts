@@ -200,10 +200,13 @@ describe('fluxo completo', () => {
       amount_cents: 4500,
       category: 'ifood',
       description: 'iFood',
+      bank: 'nubank',
       occurred_on: '2026-11-23',
     });
     expect(added.isError, added.text).toBe(false);
-    expect(added.text).toBe('Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 · Pessoal');
+    expect(added.text).toBe(
+      'Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 · Pessoal · Nubank',
+    );
     await client.close();
     // Aparece no painel (mesma API).
     const list = listTransactionsResponseSchema.parse(
@@ -428,6 +431,7 @@ describe('recusas e limites', () => {
       amount_cents: 100,
       category: 'Mercado',
       description: 'x',
+      bank: 'nubank',
     });
     expect(write.isError).toBe(true);
     expect(write.text).toContain('só permissão de leitura');

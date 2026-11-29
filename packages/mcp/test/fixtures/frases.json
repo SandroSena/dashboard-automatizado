@@ -1,11 +1,14 @@
 {
-  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'.",
+  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco.",
   "today": "2026-11-24",
   "speaker": "Sandro",
-  "household": { "name": "Sandro & Laura", "members": ["Sandro", "Laura Sena"] },
+  "household": {
+    "name": "Sandro & Laura",
+    "members": ["Sandro", "Laura Sena"]
+  },
   "frases": [
     {
-      "frase": "gastei 45 no iFood ontem",
+      "frase": "gastei 45 no iFood ontem no Nubank",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
@@ -13,49 +16,55 @@
         "category": "Restaurantes e delivery",
         "occurred_on": "2026-11-23",
         "description": "iFood",
-        "context": "personal"
+        "context": "personal",
+        "bank": "nubank"
       },
       "expect": {
         "systemKey": "restaurants",
         "context": "personal",
         "amounts": [4500],
-        "text": "Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 · Pessoal"
+        "text": "Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 · Pessoal · Nubank",
+        "bank": "nubank"
       }
     },
     {
-      "frase": "50 conto de uber",
+      "frase": "50 conto de uber no Itaú",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 5000,
         "category": "uber",
-        "description": "Uber"
+        "description": "Uber",
+        "bank": "itau"
       },
       "expect": {
         "systemKey": "transport",
         "context": "personal",
         "amounts": [5000],
-        "occurredOn": "2026-11-24"
+        "occurredOn": "2026-11-24",
+        "bank": "itau"
       }
     },
     {
-      "frase": "R$ 1.200,50 de aluguel",
+      "frase": "R$ 1.200,50 de aluguel no Bradesco",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 120050,
         "category": "aluguel",
-        "description": "Aluguel"
+        "description": "Aluguel",
+        "bank": "bradesco"
       },
       "expect": {
         "systemKey": "housing",
         "context": "personal",
         "amounts": [120050],
-        "text": "Lançado: R$ 1.200,50 · Moradia · 24/11 · Pessoal"
+        "text": "Lançado: R$ 1.200,50 · Moradia · 24/11 · Pessoal · Bradesco",
+        "bank": "bradesco"
       }
     },
     {
-      "frase": "comprei TV de 3 mil em 10x",
+      "frase": "comprei TV de 3 mil em 10x no Itau",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
@@ -63,16 +72,18 @@
         "category": "Compras",
         "description": "TV",
         "payment_method": "credit",
-        "installments": 10
+        "installments": 10,
+        "bank": "itau"
       },
       "expect": {
         "systemKey": "shopping",
         "context": "personal",
-        "amounts": [30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000]
+        "amounts": [30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000],
+        "bank": "itau"
       }
     },
     {
-      "frase": "comprei uma TV de 3 mil em 10x no cartão",
+      "frase": "comprei uma TV de 3 mil em 10x no cartão do Nubank",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
@@ -81,9 +92,15 @@
         "description": "TV",
         "payment_method": "credit",
         "installments": 10,
-        "context": "personal"
+        "context": "personal",
+        "bank": "nubank"
       },
-      "expect": { "systemKey": "shopping", "context": "personal", "installments": 10 }
+      "expect": {
+        "systemKey": "shopping",
+        "context": "personal",
+        "installments": 10,
+        "bank": "nubank"
+      }
     },
     {
       "frase": "gastei 200 no mercado, conta do casal",
@@ -99,12 +116,12 @@
         "systemKey": "groceries",
         "context": "household",
         "paidBy": "self",
-        "amounts": [20000]
+        "amounts": [20000],
+        "bank": null
       }
     },
     {
       "frase": "a Laura pagou 120 da luz",
-      "nota": "Outra pessoa como pagadora só existe no casal: 'a Laura pagou' → household com paid_by = Laura.",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
@@ -118,149 +135,208 @@
         "systemKey": "utilities",
         "context": "household",
         "paidBy": "Laura",
-        "text": "Lançado: R$ 120,00 · Contas da casa · 24/11 · Casal (Sandro & Laura) · pago por Laura Sena"
-      }
+        "text": "Lançado: R$ 120,00 · Contas da casa · 24/11 · Casal (Sandro & Laura) · pago por Laura Sena",
+        "bank": null
+      },
+      "nota": "Outra pessoa como pagadora só existe no casal: 'a Laura pagou' → household com paid_by = Laura."
     },
     {
-      "frase": "recebi 3.200 de salário",
+      "frase": "recebi 3.200 de salário no Itaú",
       "tool": "add_transaction",
       "args": {
         "type": "income",
         "amount_cents": 320000,
         "category": "salary",
-        "description": "Salário"
+        "description": "Salário",
+        "bank": "itau"
       },
-      "expect": { "systemKey": "salary", "context": "personal", "amounts": [320000] }
+      "expect": {
+        "systemKey": "salary",
+        "context": "personal",
+        "amounts": [320000],
+        "bank": "itau"
+      }
     },
     {
-      "frase": "gastei 1,5k no mercado",
+      "frase": "gastei 1,5k no mercado no Inter",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 150000,
         "category": "Mercado",
-        "description": "Mercado"
+        "description": "Mercado",
+        "bank": "other"
       },
-      "expect": { "systemKey": "groceries", "amounts": [150000] }
+      "expect": {
+        "systemKey": "groceries",
+        "amounts": [150000],
+        "bank": "other"
+      }
     },
     {
-      "frase": "paguei 2 mil de condomínio",
+      "frase": "paguei 2 mil de condomínio no Nubank",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 200000,
         "category": "condominio",
-        "description": "Condomínio"
+        "description": "Condomínio",
+        "bank": "nubank"
       },
-      "expect": { "systemKey": "housing", "amounts": [200000] }
+      "expect": {
+        "systemKey": "housing",
+        "amounts": [200000],
+        "bank": "nubank"
+      }
     },
     {
-      "frase": "mil e duzentos de aluguel",
+      "frase": "mil e duzentos de aluguel no Itaú",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 120000,
         "category": "Moradia",
-        "description": "Aluguel"
+        "description": "Aluguel",
+        "bank": "itau"
       },
-      "expect": { "systemKey": "housing", "amounts": [120000] }
+      "expect": {
+        "systemKey": "housing",
+        "amounts": [120000],
+        "bank": "itau"
+      }
     },
     {
-      "frase": "anteontem gastei 32,90 na farmácia",
+      "frase": "anteontem gastei 32,90 na farmácia no Bradesco",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 3290,
         "category": "farmácia",
         "occurred_on": "2026-11-22",
-        "description": "Farmácia"
+        "description": "Farmácia",
+        "bank": "bradesco"
       },
-      "expect": { "systemKey": "health", "occurredOn": "2026-11-22" }
+      "expect": {
+        "systemKey": "health",
+        "occurredOn": "2026-11-22",
+        "bank": "bradesco"
+      }
     },
     {
-      "frase": "dia 5 paguei 89,90 de internet",
-      "nota": "Dia 5 já passou em novembro → 2026-11-05.",
+      "frase": "dia 5 paguei 89,90 de internet no Itau",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 8990,
         "category": "internet",
         "occurred_on": "2026-11-05",
-        "description": "Internet"
+        "description": "Internet",
+        "bank": "itau"
       },
-      "expect": { "systemKey": "utilities", "occurredOn": "2026-11-05" }
+      "expect": {
+        "systemKey": "utilities",
+        "occurredOn": "2026-11-05",
+        "bank": "itau"
+      },
+      "nota": "Dia 5 já passou em novembro → 2026-11-05."
     },
     {
-      "frase": "dia 28 gastei 60 no cinema",
-      "nota": "Dia 28 ainda não chegou em novembro → mês anterior (2026-10-28).",
+      "frase": "dia 28 gastei 60 no cinema pelo Nubank",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 6000,
         "category": "cinema",
         "occurred_on": "2026-10-28",
-        "description": "Cinema"
+        "description": "Cinema",
+        "bank": "nubank"
       },
-      "expect": { "systemKey": "leisure", "occurredOn": "2026-10-28" }
+      "expect": {
+        "systemKey": "leisure",
+        "occurredOn": "2026-10-28",
+        "bank": "nubank"
+      },
+      "nota": "Dia 28 ainda não chegou em novembro → mês anterior (2026-10-28)."
     },
     {
-      "frase": "sexta passada almocei por 38 reais",
+      "frase": "sexta passada almocei por 38 reais no cartão do Bradesco",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 3800,
         "category": "restaurante",
         "occurred_on": "2026-11-20",
-        "description": "Almoço"
+        "description": "Almoço",
+        "bank": "bradesco"
       },
-      "expect": { "systemKey": "restaurants", "occurredOn": "2026-11-20" }
+      "expect": {
+        "systemKey": "restaurants",
+        "occurredOn": "2026-11-20",
+        "bank": "bradesco"
+      }
     },
     {
-      "frase": "netflix 55,90 no cartão",
+      "frase": "netflix 55,90 no cartão do Itaú",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 5590,
         "category": "netflix",
         "description": "Netflix",
-        "payment_method": "credit"
+        "payment_method": "credit",
+        "bank": "itau"
       },
-      "expect": { "systemKey": "subscriptions" }
+      "expect": {
+        "systemKey": "subscriptions",
+        "bank": "itau"
+      }
     },
     {
-      "frase": "recebi 800 de freela",
+      "frase": "recebi 800 de freela no C6",
       "tool": "add_transaction",
       "args": {
         "type": "income",
         "amount_cents": 80000,
         "category": "freela",
-        "description": "Freela"
+        "description": "Freela",
+        "bank": "other"
       },
-      "expect": { "systemKey": "freelance" }
+      "expect": {
+        "systemKey": "freelance",
+        "bank": "other"
+      }
     },
     {
-      "frase": "abasteci 250 de gasolina no débito",
+      "frase": "abasteci 250 de gasolina no débito do Bradesco",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 25000,
         "category": "gasolina",
         "description": "Gasolina",
-        "payment_method": "debit"
+        "payment_method": "debit",
+        "bank": "bradesco"
       },
-      "expect": { "systemKey": "transport" }
+      "expect": {
+        "systemKey": "transport",
+        "bank": "bradesco"
+      }
     },
     {
-      "frase": "pix de 150 pro veterinário",
+      "frase": "pix de 150 pro veterinário pelo Itau",
       "tool": "add_transaction",
       "args": {
         "type": "expense",
         "amount_cents": 15000,
         "category": "veterinário",
         "description": "Veterinário",
-        "payment_method": "pix"
+        "payment_method": "pix",
+        "bank": "itau"
       },
-      "expect": { "systemKey": "pets" }
+      "expect": {
+        "systemKey": "pets",
+        "bank": "itau"
+      }
     },
     {
       "frase": "jantar dividido de 180 no restaurante",
@@ -272,7 +348,12 @@
         "description": "Jantar",
         "context": "household"
       },
-      "expect": { "systemKey": "restaurants", "context": "household", "paidBy": "self" }
+      "expect": {
+        "systemKey": "restaurants",
+        "context": "household",
+        "paidBy": "self",
+        "bank": null
+      }
     },
     {
       "frase": "nosso mercado deu 432,17, a Laura que pagou",
@@ -285,17 +366,63 @@
         "context": "household",
         "paid_by": "Laura"
       },
-      "expect": { "systemKey": "groceries", "context": "household", "paidBy": "Laura" }
+      "expect": {
+        "systemKey": "groceries",
+        "context": "household",
+        "paidBy": "Laura",
+        "bank": null
+      }
+    },
+    {
+      "frase": "gastei 80 no mercado no casal",
+      "tool": "add_transaction",
+      "args": {
+        "type": "expense",
+        "amount_cents": 8000,
+        "category": "Mercado",
+        "description": "Mercado",
+        "context": "household"
+      },
+      "expect": {
+        "systemKey": "groceries",
+        "context": "household",
+        "paidBy": "self",
+        "amounts": [8000],
+        "bank": null,
+        "text": "Lançado: R$ 80,00 · Mercado · 24/11 · Casal (Sandro & Laura) · pago por você"
+      }
+    },
+    {
+      "frase": "paguei 150 da farmácia do casal no Nubank",
+      "tool": "add_transaction",
+      "args": {
+        "type": "expense",
+        "amount_cents": 15000,
+        "category": "farmácia",
+        "description": "Farmácia",
+        "context": "household"
+      },
+      "expect": {
+        "systemKey": "health",
+        "context": "household",
+        "paidBy": "self",
+        "bank": null
+      }
     },
     {
       "frase": "quanto gastei esse mês?",
       "tool": "get_summary",
-      "args": { "context": "personal" }
+      "args": {
+        "context": "personal"
+      }
     },
     {
       "frase": "quanto gastamos no casal em outubro?",
       "tool": "get_summary",
-      "args": { "context": "household", "month": "2026-10" }
+      "args": {
+        "context": "household",
+        "month": "2026-10"
+      }
     },
     {
       "frase": "quanto a Laura me deve?",
@@ -305,17 +432,27 @@
     {
       "frase": "paguei 120 pra Laura do acerto",
       "tool": "register_settlement",
-      "args": { "from": "eu", "to": "Laura", "amount_cents": 12000 }
+      "args": {
+        "from": "eu",
+        "to": "Laura",
+        "amount_cents": 12000
+      }
     },
     {
       "frase": "quero gastar no máximo 800 com mercado este mês",
       "tool": "set_budget",
-      "args": { "category": "Mercado", "amount_cents": 80000, "month": "2026-11" }
+      "args": {
+        "category": "Mercado",
+        "amount_cents": 80000,
+        "month": "2026-11"
+      }
     },
     {
       "frase": "quais foram meus gastos com uber?",
       "tool": "search_transactions",
-      "args": { "query": "uber" }
+      "args": {
+        "query": "uber"
+      }
     },
     {
       "frase": "lista o que eu gastei com restaurante em novembro",
@@ -330,13 +467,29 @@
     {
       "frase": "em que categoria eu lanço academia?",
       "tool": "list_categories",
-      "args": { "context": "personal", "kind": "expense" }
+      "args": {
+        "context": "personal",
+        "kind": "expense"
+      }
     },
     {
       "frase": "apaga o iFood de ontem",
       "nota": "Primeiro achar o id (search_transactions), confirmar com o usuário e só então delete_transaction.",
       "tool": "search_transactions",
-      "args": { "query": "iFood", "limit": 5 }
+      "args": {
+        "query": "iFood",
+        "limit": 5
+      }
+    },
+    {
+      "frase": "gastei 45 no iFood ontem",
+      "ask": true,
+      "pergunta": "Em qual banco foi: Nubank, Itaú, Bradesco ou outro?"
+    },
+    {
+      "frase": "comprei uma TV de 3 mil em 10x no cartão",
+      "ask": true,
+      "pergunta": "Em qual cartão/banco foi a compra: Nubank, Itaú, Bradesco ou outro?"
     },
     {
       "frase": "pagamos 300 de luz",
@@ -383,11 +536,17 @@
     {
       "frase": "crie uma categoria chamada Card Games",
       "tool": "create_category",
-      "args": { "name": "Card Games" },
+      "args": {
+        "name": "Card Games"
+      },
       "expect": {
         "structured": {
           "created": true,
-          "category": { "name": "Card Games", "kind": "expense", "context": "personal" }
+          "category": {
+            "name": "Card Games",
+            "kind": "expense",
+            "context": "personal"
+          }
         },
         "text": "Categoria criada: Card Games · despesa · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app."
       }
@@ -395,33 +554,64 @@
     {
       "frase": "cria a categoria de receita Freelas",
       "tool": "create_category",
-      "args": { "name": "Freelas", "kind": "income" },
+      "args": {
+        "name": "Freelas",
+        "kind": "income"
+      },
       "expect": {
         "structured": {
           "created": true,
-          "category": { "name": "Freelas", "kind": "income", "context": "personal" }
+          "category": {
+            "name": "Freelas",
+            "kind": "income",
+            "context": "personal"
+          }
         },
         "text": "Categoria criada: Freelas · receita · Pessoal · sem apelidos. Ela está sem cor; dá para escolher uma cor pela tela Categorias do app."
       }
     },
     {
       "frase": "renomeia Card Games para Jogos de cartas",
-      "setup": { "categories": [{ "name": "Card Games" }] },
+      "setup": {
+        "categories": [
+          {
+            "name": "Card Games"
+          }
+        ]
+      },
       "tool": "rename_category",
-      "args": { "category": "Card Games", "new_name": "Jogos de cartas" },
+      "args": {
+        "category": "Card Games",
+        "new_name": "Jogos de cartas"
+      },
       "expect": {
-        "structured": { "category": { "name": "Jogos de cartas", "context": "personal" } },
+        "structured": {
+          "category": {
+            "name": "Jogos de cartas",
+            "context": "personal"
+          }
+        },
         "textContains": "Categoria renomeada: \"Card Games\" → Jogos de cartas · despesa · Pessoal"
       }
     },
     {
       "frase": "apaga a categoria Jogos de cartas",
       "nota": "Chamada depois de o usuário confirmar (a descrição da tool manda confirmar antes).",
-      "setup": { "categories": [{ "name": "Jogos de cartas" }] },
+      "setup": {
+        "categories": [
+          {
+            "name": "Jogos de cartas"
+          }
+        ]
+      },
       "tool": "delete_category",
-      "args": { "category": "Jogos de cartas" },
+      "args": {
+        "category": "Jogos de cartas"
+      },
       "expect": {
-        "structured": { "name": "Jogos de cartas" },
+        "structured": {
+          "name": "Jogos de cartas"
+        },
         "textContains": "Categoria excluída: \"Jogos de cartas\" (despesa, Pessoal)"
       }
     },
@@ -429,9 +619,17 @@
       "frase": "cria categoria Pets, também chamada de cachorro e ração",
       "nota": "Pets já é categoria padrão: nada é criado e a resposta avisa (e sugere rename_category para os apelidos).",
       "tool": "create_category",
-      "args": { "name": "Pets", "aliases": ["cachorro", "ração"] },
+      "args": {
+        "name": "Pets",
+        "aliases": ["cachorro", "ração"]
+      },
       "expect": {
-        "structured": { "created": false, "category": { "name": "Pets" } },
+        "structured": {
+          "created": false,
+          "category": {
+            "name": "Pets"
+          }
+        },
         "textContains": "Já existe a categoria pessoal de despesa \"Pets\""
       }
     },
@@ -454,9 +652,16 @@
         ]
       },
       "tool": "get_installment_purchase",
-      "args": { "search": "TV" },
+      "args": {
+        "search": "TV"
+      },
       "expect": {
-        "structured": { "purchase": { "description": "TV", "remainingCents": 240000 } },
+        "structured": {
+          "purchase": {
+            "description": "TV",
+            "remainingCents": 240000
+          }
+        },
         "textContains": "falta R$ 2.400,00"
       }
     },
@@ -473,9 +678,16 @@
         ]
       },
       "tool": "get_installment_purchase",
-      "args": { "search": "geladeira" },
+      "args": {
+        "search": "geladeira"
+      },
       "expect": {
-        "structured": { "purchase": { "installmentTotal": 4, "paidCents": 100000 } },
+        "structured": {
+          "purchase": {
+            "installmentTotal": 4,
+            "paidCents": 100000
+          }
+        },
         "textContains": "Próxima: 10/12 · 2/4 · R$ 1.000,00"
       }
     },
@@ -492,8 +704,33 @@
         ]
       },
       "tool": "list_transactions",
-      "args": { "month": "2026-12", "installments_only": true },
-      "expect": { "structured": {}, "textContains": "parcela 3/10" }
+      "args": {
+        "month": "2026-12",
+        "installments_only": true
+      },
+      "expect": {
+        "structured": {},
+        "textContains": "parcela 3/10"
+      }
+    },
+    {
+      "frase": "quanto eu gastei no Nubank esse mês?",
+      "tool": "list_transactions",
+      "args": {
+        "context": "personal",
+        "month": "2026-11",
+        "type": "expense",
+        "bank": "nubank"
+      }
+    },
+    {
+      "frase": "lista os lançamentos do casal no Itau em novembro",
+      "tool": "list_transactions",
+      "args": {
+        "context": "household",
+        "month": "2026-11",
+        "bank": "itau"
+      }
     },
     {
       "frase": "quanto falta daquela compra parcelada?",

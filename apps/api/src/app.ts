@@ -26,6 +26,7 @@ import { GetConsolidatedPersonal } from './application/use-cases/dashboard/get-c
 import { GetMonthlyEvolution } from './application/use-cases/dashboard/get-monthly-evolution.js';
 import { GetDailyBreakdown } from './application/use-cases/dashboard/get-daily-breakdown.js';
 import { GetMonthlySummary } from './application/use-cases/dashboard/get-monthly-summary.js';
+import { GetSpendingByBank } from './application/use-cases/dashboard/get-spending-by-bank.js';
 import { GetSpendingByCategory } from './application/use-cases/dashboard/get-spending-by-category.js';
 import { GetTopExpenses } from './application/use-cases/dashboard/get-top-expenses.js';
 import { GetMonthRange } from './application/use-cases/dashboard/get-month-range.js';
@@ -223,6 +224,7 @@ export function buildApp(deps: AppDeps): App {
     dashboardRoutes({
       getMonthlySummary,
       getSpendingByCategory,
+      getSpendingByBank: new GetSpendingByBank(uow, clock),
       getMonthlyEvolution: new GetMonthlyEvolution(uow, clock),
       getCashFlow: new GetCashFlow(uow, clock),
       getTopExpenses: new GetTopExpenses(uow, clock),

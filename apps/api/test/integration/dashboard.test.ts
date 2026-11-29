@@ -346,6 +346,7 @@ describe('GET /api/dashboard/upcoming-installments', () => {
         categoryId: await categoryId(h, { ownerId: w.laura.id }, 'shopping'),
         occurredOn: '2026-11-24',
         description: 'Celular',
+        bank: 'nubank',
         installments: 3,
       },
     });

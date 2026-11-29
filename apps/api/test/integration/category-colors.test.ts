@@ -288,6 +288,7 @@ describe('contrato HTTP: colorIndex 1..16 | customColor #rrggbb | os dois null',
         categoryId: id,
         occurredOn: '2026-11-10',
         description: 'Aula de vela',
+        bank: 'nubank',
       },
     });
     expect(tx.statusCode, tx.body).toBe(201);

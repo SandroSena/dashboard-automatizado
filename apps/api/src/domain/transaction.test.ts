@@ -51,6 +51,7 @@ const base = (overrides: Partial<NewTransactionInput> = {}): NewTransactionInput
   amountCents: 4500,
   occurredOn: CivilDate.parse('2026-11-23'),
   description: '  iFood ',
+  bank: 'nubank' as const,
   category: personalRestaurants,
   createdByUserId: SANDRO,
   ...overrides,
@@ -102,7 +103,7 @@ describe('Transaction (casal)', () => {
   it('"a Laura pagou 120 da luz do casal" → paid_by = Laura, lançado por Sandro', () => {
     const t = Transaction.create(
       ctx(LAURA),
-      base({ category: householdGroceries, amountCents: 12000 }),
+      base({ bank: undefined, category: householdGroceries, amountCents: 12000 }),
     );
     expect(t.props.context).toEqual({ kind: 'household', householdId: 'h1' });
     expect(t.props.paidByUserId).toBe(LAURA);
@@ -116,16 +117,16 @@ describe('Transaction (casal)', () => {
   });
 
   it('quem pagou precisa ser membro', () => {
-    expect(() => Transaction.create(ctx(OUTSIDER), base({ category: householdGroceries }))).toThrow(
-      ValidationError,
-    );
+    expect(() =>
+      Transaction.create(ctx(OUTSIDER), base({ bank: undefined, category: householdGroceries })),
+    ).toThrow(ValidationError);
   });
 
   it('quem não é membro não lança no casal', () => {
     expect(() =>
       Transaction.create(
         ctx(SANDRO),
-        base({ category: householdGroceries, createdByUserId: OUTSIDER }),
+        base({ bank: undefined, category: householdGroceries, createdByUserId: OUTSIDER }),
       ),
     ).toThrow(ForbiddenError);
   });
@@ -133,7 +134,7 @@ describe('Transaction (casal)', () => {
   it('parte de cada um: 50/50 com centavo ímpar para quem pagou', () => {
     const t = Transaction.create(
       ctx(LAURA),
-      base({ category: householdGroceries, amountCents: 1001 }),
+      base({ bank: undefined, category: householdGroceries, amountCents: 1001 }),
     );
     expect(t.shareOf(LAURA).cents).toBe(501);
     expect(t.shareOf(SANDRO).cents).toBe(500);
@@ -174,5 +175,51 @@ describe('parcelamento', () => {
     expect(() => planInstallments(Money.ofCents(1000), 1, CivilDate.parse('2026-11-01'))).toThrow(
       ValidationError,
     );
+  });
+});
+
+describe('banco', () => {
+  const ctx = { kind: 'personal', ownerId: SANDRO } as const;
+
+  it('obrigatório no lançamento novo; valor fora da lista é recusado', () => {
+    expect(Transaction.create(ctx, base({ bank: 'itau' })).props.bank).toBe('itau');
+    const missing = { ...base(), bank: undefined } as unknown as NewTransactionInput;
+    expect(() => Transaction.create(ctx, missing)).toThrow(ValidationError);
+    const unknown = base({ bank: 'santander' as unknown as 'itau' });
+    expect(() => Transaction.create(ctx, unknown)).toThrow(ValidationError);
+  });
+
+  it('parcelamento: todas as parcelas com o mesmo banco', () => {
+    let n = 0;
+    const list = Transaction.createInstallments(
+      ctx,
+      { ...base({ bank: 'bradesco' }), count: 3 },
+      { groupId: 'g1', next: () => `t${++n}` },
+    );
+    expect(list.map((t) => t.props.bank)).toEqual(['bradesco', 'bradesco', 'bradesco']);
+  });
+
+  it('casal nunca tem banco: sem banco → null; com banco → ValidationError (criar e editar)', () => {
+    const hctx = { kind: 'household', household: casa, paidByUserId: LAURA } as const;
+    const t = Transaction.create(hctx, base({ category: householdGroceries, bank: undefined }));
+    expect(t.props.bank).toBeNull();
+    expect(() =>
+      Transaction.create(hctx, base({ category: householdGroceries, bank: 'nubank' })),
+    ).toThrow(ValidationError);
+    expect(() =>
+      t.revise({ bank: 'itau' }, { category: householdGroceries, household: casa }),
+    ).toThrow(ValidationError);
+    expect(
+      t.revise({ amountCents: 10 }, { category: householdGroceries, household: casa }).props.bank,
+    ).toBeNull();
+  });
+
+  it('edição troca o banco; lançamento antigo sem banco continua sem banco se não mexer', () => {
+    const t = Transaction.create(ctx, base({ bank: 'nubank' }));
+    const deps = { category: personalRestaurants, household: null };
+    expect(t.revise({ bank: 'other' }, deps).props.bank).toBe('other');
+    const legacy = Transaction.restore({ ...t.props, bank: null });
+    expect(legacy.revise({ amountCents: 100 }, deps).props.bank).toBeNull();
+    expect(legacy.revise({ bank: 'itau' }, deps).props.bank).toBe('itau');
   });
 });

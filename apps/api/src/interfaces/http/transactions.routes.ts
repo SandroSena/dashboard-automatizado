@@ -60,7 +60,8 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           description:
             'Ordenados por data desc (paginação por cursor). `context=all` = pessoais + casais ' +
             'do usuário. `q` busca na descrição. `paidByUserId` (só no casal) filtra por quem pagou. ' +
-            '`installments=only` mostra só parcelados (inclusive parcelas futuras).',
+            '`installments=only` mostra só parcelados (inclusive parcelas futuras). `bank` filtra ' +
+            'pelo banco (`none` = só pessoais antigos sem banco; lançamentos do casal nunca entram).',
           security: anyAuth,
           querystring: listTransactionsQuerySchema,
           response: { 200: listTransactionsResponseSchema, ...errorResponses },
@@ -78,6 +79,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           categoryId: q.categoryId,
           type: q.type,
           paymentMethod: q.paymentMethod,
+          bank: q.bank,
           paidByUserId: q.paidByUserId,
           search: q.q,
           installments: q.installments,
@@ -96,7 +98,8 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           summary: 'Lançar receita/despesa',
           description:
             'Pessoal ou do casal (só despesa, `paidByUserId` = membro ativo). `installments` ' +
-            'gera N lançamentos mensais vinculados (resto dos centavos na 1ª parcela).',
+            'gera N lançamentos mensais vinculados (resto dos centavos na 1ª parcela). `bank` é ' +
+            'obrigatório (todas as parcelas recebem o mesmo; no casal, o banco de quem pagou).',
           security: anyAuth,
           body: createTransactionBodySchema,
           response: { 201: createTransactionResponseSchema, ...errorResponses },
@@ -117,7 +120,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
           description:
             'Para "Só parcelados → Por compra". Com `from`/`to`: só compras com parcela no ' +
             'período (e `periodItems` = essas parcelas); sem período: todas. `categoryId`, ' +
-            '`type`, `paymentMethod` e `q` valem para a parcela de referência (menor número). Mesmas regras de ' +
+            '`type`, `paymentMethod`, `bank` e `q` valem para a parcela de referência (menor número). Mesmas regras de ' +
             '`/transactions/installments/:groupId` (hoje = já passou). `remainingCentsTotal` = ' +
             'falta pagar de **todas** as compras de despesa do filtro (todas as páginas). Só ' +
             'pessoais do usuário e casais ativos; casal fora do escopo → 404.',
@@ -139,6 +142,7 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
             categoryId: q.categoryId,
             type: q.type,
             paymentMethod: q.paymentMethod,
+            bank: q.bank,
             search: q.q,
             cursor,
             limit: q.limit,
