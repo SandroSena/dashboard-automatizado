@@ -23,6 +23,10 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 - **Parcelamento** ("em 10x"): gera N transações mensais vinculadas por `installment_group_id`,
   `installment_number`/`installment_total`, mesmo dia (ou último dia do mês). Valor dividido em
   centavos; resto vai para a 1ª parcela. Sem gestão de fatura no v1.
+- **Editar parcelado** (`PATCH` / `update_transaction` com `scope` `this` | `following` | `all`):
+  em lote só categoria, descrição, forma de pagamento, banco (pessoal) e quem pagou (casal);
+  valor, data e tipo só parcela a parcela (422), porque mudá-los em lote desmontaria a soma e o
+  calendário da compra. Tudo numa transação; não parcelado ignora o `scope`.
 
 ## Casal
 

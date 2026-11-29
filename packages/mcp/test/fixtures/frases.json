@@ -1,5 +1,5 @@
 {
-  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco.",
+  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco. Edição de parcelado (update_transaction com scope): os ids das compras do setup são fixos — compra i (1ª = 0), parcela n → 3000000i-0000-7000-8000-<n com 12 dígitos>.",
   "today": "2026-11-24",
   "speaker": "Sandro",
   "household": {
@@ -737,6 +737,122 @@
       "ask": true,
       "motivo": "Não diz qual compra.",
       "pergunta": "Qual compra parcelada? Me diga o nome (ex.: \"geladeira\", \"TV\") que eu confiro quanto falta."
+    },
+    {
+      "frase": "muda o banco de todas as parcelas da TV pro Itaú",
+      "setup": {
+        "purchases": [
+          {
+            "description": "TV",
+            "amount_cents": 300000,
+            "installments": 10,
+            "occurred_on": "2026-11-10"
+          }
+        ]
+      },
+      "tool": "update_transaction",
+      "args": {
+        "id": "30000000-0000-7000-8000-000000000001",
+        "bank": "itau",
+        "scope": "all"
+      },
+      "expect": {
+        "structured": {
+          "updated_count": 10,
+          "transaction": {
+            "bank": "itau"
+          }
+        },
+        "textContains": "Alteradas 10 parcelas da compra"
+      }
+    },
+    {
+      "frase": "da 3ª parcela da TV em diante, passa pro Bradesco",
+      "setup": {
+        "purchases": [
+          {
+            "description": "TV",
+            "amount_cents": 300000,
+            "installments": 10,
+            "occurred_on": "2026-11-10"
+          }
+        ]
+      },
+      "tool": "update_transaction",
+      "args": {
+        "id": "30000000-0000-7000-8000-000000000003",
+        "bank": "bradesco",
+        "scope": "following"
+      },
+      "expect": {
+        "structured": {
+          "updated_count": 8
+        },
+        "textContains": "Alteradas 8 parcelas da compra"
+      }
+    },
+    {
+      "frase": "troca a descrição da compra inteira da TV para TV da sala",
+      "setup": {
+        "purchases": [
+          {
+            "description": "TV",
+            "amount_cents": 300000,
+            "installments": 10,
+            "occurred_on": "2026-11-10"
+          }
+        ]
+      },
+      "tool": "update_transaction",
+      "args": {
+        "id": "30000000-0000-7000-8000-000000000001",
+        "description": "TV da sala",
+        "scope": "all"
+      },
+      "expect": {
+        "structured": {
+          "updated_count": 10,
+          "transaction": {
+            "description": "TV da sala"
+          }
+        }
+      }
+    },
+    {
+      "frase": "a parcela de dezembro da TV foi no débito, não no crédito",
+      "setup": {
+        "purchases": [
+          {
+            "description": "TV",
+            "amount_cents": 300000,
+            "installments": 10,
+            "occurred_on": "2026-11-10"
+          }
+        ]
+      },
+      "tool": "update_transaction",
+      "args": {
+        "id": "30000000-0000-7000-8000-000000000002",
+        "payment_method": "debit"
+      },
+      "expect": {
+        "structured": {
+          "updated_count": 1
+        },
+        "textContains": "Alterado: "
+      }
+    },
+    {
+      "frase": "muda o valor de todas as parcelas da TV para 250",
+      "ask": true,
+      "motivo": "Valor e data só mudam numa parcela por vez (scope \"this\"); em lote, só categoria, descrição, forma de pagamento, banco e quem pagou.",
+      "pergunta": "Pelo Claude eu só consigo mudar o valor de uma parcela por vez. Quer que eu altere só uma parcela (qual?) ou prefere ajustar a compra pela tela?"
+    },
+    {
+      "frase": "passa a TV pro Nubank",
+      "ask": true,
+      "motivo": "Compra parcelada sem dizer se é só uma parcela ou todas.",
+      "pergunta": "A TV é parcelada: mudo o banco só desta parcela, desta em diante ou de todas as parcelas?"
     }
   ]
 }

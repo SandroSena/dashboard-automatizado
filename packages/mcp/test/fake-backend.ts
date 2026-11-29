@@ -261,6 +261,21 @@ export class FakeBackend implements FinanceBackend {
     this.log('updateTransaction', id, body);
     const t = this.transactions.find((x) => x.id === id);
     if (!t) return Promise.reject(new McpUserError('Lançamento não encontrado'));
+    const scope = body.scope ?? 'this';
+    const inst = t.installment;
+    const targets =
+      scope === 'this' || !inst
+        ? [t]
+        : this.transactions.filter(
+            (x) =>
+              x.installment?.groupId === inst.groupId &&
+              (scope === 'all' || x.installment.number >= inst.number),
+          );
+    for (const target of targets) this.applyUpdate(target, body);
+    return Promise.resolve({ ...t, updatedCount: targets.length });
+  }
+
+  private applyUpdate(t: TransactionDto, body: Record<string, unknown>) {
     if (typeof body.amountCents === 'number') t.amountCents = body.amountCents;
     if (typeof body.description === 'string') t.description = body.description;
     if (typeof body.occurredOn === 'string') t.occurredOn = body.occurredOn;
@@ -278,7 +293,6 @@ export class FakeBackend implements FinanceBackend {
           customColor: c.customColor,
         };
     }
-    return Promise.resolve(t);
   }
 
   deleteTransaction(id: string, scope: 'this' | 'following') {

@@ -14,6 +14,7 @@ import {
   searchResponseSchema,
   transactionSchema,
   updateTransactionBodySchema,
+  updateTransactionResponseSchema,
 } from '@repo/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { CreateTransaction } from '../../application/use-cases/transactions/create-transaction.js';
@@ -194,21 +195,27 @@ export function transactionRoutes(deps: TransactionRoutesDeps): FastifyPluginAsy
         schema: {
           tags,
           summary: 'Editar lançamento',
-          description: 'Altera só este lançamento (também numa série parcelada).',
+          description:
+            'Sem `scope` (ou `scope=this`) altera só este lançamento. Parcelado: `scope=following` ' +
+            '(esta e as próximas parcelas da compra) ou `scope=all` (todas), na mesma transação — ' +
+            'em lote só mudam `categoryId`, `description`, `paymentMethod`, `bank` (só pessoal) e ' +
+            '`paidByUserId` (só casal, membro ativo); `amountCents`, `occurredOn` e `type` com ' +
+            'scope ≠ this → 422 `validation_failed` (campo `scope`). Não parcelado: `scope` é ' +
+            'ignorado. Resposta = o lançamento pedido + `updatedCount` (parcelas alteradas).',
           security: anyAuth,
           params: idParamSchema,
           body: updateTransactionBodySchema,
-          response: { 200: transactionSchema, ...errorResponses },
+          response: { 200: updateTransactionResponseSchema, ...errorResponses },
         },
       },
-      async (request) =>
-        transactionDto(
-          await deps.updateTransaction.execute(
-            requireScope(request),
-            request.params.id,
-            request.body,
-          ),
-        ),
+      async (request) => {
+        const result = await deps.updateTransaction.execute(
+          requireScope(request),
+          request.params.id,
+          request.body,
+        );
+        return { ...transactionDto(result), updatedCount: result.updatedCount };
+      },
     );
 
     app.delete(

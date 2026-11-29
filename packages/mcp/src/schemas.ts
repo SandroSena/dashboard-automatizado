@@ -147,6 +147,12 @@ export const updateTransactionInput = z.object({
       'Troca o banco ("nubank", "itau", "bradesco" ou "other") — só de lançamento pessoal (o casal não tem banco). Não dá para remover o banco.',
     ),
   paid_by: memberRef.optional().describe('Só no casal: quem pagou.'),
+  scope: z
+    .enum(['this', 'following', 'all'])
+    .default('this')
+    .describe(
+      'Só para parcelado: "this" (padrão) = só esta parcela; "following" = esta e as próximas; "all" = todas as parcelas da compra ("muda o banco de todas as parcelas da TV" → all; "da 3ª em diante" → following no id da 3ª). Em lote só mudam category, description, payment_method, bank e paid_by; amount_cents, occurred_on e type só parcela a parcela (scope "this"). Se o usuário não disser se é só esta ou todas, pergunte.',
+    ),
 });
 export type UpdateTransactionInput = z.infer<typeof updateTransactionInput>;
 
