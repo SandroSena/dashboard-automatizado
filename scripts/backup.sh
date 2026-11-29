@@ -59,7 +59,7 @@ DOCKER_URL="$(printf '%s' "$URL" | sed -E 's#@(localhost|127\.0\.0\.1)([:/])#@ho
 
 pg_in_docker() {
   DUMP_URL="$DOCKER_URL" docker run --rm -i --add-host=host.docker.internal:host-gateway \
-    -e DUMP_URL "$PG_IMAGE" sh -c "$1"
+    -e DUMP_URL -e PGSSLROOTCERT=system "$PG_IMAGE" sh -c "$1"
 }
 
 cleanup_partial() { rm -f "$OUT"; }
