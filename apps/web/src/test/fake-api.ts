@@ -35,6 +35,7 @@ import {
   type MonthlySummaryDto,
   type PersonalTokenDto,
   type SettlementDto,
+  type SpendingByBankDto,
   type SpendingByCategoryDto,
   type SpendingByMemberDto,
   type TransactionDto,
@@ -259,6 +260,8 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
       householdId: c.householdId,
       type: c.kind,
       paymentMethod: 'credit',
+      // Banco só no pessoal (o casal nunca tem).
+      bank: c.context === 'personal' ? 'nubank' : null,
       category: categoryRef(c),
       paidByUserId: null,
       createdByUserId: sandroId,
@@ -277,7 +280,13 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
     CAT.salary,
   );
   add(
-    { occurredOn: dayOf(m, 1), description: 'Aluguel', amountCents: 240_000, paymentMethod: 'pix' },
+    {
+      occurredOn: dayOf(m, 1),
+      description: 'Aluguel',
+      amountCents: 240_000,
+      paymentMethod: 'pix',
+      bank: 'itau',
+    },
     CAT.housing,
   );
   add(
@@ -285,7 +294,10 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
     CAT.groceries,
   );
   add({ occurredOn: dayOf(m, 3), description: 'iFood', amountCents: 4_590 }, CAT.restaurants);
-  add({ occurredOn: dayOf(m, 3), description: 'Coco Bambu', amountCents: 75_000 }, CAT.restaurants);
+  add(
+    { occurredOn: dayOf(m, 3), description: 'Coco Bambu', amountCents: 75_000, bank: 'bradesco' },
+    CAT.restaurants,
+  );
   add({ occurredOn: dayOf(m, 4), description: 'Uber', amountCents: 4_200 }, CAT.transport);
   add(
     {
@@ -315,7 +327,11 @@ export function seedFake({ empty = false, householdId, sandroId, lauraId }: Seed
     },
     CAT.housing,
   );
-  add({ occurredOn: dayOf(prev, 2), description: 'Mercado', amountCents: 50_000 }, CAT.groceries);
+  // Lançamento de antes do campo Banco ("Sem banco").
+  add(
+    { occurredOn: dayOf(prev, 2), description: 'Mercado', amountCents: 50_000, bank: null },
+    CAT.groceries,
+  );
   add(
     {
       occurredOn: dayOf(prev, 4),
@@ -409,6 +425,7 @@ export function addPurchase(o: PurchaseOptions): string {
         i === 0 ? o.firstDate : `${addMonths(monthOf(o.firstDate), i)}-${o.firstDate.slice(8)}`,
       description: o.description,
       paymentMethod: 'credit',
+      bank: c.context === 'personal' ? 'nubank' : null,
       category: categoryRef(c),
       paidByUserId: o.paidByUserId ?? null,
       createdByUserId: fake.user?.id ?? '',
@@ -440,6 +457,7 @@ function purchaseOf(groupId: string): InstallmentPurchaseDto | undefined {
     description: first.description.replace(/\s*\(\d+\/\d+\)\s*$/, ''),
     category: first.category,
     paymentMethod: first.paymentMethod,
+    bank: first.bank,
     paidByUserId: first.paidByUserId,
     installmentTotal: total,
     missingNumbers: Array.from({ length: total }, (_, i) => i + 1).filter((n) => !numbers.has(n)),
@@ -565,6 +583,13 @@ function prevWindow(month: string, partial: boolean) {
 }
 
 const inRange = (d: string, r: { from: string; to: string }) => d >= r.from && d <= r.to;
+
+/** Filtro `bank` (como a API): só pessoais; `none` = pessoais sem banco (nunca os do casal). */
+const matchesBank = (
+  t: { context: string; bank: TransactionDto['bank'] },
+  bank: string | null,
+): boolean =>
+  !bank || (t.context === 'personal' && (bank === 'none' ? t.bank === null : t.bank === bank));
 const sum = (xs: readonly TransactionDto[]) => xs.reduce((a, t) => a + t.amountCents, 0);
 
 function totals(ctx: Ctx, r: { from: string; to: string }) {
@@ -1059,6 +1084,7 @@ export const fakeHandlers: HttpHandler[] = [
       .filter((t) => !sp.get('categoryId') || t.category.id === sp.get('categoryId'))
       .filter((t) => !sp.get('type') || t.type === sp.get('type'))
       .filter((t) => !sp.get('paymentMethod') || t.paymentMethod === sp.get('paymentMethod'))
+      .filter((t) => matchesBank(t, sp.get('bank')))
       .filter((t) => !sp.get('paidByUserId') || t.paidByUserId === sp.get('paidByUserId'))
       .filter((t) => sp.get('installments') !== 'only' || t.installment !== null)
       .filter((t) => !q || t.description.toLocaleLowerCase('pt-BR').includes(q))
@@ -1116,7 +1142,7 @@ export const fakeHandlers: HttpHandler[] = [
       .filter((p) => !sp.get('categoryId') || p.category.id === sp.get('categoryId'))
       .filter((p) => !sp.get('paymentMethod') || p.paymentMethod === sp.get('paymentMethod'))
       .filter((p) => !sp.get('type') || p.type === sp.get('type'))
-      .filter((p) => !sp.get('paymentMethod') || p.paymentMethod === sp.get('paymentMethod'))
+      .filter((p) => matchesBank(p, sp.get('bank')))
       .filter((p) => !q || p.description.toLocaleLowerCase('pt-BR').includes(q))
       .map((p) => {
         const { items, ...rest } = p;
@@ -1185,6 +1211,7 @@ export const fakeHandlers: HttpHandler[] = [
         i === 0 ? b.occurredOn : `${addMonths(monthOf(b.occurredOn), i)}-${b.occurredOn.slice(8)}`,
       description: b.description,
       paymentMethod: b.paymentMethod ?? null,
+      bank: b.bank ?? null,
       category: categoryRef(c),
       paidByUserId: b.paidByUserId ?? null,
       createdByUserId: fake.user?.id ?? '',
@@ -1200,6 +1227,11 @@ export const fakeHandlers: HttpHandler[] = [
     if (!parsed.success) return zodProblem(parsed.error);
     const t = fake.transactions.find((x) => x.id === params.id && visible(x));
     if (!t) return problem(404, 'not_found', 'Lançamento não encontrado');
+    if (parsed.data.bank !== undefined && t.context === 'household') {
+      return problem(422, 'household_has_no_bank', 'Lançamento do casal não tem banco', {
+        errors: [{ path: 'body.bank', message: 'Lançamento do casal não tem banco' }],
+      });
+    }
     const { categoryId, ...rest } = parsed.data;
     Object.assign(t, rest);
     if (categoryId) {
@@ -1405,6 +1437,30 @@ export const fakeHandlers: HttpHandler[] = [
           (t) => inCtx(t, ctx) && t.type === 'expense' && inRange(t.occurredOn, w),
         );
         const body: SpendingByCategoryDto = { ...ctxFields(ctx, month), ...byCategory(items) };
+        return json(body);
+      }
+      case 'spending-by-bank': {
+        if (ctx.context !== 'personal') {
+          return problem(400, 'validation_error', 'O casal não tem banco');
+        }
+        const items = fake.transactions.filter(
+          (t) => t.context === 'personal' && t.type === 'expense' && inRange(t.occurredOn, w),
+        );
+        const total = sum(items);
+        const groups = new Map<TransactionDto['bank'], { totalCents: number; count: number }>();
+        for (const t of items) {
+          const g = groups.get(t.bank) ?? { totalCents: 0, count: 0 };
+          g.totalCents += t.amountCents;
+          g.count += 1;
+          groups.set(t.bank, g);
+        }
+        const body: SpendingByBankDto = {
+          ...ctxFields(ctx, month),
+          totalCents: total,
+          items: [...groups.entries()]
+            .map(([bank, g]) => ({ bank, ...g, share: total ? g.totalCents / total : 0 }))
+            .sort((a, b) => b.totalCents - a.totalCents),
+        };
         return json(body);
       }
       case 'daily':

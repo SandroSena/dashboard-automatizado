@@ -32,7 +32,7 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
 }) => {
   await page.goto('/');
   await expect(page.getByTestId('dashboard-grid')).toBeVisible();
-  // Padrão da Fase 7 (opção A): Próximas parcelas no fim (com o "Seguro do carro" do seed);
+  // Padrão da Fase 7 (opção A) + Gastos por banco (§22): Próximas parcelas no fim (com o "Seguro do carro" do seed);
   // Fluxo de caixa e Maiores gastos começam ocultos.
   await expect
     .poll(() => blockOrder(page))
@@ -45,6 +45,7 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
       'recent-transactions',
       'evolution',
       'budget-vs-actual',
+      'spending-by-bank',
       'upcoming-installments',
     ]);
   await expect(
@@ -74,8 +75,9 @@ test('editar painel: ocultar, reordenar, salvar e continuar igual depois de reca
     'month-days',
     'highlights',
     'evolution',
-    'upcoming-installments',
     'budget-vs-actual',
+    'upcoming-installments',
+    'spending-by-bank',
   ];
   await expect.poll(() => blockOrder(page)).toEqual(expected);
   await page.reload();

@@ -41,6 +41,7 @@ const PERSONAL_DEFAULT = [
   'recent-transactions',
   'evolution',
   'budget-vs-actual',
+  'spending-by-bank',
   'upcoming-installments',
 ];
 
@@ -86,7 +87,7 @@ describe('Editar painel (pessoal, desktop)', () => {
     expect(editOrder(h).slice(0, 3)).toEqual(['summary', 'spending-by-category', 'month-pace']);
     expect(h.screen.getByText('Mudanças ainda não salvas')).toBeInTheDocument();
     expect(
-      h.screen.getByText('Ritmo do mês desceu para a posição 3 de 9.', { exact: false }),
+      h.screen.getByText('Ritmo do mês desceu para a posição 3 de 10.', { exact: false }),
     ).toBeInTheDocument();
     // O foco continua no controle usado.
     expect(h.screen.getByRole('button', { name: 'Descer Ritmo do mês' })).toHaveFocus();
@@ -124,9 +125,9 @@ describe('Editar painel (pessoal, desktop)', () => {
       'true',
     );
     await h.user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
-    expect(editOrder(h).indexOf('upcoming-installments')).toBe(4);
+    expect(editOrder(h).indexOf('upcoming-installments')).toBe(5);
     expect(
-      h.screen.getByText(/Próximas parcelas, movido para a posição 5 de 9\. Espaço solta/),
+      h.screen.getByText(/Próximas parcelas, movido para a posição 6 de 10\. Espaço solta/),
     ).toBeInTheDocument();
     expect(h.screen.getByRole('button', { name: 'Mover Próximas parcelas' })).toHaveFocus();
     await h.user.keyboard(' ');
@@ -137,9 +138,9 @@ describe('Editar painel (pessoal, desktop)', () => {
 
     // Pega de novo, move e cancela com Esc: volta para onde estava.
     await h.user.keyboard(' {ArrowDown}{ArrowDown}');
-    expect(editOrder(h).indexOf('upcoming-installments')).toBe(6);
+    expect(editOrder(h).indexOf('upcoming-installments')).toBe(7);
     await h.user.keyboard('{Escape}');
-    expect(editOrder(h).indexOf('upcoming-installments')).toBe(4);
+    expect(editOrder(h).indexOf('upcoming-installments')).toBe(5);
     expect(h.screen.getByText(/Movimento cancelado/)).toBeInTheDocument();
   });
 
@@ -171,6 +172,7 @@ describe('Editar painel (pessoal, desktop)', () => {
       'Lançamentos recentes',
       'Evolução mensal',
       'Orçamento x realizado',
+      'Gastos por banco',
       'Próximas parcelas',
       'Dias do mês',
     ]) {
@@ -291,6 +293,7 @@ describe('Editar painel (pessoal, desktop)', () => {
       'recent-transactions',
       'evolution',
       'budget-vs-actual',
+      'spending-by-bank',
       'upcoming-installments',
       'top-expenses',
     ]);
@@ -334,12 +337,13 @@ describe('Tablet (640–1023 px)', () => {
     session.user = meSolo;
     const h = renderApp('/');
     await h.screen.findByTestId('dashboard-grid');
-    // Lançamentos recentes (metade, ao lado de Destaques): Pequeno. Próximas parcelas (sozinha na
-    // última linha, estica até a linha inteira): Médio, com a linha do tempo por mês.
+    // Lançamentos recentes (metade, ao lado de Destaques): Pequeno. Próximas parcelas (metade, ao
+    // lado de Gastos por banco na última linha — §22): Pequeno, a lista sem a linha do tempo.
     const parcelas = h.screen.getByRole('region', { name: 'Próximas parcelas' });
+    expect((await within(parcelas).findAllByText(/parcela \d+ de 10/)).length).toBeGreaterThan(0);
     expect(
-      await within(parcelas).findByRole('list', { name: 'Próximas parcelas por mês' }),
-    ).toBeInTheDocument();
+      within(parcelas).queryByRole('list', { name: 'Próximas parcelas por mês' }),
+    ).not.toBeInTheDocument();
     // Evolução mensal (linha inteira): Médio, com legenda.
     const evolution = h.screen.getByRole('figure', { name: 'Evolução mensal' });
     expect(await within(evolution).findAllByText('Recebido')).not.toHaveLength(0);
@@ -431,10 +435,10 @@ describe('Editar painel no celular (< 640px)', () => {
     await h.screen.findByTestId('dashboard-grid');
     await h.user.click(h.screen.getByRole('button', { name: 'Editar painel' }));
     const sheet = await h.screen.findByRole('dialog', { name: 'Editar painel' });
-    expect(within(sheet).getByRole('heading', { name: 'No painel (9)' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { name: 'No painel (10)' })).toBeInTheDocument();
     await h.user.click(within(sheet).getByRole('button', { name: 'Subir Orçamento x realizado' }));
     expect(
-      within(sheet).getByText('Orçamento x realizado subiu para a posição 7 de 9.'),
+      within(sheet).getByText('Orçamento x realizado subiu para a posição 7 de 10.'),
     ).toBeInTheDocument();
     await h.user.click(within(sheet).getByRole('button', { name: 'Ocultar Lançamentos recentes' }));
     expect(within(sheet).getByRole('heading', { name: 'Blocos ocultos (3)' })).toBeInTheDocument();
@@ -450,6 +454,7 @@ describe('Editar painel no celular (< 640px)', () => {
       'highlights',
       'budget-vs-actual',
       'evolution',
+      'spending-by-bank',
       'upcoming-installments',
       'cash-flow',
       'top-expenses',
@@ -521,7 +526,7 @@ describe('Blocos novos (Fase 7): selo "Novo" para quem já tinha arrumado o pain
       },
     });
   };
-  const NEW = ['month-pace', 'month-days', 'highlights', 'recent-transactions'];
+  const NEW = ['month-pace', 'month-days', 'highlights', 'recent-transactions', 'spending-by-bank'];
 
   it('entram no fim, visíveis, com o selo; "Entendi" grava o painel e o selo some', async () => {
     desktop();
@@ -531,7 +536,7 @@ describe('Blocos novos (Fase 7): selo "Novo" para quem já tinha arrumado o pain
     expect(await viewOrder(h)).toEqual([...PHASE5_LAYOUT, ...NEW]);
     const notice = await h.screen.findByTestId('new-blocks-notice');
     expect(plain(notice.textContent)).toContain(
-      'Blocos novos no seu painel: Ritmo do mês, Dias do mês, Destaques e Lançamentos recentes.',
+      'Blocos novos no seu painel: Ritmo do mês, Dias do mês, Destaques, Lançamentos recentes e Gastos por banco.',
     );
     // Selo ao lado do título (fora dele: o nome do bloco não muda).
     const pace = h.screen.getByRole('figure', { name: 'Ritmo do mês' });
@@ -565,7 +570,7 @@ describe('Blocos novos (Fase 7): selo "Novo" para quem já tinha arrumado o pain
     expect(list.querySelector('li[data-block="evolution"]')?.textContent).not.toContain('Novo');
     await h.user.click(h.screen.getByRole('button', { name: 'Salvar painel' }));
     expect(await h.screen.findByText('Painel salvo.')).toBeInTheDocument();
-    expect(fake.layouts.get('personal')?.layout.widgets).toHaveLength(11);
+    expect(fake.layouts.get('personal')?.layout.widgets).toHaveLength(12);
     await waitFor(() => {
       expect(h.screen.queryByTestId('new-blocks-notice')).not.toBeInTheDocument();
     });

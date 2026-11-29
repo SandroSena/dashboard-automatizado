@@ -17,6 +17,7 @@ import type {
   SearchResponse,
   SearchResultDto,
   SettlementDto,
+  SpendingByBankDto,
   SpendingByCategoryDto,
   TransactionDto,
   UpcomingInstallmentsDto,
@@ -25,6 +26,7 @@ import type { BudgetView } from '../../application/use-cases/budgets/list-budget
 import type { DailyBreakdown } from '../../application/use-cases/dashboard/get-daily-breakdown.js';
 import type { GetMonthlySummary } from '../../application/use-cases/dashboard/get-monthly-summary.js';
 import type { MonthRange } from '../../application/use-cases/dashboard/get-month-range.js';
+import type { SpendingByBank } from '../../application/use-cases/dashboard/get-spending-by-bank.js';
 import type { GetSpendingByCategory } from '../../application/use-cases/dashboard/get-spending-by-category.js';
 import type { UpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import type { MonthWindow } from '../../application/use-cases/dashboard/month-window.js';
@@ -98,6 +100,7 @@ export function transactionDto({ transaction, category }: TransactionView): Tran
     occurredOn: p.occurredOn.toString(),
     description: p.description,
     paymentMethod: p.paymentMethod,
+    bank: p.bank,
     category: categoryRefDto(category),
     paidByUserId: p.paidByUserId,
     createdByUserId: p.createdByUserId,
@@ -254,6 +257,20 @@ export function spendingByCategoryDto(r: SpendingView): SpendingByCategoryDto {
     totalCents: r.totalCents,
     items: r.items.map((i) => ({
       category: categoryRefDto(i.category),
+      totalCents: i.totalCents,
+      count: i.count,
+      share: i.share,
+    })),
+  };
+}
+
+export function spendingByBankDto(r: SpendingByBank): SpendingByBankDto {
+  return {
+    ...contextDto(r.context),
+    ...monthWindowDto(r),
+    totalCents: r.totalCents,
+    items: r.items.map((i) => ({
+      bank: i.bank,
       totalCents: i.totalCents,
       count: i.count,
       share: i.share,
@@ -443,6 +460,7 @@ export function installmentPurchaseDto(r: InstallmentPurchaseView): InstallmentP
     description: r.description,
     category: categoryRefDto(r.category),
     paymentMethod: ref.paymentMethod,
+    bank: ref.bank,
     paidByUserId: ref.paidByUserId,
     installmentTotal: r.installmentTotal,
     missingNumbers: [...r.missingNumbers],

@@ -796,19 +796,21 @@
       <figure class="fig">
         <div
           class="shot frame crop"
-          style="aspect-ratio: 1440/820"
+          style="aspect-ratio: 1440/860"
           data-cap="lancar-1440-claro.png"
           data-src="app"
           data-alt="Janela Lançar aberta sobre o painel"
         >
-          <span class="hl" style="--x: 78.4%; --y: 1.4%; --w: 7.3%; --h: 5%"></span>
-          <span class="mark" style="--x: 81.9%; --y: 10.5%">1</span>
-          <span class="hl" style="--x: 28.2%; --y: 38.1%; --w: 21.3%; --h: 5.6%"></span>
-          <span class="mark" style="--x: 25.6%; --y: 41%">2</span>
-          <span class="hl" style="--x: 28.2%; --y: 47.8%; --w: 21.3%; --h: 5.3%"></span>
-          <span class="mark" style="--x: 25.6%; --y: 50.5%">3</span>
-          <span class="hl" style="--x: 65.9%; --y: 89.2%; --w: 5.8%; --h: 5.3%"></span>
-          <svg class="arrows" viewBox="0 0 1440 820" aria-hidden="true">
+          <span class="hl" style="--x: 78.7%; --y: 1.6%; --w: 6.9%; --h: 4.2%"></span>
+          <span class="mark" style="--x: 81.9%; --y: 9%">1</span>
+          <span class="hl" style="--x: 28.4%; --y: 30.6%; --w: 21%; --h: 4.9%"></span>
+          <span class="mark" style="--x: 25.8%; --y: 33%">2</span>
+          <span class="hl" style="--x: 28.4%; --y: 39.9%; --w: 21%; --h: 4.7%"></span>
+          <span class="mark" style="--x: 25.8%; --y: 42.2%">3</span>
+          <span class="hl" style="--x: 28.4%; --y: 66.8%; --w: 43.2%; --h: 4.9%"></span>
+          <span class="mark" style="--x: 25.8%; --y: 69.2%">3</span>
+          <span class="hl" style="--x: 66.2%; --y: 91.3%; --w: 5.4%; --h: 4.6%"></span>
+          <svg class="arrows" viewBox="0 0 1440 860" aria-hidden="true">
             <defs>
               <marker
                 id="ah1"
@@ -822,15 +824,15 @@
                 <path class="head" d="M0 0 L10 5 L0 10 z" />
               </marker>
             </defs>
-            <path class="halo" d="M1150 690 Q1110 740 1040 753" style="stroke-width: 12" />
+            <path class="halo" d="M1150 720 Q1110 780 1036 800" style="stroke-width: 12" />
             <path
               class="line"
-              d="M1150 690 Q1110 740 1040 753"
+              d="M1150 720 Q1110 780 1036 800"
               style="stroke-width: 5"
               marker-end="url(#ah1)"
             />
           </svg>
-          <span class="mark" style="--x: 80.6%; --y: 82.4%">4</span>
+          <span class="mark" style="--x: 80.6%; --y: 82%">4</span>
         </div>
         <figcaption>
           A janela Lançar, no computador. Os números mostram a ordem dos passos.
@@ -859,7 +861,8 @@
               <span class="ref">3</span
               ><span
                 >Digite o valor, por exemplo <span class="num">45,00</span>. A data já vem com hoje.
-                Depois, se quiser, a descrição, a categoria e a forma de pagamento.</span
+                Depois, se quiser, a descrição, a categoria e a forma de pagamento. No Pessoal,
+                escolha também o <span class="ui">Banco</span> (veja abaixo).</span
               >
             </li>
             <li>
@@ -901,7 +904,7 @@
             class="shot frame"
             data-cap="recortes/lancar-preenchido.png"
             data-src="app"
-            data-ratio="1344/1192"
+            data-ratio="1344/1400"
             data-alt="Janela Lançar preenchida com 45,00 e iFood"
           ></div>
           <figcaption>Antes de enviar: 45,00, iFood, Restaurantes e delivery.</figcaption>
@@ -918,6 +921,44 @@
             Depois: a janela fecha e o aviso "Despesa lançada" aparece no canto, com o valor. O
             gasto já entra nos números.
           </figcaption>
+        </figure>
+      </div>
+
+      <h3 id="banco">Escolher o banco</h3>
+      <div class="cols-2">
+        <div>
+          <p>
+            Todo lançamento <b>Pessoal</b> pede o banco de onde saiu (ou onde entrou) o dinheiro:
+            <span class="ui">Bradesco</span>, <span class="ui">Itaú</span>,
+            <span class="ui">Nubank</span> ou <span class="ui">Outros</span> (qualquer outro banco,
+            ou dinheiro vivo). Nenhum vem marcado: toque no certo.
+          </p>
+          <p class="mt-2">
+            Se você esquecer, a janela não fecha: o campo fica com contorno vermelho e aparece
+            <b>"Escolha o banco."</b> embaixo dele <span class="ref">1</span>. Escolha um dos quatro
+            e clique em <span class="ui">Lançar</span> de novo.
+          </p>
+          <div class="box tip mt-4">
+            <svg aria-hidden="true"><use href="#i-tip" /></svg>
+            <div>
+              <span class="box-title">No casal não há banco</span>Em <span class="ui">Casal</span> o
+              campo Banco some: a despesa do casal só registra quem pagou. Se você trocar de Pessoal
+              para Casal, o banco escolhido é descartado.
+            </div>
+          </div>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/banco-erro.png"
+            data-src="app"
+            data-ratio="1344/1448"
+            data-alt="Janela Lançar com o campo Banco em vermelho e o aviso Escolha o banco"
+          >
+            <span class="hl" style="--x: 2.4%; --y: 55.5%; --w: 95.2%; --h: 16.5%"></span
+            ><span class="mark" style="--x: 94%; --y: 64%">1</span>
+          </div>
+          <figcaption>Lançou sem escolher o banco: o campo avisa "Escolha o banco.".</figcaption>
         </figure>
       </div>
 
@@ -940,11 +981,11 @@
           class="shot frame"
           data-cap="recortes/lancar-parcelas.png"
           data-src="app"
-          data-ratio="1344/1192"
+          data-ratio="1344/1400"
           data-alt="Lançar com 10 parcelas"
         >
-          <span class="hl" style="--x: 2.4%; --y: 65.6%; --w: 49.2%; --h: 20.8%"></span
-          ><span class="mark" style="--x: 54.6%; --y: 76.3%">1</span>
+          <span class="hl" style="--x: 2.4%; --y: 72.5%; --w: 49.2%; --h: 15%"></span
+          ><span class="mark" style="--x: 52.6%; --y: 80%">1</span>
         </div>
         <figcaption>
           Parcelas = 10 <span class="ref">1</span>: o texto embaixo confirma quantos lançamentos
@@ -968,13 +1009,13 @@
             class="shot frame"
             data-cap="recortes/editar-lancamento.png"
             data-src="app"
-            data-ratio="1344/1108"
+            data-ratio="1344/1316"
             data-alt="Editar uma parcela"
           >
-            <span class="hl" style="--x: 3.6%; --y: 72.8%; --w: 92.8%; --h: 10.6%"></span
-            ><span class="mark" style="--x: 3.6%; --y: 72.8%">1</span
-            ><span class="hl" style="--x: 3.7%; --y: 87.5%; --w: 16.4%; --h: 8%"></span
-            ><span class="mark" style="--x: 24%; --y: 91.5%">2</span>
+            <span class="hl" style="--x: 3.7%; --y: 77.1%; --w: 92.6%; --h: 9.3%"></span
+            ><span class="mark" style="--x: 50%; --y: 86.4%">1</span
+            ><span class="hl" style="--x: 5.2%; --y: 90.6%; --w: 13.4%; --h: 5.4%"></span
+            ><span class="mark" style="--x: 21%; --y: 93.3%">2</span>
           </div>
           <figcaption>
             Editar a parcela 3 de 10: o quadro <span class="ref">1</span> diz que a mudança vale só
@@ -995,6 +1036,40 @@
           </figcaption>
         </figure>
       </div>
+      <h3>Lançamentos antigos: completar o banco</h3>
+      <div class="cols-2">
+        <div>
+          <p>
+            O que foi lançado antes de o app pedir o banco aparece como <b>Sem banco</b>. Nada se
+            perde e nada é preenchido sozinho.
+          </p>
+          <p class="mt-2">
+            Para completar, abra o lançamento: o campo Banco <span class="ref">1</span> vem vazio,
+            com a frase "Este lançamento é de antes do campo Banco. Escolha um para completar."
+            Escolha e toque em <span class="ui">Salvar alterações</span>. Ao editar um antigo, o
+            banco passa a ser obrigatório.
+          </p>
+          <p class="subtle mt-2">
+            Para achar todos de uma vez, use o filtro <span class="ui">Banco</span> →
+            <span class="ui">Sem banco</span> em Lançamentos, ou o link "Ver lançamentos sem banco"
+            do painel.
+          </p>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/banco-completar.png"
+            data-src="app"
+            data-ratio="1344/1160"
+            data-alt="Editar lançamento antigo com o campo Banco vazio e o pedido para completar"
+          >
+            <span class="hl" style="--x: 2.4%; --y: 69.8%; --w: 95.2%; --h: 16.8%"></span
+            ><span class="mark" style="--x: 94%; --y: 84%">1</span>
+          </div>
+          <figcaption>Um gasto de outubro, de antes do campo Banco.</figcaption>
+        </figure>
+      </div>
+
       <div class="box tip">
         <svg aria-hidden="true"><use href="#i-tip" /></svg>
         <div>
@@ -1095,27 +1170,42 @@
         </thead>
         <tbody>
           <tr>
-            <td class="say">gastei 45 no iFood ontem</td>
+            <td class="say">gastei 45 no iFood ontem no Nubank</td>
             <td>
               Despesa pessoal de <span class="num">R$ 45,00</span>, em Restaurantes e delivery, com
-              a data de ontem.
+              a data de ontem, no Nubank.
             </td>
           </tr>
           <tr>
-            <td class="say">50 conto de uber</td>
-            <td>Despesa pessoal de <span class="num">R$ 50,00</span> em Transporte, hoje.</td>
+            <td class="say">50 conto de uber no Itaú</td>
+            <td>
+              Despesa pessoal de <span class="num">R$ 50,00</span> em Transporte, hoje, no Itaú.
+            </td>
           </tr>
           <tr>
-            <td class="say">comprei uma TV de 3 mil em 10x no cartão</td>
-            <td>Dez parcelas de <span class="num">R$ 300,00</span>, uma por mês, no crédito.</td>
+            <td class="say">comprei uma TV de 3 mil em 10x no cartão do Nubank</td>
+            <td>
+              Dez parcelas de <span class="num">R$ 300,00</span>, uma por mês, no crédito, todas no
+              Nubank.
+            </td>
           </tr>
           <tr>
-            <td class="say">recebi 3.200 de salário</td>
-            <td>Receita pessoal de <span class="num">R$ 3.200,00</span>.</td>
+            <td class="say">recebi 3.200 de salário no Bradesco</td>
+            <td>Receita pessoal de <span class="num">R$ 3.200,00</span>, no Bradesco.</td>
+          </tr>
+          <tr>
+            <td class="say">gastei 150 no mercado no Inter</td>
+            <td>
+              Despesa pessoal no banco <b>Outros</b> (o Inter não está na lista, então vai para
+              Outros).
+            </td>
           </tr>
           <tr>
             <td class="say">gastei 200 no mercado, conta do casal</td>
-            <td>Despesa do casal, dividida meio a meio. Quem pagou foi você.</td>
+            <td>
+              Despesa do casal, dividida meio a meio. Quem pagou foi você. Sem banco: o casal não
+              tem.
+            </td>
           </tr>
           <tr>
             <td class="say">a Laura pagou 120 da luz</td>
@@ -1142,6 +1232,14 @@
             <td>Procura e lista os lançamentos.</td>
           </tr>
           <tr>
+            <td class="say">o que eu gastei no Nubank em novembro?</td>
+            <td>Lista os seus lançamentos pessoais daquele banco.</td>
+          </tr>
+          <tr>
+            <td class="say">o mercado de ontem foi no Itaú, corrige</td>
+            <td>Troca o banco do lançamento (vale também para completar um antigo).</td>
+          </tr>
+          <tr>
             <td class="say">crie uma categoria chamada Card Games</td>
             <td>Cria uma categoria pessoal. A cor você escolhe depois, na tela Categorias.</td>
           </tr>
@@ -1161,10 +1259,14 @@
             <span class="who">Claude</span>"Pagamos" quer dizer que foi uma despesa do casal? Quem
             pagou?
           </div>
+          <div class="msg me"><span class="who">Você</span>gastei 80 na farmácia</div>
+          <div class="msg bot">
+            <span class="who">Claude</span>Em qual banco: Nubank, Itaú, Bradesco ou outro?
+          </div>
         </div>
         <figcaption>
-          Ilustração. Frases sem valor ou sem dono ficam em suspenso até você responder. As palavras
-          do Claude podem variar.
+          Ilustração. Frases sem valor, sem dono ou (no pessoal) sem banco ficam em suspenso até
+          você responder. As palavras do Claude podem variar.
         </figcaption>
       </figure>
 
@@ -1173,7 +1275,8 @@
           <svg aria-hidden="true"><use href="#i-tip" /></svg>
           <div>
             <span class="box-title">Regra simples</span>Se você não falar "casal", o gasto vai para
-            o pessoal. Quer lançar no casal? Diga "do casal" ou "conta do casal".
+            o pessoal, e aí diga o banco ("no Nubank"). Quer lançar no casal? Diga "do casal" ou
+            "conta do casal"; no casal não há banco.
           </div>
         </div>
         <div class="box privacy">
@@ -1386,10 +1489,57 @@
       </figure>
       <p class="mt-2">
         Mais embaixo ficam <b>Evolução mensal</b> (o que entrou e saiu, mês a mês),
-        <b>Orçamento x realizado</b> e <b>Próximas parcelas</b>. <b>Fluxo de caixa</b> e
-        <b>Maiores gastos</b> ficam guardados: para mostrá-los, use
+        <b>Orçamento x realizado</b>, <b>Gastos por banco</b> e <b>Próximas parcelas</b>.
+        <b>Fluxo de caixa</b> e <b>Maiores gastos</b> ficam guardados: para mostrá-los, use
         <span class="ui">Editar painel</span>.
       </p>
+
+      <h3 id="por-banco">Gastos por banco</h3>
+      <p>
+        Mostra quanto dos seus gastos pessoais do mês saiu de cada banco, do maior para o menor, com
+        o valor e a porcentagem escritos ao lado de cada barra. A cor de cada barra lembra a do
+        banco. Toque numa linha para ver os lançamentos daquele banco no mês. Os bancos sem gasto no
+        mês aparecem numa frase embaixo ("Nada em outubro: …").
+      </p>
+      <div class="cols-2">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="banco-painel-1440-claro.png"
+            data-src="app"
+            data-ratio="896/626"
+            data-alt="Bloco Gastos por banco em novembro: Bradesco, Nubank, Itaú e Outros"
+          ></div>
+          <figcaption>Novembro de Sandro: todos os gastos já têm banco.</figcaption>
+        </figure>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="banco-painel-outubro-1440-claro.png"
+            data-src="app"
+            data-ratio="896/584"
+            data-alt="Bloco Gastos por banco em outubro, quase tudo Sem banco"
+          >
+            <span class="hl" style="--x: 3%; --y: 52%; --w: 93%; --h: 15%"></span
+            ><span class="mark" style="--x: 50%; --y: 52%">1</span
+            ><span class="hl" style="--x: 8%; --y: 88.5%; --w: 42%; --h: 7.5%"></span
+            ><span class="mark" style="--x: 62%; --y: 94.5%">2</span>
+          </div>
+          <figcaption>
+            Outubro, de antes do campo: a barra tracejada <span class="ref">1</span> é o que está
+            <b>Sem banco</b>; o link <span class="ref">2</span> lista esses lançamentos para você
+            completar.
+          </figcaption>
+        </figure>
+      </div>
+      <div class="box privacy">
+        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+        <div>
+          <span class="box-title">Só o que é seu</span>O bloco conta só os seus gastos pessoais.
+          Mesmo com <span class="ui">Com a minha parte do casal</span> ligado, ele continua pessoal
+          e avisa "Só gastos pessoais" no subtítulo, porque o casal não tem banco.
+        </div>
+      </div>
 
       <h3>No primeiro mês</h3>
       <p>
@@ -1434,8 +1584,8 @@
           <span class="mark" style="--x: 24.2%; --y: 69%">2</span>
           <span class="hl" style="--x: 34.8%; --y: 3.6%; --w: 62.6%; --h: 11.8%"></span>
           <span class="mark" style="--x: 60%; --y: 17%">3</span>
-          <span class="hl" style="--x: 2.4%; --y: 84.6%; --w: 95.1%; --h: 13%"></span>
-          <span class="mark" style="--x: 50%; --y: 84.6%">4</span>
+          <span class="hl" style="--x: 34.8%; --y: 85.5%; --w: 62.6%; --h: 12%"></span>
+          <span class="mark" style="--x: 60%; --y: 85.5%">4</span>
         </div>
         <figcaption>
           <span class="ref">1</span> O salário, cortado, com o valor escrito.
@@ -1637,6 +1787,13 @@
             <td>Pix, Débito, Crédito, Dinheiro, Boleto, Transferência ou Outro.</td>
           </tr>
           <tr>
+            <td>Banco</td>
+            <td>
+              Bradesco, Itaú, Nubank, Outros ou <b>Sem banco</b> (os antigos, para completar). Só
+              lançamentos pessoais: com Contexto = Casal, o filtro some.
+            </td>
+          </tr>
+          <tr>
             <td>Contexto</td>
             <td>
               Pessoal, Casal ou os dois juntos ("Pessoal e casal"). Só aparece se você está num
@@ -1648,6 +1805,25 @@
       <p class="subtle mt-2">
         Nada encontrado? <span class="ui">Limpar filtros</span> volta à lista completa.
       </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/banco-filtro.png"
+          data-src="app"
+          data-ratio="2880/1050"
+          data-alt="Filtro Banco aberto com Todos, Bradesco, Itaú, Nubank, Outros e Sem banco"
+        >
+          <span class="hl" style="--x: 67.6%; --y: 0.3%; --w: 14.6%; --h: 59.2%"></span
+          ><span class="mark" style="--x: 83.5%; --y: 27%">1</span
+          ><span class="hl" style="--x: 64.9%; --y: 61%; --w: 8%; --h: 5%"></span
+          ><span class="mark" style="--x: 62.6%; --y: 63.5%">2</span>
+        </div>
+        <figcaption>
+          O filtro <span class="ref">1</span> com os quatro bancos e "Sem banco". Na lista, cada
+          lançamento pessoal mostra o banco antes da forma de pagamento <span class="ref">2</span>,
+          como "Nubank · Crédito".
+        </figcaption>
+      </figure>
 
       <h3>A soma de cada dia</h3>
       <p>
@@ -1811,15 +1987,15 @@
           class="shot frame"
           data-cap="recortes/proximas-parcelas.png"
           data-src="app"
-          data-ratio="2880/510"
+          data-ratio="1888/620"
           data-alt="Bloco Próximas parcelas"
         >
-          <span class="hl" style="--x: 2.4%; --y: 34.3%; --w: 95.1%; --h: 45.1%"></span
-          ><span class="mark" style="--x: 50%; --y: 34.3%">1</span
-          ><span class="hl" style="--x: 91.7%; --y: 9.8%; --w: 5.9%; --h: 12.7%"></span
-          ><span class="mark" style="--x: 89.6%; --y: 16.2%">2</span
-          ><span class="hl" style="--x: 2.4%; --y: 81.4%; --w: 30.9%; --h: 10.8%"></span
-          ><span class="mark" style="--x: 35.2%; --y: 86.8%">3</span>
+          <span class="hl" style="--x: 0.6%; --y: 27.5%; --w: 95%; --h: 35%"></span
+          ><span class="mark" style="--x: 50%; --y: 27.5%">1</span
+          ><span class="hl" style="--x: 88%; --y: 7.4%; --w: 7.6%; --h: 9%"></span
+          ><span class="mark" style="--x: 85.8%; --y: 12%">2</span
+          ><span class="hl" style="--x: 0.6%; --y: 86%; --w: 47.2%; --h: 11.5%"></span
+          ><span class="mark" style="--x: 50%; --y: 91.7%">3</span>
         </div>
         <figcaption>
           <span class="ref">1</span> Toque numa parcela para ver a compra inteira.

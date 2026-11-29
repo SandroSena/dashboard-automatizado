@@ -119,6 +119,7 @@ describe('Authorization: Bearer nas rotas da API', () => {
         categoryId: await categoryId(h, { ownerId: w.sandro.id }, 'restaurants'),
         occurredOn: '2026-11-23',
         description: 'iFood',
+        bank: 'nubank',
       },
     });
     expect(write.statusCode).toBe(403);
@@ -138,6 +139,7 @@ describe('Authorization: Bearer nas rotas da API', () => {
         categoryId: await categoryId(h, { ownerId: w.sandro.id }, 'transport'),
         occurredOn: '2026-11-24',
         description: 'Uber',
+        bank: 'nubank',
       },
     });
     expect(res.statusCode).toBe(201);

@@ -35,6 +35,7 @@ const personalExpense = async (extra: Record<string, unknown> = {}) => ({
   categoryId: await categoryId(h, { ownerId: w.sandro.id }, 'restaurants'),
   occurredOn: '2026-11-23',
   description: 'iFood',
+  bank: 'nubank',
   paymentMethod: 'credit',
   ...extra,
 });

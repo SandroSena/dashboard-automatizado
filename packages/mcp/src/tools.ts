@@ -11,6 +11,7 @@ import type {
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
   addDays,
+  BANK_LABELS,
   formatCents,
   formatDay,
   formatMonth,
@@ -133,7 +134,12 @@ function transactionLine(me: Me, t: TransactionDto, today: string): string {
   }
   if (t.installment) parts.push(`parcela ${t.installment.number}/${t.installment.total}`);
   if (t.paymentMethod) parts.push(PAYMENT_LABELS[t.paymentMethod] ?? t.paymentMethod);
+  if (t.context === 'personal') parts.push(bankLabel(t.bank));
   return `• ${parts.join(' · ')} · id: ${t.id}`;
+}
+
+function bankLabel(bank: TransactionDto['bank']): string {
+  return bank ? BANK_LABELS[bank] : 'sem banco';
 }
 
 function createdText(me: Me, items: readonly TransactionDto[], today: string): string {
@@ -147,6 +153,7 @@ function createdText(me: Me, items: readonly TransactionDto[], today: string): s
     if (first.context === 'household' && first.paidByUserId) {
       tail.push(`pago por ${memberLabel(me, first.householdId, first.paidByUserId)}`);
     }
+    if (first.context === 'personal') tail.push(bankLabel(first.bank));
     return `${kind}: ${formatCents(first.amountCents)} · ${tail.join(' · ')}`;
   }
   const total = items.reduce((sum, t) => sum + t.amountCents, 0);
@@ -163,6 +170,7 @@ function createdText(me: Me, items: readonly TransactionDto[], today: string): s
   if (first.context === 'household' && first.paidByUserId) {
     tail.push(`pago por ${memberLabel(me, first.householdId, first.paidByUserId)}`);
   }
+  if (first.context === 'personal') tail.push(bankLabel(first.bank));
   return `${kind} em ${items.length}x: ${split} (total ${formatCents(total)}) · ${tail.join(' · ')}`;
 }
 
@@ -216,10 +224,19 @@ export async function addTransaction(ctx: McpContext, input: AddTransactionInput
         'O casal só registra despesas. Receitas são sempre pessoais: lance com context "personal".',
       );
     }
+    if (input.bank) {
+      throw new McpUserError(
+        'Lançamento do casal não tem banco (o banco vale só para lançamentos pessoais). Omita bank e lance de novo.',
+      );
+    }
     paidByUserId = resolveMember(household, input.paid_by ?? 'eu', me.userId).userId;
   } else if (input.paid_by) {
     throw new McpUserError(
       'Lançamento pessoal não tem "quem pagou". Se foi uma despesa do casal, use context "household"; senão, omita paid_by.',
+    );
+  } else if (!input.bank) {
+    throw new McpUserError(
+      'Falta o banco. Pergunte ao usuário em qual banco foi (Nubank, Itaú, Bradesco ou outro) e lance de novo com bank.',
     );
   }
   const category = await resolveCategory(ctx.backend, {
@@ -237,6 +254,7 @@ export async function addTransaction(ctx: McpContext, input: AddTransactionInput
     occurredOn: input.occurred_on ?? ctx.today,
     description: input.description,
     ...(input.payment_method ? { paymentMethod: input.payment_method } : {}),
+    ...(input.bank ? { bank: input.bank } : {}),
     ...(paidByUserId ? { paidByUserId } : {}),
     ...(input.installments ? { installments: input.installments } : {}),
   };
@@ -282,6 +300,7 @@ export async function listTransactions(ctx: McpContext, input: ListTransactionsI
     ...(range.to ? { to: range.to } : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(input.type ? { type: input.type } : {}),
+    ...(input.bank ? { bank: input.bank } : {}),
     ...(input.search ? { q: input.search } : {}),
     ...(input.installments_only ? { installments: 'only' as const } : {}),
     ...(input.cursor ? { cursor: input.cursor } : {}),
@@ -313,6 +332,12 @@ export async function updateTransaction(ctx: McpContext, input: UpdateTransactio
   if (input.occurred_on) body.occurredOn = input.occurred_on;
   if (input.description) body.description = input.description;
   if (input.payment_method !== undefined) body.paymentMethod = input.payment_method;
+  if (input.bank) {
+    if (context === 'household') {
+      throw new McpUserError('Lançamento do casal não tem banco (só os pessoais); omita bank.');
+    }
+    body.bank = input.bank;
+  }
   if (input.category) {
     body.categoryId = (
       await resolveCategory(ctx.backend, {
@@ -577,6 +602,7 @@ function purchaseText(me: Me, p: InstallmentPurchaseDto, today: string): string 
   if (p.context === 'household' && p.paidByUserId) {
     head.push(`pago por ${memberLabel(me, p.householdId, p.paidByUserId)}`);
   }
+  if (p.context === 'personal') head.push(bankLabel(p.bank));
   const lines = [
     head.join(' · '),
     `Total ${formatCents(p.totalCents)} · já ${passed === 1 ? 'passou' : 'passaram'} ${passed} de ${p.items.length} (${formatCents(p.paidCents)}) · falta ${formatCents(p.remainingCents)}.`,
@@ -788,8 +814,9 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
         `Datas AAAA-MM-DD no fuso America/Sao_Paulo. ${today} "dia 5" que ainda não chegou neste mês = dia 5 do mês anterior.`,
         'Contexto: sem menção ao casal → "personal". "casal", "nosso", "da casa", "conta conjunta", "dividido" → "household" (só despesas, divididas 50/50; paid_by = quem pagou, padrão quem está falando; "a Laura pagou" → paid_by "Laura").',
         'Parcelado ("em 10x"): amount_cents = valor TOTAL e installments = 10; "no cartão" → payment_method "credit".',
+        'Banco (bank) é OBRIGATÓRIO no PESSOAL: "no Nubank" → "nubank"; "no Itaú"/"no Itau" → "itau"; "no Bradesco" → "bradesco"; outro banco citado → "other". Se o usuário não disser o banco de um lançamento pessoal, PERGUNTE ("Em qual banco: Nubank, Itaú, Bradesco ou outro?") antes de lançar — nunca chute. No CASAL não há banco: omita bank (mesmo que o usuário cite um banco).',
         'Categoria: nome, apelido ou system_key (iFood/delivery → restaurants; Uber/99/ônibus → transport; mercado/supermercado → groceries; aluguel/condomínio → housing; luz/água/internet → utilities; salário → salary). Se não souber, chame list_categories.',
-        'Se o contexto ("pagamos"), o valor, a categoria ou a data forem ambíguos ou faltarem, PERGUNTE ao usuário antes de chamar. Depois, confirme ao usuário com o texto devolvido.',
+        'Se o contexto ("pagamos"), o valor, a categoria, a data ou (no pessoal) o banco forem ambíguos ou faltarem, PERGUNTE ao usuário antes de chamar. Depois, confirme ao usuário com o texto devolvido.',
       ].join('\n'),
       inputSchema: addTransactionInput,
       annotations: write,
@@ -802,7 +829,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     'list_transactions',
     {
       title: 'Listar lançamentos',
-      description: `Lista lançamentos visíveis ao usuário (pessoais dele e do casal), mais recentes primeiro, com ids para update_transaction/delete_transaction. Filtros: mês ou período, contexto, categoria (exige context personal ou household), tipo, texto e installments_only (só parcelas). ${today}`,
+      description: `Lista lançamentos visíveis ao usuário (pessoais dele e do casal), mais recentes primeiro, com ids para update_transaction/delete_transaction. Filtros: mês ou período, contexto, categoria (exige context personal ou household), tipo, banco (bank; só pessoais têm banco — com bank o casal não aparece; "none" = pessoais antigos sem banco), texto e installments_only (só parcelas). Linhas pessoais mostram o banco. ${today}`,
       inputSchema: listTransactionsInput,
       annotations: readOnly,
     },
@@ -840,7 +867,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
     'update_transaction',
     {
       title: 'Alterar lançamento',
-      description: `Altera campos de um lançamento existente (só esta parcela, se for parcelado). Obtenha o id com list_transactions ou search_transactions; se houver mais de um candidato, pergunte qual. Valores em centavos; datas AAAA-MM-DD. ${today}`,
+      description: `Altera campos de um lançamento existente (só esta parcela, se for parcelado). Obtenha o id com list_transactions ou search_transactions; se houver mais de um candidato, pergunte qual. Valores em centavos; datas AAAA-MM-DD; bank troca o banco de um lançamento pessoal ("passa pro Nubank" → bank "nubank"; o casal não tem banco). ${today}`,
       inputSchema: updateTransactionInput,
       annotations: { ...write, idempotentHint: true },
     },

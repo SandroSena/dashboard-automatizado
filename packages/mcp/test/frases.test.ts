@@ -31,6 +31,8 @@ interface Frase {
     amounts?: number[];
     installments?: number;
     occurredOn?: string;
+    /** Banco de todas as parcelas lançadas (`null` = casal, que não tem banco). */
+    bank?: 'bradesco' | 'itau' | 'nubank' | 'other' | null;
     text?: string;
   };
 }
@@ -43,6 +45,16 @@ describe('corpus de frases (frases.json)', () => {
   it('tem ao menos 25 frases, com chamadas e perguntas', () => {
     expect(corpus.frases.length).toBeGreaterThanOrEqual(25);
     expect(corpus.frases.filter((f) => f.ask).length).toBeGreaterThanOrEqual(5);
+    // Banco só no pessoal: todo lançamento pessoal informa e confere o banco; o casal nunca.
+    for (const f of corpus.frases.filter((x) => x.tool === 'add_transaction')) {
+      if (f.args?.context === 'household') {
+        expect(f.args.bank, f.frase).toBeUndefined();
+        expect(f.expect?.bank, f.frase).toBeNull();
+      } else {
+        expect(f.args?.bank, f.frase).toBeTruthy();
+        expect(f.expect?.bank, f.frase).toBe(f.args?.bank);
+      }
+    }
     for (const f of corpus.frases) {
       if (f.ask) expect(f.pergunta, f.frase).toBeTruthy();
       else expect(f.tool && f.args, f.frase).toBeTruthy();
@@ -67,6 +79,7 @@ describe('corpus de frases (frases.json)', () => {
         categoryId: backend.personalCategories[0]?.id ?? '',
         occurredOn: p.occurred_on,
         description: p.description,
+        bank: 'nubank',
         installments: p.installments,
       });
     }
@@ -93,6 +106,9 @@ describe('corpus de frases (frases.json)', () => {
       if (e.amounts) expect(created.map((t) => t.amountCents)).toEqual(e.amounts);
       if (e.installments) expect(created).toHaveLength(e.installments);
       if (e.occurredOn) expect(first.occurredOn).toBe(e.occurredOn);
+      if (e.bank !== undefined) {
+        expect(new Set(created.map((t) => t.bank))).toEqual(new Set([e.bank]));
+      }
       if (e.text) expect(textOf(result)).toBe(e.text);
     } finally {
       await close();

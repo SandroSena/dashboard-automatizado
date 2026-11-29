@@ -254,6 +254,7 @@ export function createFinanceBackend(uc: McpUseCases, scope: AccessScope): Finan
           categoryId: q.categoryId,
           type: q.type,
           paymentMethod: q.paymentMethod,
+          bank: q.bank,
           paidByUserId: q.paidByUserId,
           search: q.q,
           installments: q.installments,

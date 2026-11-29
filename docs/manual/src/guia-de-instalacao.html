@@ -1792,6 +1792,16 @@
         GitHub (a Vercel publica sozinha). Voltar uma publicação na Vercel não desfaz mudanças no
         banco.
       </p>
+      <div class="box tip">
+        <svg aria-hidden="true"><use href="#i-tip" /></svg>
+        <div>
+          <span class="box-title">Exemplo: o campo Banco</span>A versão que pede o banco dos
+          lançamentos pessoais traz a migração <code>0012_transaction_bank</code>. Quem já tinha o
+          app publicado roda <code>pnpm db:migrate:prod</code> e <code>pnpm db:verify:prod</code>
+          antes de enviar essa versão. Os lançamentos antigos continuam lá, só que "Sem banco"; dá
+          para completar depois, pela edição.
+        </div>
+      </div>
 
       <h3>Problemas comuns</h3>
       <table class="simple">

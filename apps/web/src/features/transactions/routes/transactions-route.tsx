@@ -2,9 +2,11 @@ import { paymentMethodSchema, yearMonthSchema } from '@repo/shared';
 import { createRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { authenticatedRoute } from '@/app/routes/authenticated-route';
+import { BANK_URL_VALUES } from '@/lib/labels';
 
 /**
- * Filtros da lista na URL (pt-BR): `mes`, `categoria`, `tipo`, `pagamento`, `contexto=todos`
+ * Filtros da lista na URL (pt-BR): `mes`, `categoria`, `tipo`, `pagamento`,
+ * `banco=bradesco|itau|nubank|outros|sem` (só pessoais; ignorado no casal), `contexto=todos`
  * (pessoal + casal; sem ele, segue o escopo Pessoal/Casal do cabeçalho), `q` (busca),
  * `parcelados` (só compras parceladas — Fase 6) e `ver=dia` (com `parcelados`, a lista por dia
  * em vez de por compra). Inválidos são ignorados. `lancamento`/`compra` (abrir edição e
@@ -15,6 +17,7 @@ export const transactionsSearchSchema = z.object({
   categoria: z.uuid().optional().catch(undefined),
   tipo: z.enum(['despesa', 'receita']).optional().catch(undefined),
   pagamento: paymentMethodSchema.optional().catch(undefined),
+  banco: z.enum(BANK_URL_VALUES).optional().catch(undefined),
   contexto: z.enum(['todos']).optional().catch(undefined),
   q: z.string().trim().min(1).max(100).optional().catch(undefined),
   parcelados: z.boolean().optional().catch(undefined),

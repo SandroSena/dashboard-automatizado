@@ -38,6 +38,7 @@ export const PAYMENT_METHODS = [
   'transfer',
   'other',
 ] as const;
+export const BANKS = ['bradesco', 'itau', 'nubank', 'other'] as const;
 
 export const categories = pgTable(
   'categories',
@@ -119,6 +120,8 @@ export const transactions = pgTable(
     occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
     description: text('description').notNull(),
     paymentMethod: text('payment_method', { enum: PAYMENT_METHODS }),
+    /** Banco (só pessoal); `null` no casal e nos pessoais antigos (a aplicação exige nos novos). */
+    bank: text('bank', { enum: BANKS }),
     categoryId: uuid('category_id').notNull(),
     paidByUserId: uuid('paid_by_user_id'),
     createdByUserId: uuid('created_by_user_id').notNull(),
@@ -143,6 +146,11 @@ export const transactions = pgTable(
       'transactions_payment_method_chk',
       sql`payment_method is null or payment_method in ('pix', 'debit', 'credit', 'cash', 'boleto', 'transfer', 'other')`,
     ),
+    check(
+      'transactions_bank_chk',
+      sql`bank is null or bank in ('bradesco', 'itau', 'nubank', 'other')`,
+    ),
+    check('transactions_household_no_bank_chk', sql`household_id is null or bank is null`),
     check(
       'transactions_description_len_chk',
       sql`char_length(btrim(description)) between 1 and 200`,

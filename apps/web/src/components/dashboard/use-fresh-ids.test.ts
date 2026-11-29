@@ -12,6 +12,7 @@ const tx = (id: string, description = id): TransactionDto => ({
   occurredOn: '2026-11-26',
   description,
   paymentMethod: null,
+  bank: null,
   category: {
     id: '0193a000-0000-7000-8000-000000000001',
     name: 'Restaurantes',

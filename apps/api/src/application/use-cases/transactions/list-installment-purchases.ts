@@ -9,7 +9,11 @@ import {
 } from '../../../domain/installment-purchase.js';
 import type { PaymentMethod, TransactionType } from '../../../domain/transaction.js';
 import type { AccessScope } from '../../access-scope.js';
-import type { InstallmentPurchaseFilter, UnitOfWork } from '../../ports/repositories.js';
+import type {
+  BankFilter,
+  InstallmentPurchaseFilter,
+  UnitOfWork,
+} from '../../ports/repositories.js';
 import type { Clock } from '../../ports/system.js';
 import { resolveContext, todayIn } from '../../support.js';
 import type { InstallmentPurchaseView } from './get-installment-purchase.js';
@@ -24,6 +28,8 @@ export interface ListInstallmentPurchasesInput {
   readonly categoryId?: string | undefined;
   readonly type?: TransactionType | undefined;
   readonly paymentMethod?: PaymentMethod | undefined;
+  /** Banco; `none` = lançamentos antigos sem banco. */
+  readonly bank?: BankFilter | undefined;
   readonly search?: string | undefined;
   /** Mesmo formato do cursor de lançamentos: `occurredOn` = data de ordenação, `id` = grupo. */
   readonly cursor?: TransactionCursor | undefined;
@@ -73,6 +79,7 @@ export class ListInstallmentPurchases {
       ...(input.categoryId ? { categoryId: input.categoryId } : {}),
       ...(input.type ? { type: input.type } : {}),
       ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+      ...(input.bank ? { bank: input.bank } : {}),
       ...(input.search ? { search: input.search } : {}),
     };
     const cursor = input.cursor

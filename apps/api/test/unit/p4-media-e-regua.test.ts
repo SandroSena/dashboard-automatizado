@@ -70,6 +70,7 @@ async function setup() {
       categoryId: cat(scope.userId, key),
       occurredOn,
       description: 'x',
+      bank: 'nubank' as const,
     });
   const household = (scope: AccessScope, amountCents: number, occurredOn: string, paidBy: string) =>
     create.execute(scope, {

@@ -90,10 +90,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
         amount_cents: 4500,
         category: 'ifood',
         description: 'iFood',
+        bank: 'nubank',
         occurred_on: '2026-11-23',
       },
     });
-    expect(textOf(r)).toBe('Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 · Pessoal');
+    expect(textOf(r)).toBe(
+      'Lançado: R$ 45,00 · Restaurantes e delivery · 23/11 · Pessoal · Nubank',
+    );
     const data = r.structuredContent as { transaction_ids: string[] };
     expect(data.transaction_ids).toEqual([backend.transactions[0]?.id]);
     const body = backend.calls.find((c) => c.method === 'createTransaction')?.args[0];
@@ -104,7 +107,127 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId: backend.transactions[0]?.category.id,
       occurredOn: '2026-11-23',
       description: 'iFood',
+      bank: 'nubank',
     });
+  });
+
+  it('pessoal sem banco → pede para perguntar; banco inválido → schema; casal com banco → recusa', async () => {
+    const { client, backend } = await open();
+    const r = await client.callTool({
+      name: 'add_transaction',
+      arguments: { type: 'expense', amount_cents: 4500, category: 'ifood', description: 'iFood' },
+    });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain('Falta o banco');
+    const invalid = await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 4500,
+        category: 'ifood',
+        description: 'iFood',
+        bank: 'santander',
+      },
+    });
+    expect(invalid.isError).toBe(true);
+    const couple = await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 8000,
+        category: 'Mercado',
+        description: 'Mercado',
+        context: 'household',
+        bank: 'nubank',
+      },
+    });
+    expect(couple.isError).toBe(true);
+    expect(textOf(couple)).toContain('Lançamento do casal não tem banco');
+    expect(backend.calls.some((c) => c.method === 'createTransaction')).toBe(false);
+    // Casal sem banco: lança normalmente, sem banco no texto nem no corpo.
+    const ok = await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 8000,
+        category: 'Mercado',
+        description: 'Mercado',
+        context: 'household',
+      },
+    });
+    expect(textOf(ok)).toBe(
+      'Lançado: R$ 80,00 · Mercado · 24/11 · Casal (Sandro & Laura) · pago por você',
+    );
+    expect(backend.calls.find((c) => c.method === 'createTransaction')?.args[0]).not.toHaveProperty(
+      'bank',
+    );
+    expect(backend.transactions[0]?.bank).toBeNull();
+    const coupleUpdate = await client.callTool({
+      name: 'update_transaction',
+      arguments: { id: backend.transactions[0]?.id, bank: 'itau' },
+    });
+    expect(textOf(coupleUpdate)).toContain('Lançamento do casal não tem banco');
+  });
+
+  it('banco: parcelas com o mesmo banco, troca no update, filtro e "sem banco" na lista', async () => {
+    const { client, backend } = await open();
+    await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 90000,
+        category: 'Compras',
+        description: 'Celular',
+        installments: 3,
+        bank: 'itau',
+      },
+    });
+    expect(backend.transactions.map((t) => t.bank)).toEqual(['itau', 'itau', 'itau']);
+    const id = backend.transactions[0]?.id as string;
+    const upd = await client.callTool({
+      name: 'update_transaction',
+      arguments: { id, bank: 'bradesco' },
+    });
+    expect(textOf(upd)).toContain('· Bradesco ·');
+    expect(backend.calls.find((c) => c.method === 'updateTransaction')?.args[1]).toEqual({
+      bank: 'bradesco',
+    });
+    const nullBank = await client.callTool({
+      name: 'update_transaction',
+      arguments: { id, bank: null },
+    });
+    expect(nullBank.isError).toBe(true);
+
+    const legacy = backend.transactions[1];
+    if (legacy) legacy.bank = null;
+    const all = await client.callTool({
+      name: 'list_transactions',
+      arguments: { month: '2026-12' },
+    });
+    expect(textOf(all)).toContain('sem banco');
+    const filtered = await client.callTool({
+      name: 'list_transactions',
+      arguments: { bank: 'bradesco' },
+    });
+    expect(textOf(filtered)).toContain('1 lançamento(s)');
+    // none: só pessoais sem banco; o casal (que nunca tem banco) não entra.
+    await client.callTool({
+      name: 'add_transaction',
+      arguments: {
+        type: 'expense',
+        amount_cents: 8000,
+        category: 'Mercado',
+        description: 'Mercado do casal',
+        context: 'household',
+      },
+    });
+    const none = await client.callTool({ name: 'list_transactions', arguments: { bank: 'none' } });
+    expect(textOf(none)).toContain('1 lançamento(s)');
+    expect(textOf(none)).toContain('sem banco');
+    expect(textOf(none)).not.toContain('Mercado do casal');
+    expect(
+      backend.calls.filter((c) => c.method === 'listTransactions').at(-2)?.args[0],
+    ).toMatchObject({ bank: 'bradesco' });
   });
 
   it('parcelado: resto dos centavos na 1ª parcela, texto com total', async () => {
@@ -116,13 +239,14 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
         amount_cents: 100001,
         category: 'Compras',
         description: 'Sofá',
+        bank: 'nubank',
         installments: 3,
         payment_method: 'credit',
       },
     });
     expect(backend.transactions.map((t) => t.amountCents)).toEqual([33335, 33333, 33333]);
     expect(textOf(r)).toBe(
-      'Lançado em 3x: 1ª de R$ 333,35 + 2 × R$ 333,33 (total R$ 1.000,01) · Compras · 1ª em 24/11, última em 24/01/2027 · Pessoal',
+      'Lançado em 3x: 1ª de R$ 333,35 + 2 × R$ 333,33 (total R$ 1.000,01) · Compras · 1ª em 24/11, última em 24/01/2027 · Pessoal · Nubank',
     );
   });
 
@@ -191,6 +315,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
         amount_cents: 100,
         category: 'Mercado',
         description: 'x',
+        bank: 'nubank',
         paid_by: 'Laura',
       },
     });
@@ -216,7 +341,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     const { client } = await open();
     const unknown = await client.callTool({
       name: 'add_transaction',
-      arguments: { type: 'expense', amount_cents: 100, category: 'criptomoedas', description: 'x' },
+      arguments: {
+        type: 'expense',
+        amount_cents: 100,
+        category: 'criptomoedas',
+        description: 'x',
+        bank: 'nubank',
+      },
     });
     expect(unknown.isError).toBe(true);
     expect(textOf(unknown)).toContain('Categoria "criptomoedas" não encontrada');
@@ -227,7 +358,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     const { client, backend } = await open();
     const r = await client.callTool({
       name: 'add_transaction',
-      arguments: { type: 'expense', amount_cents: 45.5, category: 'Mercado', description: 'x' },
+      arguments: {
+        type: 'expense',
+        amount_cents: 45.5,
+        category: 'Mercado',
+        description: 'x',
+        bank: 'nubank',
+      },
     });
     expect(r.isError).toBe(true);
     expect(textOf(r)).toMatch(/amount_cents/);
@@ -239,7 +376,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     for (const [name, args] of [
       [
         'add_transaction',
-        { type: 'expense', amount_cents: 100, category: 'Mercado', description: 'x' },
+        {
+          type: 'expense',
+          amount_cents: 100,
+          category: 'Mercado',
+          description: 'x',
+          bank: 'nubank',
+        },
       ],
       ['set_budget', { category: 'Mercado', amount_cents: 100 }],
       ['register_settlement', { from: 'eu', to: 'Laura', amount_cents: 100 }],
@@ -280,7 +423,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     const { client, backend } = await open();
     await client.callTool({
       name: 'add_transaction',
-      arguments: { type: 'expense', amount_cents: 4500, category: 'ifood', description: 'iFood' },
+      arguments: {
+        type: 'expense',
+        amount_cents: 4500,
+        category: 'ifood',
+        description: 'iFood',
+        bank: 'nubank',
+      },
     });
     const id = backend.transactions[0]?.id as string;
     const list = await client.callTool({
@@ -325,7 +474,13 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
     const { client } = await open({ backend });
     const r = await client.callTool({
       name: 'add_transaction',
-      arguments: { type: 'expense', amount_cents: 100, category: 'Mercado', description: 'x' },
+      arguments: {
+        type: 'expense',
+        amount_cents: 100,
+        category: 'Mercado',
+        description: 'x',
+        bank: 'nubank',
+      },
     });
     expect(textOf(r)).toBe(
       'Alguns campos estão inválidos.\n- occurredOn: Data fora do intervalo permitido',
@@ -348,6 +503,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId: backend.personalCategories[0]?.id ?? '',
       occurredOn: '2026-11-10',
       description: 'Mercado',
+      bank: 'nubank',
     });
     const r = await client.callTool({ name: 'get_summary', arguments: {} });
     // 24.000 / 24 dias = R$ 10,00 por dia × 30 = R$ 300,00.
@@ -372,6 +528,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId,
       occurredOn: '2026-09-20',
       description: 'Padaria',
+      bank: 'nubank',
     });
     await backend.createTransaction({
       context: 'personal',
@@ -380,6 +537,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId,
       occurredOn: '2026-10-15',
       description: 'Mercado',
+      bank: 'nubank',
     });
     await backend.createTransaction({
       context: 'personal',
@@ -388,6 +546,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId,
       occurredOn: '2026-11-10',
       description: 'Mercado',
+      bank: 'nubank',
     });
     const r = await client.callTool({ name: 'get_summary', arguments: {} });
     // out: 31.000 / 31 = R$ 10,00 por dia; nov: 21.600 / 24 = R$ 9,00 → −10,0%.
@@ -417,6 +576,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
         categoryId,
         occurredOn,
         description: 'Mercado',
+        bank: 'nubank',
       });
     }
     const r = await client.callTool({ name: 'get_summary', arguments: {} });
@@ -433,6 +593,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId: backend.personalCategories[0]?.id ?? '',
       occurredOn: '2026-11-10',
       description: 'Mercado',
+      bank: 'nubank',
     });
     const r = await client.callTool({ name: 'get_summary', arguments: {} });
     expect(textOf(r)).not.toContain('Média por dia');
@@ -453,6 +614,7 @@ describe('servidor MCP (cliente real do SDK, in-process)', () => {
       categoryId: backend.personalCategories[0]?.id ?? '',
       occurredOn: '2026-11-03',
       description: 'Mercado',
+      bank: 'nubank',
     });
     const r = await client.callTool({ name: 'get_summary', arguments: {} });
     expect(textOf(r)).not.toContain('Estimativa');
@@ -480,6 +642,7 @@ describe('parcelas (get_installment_purchase, list_transactions.installments_onl
       categoryId: backend.personalCategories[0]?.id ?? '',
       occurredOn: '2026-10-24',
       description,
+      bank: 'nubank',
       paymentMethod: 'credit',
       installments: 10,
     });
@@ -514,7 +677,13 @@ describe('parcelas (get_installment_purchase, list_transactions.installments_onl
     await tv(backend, 'TV do quarto');
     await client.callTool({
       name: 'add_transaction',
-      arguments: { type: 'expense', amount_cents: 4500, category: 'ifood', description: 'iFood' },
+      arguments: {
+        type: 'expense',
+        amount_cents: 4500,
+        category: 'ifood',
+        description: 'iFood',
+        bank: 'nubank',
+      },
     });
     const avulso = backend.transactions.find((t) => t.description === 'iFood');
     const cases: [Record<string, unknown>, string][] = [
@@ -536,7 +705,13 @@ describe('parcelas (get_installment_purchase, list_transactions.installments_onl
     await tv(backend);
     await client.callTool({
       name: 'add_transaction',
-      arguments: { type: 'expense', amount_cents: 4500, category: 'ifood', description: 'iFood' },
+      arguments: {
+        type: 'expense',
+        amount_cents: 4500,
+        category: 'ifood',
+        description: 'iFood',
+        bank: 'nubank',
+      },
     });
     const r = await client.callTool({
       name: 'list_transactions',

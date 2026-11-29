@@ -16,17 +16,17 @@
     {
       "origem": "lancar-preenchido-1440-claro.png",
       "saida": "lancar-preenchido.png",
-      "recorte": [768, 404, 2112, 1596]
+      "recorte": [768, 300, 2112, 1700]
     },
     {
       "origem": "lancar-parcelas-1440-claro.png",
       "saida": "lancar-parcelas.png",
-      "recorte": [768, 404, 2112, 1596]
+      "recorte": [768, 300, 2112, 1700]
     },
     {
       "origem": "editar-lancamento-1440-claro.png",
       "saida": "editar-lancamento.png",
-      "recorte": [768, 446, 2112, 1554]
+      "recorte": [768, 342, 2112, 1658]
     },
     {
       "origem": "excluir-parcela-1440-claro.png",
@@ -131,7 +131,7 @@
     {
       "origem": "proximas-parcelas-1440-claro.png",
       "saida": "proximas-parcelas.png",
-      "recorte": [0, 4480, 2880, 4990]
+      "recorte": [992, 4490, 2880, 5110]
     },
     {
       "origem": "compra-parcelada-1440-claro.png",
@@ -227,6 +227,21 @@
       "origem": "categoria-personalizada-1440-claro.png",
       "saida": "categoria-personalizada.png",
       "recorte": [928, 234, 1952, 1766]
+    },
+    {
+      "origem": "banco-erro-1440-claro.png",
+      "saida": "banco-erro.png",
+      "recorte": [768, 276, 2112, 1724]
+    },
+    {
+      "origem": "banco-completar-1440-claro.png",
+      "saida": "banco-completar.png",
+      "recorte": [768, 420, 2112, 1580]
+    },
+    {
+      "origem": "banco-filtro-1440-claro.png",
+      "saida": "banco-filtro.png",
+      "recorte": [0, 430, 2880, 1480]
     }
   ]
 }

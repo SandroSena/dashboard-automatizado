@@ -6,7 +6,8 @@ import { MoneyText } from '@/components/ui/money-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
 import { formatDateShort, formatMoney, formatMonthAxis, formatMonthTitle } from '@/lib/format';
-import { PAYMENT_METHOD_LABEL } from '@/lib/labels';
+import { BANK_LABEL } from '@/lib/labels';
+import { BankAndPayment } from './bank-and-payment';
 
 export interface PurchaseListProps {
   /** Compras (`GET /api/transactions/installment-purchases`), na ordem da API. */
@@ -59,6 +60,7 @@ function PurchaseRow({
   const label = [
     `${p.description}, ${String(total)}x`,
     p.category.name,
+    ...(p.context === 'personal' && p.bank ? [`banco ${BANK_LABEL[p.bank]}`] : []),
     passedText,
     `total ${formatMoney(sign * p.totalCents)}`,
     periodCents !== undefined ? `${periodText}, ${formatMoney(sign * periodCents)}` : periodText,
@@ -87,11 +89,7 @@ function PurchaseRow({
           </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <CategoryTag name={p.category.name} color={markOf(marks, p.category.id)} />
-            {p.paymentMethod ? (
-              <span className="text-body-sm text-text-subtle">
-                {PAYMENT_METHOD_LABEL[p.paymentMethod]}
-              </span>
-            ) : null}
+            <BankAndPayment p={p} className="text-body-sm text-text-subtle" />
           </span>
           <span className="flex items-center gap-3">
             <span

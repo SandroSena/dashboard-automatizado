@@ -32,6 +32,36 @@ describe('ChoiceGroup', () => {
     await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('radio', { name: 'Receita' })).toBeChecked();
   });
+
+  it('grade 2 × 2 / 4 colunas, sem nada marcado; erro com ícone, aria-invalid e foco no 1º', () => {
+    const ref = { current: null as HTMLInputElement | null };
+    render(
+      <ChoiceGroup
+        legend="Banco"
+        layout="grid-2-4"
+        options={[
+          { value: 'bradesco', label: 'Bradesco' },
+          { value: 'itau', label: 'Itaú' },
+          { value: 'nubank', label: 'Nubank' },
+          { value: 'other', label: 'Outros' },
+        ]}
+        value=""
+        onValueChange={vi.fn()}
+        inputRef={ref}
+        hint="Dica"
+        error="Escolha o banco."
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'Banco' });
+    expect(group).toHaveAttribute('aria-invalid', 'true');
+    expect(group).toHaveAccessibleDescription('Dica Escolha o banco.');
+    const grid = screen.getByRole('radio', { name: 'Bradesco' }).closest('label')?.parentElement;
+    expect(grid).toHaveClass('grid-cols-2', 'tablet:grid-cols-4', 'border-negative');
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    // O ref vai para o 1º rádio: é ele que o formulário foca quando há erro.
+    expect(ref.current).toBe(screen.getByRole('radio', { name: 'Bradesco' }));
+    expect(screen.getByText('Escolha o banco.').closest('p')?.querySelector('svg')).not.toBeNull();
+  });
 });
 
 describe('CopyField', () => {

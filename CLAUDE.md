@@ -78,7 +78,7 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   Rotas de conta/tokens/sair do casal/aceitar convite são só com sessão (`config.sessionOnly`).
 - Grupos: `me` (GET/PATCH/DELETE), `tokens`, `transactions` (+ `search`), `categories`,
   `budgets`, `dashboard/*` (summary, spending-by-category, evolution, cash-flow, top-expenses,
-  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout), `households/*`
+  budget-vs-actual, consolidated, upcoming-installments, month-range, daily, layout, spending-by-bank), `households/*`
   (members, invites, balance, spending-by-member, settlements, leave), `invites/preview|accept`.
 - Contexto nas queries: `context=personal|household&householdId=…` (casal fora do scope → 404).
 - "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje; mês futuro conta o já
@@ -167,6 +167,11 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 ## Escopo v1 (decidido)
 
 - Parcelamento "10x" gera N transações mensais vinculadas; sem gestão de fatura.
+- **Banco** (decidido em 2026-11-28, migração 0012): lançamento **pessoal** tem banco obrigatório
+  (`bradesco|itau|nubank|other` — Bradesco, Itaú, Nubank, Outros); antigos ficam `null` ("Sem banco") e
+  editar exige escolher. Casal **nunca** tem banco (CHECK `household_id is null or bank is null`).
+  Filtro `bank` (`none` = só pessoais sem banco); `dashboard/spending-by-bank` só pessoal (sem
+  metade do casal). Cores de marca ajustadas em `--color-bank-*` (design system §22).
 - Só fluxos (receitas/despesas); sem saldo de contas. Forma de pagamento é atributo.
 - Cadastro fechado por allowlist (`SIGNUP_ALLOWLIST`) + convite do casal.
 - Convite por link copiável; sem provedor de e-mail no v1.

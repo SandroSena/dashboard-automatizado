@@ -173,3 +173,22 @@ amostras de tokens (lidas do `tokens.css`) e a linha do tempo do projeto.
 
 **Terminal e Claude Code:** sempre bloco de comando em texto (copiável, com o prompt desenhado),
 nunca print de terminal.
+
+## Banco nos lançamentos (28/11/2026)
+
+Feitas pelo teste "banco: formulário, lançamento antigo, filtro e painel" do
+`manual.desktop-only.spec.ts` (as duas rodadas foram refeitas, porque o formulário ganhou o campo
+Banco, a lista ganhou o filtro e o painel ganhou o bloco):
+
+| Captura                                                       | Uso no manual                                        |
+| ------------------------------------------------------------- | ---------------------------------------------------- |
+| `banco-erro-1440-claro.png`                                   | `recortes/banco-erro.png` ("Escolha o banco.")       |
+| `banco-completar-1440-claro.png`                              | `recortes/banco-completar.png` (antigo, outubro)     |
+| `banco-filtro-1440-claro.png`                                 | `recortes/banco-filtro.png` (filtro aberto)          |
+| `banco-filtrado-1440-claro.png`                               | Reserva (lista com `banco=nubank`)                   |
+| `banco-painel-1440-claro.png` / `-outubro-` / `-consolidado-` | Bloco "Gastos por banco" (recorte pelo próprio spec) |
+
+O mesmo teste refaz as capturas do painel em `docs/design/review/banco/` (`banco-painel-*`,
+`banco-revisao-painel-*`). Recortes ajustados à janela mais alta: `lancar-preenchido`,
+`lancar-parcelas`, `editar-lancamento`; `proximas-parcelas` passou a recortar só a coluna da
+direita (o bloco divide a linha com "Gastos por banco").

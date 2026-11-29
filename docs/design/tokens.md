@@ -72,6 +72,10 @@ snapshot: se alguém mudar um token e esquecer o build, `pnpm check` falha.
 | `--color-member-b`        | #bf5914 · oklch(58% 0.15 48)    | #f0995b · oklch(76% 0.13 55)     |
 | `--color-on-member`       | #ffffff · oklch(100% 0 85)      | #0d121b · oklch(18% 0.02 262)    |
 | `--color-on-negative`     | #ffffff · oklch(100% 0 85)      | #0d121b · oklch(18% 0.02 262)    |
+| `--color-bank-bradesco`   | #d7253a · oklch(57% 0.21 22)    | #dd3241 · oklch(59% 0.205 22)    |
+| `--color-bank-itau`       | #d37438 · oklch(65.5% 0.14 50)  | #e76e08 · oklch(67% 0.175 50)    |
+| `--color-bank-nubank`     | #820ccf · oklch(49% 0.25 304)   | #a23ff6 · oklch(59.5% 0.255 304) |
+| `--color-bank-other`      | #555b66 · oklch(47% 0.02 262)   | #afaaa0 · oklch(74% 0.015 85)    |
 
 Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atlassian):
 `--color-accent-hover`, `--color-negative-hover`, `--color-accent-subtle` (fundo de seleção, `<mark>` da busca),
@@ -99,6 +103,10 @@ Derivados por `color-mix` (acompanham tema e destaque, à la cores alpha da Atla
 - **Membros**: `member-a` = 1º membro a entrar no casal, `member-b` = 2º — iguais para os dois
   usuários, não mudam com o destaque; sempre com rótulo ("Você", nome). Texto sobre a cor do
   membro (iniciais do avatar) usa `on-member`.
+- **Bancos** (`bank-*`, §22 do design system): só a barra e o marcador do bloco "Gastos por
+  banco" (pessoal). Nunca em texto, valor, fundo de área grande, selo ou lista de lançamentos;
+  o nome do banco está sempre escrito ao lado. "Outros" = `bank-other` (barra cheia neutra);
+  "Sem banco" = barra vazada tracejada em `text-subtle` (sem token próprio).
 - **Sobre `negative`** (botão danger, selo de erro): texto/ícone em `on-negative` (≥ 4.5:1 testado).
 - **Categoria sem cor própria**: `--color-chart-other` (= tom do texto sutil, ≥ 3:1), sempre
   **vazada** (contorno 1,5px, sem preenchimento; bolinha vazada nas listas). Usada na categoria

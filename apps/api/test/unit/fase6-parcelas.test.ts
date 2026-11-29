@@ -87,6 +87,7 @@ async function setup() {
       categoryId: cat(scope.userId, key),
       occurredOn,
       description: extra.description ?? 'x',
+      bank: 'nubank' as const,
       ...(extra.paymentMethod ? { paymentMethod: extra.paymentMethod } : {}),
       ...(extra.installments ? { installments: extra.installments } : {}),
     });

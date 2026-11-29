@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { categoryRefSchema } from './categories.js';
 import { contextKindSchema, contextShape, refineContext } from './context.js';
 import {
+  bankFilterSchema,
+  bankSchema,
   centsSchema,
   isoDateSchema,
   paymentMethodSchema,
@@ -26,6 +28,8 @@ export const transactionSchema = z.object({
   occurredOn: isoDateSchema,
   description: z.string(),
   paymentMethod: paymentMethodSchema.nullable(),
+  /** Banco (só pessoal); `null` no casal e em lançamentos pessoais antigos. */
+  bank: bankSchema.nullable(),
   category: categoryRefSchema,
   /** Quem pagou (só no casal). */
   paidByUserId: z.uuid().nullable(),
@@ -37,6 +41,7 @@ export type TransactionDto = z.infer<typeof transactionSchema>;
 /**
  * `POST /api/transactions`. Casal: só despesa e `paidByUserId` obrigatório (membro ativo).
  * `installments` (2–120) gera N lançamentos mensais vinculados; o resto dos centavos vai na 1ª.
+ * `bank`: obrigatório no pessoal (todas as parcelas recebem o mesmo); proibido no casal.
  */
 export const createTransactionBodySchema = z
   .object({
@@ -47,6 +52,8 @@ export const createTransactionBodySchema = z
     occurredOn: isoDateSchema,
     description: descriptionSchema,
     paymentMethod: paymentMethodSchema.nullable().optional(),
+    /** Obrigatório no pessoal; o casal não tem banco. */
+    bank: bankSchema.optional(),
     paidByUserId: z.uuid().optional(),
     installments: z.number().int().min(2).max(120).optional(),
   })
@@ -59,12 +66,24 @@ export const createTransactionBodySchema = z
       if (!v.paidByUserId) {
         ctx.addIssue({ code: 'custom', path: ['paidByUserId'], message: 'Informe quem pagou' });
       }
-    } else if (v.paidByUserId) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['paidByUserId'],
-        message: 'Lançamento pessoal não tem "quem pagou"',
-      });
+      if (v.bank !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bank'],
+          message: 'Lançamento do casal não tem banco',
+        });
+      }
+    } else {
+      if (v.paidByUserId) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['paidByUserId'],
+          message: 'Lançamento pessoal não tem "quem pagou"',
+        });
+      }
+      if (v.bank === undefined) {
+        ctx.addIssue({ code: 'custom', path: ['bank'], message: 'Informe o banco' });
+      }
     }
   });
 export type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>;
@@ -80,6 +99,11 @@ export const updateTransactionBodySchema = z
     occurredOn: isoDateSchema.optional(),
     description: descriptionSchema.optional(),
     paymentMethod: paymentMethodSchema.nullable().optional(),
+    /**
+     * Troca o banco — só em lançamento pessoal (no casal → 400). Não aceita `null`: o banco não
+     * volta a ficar vazio.
+     */
+    bank: bankSchema.optional(),
     paidByUserId: z.uuid().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nada para alterar');
@@ -101,6 +125,11 @@ export const listTransactionsQuerySchema = z
     categoryId: z.uuid().optional(),
     type: transactionTypeSchema.optional(),
     paymentMethod: paymentMethodSchema.optional(),
+    /**
+     * Banco; `none` = só lançamentos **pessoais** sem banco (os antigos). Lançamentos do casal
+     * nunca casam com o filtro `bank` (nem com `none`).
+     */
+    bank: bankFilterSchema.optional(),
     /** Só com `context=household`: quem pagou (membro ou ex-membro do casal). */
     paidByUserId: z.uuid().optional(),
     /** Busca por descrição (sem diferenciar maiúsculas). */
@@ -168,7 +197,7 @@ export type InstallmentItemDto = z.infer<typeof installmentItemSchema>;
 /**
  * `GET /api/transactions/installments/:groupId` — a compra parcelada inteira. Visível só a
  * quem vê as parcelas (dono, ou membro **ativo** do casal); senão 404. Descrição, categoria,
- * forma de pagamento e `paidByUserId` vêm da parcela de menor número (cada parcela pode ter sido
+ * forma de pagamento, banco e `paidByUserId` vêm da parcela de menor número (cada parcela pode ter sido
  * editada; os valores por parcela estão em `items`).
  */
 export const installmentPurchaseSchema = z.object({
@@ -180,6 +209,8 @@ export const installmentPurchaseSchema = z.object({
   description: z.string(),
   category: categoryRefSchema,
   paymentMethod: paymentMethodSchema.nullable(),
+  /** Banco da parcela de referência; `null` = casal ou compra pessoal antiga sem banco. */
+  bank: bankSchema.nullable(),
   /** Quem pagou (só no casal). */
   paidByUserId: z.uuid().nullable(),
   /** Nº de parcelas declarado na compra. */
@@ -202,7 +233,7 @@ export type InstallmentPurchaseDto = z.infer<typeof installmentPurchaseSchema>;
 /**
  * `GET /api/transactions/installment-purchases` — uma linha por compra parcelada visível ao
  * usuário (pessoais dele + casais ativos). Com período (`from`/`to`): só compras com alguma
- * parcela no período; sem período: todas. `categoryId`, `type`, `paymentMethod` e `q` valem para a parcela de
+ * parcela no período; sem período: todas. `categoryId`, `type`, `paymentMethod`, `bank` e `q` valem para a parcela de
  * referência (a de menor número que existe — a mesma que dá descrição/categoria à linha).
  * Ordem: com período, data da (última) parcela do período desc; sem período, data da parcela de
  * referência (≈ data da compra) desc; empate por `groupId` desc. Cursor opaco, como em
@@ -218,6 +249,8 @@ export const listInstallmentPurchasesQuerySchema = z
     type: transactionTypeSchema.optional(),
     /** Forma de pagamento da parcela de referência (mesmos valores de `GET /api/transactions`). */
     paymentMethod: paymentMethodSchema.optional(),
+    /** Banco da parcela de referência (`none` = pessoais sem banco; casal nunca), como em `GET /api/transactions`. */
+    bank: bankFilterSchema.optional(),
     /** Busca na descrição da parcela de referência (sem diferenciar maiúsculas). */
     q: z.string().trim().min(1).max(100).optional(),
     cursor: z

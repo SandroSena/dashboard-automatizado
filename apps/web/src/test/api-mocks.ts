@@ -137,6 +137,7 @@ export function transaction(overrides: Partial<TransactionDto> = {}): Transactio
     occurredOn: '2026-11-23',
     description: 'iFood',
     paymentMethod: 'pix',
+    bank: 'nubank',
     category: {
       id: '0193a000-0000-7000-8000-0000000000c1',
       name: 'Restaurantes',

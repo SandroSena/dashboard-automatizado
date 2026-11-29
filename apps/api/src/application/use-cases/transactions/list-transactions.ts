@@ -3,7 +3,7 @@ import { NotFoundError, ValidationError } from '../../../domain/errors.js';
 import type { FinancialContext } from '../../../domain/context.js';
 import type { PaymentMethod, TransactionType } from '../../../domain/transaction.js';
 import type { AccessScope } from '../../access-scope.js';
-import type { TransactionFilter, UnitOfWork } from '../../ports/repositories.js';
+import type { BankFilter, TransactionFilter, UnitOfWork } from '../../ports/repositories.js';
 import { resolveContext } from '../../support.js';
 import { withCategories, type TransactionView } from './transaction-view.js';
 
@@ -21,6 +21,8 @@ export interface ListTransactionsInput {
   readonly categoryId?: string | undefined;
   readonly type?: TransactionType | undefined;
   readonly paymentMethod?: PaymentMethod | undefined;
+  /** Banco; `none` = lançamentos antigos sem banco. */
+  readonly bank?: BankFilter | undefined;
   /** Só com `context = household`: quem pagou (membro, atual ou ex-membro, do casal). */
   readonly paidByUserId?: string | undefined;
   readonly search?: string | undefined;
@@ -51,6 +53,7 @@ export class ListTransactions {
       ...(input.categoryId ? { categoryId: input.categoryId } : {}),
       ...(input.type ? { type: input.type } : {}),
       ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+      ...(input.bank ? { bank: input.bank } : {}),
       ...(input.paidByUserId ? { paidByUserId: input.paidByUserId } : {}),
       ...(input.search ? { search: input.search } : {}),
       ...(input.installments === 'only' ? { installmentsOnly: true } : {}),

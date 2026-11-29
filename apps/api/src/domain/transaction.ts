@@ -18,6 +18,23 @@ export const PAYMENT_METHODS = [
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+/**
+ * Banco do lançamento **pessoal** (lista fixa). Obrigatório nos pessoais novos; o casal nunca tem
+ * banco; pessoais antigos (anteriores ao campo) ficam `null`.
+ */
+export const BANKS = ['bradesco', 'itau', 'nubank', 'other'] as const;
+export type Bank = (typeof BANKS)[number];
+
+function validateBank(bank: Bank | null | undefined): Bank {
+  if (!bank || !(BANKS as readonly string[]).includes(bank)) {
+    throw ValidationError.field('bank', 'Informe o banco');
+  }
+  return bank;
+}
+
+const householdBank = (): ValidationError =>
+  ValidationError.field('bank', 'Lançamento do casal não tem banco');
+
 export const MAX_INSTALLMENTS = 120;
 export const DESCRIPTION_MAX_LENGTH = 200;
 
@@ -35,6 +52,8 @@ export interface TransactionProps {
   readonly occurredOn: CivilDate;
   readonly description: string;
   readonly paymentMethod: PaymentMethod | null;
+  /** Só pessoal; `null` no casal e nos pessoais antigos (anteriores ao campo). */
+  readonly bank: Bank | null;
   readonly categoryId: string;
   /** Obrigatório no casal (quem pagou); sempre `null` no pessoal. */
   readonly paidByUserId: string | null;
@@ -49,6 +68,8 @@ export interface NewTransactionInput {
   readonly occurredOn: CivilDate;
   readonly description: string;
   readonly paymentMethod?: PaymentMethod | null;
+  /** Obrigatório no pessoal; proibido no casal. */
+  readonly bank?: Bank | null | undefined;
   readonly category: Category;
   readonly createdByUserId: string;
 }
@@ -59,6 +80,8 @@ export interface TransactionChanges {
   readonly occurredOn?: CivilDate;
   readonly description?: string;
   readonly paymentMethod?: PaymentMethod | null;
+  /** Troca o banco (só pessoal); não volta a ficar vazio. */
+  readonly bank?: Bank;
   readonly categoryId?: string;
   readonly paidByUserId?: string | null;
 }
@@ -111,12 +134,14 @@ export class Transaction {
   ): Transaction {
     let financialContext: FinancialContext;
     let paidByUserId: string | null = null;
+    let bank: Bank | null = null;
 
     if (context.kind === 'personal') {
       if (context.ownerId !== input.createdByUserId) {
         throw new ForbiddenError('Lançamento pessoal só pode ser feito pelo dono');
       }
       financialContext = { kind: 'personal', ownerId: context.ownerId };
+      bank = validateBank(input.bank);
     } else {
       const { household } = context;
       if (!household.isMember(input.createdByUserId)) {
@@ -128,6 +153,7 @@ export class Transaction {
       if (!household.isMember(context.paidByUserId)) {
         throw ValidationError.field('paidByUserId', 'Quem pagou precisa ser membro do casal');
       }
+      if (input.bank !== undefined && input.bank !== null) throw householdBank();
       financialContext = { kind: 'household', householdId: household.id };
       paidByUserId = context.paidByUserId;
     }
@@ -154,6 +180,7 @@ export class Transaction {
       occurredOn: input.occurredOn,
       description: validateDescription(input.description),
       paymentMethod: input.paymentMethod ?? null,
+      bank,
       categoryId: category.id,
       paidByUserId,
       createdByUserId: input.createdByUserId,
@@ -202,6 +229,7 @@ export class Transaction {
         throw ValidationError.field('paidByUserId', 'Quem pagou precisa ser membro do casal');
       }
       paidByUserId = next;
+      if (changes.bank !== undefined) throw householdBank();
     } else if (changes.paidByUserId !== undefined && changes.paidByUserId !== null) {
       throw ValidationError.field('paidByUserId', 'Lançamento pessoal não tem "quem pagou"');
     }
@@ -229,6 +257,7 @@ export class Transaction {
           ? validateDescription(changes.description)
           : p.description,
       paymentMethod: changes.paymentMethod !== undefined ? changes.paymentMethod : p.paymentMethod,
+      bank: changes.bank !== undefined ? validateBank(changes.bank) : p.bank,
       categoryId: category.id,
       paidByUserId,
     });

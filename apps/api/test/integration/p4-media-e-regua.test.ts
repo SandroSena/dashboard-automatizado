@@ -71,6 +71,7 @@ const personalExpense = async (person: Person, amountCents: number, occurredOn: 
       categoryId: await categoryId(h, { ownerId: person.id }, 'shopping'),
       occurredOn,
       description: 'Compra grande',
+      bank: 'nubank',
     },
   });
   expect(res.statusCode).toBe(201);

@@ -46,6 +46,15 @@ export const primitives = {
   'teal-740': [0.74, 0.1, 225],
   'orange-580': [0.58, 0.15, 48],
   'orange-760': [0.76, 0.13, 55],
+  // bancos (pedido do usuário em 28/11/2026): tons reconhecíveis das marcas, ajustados por tema
+  // para ≥ 3:1 nas superfícies e longe das cores com significado
+  // (docs/design/opcoes/tools/cores-bancos.mjs; decisão no design-system-v0 §22)
+  'bradesco-570': [0.57, 0.21, 22],
+  'bradesco-590': [0.59, 0.205, 22],
+  'itau-655': [0.655, 0.14, 50],
+  'itau-670': [0.67, 0.175, 50],
+  'nubank-490': [0.49, 0.25, 304],
+  'nubank-595': [0.595, 0.255, 304],
 } as const satisfies Record<string, Oklch>;
 
 export type PrimitiveName = keyof typeof primitives;

@@ -3,6 +3,7 @@ import {
   deleteTransactionResponseSchema,
   listTransactionsResponseSchema,
   transactionSchema,
+  type BankFilter,
   type CreateTransactionBody,
   type ListTransactionsResponse,
   type PaymentMethod,
@@ -29,6 +30,8 @@ export interface TransactionFilters {
   categoryId?: string;
   type?: TransactionType;
   paymentMethod?: PaymentMethod;
+  /** Banco (`none` = pessoais antigos, sem banco — nunca os do casal). */
+  bank?: BankFilter;
   /** Só no casal: quem pagou. */
   paidByUserId?: string;
   q?: string;
@@ -105,6 +108,9 @@ export function matchesFilters(t: TransactionDto, f: TransactionFilters): boolea
   if (f.categoryId && t.category.id !== f.categoryId) return false;
   if (f.type && t.type !== f.type) return false;
   if (f.paymentMethod && t.paymentMethod !== f.paymentMethod) return false;
+  // Filtro por banco: só pessoais ("Sem banco" = pessoal antigo; o casal nunca entra).
+  if (f.bank && (t.context !== 'personal' || t.bank !== (f.bank === 'none' ? null : f.bank)))
+    return false;
   if (f.paidByUserId && t.paidByUserId !== f.paidByUserId) return false;
   if (f.installments === 'only' && !t.installment) return false;
   if (f.q && !t.description.toLocaleLowerCase('pt-BR').includes(f.q.toLocaleLowerCase('pt-BR')))

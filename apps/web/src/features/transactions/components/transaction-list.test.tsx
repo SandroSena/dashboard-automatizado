@@ -17,6 +17,7 @@ const tx = (o: Partial<TransactionDto> = {}): TransactionDto => {
     occurredOn: DAY,
     description: `Lançamento ${String(seq)}`,
     paymentMethod: 'pix',
+    bank: 'nubank',
     category: {
       id: '0193a000-0000-7000-8000-0000000000aa',
       name: 'Mercado',
@@ -132,5 +133,53 @@ describe('Soma do dia (Lançamentos)', () => {
   it('dia incompleto da paginação: sem soma', () => {
     renderList([tx()], { hasMore: true });
     expect(document.querySelector('[data-day-sum]')).toBeNull();
+  });
+});
+
+describe('Banco na linha (L2, §22)', () => {
+  const rowOf = (name: RegExp) => screen.getAllByRole('button', { name })[0];
+
+  it('pessoal: "Nubank · Pix", banco antes do pagamento, só texto', () => {
+    renderList([tx({ description: 'iFood', bank: 'nubank', paymentMethod: 'pix' })]);
+    const row = rowOf(/^iFood/);
+    expect(plain(row?.textContent ?? '')).toContain('Nubank · , Pix');
+    expect(row).toHaveAccessibleName(/banco ?Nubank, ?Pix/);
+    // O "·" é decorativo (o leitor de tela ouve a vírgula).
+    expect(screen.getAllByText('·')[0]).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('pessoal sem forma de pagamento: só o banco', () => {
+    renderList([tx({ description: 'Padaria', bank: 'other', paymentMethod: null })]);
+    expect(plain(rowOf(/^Padaria/)?.textContent ?? '')).toContain('Outros');
+    expect(screen.queryByText('·')).toBeNull();
+  });
+
+  it('pessoal antigo sem banco: nada escrito (a não ser com o filtro "Sem banco")', () => {
+    renderList([tx({ description: 'Antigo', bank: null, paymentMethod: 'debit' })]);
+    expect(screen.queryByText('Sem banco')).toBeNull();
+    expect(plain(rowOf(/^Antigo/)?.textContent ?? '')).toContain('Débito');
+  });
+
+  it('com o filtro "Sem banco": o antigo diz "Sem banco" em itálico', () => {
+    renderList([tx({ description: 'Antigo', bank: null, paymentMethod: 'debit' })], {
+      showNoBank: true,
+    });
+    expect(screen.getAllByText('Sem banco')[0]).toHaveClass('italic');
+  });
+
+  it('casal: sem banco, como antes (quem pagou · forma de pagamento)', () => {
+    renderList([
+      tx({
+        description: 'Cinema',
+        context: 'household',
+        householdId: '0193a000-0000-7000-8000-0000000000dd',
+        bank: null,
+        paymentMethod: 'credit',
+        paidByUserId: '0193a000-0000-7000-8000-0000000000bb',
+      }),
+    ]);
+    const row = rowOf(/^Cinema/);
+    expect(row).not.toHaveAccessibleName(/banco/);
+    expect(plain(row?.textContent ?? '')).toContain('Crédito');
   });
 });

@@ -232,6 +232,7 @@ export class FakeBackend implements FinanceBackend {
         occurredOn: addMonths(body.occurredOn, i),
         description: body.description,
         paymentMethod: body.paymentMethod ?? null,
+        bank: body.bank ?? null,
         category: {
           id: category.id,
           name: category.name,
@@ -264,6 +265,7 @@ export class FakeBackend implements FinanceBackend {
     if (typeof body.description === 'string') t.description = body.description;
     if (typeof body.occurredOn === 'string') t.occurredOn = body.occurredOn;
     if (typeof body.paidByUserId === 'string') t.paidByUserId = body.paidByUserId;
+    if (typeof body.bank === 'string') t.bank = body.bank as TransactionDto['bank'];
     if (typeof body.categoryId === 'string') {
       const c = this.categoriesOf(t.context, t.householdId).find((x) => x.id === body.categoryId);
       if (c)
@@ -295,6 +297,7 @@ export class FakeBackend implements FinanceBackend {
         (!query.from || t.occurredOn >= query.from) &&
         (!query.to || t.occurredOn <= query.to) &&
         (!query.categoryId || t.category.id === query.categoryId) &&
+        (!query.bank || (t.context === 'personal' && (t.bank ?? 'none') === query.bank)) &&
         (!query.q || t.description.toLowerCase().includes(query.q.toLowerCase())) &&
         (query.installments !== 'only' || t.installment !== null),
     );
@@ -336,6 +339,7 @@ export class FakeBackend implements FinanceBackend {
       description: ref.description,
       category: ref.category,
       paymentMethod: ref.paymentMethod,
+      bank: ref.bank,
       paidByUserId: ref.paidByUserId,
       installmentTotal: ref.installment.total,
       missingNumbers: Array.from({ length: ref.installment.total }, (_, i) => i + 1).filter(

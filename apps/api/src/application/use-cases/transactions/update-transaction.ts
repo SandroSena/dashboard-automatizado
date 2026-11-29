@@ -1,6 +1,6 @@
 import { CivilDate } from '../../../domain/civil-date.js';
 import { NotFoundError } from '../../../domain/errors.js';
-import type { PaymentMethod, TransactionType } from '../../../domain/transaction.js';
+import type { Bank, PaymentMethod, TransactionType } from '../../../domain/transaction.js';
 import type { AccessScope } from '../../access-scope.js';
 import type { UnitOfWork } from '../../ports/repositories.js';
 import { requireHousehold } from '../../support.js';
@@ -13,6 +13,8 @@ export interface UpdateTransactionInput {
   readonly occurredOn?: string | undefined;
   readonly description?: string | undefined;
   readonly paymentMethod?: PaymentMethod | null | undefined;
+  /** Troca o banco — só pessoal (não aceita voltar a vazio; casal → erro de validação). */
+  readonly bank?: Bank | undefined;
   readonly paidByUserId?: string | undefined;
 }
 
@@ -46,6 +48,7 @@ export class UpdateTransaction {
             : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.paymentMethod !== undefined ? { paymentMethod: input.paymentMethod } : {}),
+          ...(input.bank !== undefined ? { bank: input.bank } : {}),
           ...(input.paidByUserId !== undefined ? { paidByUserId: input.paidByUserId } : {}),
         },
         { category, household },

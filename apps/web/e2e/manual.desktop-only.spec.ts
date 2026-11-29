@@ -304,6 +304,8 @@ test('lançar, parcelas e editar', async ({ browser, playwright }) => {
   await dialog.getByLabel('Valor').fill('45,00');
   await dialog.getByLabel('Descrição').fill('iFood');
   await pick(page, 'Categoria', 'Restaurantes e delivery');
+  // O rádio é visualmente oculto (segmentado): clica-se no botão, como a pessoa faz.
+  await dialog.getByRole('group', { name: 'Banco' }).getByText('Nubank', { exact: true }).click();
   await page.waitForTimeout(500);
   await snap(page, 'lancar-preenchido-1440-claro.png');
   await dialog.getByRole('button', { name: 'Lançar', exact: true }).click();
@@ -351,6 +353,104 @@ test('lançar, parcelas e editar', async ({ browser, playwright }) => {
     await request.delete(`/api/transactions/${t.id}?scope=this`);
   }
   await request.dispose();
+});
+
+/**
+ * Campo banco (§22): erro "Escolha o banco.", completar um lançamento antigo (outubro de Sandro
+ * no seed fica sem banco), o filtro Banco na lista e o bloco "Gastos por banco" do painel. As do
+ * painel também atualizam `docs/design/review/banco/` (as antigas eram de antes dos ajustes).
+ */
+test('banco: formulário, lançamento antigo, filtro e painel', async ({ browser }) => {
+  const REVIEW = '../../docs/design/review/banco';
+  await shoot(browser, {
+    file: 'banco-erro-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/',
+    action: async (page) => {
+      const dialog = await openLaunch(page);
+      await dialog.getByLabel('Valor').fill('45,00');
+      await dialog.getByLabel('Descrição').fill('iFood');
+      await pick(page, 'Categoria', 'Restaurantes e delivery');
+      await dialog.getByRole('button', { name: 'Lançar', exact: true }).click();
+      await expect(dialog.getByText('Escolha o banco.')).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'banco-completar-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-10&q=P%C3%A3o',
+    action: async (page) => {
+      await page
+        .getByRole('button', { name: /Pão de Açúcar/ })
+        .first()
+        .click();
+      const editor = page.getByRole('dialog', { name: 'Editar lançamento' });
+      await expect(editor.getByText(/de antes do campo Banco/)).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'banco-filtro-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11',
+    action: async (page) => {
+      await page.getByRole('combobox', { name: 'Banco' }).click();
+      await expect(page.getByRole('option', { name: 'Sem banco' })).toBeVisible();
+    },
+  });
+  await shoot(browser, {
+    file: 'banco-filtrado-1440-claro.png',
+    size: 'desktop',
+    who: 'sandro',
+    path: '/lancamentos?mes=2026-11&banco=nubank',
+    fullPage: false,
+    action: async (page) => {
+      await expect(page.getByRole('combobox', { name: 'Banco' })).toContainText('Nubank');
+    },
+  });
+
+  // O bloco no painel (novembro, com banco) e em outubro (tudo sem banco), mais o consolidado.
+  const block = async (
+    file: string,
+    path: string,
+    size: Size = 'desktop',
+    theme: 'light' | 'dark' = 'light',
+    review = false,
+  ) => {
+    const context = await newContext(browser, size, 'sandro', theme);
+    const page = await context.newPage();
+    await page.goto(path);
+    await settle(page);
+    const figure = page.getByRole('figure', { name: 'Gastos por banco' });
+    await figure.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    if (review) {
+      await page.screenshot({ path: `${REVIEW}/${file}` });
+    } else {
+      const box = await figure.boundingBox();
+      if (!box) throw new Error('bloco Gastos por banco não encontrado');
+      await page.screenshot({
+        path: `${OUT}/${file}`,
+        clip: { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 },
+      });
+    }
+    await context.close();
+  };
+  await block('banco-painel-1440-claro.png', '/');
+  await block('banco-painel-outubro-1440-claro.png', '/?mes=2026-10');
+  await block('banco-painel-consolidado-1440-claro.png', '/?consolidado=true');
+  await block('banco-painel-1440-claro.png', '/', 'desktop', 'light', true);
+  await block('banco-painel-360-escuro.png', '/', 'mobile', 'dark', true);
+  await block('banco-revisao-painel-1440-escuro.png', '/', 'desktop', 'dark', true);
+  await block(
+    'banco-revisao-painel-outubro-sem-banco-1440-claro.png',
+    '/?mes=2026-10',
+    'desktop',
+    'light',
+    true,
+  );
 });
 
 test('categorias: nova categoria com a grade de cores', async ({ browser }) => {

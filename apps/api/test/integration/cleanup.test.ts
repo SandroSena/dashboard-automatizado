@@ -10,7 +10,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CLEANUP_TABLES } from '../../src/application/ports/repositories.js';
 import { createCleanup } from '../../src/cleanup.js';
-import { migrateDown, migrateUp, migrationStatus } from '../../src/infra/db/migrator.js';
+import {
+  migrateDown,
+  migrateUp,
+  migrationStatus,
+  readMigrations,
+} from '../../src/infra/db/migrator.js';
 import { createHarness, createWorld, getMe, type World } from '../support/harness.js';
 import { TEST_DATABASE_URL_MIGRATOR } from '../support/test-config.js';
 
@@ -418,13 +423,22 @@ describe('migração 0011 (up/down)', () => {
       )
     ).rowCount === 1;
 
+  /** Migrações posteriores à 0011 (ex.: 0012): descem antes e sobem depois, junto com ela. */
+  const M0011 = '0011_cleanup_expired';
+  const LATER = readMigrations()
+    .map((m) => m.tag)
+    .filter((tag) => tag > M0011);
+
   it('down remove função e índice; up recria', async () => {
-    const last = (await migrationStatus(client)).at(-1);
-    expect(last).toEqual({ tag: '0011_cleanup_expired', applied: true });
-    expect(await migrateDown(client, { steps: 1 })).toEqual(['0011_cleanup_expired']);
+    const status = await migrationStatus(client);
+    expect(status.find((m) => m.tag === M0011)).toEqual({ tag: M0011, applied: true });
+    expect(await migrateDown(client, { steps: LATER.length + 1 })).toEqual([
+      ...[...LATER].reverse(),
+      M0011,
+    ]);
     expect(await fnExists()).toBe(false);
     expect(await indexExists()).toBe(false);
-    expect(await migrateUp(client)).toEqual(['0011_cleanup_expired']);
+    expect(await migrateUp(client)).toEqual([M0011, ...LATER]);
     expect(await fnExists()).toBe(true);
     expect(await indexExists()).toBe(true);
   });

@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  bankSchema,
   createTransactionBodySchema,
   descriptionSchema,
   isoDateSchema,
@@ -25,7 +26,7 @@ import { errorMessage, fieldErrorsFromProblem } from '@/lib/api-client';
 import { activeHousehold, contextFor } from '@/lib/finance-context';
 import { fieldErrorMap } from '@/lib/form';
 import { formatMoneyInput, parseMoneyInput } from '@/lib/format';
-import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@/lib/labels';
+import { BANK_LABEL, BANKS, PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@/lib/labels';
 import { byJoinOrder, memberName } from '@/lib/members';
 
 export const MAX_INSTALLMENTS = 120;
@@ -41,6 +42,8 @@ const formSchema = z
     description: descriptionSchema,
     categoryId: z.uuid(),
     paymentMethod: z.union([paymentMethodSchema, z.literal(NO_PAYMENT)]),
+    /** Banco: só no pessoal (obrigatório); `''` = nenhum escolhido ainda. */
+    bank: z.union([bankSchema, z.literal('')]),
     paidByUserId: z.string(),
     installments: z.string(),
   })
@@ -57,6 +60,9 @@ const formSchema = z
     }
     if (v.scope === 'couple' && v.type !== 'expense') {
       ctx.addIssue({ code: 'custom', path: ['type'], message: 'O casal só registra despesas.' });
+    }
+    if (v.scope === 'personal' && !v.bank) {
+      ctx.addIssue({ code: 'custom', path: ['bank'], message: 'Escolha o banco.' });
     }
     if (v.scope === 'couple' && !v.paidByUserId) {
       ctx.addIssue({ code: 'custom', path: ['paidByUserId'], message: 'Diga quem pagou.' });
@@ -85,6 +91,7 @@ const messages = fieldErrorMap<Field>({
       : 'Descreva o lançamento, por exemplo “Mercado”.',
   categoryId: () => 'Escolha uma categoria.',
   paymentMethod: () => 'Escolha a forma de pagamento.',
+  bank: () => 'Escolha o banco.',
   paidByUserId: () => 'Diga quem pagou.',
   installments: () => `Use de 1 a ${MAX_INSTALLMENTS} parcelas.`,
 });
@@ -97,6 +104,7 @@ const SERVER_FIELDS = [
   'description',
   'categoryId',
   'paymentMethod',
+  'bank',
   'paidByUserId',
   'installments',
 ] as const;
@@ -139,6 +147,8 @@ function initialValues(props: TransactionFormProps): TransactionFormValues {
     description: initial?.description ?? '',
     categoryId: initial?.category.id ?? '',
     paymentMethod: initial?.paymentMethod ?? NO_PAYMENT,
+    // Nenhum banco pré-marcado (nem no lançamento antigo, que ainda não tem).
+    bank: effectiveScope === 'personal' ? (initial?.bank ?? '') : '',
     paidByUserId: initial?.paidByUserId ?? (household ? me.id : ''),
     installments: '1',
   };
@@ -164,6 +174,7 @@ export function TransactionForm(props: TransactionFormProps) {
     setError,
     setValue,
     getValues,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<TransactionFormValues>({
     resolver: zodResolver(formSchema, { error: messages }),
@@ -210,6 +221,8 @@ export function TransactionForm(props: TransactionFormProps) {
         if (values.description.trim() !== initial.description)
           changes.description = values.description.trim();
         if (paymentMethod !== initial.paymentMethod) changes.paymentMethod = paymentMethod;
+        // Banco: só no pessoal; o lançamento antigo (sem banco) ganha o escolhido ao salvar.
+        if (!couple && values.bank && values.bank !== initial.bank) changes.bank = values.bank;
         if (couple && values.paidByUserId !== initial.paidByUserId)
           changes.paidByUserId = values.paidByUserId;
         if (Object.keys(changes).length === 0) {
@@ -232,7 +245,11 @@ export function TransactionForm(props: TransactionFormProps) {
         occurredOn: values.occurredOn,
         description: values.description.trim(),
         paymentMethod,
-        ...(couple ? { paidByUserId: values.paidByUserId } : {}),
+        ...(couple
+          ? { paidByUserId: values.paidByUserId }
+          : values.bank
+            ? { bank: values.bank }
+            : {}),
         ...(installments > 1 ? { installments } : {}),
       });
       await onSubmit({ kind: 'create', body });
@@ -284,6 +301,9 @@ export function TransactionForm(props: TransactionFormProps) {
                 onValueChange={(v) => {
                   field.onChange(v);
                   if (v === 'couple') setValue('type', 'expense');
+                  // O casal não tem banco: a escolha é descartada (e volta vazia no pessoal).
+                  setValue('bank', '');
+                  clearErrors('bank');
                 }}
                 hint={editing ? 'Para mudar de lugar, exclua e lance de novo.' : undefined}
               />
@@ -377,6 +397,31 @@ export function TransactionForm(props: TransactionFormProps) {
           )}
         />
       </div>
+
+      {scope === 'personal' ? (
+        <Controller
+          control={control}
+          name="bank"
+          render={({ field }) => (
+            <ChoiceGroup
+              legend="Banco"
+              layout="grid-2-4"
+              options={BANKS.map((b) => ({ value: b, label: BANK_LABEL[b] }))}
+              value={field.value}
+              onValueChange={field.onChange}
+              inputRef={field.ref}
+              hint={
+                initial?.context === 'personal' && initial.bank === null
+                  ? 'Este lançamento é de antes do campo Banco. Escolha um para completar.'
+                  : type === 'income'
+                    ? 'Banco onde o dinheiro entrou.'
+                    : 'Banco da conta ou do cartão de onde saiu o dinheiro.'
+              }
+              error={errors.bank?.message}
+            />
+          )}
+        />
+      ) : null}
 
       {scope === 'couple' && activeMembers.length > 0 ? (
         <Controller

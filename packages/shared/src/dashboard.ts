@@ -12,7 +12,13 @@ import {
   periodSchema,
   refineContext,
 } from './context.js';
-import { centsSchema, isoDateSchema, positiveCentsSchema, yearMonthSchema } from './primitives.js';
+import {
+  bankSchema,
+  centsSchema,
+  isoDateSchema,
+  positiveCentsSchema,
+  yearMonthSchema,
+} from './primitives.js';
 import { transactionSchema } from './transactions.js';
 
 /**
@@ -110,6 +116,37 @@ export const spendingByCategorySchema = z.object({
   ),
 });
 export type SpendingByCategoryDto = z.infer<typeof spendingByCategorySchema>;
+
+/**
+ * Query de `GET /api/dashboard/spending-by-bank`: **só pessoal** (o casal não tem banco —
+ * `context=household` → 400) e mês (`YYYY-MM`, padrão = mês corrente em São Paulo).
+ */
+export const spendingByBankQuerySchema = z.object({
+  context: z.literal('personal').default('personal'),
+  month: yearMonthSchema.optional(),
+});
+export type SpendingByBankQuery = z.infer<typeof spendingByBankQuerySchema>;
+
+/**
+ * `GET /api/dashboard/spending-by-bank` — despesas **pessoais** do mês por banco (maior
+ * primeiro), mesmas regras de contagem de `spending-by-category` (mês corrente até hoje; futuro =
+ * só o já lançado). Nada do casal entra (nem a metade do consolidado); acertos nunca entram.
+ * `bank: null` = despesas pessoais antigas sem banco (bucket próprio, só aparece se houver).
+ */
+export const spendingByBankSchema = z.object({
+  ...contextFields,
+  totalCents: centsSchema,
+  items: z.array(
+    z.object({
+      bank: bankSchema.nullable(),
+      totalCents: centsSchema,
+      count: z.number().int(),
+      /** Fração do total de gastos (0–1). */
+      share: z.number(),
+    }),
+  ),
+});
+export type SpendingByBankDto = z.infer<typeof spendingByBankSchema>;
 
 // ─── O mês dia a dia (Fase 7) ─────────────────────────────────────────────────────────────
 
@@ -409,7 +446,8 @@ export type SetBudgetBody = z.infer<typeof setBudgetBodySchema>;
  * Blocos do painel pessoal (ordem = ordem padrão da opção A "Mês em foco", Fase 7 — ver
  * `DEFAULT_PERSONAL_LAYOUT`). A "Régua do mês" não é bloco (fica no cabeçalho). Fase 7:
  * `month-pace` (Ritmo do mês), `month-days` (Dias do mês), `highlights` (Destaques),
- * `recent-transactions` (Lançamentos recentes).
+ * `recent-transactions` (Lançamentos recentes). Banco (§22): `spending-by-bank` (Gastos por banco,
+ * só pessoal).
  */
 export const personalWidgetIdSchema = z.enum([
   'summary',
@@ -420,6 +458,7 @@ export const personalWidgetIdSchema = z.enum([
   'recent-transactions',
   'evolution',
   'budget-vs-actual',
+  'spending-by-bank',
   'upcoming-installments',
   'cash-flow',
   'top-expenses',
@@ -463,6 +502,7 @@ export const widgetAllowedSizes: Record<WidgetId, readonly WidgetSize[]> = {
   'recent-transactions': ALL_SIZES,
   evolution: ALL_SIZES,
   'spending-by-category': ALL_SIZES,
+  'spending-by-bank': ALL_SIZES,
   'cash-flow': ALL_SIZES,
   'top-expenses': ALL_SIZES,
   'budget-vs-actual': ALL_SIZES,
@@ -506,7 +546,9 @@ export interface DefaultLayoutEntry<Id extends WidgetId = WidgetId> {
 /**
  * Layout padrão do painel pessoal (opção A "Mês em foco", Fase 7; redesenho premium, Fase 2):
  * Resumo G · Ritmo M + Para onde foi P · Dias do mês, Destaques e Recentes P · Evolução P +
- * Orçamento M (em duas colunas) · Próximas parcelas P (sozinha na linha, estica). Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
+ * Orçamento M (em duas colunas) · Gastos por banco P + Próximas parcelas P (última da linha,
+ * estica até o fim — §22: o bloco novo entra na única linha que não estava cheia, sem desmontar
+ * as de cima). Fluxo de caixa e Maiores gastos ficam **ocultos** (no catálogo de "Editar painel").
  */
 export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidgetId>[] = [
   { id: 'summary', visible: true, size: 'lg' },
@@ -517,6 +559,7 @@ export const DEFAULT_PERSONAL_LAYOUT: readonly DefaultLayoutEntry<PersonalWidget
   { id: 'recent-transactions', visible: true, size: 'sm' },
   { id: 'evolution', visible: true, size: 'sm' },
   { id: 'budget-vs-actual', visible: true, size: 'md' },
+  { id: 'spending-by-bank', visible: true, size: 'sm' },
   { id: 'upcoming-installments', visible: true, size: 'sm' },
   { id: 'cash-flow', visible: false, size: 'sm' },
   { id: 'top-expenses', visible: false, size: 'sm' },

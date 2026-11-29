@@ -60,6 +60,7 @@ function optimisticItem(
     occurredOn: body.occurredOn,
     description: body.description,
     paymentMethod: body.paymentMethod ?? null,
+    bank: body.bank ?? null,
     category: {
       id: category.id,
       name: category.name,
@@ -120,6 +121,7 @@ export function useUpdateTransaction() {
         ...(body.occurredOn ? { occurredOn: body.occurredOn } : {}),
         ...(body.description ? { description: body.description } : {}),
         ...(body.paymentMethod !== undefined ? { paymentMethod: body.paymentMethod } : {}),
+        ...(body.bank !== undefined ? { bank: body.bank } : {}),
         ...(body.paidByUserId ? { paidByUserId: body.paidByUserId } : {}),
       };
       updateCachedLists(queryClient, (items, filters) =>

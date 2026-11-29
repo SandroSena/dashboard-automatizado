@@ -41,6 +41,7 @@ const routes = (): [Method, string, Record<string, string>?, unknown?][] => [
   ['GET', '/api/budgets'],
   ['GET', '/api/dashboard/summary'],
   ['GET', '/api/dashboard/spending-by-category'],
+  ['GET', '/api/dashboard/spending-by-bank'],
   ['GET', '/api/dashboard/evolution'],
   ['GET', '/api/dashboard/cash-flow'],
   ['GET', '/api/dashboard/top-expenses'],

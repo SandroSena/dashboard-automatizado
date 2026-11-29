@@ -86,6 +86,7 @@ const expense = (categoryId: string, amountCents: number, occurredOn = '2026-11-
   categoryId,
   occurredOn,
   description: 'x',
+  bank: 'nubank' as const,
 });
 
 describe('CreateTransaction', () => {
