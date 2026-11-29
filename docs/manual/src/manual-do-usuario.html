@@ -1450,7 +1450,7 @@
           <span class="hl" style="--x: 2.4%; --y: 71.8%; --w: 95.1%; --h: 27.3%"></span>
           <span class="mark" style="--x: 50%; --y: 71.8%">5</span>
         </div>
-        <figcaption>O alto da Visão geral de Sandro em 26 de novembro de 2026.</figcaption>
+        <figcaption>O alto da Visão geral de Sandro em 29 de novembro de 2026.</figcaption>
       </figure>
       <ol class="actions">
         <li>
@@ -1543,22 +1543,22 @@
         </figcaption>
       </figure>
 
-      <h3>Dias do mês, Destaques e Lançamentos recentes</h3>
+      <h3>Dias do mês e Lançamentos recentes</h3>
       <figure class="fig">
         <div
           class="shot frame"
-          data-cap="recortes/painel-dias-destaques.png"
+          data-cap="recortes/painel-dia-a-dia.png"
           data-src="app"
-          data-ratio="2880/1190"
-          data-alt="Dias do mês, Destaques e Lançamentos recentes"
+          data-ratio="2880/1250"
+          data-alt="Dias do mês, Lançamentos recentes e Gastos por banco"
         >
-          <span class="mark" style="--x: 16%; --y: 7.5%">1</span>
-          <span class="mark" style="--x: 47.2%; --y: 7.5%">2</span>
-          <span class="mark" style="--x: 87.6%; --y: 7.5%">3</span>
-          <span class="hl" style="--x: 48.1%; --y: 17.2%; --w: 5.8%; --h: 4.2%"></span>
-          <span class="mark" style="--x: 55.6%; --y: 19.3%">4</span>
+          <span class="mark" style="--x: 15.5%; --y: 9.8%">1</span>
+          <span class="mark" style="--x: 55%; --y: 9.8%">2</span>
+          <span class="mark" style="--x: 84%; --y: 9.8%">3</span>
         </div>
-        <figcaption>Os três blocos do meio da Visão geral.</figcaption>
+        <figcaption>
+          A linha do dia a dia, logo abaixo do Orçamento e do Previsto do mês.
+        </figcaption>
       </figure>
       <ol class="actions">
         <li>
@@ -1573,29 +1573,15 @@
         <li>
           <span class="ref">2</span
           ><span
-            ><b>Destaques:</b> onde o mês deve terminar se seguir assim, a média por dia, o maior
-            gasto e a categoria que mais pesou. Ele vem <b>guardado</b> no painel, porque esses
-            números já aparecem em outros blocos; para ver, use
-            <span class="ui">Editar painel</span> → <span class="ui">Mostrar Destaques</span>. A
-            média por dia vem comparada com a do mês anterior inteiro (por exemplo, "↘ −4,8% vs
-            out/26": verde quando você gasta menos, vermelho quando gasta mais). Essa comparação
-            aparece a partir do 3º mês de uso, quando já existe um mês completo para comparar.
-            Quando a média passa do dobro, aparece, por exemplo, "2,5 vezes a média de
-            out/26".</span
-          >
-        </li>
-        <li>
-          <span class="ref">3</span
-          ><span
             ><b>Lançamentos recentes:</b> os últimos do mês, por dia, com + para receita e − para
             despesa. Toque num deles para abrir.</span
           >
         </li>
         <li>
-          <span class="ref">4</span
+          <span class="ref">3</span
           ><span
-            >O selo <b>estimativa</b> lembra que esse número é uma conta, não um gasto
-            lançado.</span
+            ><b>Gastos por banco:</b> explicado em <a href="#por-banco">Gastos por banco</a>, mais
+            adiante.</span
           >
         </li>
       </ol>
@@ -1618,11 +1604,46 @@
         </figcaption>
       </figure>
       <p class="mt-2">
-        Mais embaixo ficam <b>Evolução mensal</b> (o que entrou e saiu, mês a mês),
-        <b>Orçamento x realizado</b>, <b>Gastos por banco</b> e <b>Próximas parcelas</b>.
-        <b>Fluxo de caixa</b> e <b>Maiores gastos</b> ficam guardados: para mostrá-los, use
+        Na última linha ficam <b>Evolução mensal</b> (o que entrou e saiu, mês a mês) e
+        <b>Próximas parcelas</b>. <b>Destaques</b>, <b>Fluxo de caixa</b> e
+        <b>Maiores gastos</b> ficam guardados: para mostrá-los, use
         <span class="ui">Editar painel</span>.
       </p>
+
+      <h3>Destaques (guardado)</h3>
+      <div class="split" style="grid-template-columns: 62mm 1fr">
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="destaques-1440-claro.png"
+            data-src="app"
+            data-ratio="832/1008"
+            data-alt="Bloco Destaques"
+          >
+            <span class="hl" style="--x: 43.8%; --y: 17.9%; --w: 18.3%; --h: 4%"></span>
+            <span class="mark" style="--x: 68%; --y: 19.9%">1</span>
+          </div>
+          <figcaption>Destaques, depois de mostrado no Editar painel.</figcaption>
+        </figure>
+        <div>
+          <p>
+            Onde o mês deve terminar se seguir assim, a média por dia, o maior gasto e a categoria
+            que mais pesou. Ele vem <b>guardado</b>, porque esses números já aparecem em outros
+            blocos; para ver, use <span class="ui">Editar painel</span> →
+            <span class="ui">Mostrar Destaques</span>.
+          </p>
+          <p>
+            A média por dia vem comparada com a do mês anterior inteiro (por exemplo, "↘ −4,8% vs
+            out/26": verde quando você gasta menos, vermelho quando gasta mais). Essa comparação
+            aparece a partir do 3º mês de uso, quando já existe um mês completo para comparar.
+            Quando a média passa do dobro, aparece, por exemplo, "2,5 vezes a média de out/26".
+          </p>
+          <p>
+            <span class="ref">1</span> O selo <b>estimativa</b> lembra que esse número é uma conta,
+            não um gasto lançado.
+          </p>
+        </div>
+      </div>
 
       <h3 id="por-banco">Gastos por banco</h3>
       <p>
@@ -1685,15 +1706,15 @@
           class="shot frame"
           data-cap="recortes/previsto-mes.png"
           data-src="app"
-          data-ratio="910/880"
+          data-ratio="910/680"
           data-alt="Bloco Previsto do mês no painel pessoal"
         >
-          <span class="hl" style="--x: 2.4%; --y: 23.5%; --w: 34.6%; --h: 13.9%"></span>
-          <span class="mark" style="--x: 39.6%; --y: 30.4%">1</span>
-          <span class="hl" style="--x: 50.7%; --y: 19.8%; --w: 44.2%; --h: 26.7%"></span>
-          <span class="mark" style="--x: 47.6%; --y: 33.1%">2</span>
-          <span class="hl" style="--x: 2.4%; --y: 50.6%; --w: 93.8%; --h: 11.7%"></span>
-          <span class="mark" style="--x: 13%; --y: 50.6%">3</span>
+          <span class="hl" style="--x: 3%; --y: 33.2%; --w: 33.6%; --h: 16%"></span>
+          <span class="mark" style="--x: 39.6%; --y: 41%">1</span>
+          <span class="hl" style="--x: 51%; --y: 28.2%; --w: 44%; --h: 33%"></span>
+          <span class="mark" style="--x: 47.8%; --y: 45%">2</span>
+          <span class="hl" style="--x: 3%; --y: 68.5%; --w: 92.4%; --h: 12.6%"></span>
+          <span class="mark" style="--x: 13%; --y: 68.5%">3</span>
         </div>
         <figcaption>
           <span class="ref">1</span> Ainda vai cair em novembro. <span class="ref">2</span> Como o
@@ -1768,22 +1789,20 @@
           class="shot frame"
           data-cap="recortes/primeiro-mes-semanas.png"
           data-src="app"
-          data-ratio="2880/1100"
-          data-alt="Semanas de novembro e as linhas de Orçamentos e Próximas parcelas"
+          data-ratio="2880/800"
+          data-alt="Semanas de novembro e a linha de Próximas parcelas"
         >
-          <span class="hl" style="--x: 7.6%; --y: 23.2%; --w: 5.2%; --h: 4.8%"></span>
-          <span class="mark" style="--x: 15%; --y: 25.6%">1</span>
-          <span class="mark" style="--x: 24.2%; --y: 69%">2</span>
-          <span class="hl" style="--x: 34.8%; --y: 3.6%; --w: 62.6%; --h: 11.8%"></span>
-          <span class="mark" style="--x: 60%; --y: 17%">3</span>
-          <span class="hl" style="--x: 34.8%; --y: 85.5%; --w: 62.6%; --h: 12%"></span>
-          <span class="mark" style="--x: 60%; --y: 85.5%">4</span>
+          <span class="hl" style="--x: 11.1%; --y: 25%; --w: 4.8%; --h: 4.6%"></span>
+          <span class="mark" style="--x: 16.6%; --y: 27.4%">1</span>
+          <span class="mark" style="--x: 61.2%; --y: 77%">2</span>
+          <span class="hl" style="--x: 67.6%; --y: 7.6%; --w: 29.4%; --h: 10%"></span>
+          <span class="mark" style="--x: 82%; --y: 21%">3</span>
         </div>
         <figcaption>
           <span class="ref">1</span> O salário, cortado, com o valor escrito.
-          <span class="ref">2</span> A semana de hoje, marcada "hoje"; a que ainda não chegou vem
-          marcada "a vir" e fica sem barra. <span class="ref">3</span> e
-          <span class="ref">4</span> Orçamentos e Próximas parcelas em uma linha.
+          <span class="ref">2</span> A semana de hoje, marcada "hoje"; uma semana que ainda não
+          chegou vem marcada "a vir" e fica sem barra. <span class="ref">3</span> Próximas parcelas
+          em uma linha (Orçamentos fica igual, mais acima).
         </figcaption>
       </figure>
 
@@ -1819,8 +1838,8 @@
           data-ratio="2880/180"
           data-alt="Blocos com o selo Novo"
         >
-          <span class="hl" style="--x: 45%; --y: 18%; --w: 4.2%; --h: 38%"></span>
-          <span class="mark" style="--x: 51.5%; --y: 38%">3</span>
+          <span class="hl" style="--x: 12.9%; --y: 34%; --w: 3.8%; --h: 32%"></span>
+          <span class="mark" style="--x: 18.5%; --y: 50%">3</span>
         </div>
         <figcaption>
           <span class="ref">3</span> O selo "Novo" no título de cada bloco novo.
@@ -2175,20 +2194,20 @@
         Na Visão geral, o bloco <span class="ui">Próximas parcelas</span> lista as parcelas que
         ainda vão vencer, a partir de hoje.
       </p>
-      <figure class="fig">
+      <figure class="fig narrow-lg center">
         <div
           class="shot frame"
           data-cap="recortes/proximas-parcelas.png"
           data-src="app"
-          data-ratio="1888/620"
+          data-ratio="910/910"
           data-alt="Bloco Próximas parcelas"
         >
-          <span class="hl" style="--x: 0.6%; --y: 27.5%; --w: 95%; --h: 35%"></span
-          ><span class="mark" style="--x: 50%; --y: 27.5%">1</span
-          ><span class="hl" style="--x: 88%; --y: 7.4%; --w: 7.6%; --h: 9%"></span
-          ><span class="mark" style="--x: 85.8%; --y: 12%">2</span
-          ><span class="hl" style="--x: 0.6%; --y: 86%; --w: 47.2%; --h: 11.5%"></span
-          ><span class="mark" style="--x: 50%; --y: 91.7%">3</span>
+          <span class="hl" style="--x: 2.2%; --y: 21.6%; --w: 93.4%; --h: 10.6%"></span
+          ><span class="mark" style="--x: 50%; --y: 21.6%">1</span
+          ><span class="hl" style="--x: 81.6%; --y: 7%; --w: 14%; --h: 5%"></span
+          ><span class="mark" style="--x: 78.4%; --y: 9.5%">2</span
+          ><span class="hl" style="--x: 2.2%; --y: 91.4%; --w: 69%; --h: 5.4%"></span
+          ><span class="mark" style="--x: 74%; --y: 94%">3</span>
         </div>
         <figcaption>
           <span class="ref">1</span> Toque numa parcela para ver a compra inteira.
@@ -2880,23 +2899,23 @@
           >
         </li>
       </ol>
-      <h3>Ritmo, dias e destaques do casal</h3>
+      <h3>Ritmo, categorias e dias do casal</h3>
       <p>
-        Logo abaixo vêm os mesmos blocos do dia a dia, só com as despesas do casal. Não há medidor
-        do mês, porque o casal não tem receita: no lugar dele fica a barra "Quem pagou".
+        Logo abaixo vêm os blocos do dia a dia, só com as despesas do casal. Não há medidor do mês,
+        porque o casal não tem receita: no lugar dele fica a barra "Quem pagou".
       </p>
       <figure class="fig">
         <div
           class="shot frame"
           data-cap="recortes/casal-blocos.png"
           data-src="app"
-          data-ratio="2880/1880"
-          data-alt="Ritmo do casal, Quem pagou semana a semana, Dias e Destaques do casal"
+          data-ratio="2880/1810"
+          data-alt="Ritmo do casal, Por categoria, Últimas despesas e Dias do casal"
         >
-          <span class="mark" style="--x: 17.8%; --y: 4.9%">1</span>
-          <span class="mark" style="--x: 77.5%; --y: 4.9%">2</span>
-          <span class="mark" style="--x: 16.8%; --y: 50.8%">3</span>
-          <span class="mark" style="--x: 69%; --y: 50.8%">4</span>
+          <span class="mark" style="--x: 17%; --y: 5%">1</span>
+          <span class="mark" style="--x: 64%; --y: 5%">2</span>
+          <span class="mark" style="--x: 24.5%; --y: 52.7%">3</span>
+          <span class="mark" style="--x: 63.5%; --y: 52.7%">4</span>
         </div>
         <figcaption>O casal no primeiro mês, visto por Sandro.</figcaption>
       </figure>
@@ -2911,31 +2930,41 @@
         <li>
           <span class="ref">2</span
           ><span
-            ><b>Quem pagou, semana a semana:</b> no primeiro mês, as barras são por semana; a partir
-            do segundo, mês a mês. Cada pessoa tem a sua cor e o nome na legenda.</span
+            ><b>Por categoria:</b> o total do casal em cada categoria e quanto cada um pagou.</span
           >
         </li>
         <li>
           <span class="ref">3</span
-          ><span><b>Dias do casal:</b> o calendário com o que o casal gastou em cada dia.</span>
+          ><span><b>Últimas despesas do casal:</b> cada uma com quem pagou.</span>
         </li>
         <li>
           <span class="ref">4</span
-          ><span
-            ><b>Destaques do casal:</b> estimativa, maior despesa (com quem pagou) e a categoria que
-            mais pesou. Como no pessoal, vem guardado: mostre em
-            <span class="ui">Editar painel</span>. A partir do 3º mês do casal, quando já existe um
-            mês completo para comparar, entra também a média por dia comparada com a do mês anterior
-            inteiro.</span
-          >
+          ><span><b>Dias do casal:</b> o calendário com o que o casal gastou em cada dia.</span>
         </li>
       </ol>
       <p class="mt-2">
-        A ordem do painel do casal: Ritmo e <b>Por categoria</b> (total do casal e quanto cada um
-        pagou); <b>Últimas despesas do casal</b> e Dias do casal; <b>Previsto do mês</b> e
-        <b>Acertos</b>; por fim, Quem pagou, mês a mês, na largura inteira. Cada pessoa tem uma cor
-        fixa, a mesma para os dois, e o nome sempre aparece junto da cor.
+        Depois vêm o <b>Previsto do mês</b> e os <b>Acertos</b>, lado a lado, e, na largura inteira,
+        <b>Quem pagou</b>: no primeiro mês, as barras são por semana; a partir do segundo, mês a
+        mês. Cada pessoa tem uma cor fixa, a mesma para os dois, e o nome sempre aparece junto da
+        cor.
       </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/casal-quem-pagou-semanas.png"
+          data-src="app"
+          data-ratio="2880/790"
+          data-alt="Quem pagou, semana a semana, no primeiro mês do casal"
+        ></div>
+        <figcaption>Quem pagou, semana a semana, no primeiro mês.</figcaption>
+      </figure>
+      <p>
+        <b>Destaques do casal</b> (estimativa, maior despesa com quem pagou e a categoria que mais
+        pesou) vem guardado, como no pessoal: mostre em <span class="ui">Editar painel</span>. A
+        partir do 3º mês do casal, quando já existe um mês completo para comparar, ele mostra também
+        a média por dia comparada com a do mês anterior inteiro.
+      </p>
+
       <h3>Parcelas do casal no saldo</h3>
       <p>
         Uma compra do casal em várias vezes entra no saldo do acerto <b>uma parcela por vez</b>, no
@@ -2950,11 +2979,11 @@
           data-ratio="2880/635"
           data-alt="Saldo do acerto acumulado até hoje"
         >
-          <span class="hl" style="--x: 2.4%; --y: 53.5%; --w: 51.8%; --h: 18%"></span
+          <span class="hl" style="--x: 2.4%; --y: 52.5%; --w: 51.8%; --h: 20.5%"></span
           ><span class="mark" style="--x: 56.3%; --y: 62.5%">1</span>
         </div>
         <figcaption>
-          <span class="ref">1</span> "Saldo acumulado desde o início até hoje (26 nov)… parcelas
+          <span class="ref">1</span> "Saldo acumulado desde o início até hoje (29 nov)… parcelas
           futuras entram no dia de cada uma." Com o Sofá de Laura em 6 vezes, o saldo caiu para R$
           212,35: só as parcelas que já chegaram contam.
         </figcaption>

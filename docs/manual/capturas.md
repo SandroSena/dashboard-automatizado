@@ -241,3 +241,22 @@ desceram 130px; destaques da figura do Lançar (`lancar-1440`) e de `lancar-parc
 `previsto-mes-1440-claro.png` e `previsto-mes-casal-1440-claro.png` (feitas pelo front) viram
 `recortes/previsto-mes.png` (bloco pessoal, 3 destaques) e `recortes/previsto-mes-casal.png`
 ("Sua metade" e quem paga). Seção "Previsto do mês" (`#previsto`) na Visão geral do manual.
+
+## Layout padrão do painel (29/11/2026)
+
+O padrão do painel mudou (ADR 0025, revisão de 29/11): cada linha responde a uma pergunta e
+Destaques vem guardado. Refeitas pelas rodadas `-g "entrar como Sandro|visão geral, menu|o painel
+Mês em foco|fase 6:|banco: formulário|previsto do mês:"` e `MANUAL_MODE=primeiro-mes` (as outras
+capturas não dependem da ordem dos blocos e ficaram).
+
+- **Nova:** `destaques-1440-claro.png`, só o bloco, com Destaques mostrado apenas na resposta de
+  `GET /api/dashboard/layout` (`showHighlightsInLayout`, nada é gravado), em tamanho Pequeno.
+- **Recortes novos:** `painel-dia-a-dia` (Dias, Recentes e Gastos por banco; substitui
+  `painel-dias-destaques`) e `casal-quem-pagou-semanas` (Quem pagou na largura inteira).
+- **Recortes movidos:** `previsto-mes`, `previsto-mes-casal`, `primeiro-mes-semanas` (agora com a
+  linha de Próximas parcelas ao lado), `selo-blocos`, `proximas-parcelas` (coluna da direita, lista)
+  e `casal-blocos` (Ritmo, Por categoria, Últimas despesas e Dias). Destaques recalculados.
+- **Gastos por banco:** o bloco divide a linha com Dias do mês, que é mais alto; o spec recorta
+  até o fim do conteúdo (não da célula esticada), e as figuras mantêm 896×626 e 896×584.
+- Legendas com data passaram para 29 nov. As capturas de revisão em `docs/design/review/banco` e
+  `recorrentes` que o spec também grava foram restauradas (são histórico).

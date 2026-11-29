@@ -175,6 +175,37 @@ async function growViewportToPage(page: Page) {
   await page.waitForTimeout(1800);
 }
 
+/**
+ * Mostra Destaques (pessoal e casal) como logo depois do Resumo, só na resposta de
+ * `GET /api/dashboard/layout` (nada é gravado): eles vêm guardados no padrão (2026-11-29).
+ */
+async function showHighlightsInLayout(page: Page) {
+  await page.route('**/api/dashboard/layout?**', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    const body = (await res.json()) as { context: string };
+    const id = body.context === 'household' ? 'household-highlights' : 'highlights';
+    await route.fulfill({
+      response: res,
+      json: {
+        ...body,
+        layout: {
+          version: 1,
+          // Pessoal: Pequeno, ao lado do Ritmo (Médio), como fica quem o mostra.
+          widgets:
+            body.context === 'household'
+              ? [{ id, visible: true }]
+              : [
+                  { id: 'summary', visible: true },
+                  { id, visible: true, size: 'sm' },
+                ],
+        },
+        newWidgetIds: [],
+      },
+    });
+  });
+}
+
 async function api(
   playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } },
   who: Who,
@@ -482,9 +513,15 @@ test('banco: formulário, lançamento antigo, filtro e painel', async ({ browser
     } else {
       const box = await figure.boundingBox();
       if (!box) throw new Error('bloco Gastos por banco não encontrado');
+      // Até o fim do conteúdo: a célula da grade estica até a altura do vizinho mais alto
+      // (Dias do mês, no layout padrão de 2026-11-29).
+      const contentBottom = await figure.evaluate((el) =>
+        Math.max(...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().bottom)),
+      );
+      const height = Math.min(box.height, contentBottom - box.y);
       await page.screenshot({
         path: `${OUT}/${file}`,
-        clip: { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 32 },
+        clip: { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: height + 32 },
       });
     }
     await context.close();
@@ -730,6 +767,19 @@ test('fase 7: o painel Mês em foco (com histórico)', async ({ browser }) => {
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   });
+  // Destaques vêm guardados no padrão (2026-11-29): mostrados só na resposta do layout.
+  {
+    const ctx = await newContext(browser, 'desktop', 'sandro');
+    const page = await ctx.newPage();
+    await showHighlightsInLayout(page);
+    await page.goto('/');
+    await settle(page);
+    const block = page.getByRole('region', { name: 'Destaques' });
+    await block.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
+    await block.screenshot({ path: `${OUT}/destaques-1440-claro.png` });
+    await ctx.close();
+  }
   for (const size of ['desktop', 'mobile'] as const) {
     await shoot(browser, {
       file: `editar-painel-${size === 'desktop' ? '1440' : '360'}-claro.png`,
