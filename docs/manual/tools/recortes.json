@@ -311,12 +311,37 @@
     {
       "origem": "previsto-mes-1440-claro.png",
       "saida": "previsto-mes.png",
-      "recorte": [1920, 660, 2830, 1340]
+      "recorte": [1920, 670, 2830, 1340]
     },
     {
       "origem": "previsto-mes-casal-1440-claro.png",
       "saida": "previsto-mes-casal.png",
-      "recorte": [68, 700, 1438, 1300]
+      "recorte": [68, 690, 1438, 1310]
+    },
+    {
+      "origem": "previsto-painel-1440-claro.png",
+      "saida": "previsto-painel.png",
+      "recorte": [1500, 0, 2880, 2000]
+    },
+    {
+      "origem": "previsto-painel-corrente-1440-claro.png",
+      "saida": "previsto-painel-corrente.png",
+      "recorte": [1760, 1290, 2880, 1860]
+    },
+    {
+      "origem": "previsto-painel-casal-1440-claro.png",
+      "saida": "previsto-painel-casal.png",
+      "recorte": [1760, 40, 2880, 1220]
+    },
+    {
+      "origem": "previsto-editor-1440-claro.png",
+      "saida": "previsto-editor.png",
+      "recorte": [740, 160, 2140, 720]
+    },
+    {
+      "origem": "previsto-ver-lancamentos-1440-claro.png",
+      "saida": "previsto-ver-lancamentos.png",
+      "recorte": [60, 190, 2820, 1330]
     },
     {
       "origem": "status-financeiro-1440-claro.png",

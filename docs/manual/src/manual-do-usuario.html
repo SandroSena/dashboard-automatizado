@@ -1754,33 +1754,190 @@
 
       <h3 id="previsto">Previsto do mês</h3>
       <p>
-        Mostra os <b>gastos recorrentes</b> que ainda vão cair no mês e dois totais:
-        <span class="ui">Ainda vai cair</span> (a soma deles) e
-        <span class="ui">Fim do mês com os recorrentes</span> (o que você já gastou mais o que ainda
-        vai cair, com a conta escrita embaixo). Embaixo, cada recorrente com a data e o valor. O
-        previsto não entra em nenhum outro número do painel. Num mês futuro, o bloco mostra tudo o
-        que os recorrentes vão lançar naquele mês.
+        Responde a uma pergunta: <b>quanto vou ter gasto no fim do mês?</b> O bloco mostra dois
+        totais. <span class="ui">Ainda vai cair</span> soma o que ainda vai sair neste mês: os
+        <b>gastos recorrentes</b> que o app vai lançar e as despesas que você já lançou com data
+        mais para frente (uma parcela do dia 30, por exemplo).
+        <span class="ui">Fim do mês com os recorrentes</span> é o que você já gastou mais o que
+        ainda vai cair, com a conta escrita embaixo. Embaixo, cada recorrente com a data e o valor.
       </p>
       <figure class="fig narrow-lg center">
         <div
           class="shot frame"
           data-cap="recortes/previsto-mes.png"
           data-src="app"
-          data-ratio="910/680"
-          data-alt="Bloco Previsto do mês no painel pessoal"
+          data-ratio="910/670"
+          data-alt="Bloco Previsto do mês no painel pessoal, com as setas nos dois totais"
         >
-          <span class="hl" style="--x: 3%; --y: 33.2%; --w: 33.6%; --h: 16%"></span>
-          <span class="mark" style="--x: 39.6%; --y: 41%">1</span>
-          <span class="hl" style="--x: 51%; --y: 28.2%; --w: 44%; --h: 33%"></span>
-          <span class="mark" style="--x: 47.8%; --y: 45%">2</span>
-          <span class="hl" style="--x: 3%; --y: 68.5%; --w: 92.4%; --h: 12.6%"></span>
-          <span class="mark" style="--x: 13%; --y: 68.5%">3</span>
+          <span class="hl" style="--x: 2%; --y: 26%; --w: 46.2%; --h: 37.6%"></span>
+          <span class="mark" style="--x: 25%; --y: 63.6%">1</span>
+          <span class="hl" style="--x: 50.3%; --y: 26%; --w: 46.2%; --h: 37.6%"></span>
+          <span class="mark" style="--x: 72%; --y: 63.6%">2</span>
+          <span class="mark" style="--x: 96.5%; --y: 43.5%">3</span>
+          <span class="hl" style="--x: 2%; --y: 67.2%; --w: 94.5%; --h: 15.7%"></span>
+          <span class="mark" style="--x: 60%; --y: 82.9%">4</span>
         </div>
         <figcaption>
-          <span class="ref">1</span> Ainda vai cair em novembro. <span class="ref">2</span> Como o
-          mês termina com os recorrentes, com a conta. <span class="ref">3</span> O que falta cair.
+          Novembro, visto no dia 29. <span class="ref">1</span> Ainda vai cair: o curso do dia 30 e
+          a 1ª parcela de um fone, lançada com data de amanhã (por isso o rótulo diz "recorrentes e
+          parcelas"). <span class="ref">2</span> Como o mês termina, com a conta.
+          <span class="ref">3</span> A seta: o valor abre a conta completa.
+          <span class="ref">4</span> O recorrente que ainda vai cair.
         </figcaption>
       </figure>
+      <div class="cols-2">
+        <div class="box tip">
+          <svg aria-hidden="true"><use href="#i-tip" /></svg>
+          <div>
+            <span class="box-title">Entra</span>Recorrentes que ainda não foram lançados e despesas
+            já lançadas com data depois de hoje, dentro do mês. Num mês que ainda não chegou, "Gasto
+            até agora" vira <span class="ui">Já lançado</span> e o bloco mostra todos os recorrentes
+            daquele mês.
+          </div>
+        </div>
+        <div class="box warn">
+          <svg aria-hidden="true"><use href="#i-warn" /></svg>
+          <div>
+            <span class="box-title">Não entra</span>Receitas, nunca: um salário lançado com data
+            futura não diminui o "Ainda vai cair". E o previsto não muda nenhum outro número do
+            painel.
+          </div>
+        </div>
+      </div>
+
+      <h4>A conta completa</h4>
+      <p>
+        Os dois valores têm uma seta <b>›</b>. Toque em qualquer um deles (ou na linha
+        <span class="ui">e mais N</span>, quando a lista não cabe no bloco) para abrir um painel ao
+        lado com a conta inteira e cada lançamento que entra nela. No celular, ele sobe como uma
+        folha, com o <b>X</b> no canto.
+      </p>
+      <div class="split" style="grid-template-columns: 1fr 70mm">
+        <ol class="actions">
+          <li>
+            <span class="ref">1</span
+            ><span
+              ><b>A conta em três linhas:</b> o que já foi gasto (ou já lançado, num mês futuro),
+              mais o que ainda vai cair, igual ao fim do mês.</span
+            >
+          </li>
+          <li>
+            <span class="ref">2</span
+            ><span
+              ><b>Gasto até agora / Já lançado:</b> todos os lançamentos que formam o primeiro
+              número, por data, com categoria, banco e forma de pagamento.</span
+            >
+          </li>
+          <li>
+            <span class="ref">3</span
+            ><span
+              ><b>Ainda vai cair</b>, com o selo tracejado <b>Previsto</b>: os recorrentes que o app
+              vai lançar sozinho, cada um no seu dia.</span
+            >
+          </li>
+          <li>
+            <span class="ref">4</span
+            ><span
+              ><b>Ver em Lançamentos</b> abre o mês só com as despesas e com os próximos lançamentos
+              já abertos; <b>Ver recorrentes</b> abre a aba Recorrentes.</span
+            >
+          </li>
+        </ol>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/previsto-painel.png"
+            data-src="app"
+            data-ratio="1380/2000"
+            data-alt="Painel Previsto do mês aberto ao lado do painel, em dezembro de 2026"
+          >
+            <span class="hl" style="--x: 21.4%; --y: 13.6%; --w: 76.1%; --h: 17.7%"></span>
+            <span class="mark" style="--x: 8%; --y: 22.5%">1</span>
+            <span class="hl" style="--x: 21.4%; --y: 32.5%; --w: 76.1%; --h: 17.5%"></span>
+            <span class="mark" style="--x: 8%; --y: 41.2%">2</span>
+            <span class="hl" style="--x: 21.4%; --y: 51.2%; --w: 76.1%; --h: 28.7%"></span>
+            <span class="mark" style="--x: 8%; --y: 65.5%">3</span>
+            <span class="hl" style="--x: 21.4%; --y: 94.5%; --w: 46.7%; --h: 5%"></span>
+            <span class="mark" style="--x: 72.5%; --y: 97%">4</span>
+          </div>
+          <figcaption>Dezembro, o mês que vem, aberto pelo fim do mês.</figcaption>
+        </figure>
+      </div>
+
+      <div class="split mt-4" style="grid-template-columns: 1fr 52mm">
+        <div>
+          <p>
+            No mês em andamento, quando há despesas lançadas com data depois de hoje, a parte "Ainda
+            vai cair" se divide em duas:
+            <span class="ui">Lançados com data depois de hoje</span> <span class="ref">1</span>
+            (já estão em Lançamentos e entram no gasto quando a data chegar) e
+            <span class="ui">Recorrentes</span> <span class="ref">2</span>, cada uma com o seu
+            subtotal.
+          </p>
+          <figure class="fig">
+            <div
+              class="shot frame"
+              data-cap="recortes/previsto-painel-corrente.png"
+              data-src="app"
+              data-ratio="1120/570"
+              data-alt="Ainda vai cair em novembro: a parcela do fone e o curso de inglês"
+            >
+              <span class="hl" style="--x: 3.2%; --y: 13%; --w: 93.8%; --h: 41.4%"></span>
+              <span class="mark" style="--x: 58%; --y: 13%">1</span>
+              <span class="hl" style="--x: 3.2%; --y: 55.4%; --w: 93.8%; --h: 41.1%"></span>
+              <span class="mark" style="--x: 52%; --y: 55.4%">2</span>
+            </div>
+            <figcaption>Novembro, no dia 29: o que ainda vai cair até o dia 30.</figcaption>
+          </figure>
+          <p class="subtle mt-2">
+            O painel só abre em meses que ainda não terminaram. Esc ou o X fecham, e a tela fica no
+            mesmo ponto em que estava.
+          </p>
+        </div>
+        <figure class="fig">
+          <div
+            class="shot frame phone"
+            data-cap="previsto-painel-360-claro.png"
+            data-src="app"
+            data-ratio="720/1520"
+            data-alt="A conta completa no celular, numa folha com o X"
+          >
+            <span class="mark" style="--x: 84%; --y: 11.8%">1</span>
+            <span class="mark" style="--x: 50%; --y: 91.4%">2</span>
+          </div>
+          <figcaption>
+            No celular: <span class="ref">1</span> o X fecha a folha; <span class="ref">2</span> os
+            dois botões ficam sempre à mão.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h4>Tocar num item</h4>
+      <p>
+        Toque num lançamento da lista para corrigi-lo: a edição abre por cima, com
+        <span class="ui">← Previsto do mês</span> no alto para voltar à conta. Num recorrente, abre
+        o <span class="ui">Editar recorrente</span>, com a mesma volta. Fechar a edição com o X
+        fecha tudo.
+      </p>
+      <figure class="fig narrow-lg center">
+        <div
+          class="shot frame"
+          data-cap="recortes/previsto-editor.png"
+          data-src="app"
+          data-ratio="1400/560"
+          data-alt="Editar lançamento aberto a partir do Previsto do mês, com o botão de voltar"
+        >
+          <span class="hl" style="--x: 2.9%; --y: 7.9%; --w: 22.1%; --h: 15%"></span>
+          <span class="mark" style="--x: 27.4%; --y: 15.4%">1</span>
+          <span class="mark" style="--x: 88.4%; --y: 14.6%">2</span>
+        </div>
+        <figcaption>
+          A parcela do seguro aberta pelo painel: <span class="ref">1</span> volta à conta;
+          <span class="ref">2</span> o X fecha a edição e o painel.
+        </figcaption>
+      </figure>
+
+      <h4>No casal e com a sua parte</h4>
       <p>
         No painel do casal, o bloco mostra os recorrentes do casal e, embaixo de cada total,
         <span class="ui">Sua metade</span>. Em cada recorrente aparece quem paga.
@@ -1790,28 +1947,53 @@
           class="shot frame"
           data-cap="recortes/previsto-mes-casal.png"
           data-src="app"
-          data-ratio="1370/600"
+          data-ratio="1370/620"
           data-alt="Previsto do mês no espaço do casal, com Sua metade"
         >
-          <span class="hl" style="--x: 1.4%; --y: 55.4%; --w: 22.5%; --h: 6.8%"></span>
-          <span class="mark" style="--x: 26.3%; --y: 58.8%">1</span>
-          <span class="hl" style="--x: 50.5%; --y: 55.4%; --w: 22.5%; --h: 6.8%"></span>
-          <span class="mark" style="--x: 75.4%; --y: 58.8%">1</span>
-          <span class="hl" style="--x: 11.4%; --y: 75.7%; --w: 13.2%; --h: 6.9%"></span>
-          <span class="mark" style="--x: 26.8%; --y: 79.1%">2</span>
+          <span class="hl" style="--x: 1%; --y: 54.5%; --w: 23.4%; --h: 8.1%"></span>
+          <span class="mark" style="--x: 26.6%; --y: 58.4%">1</span>
+          <span class="hl" style="--x: 50.1%; --y: 54.5%; --w: 23.4%; --h: 8.1%"></span>
+          <span class="mark" style="--x: 75.7%; --y: 58.4%">1</span>
+          <span class="hl" style="--x: 10.8%; --y: 74.8%; --w: 14.3%; --h: 7.1%"></span>
+          <span class="mark" style="--x: 27.4%; --y: 78.2%">2</span>
         </div>
         <figcaption>
           <span class="ref">1</span> Sua metade de cada total. <span class="ref">2</span> Quem paga.
         </figcaption>
       </figure>
-      <div class="box privacy">
-        <svg aria-hidden="true"><use href="#i-lock" /></svg>
+      <div class="split mt-4" style="grid-template-columns: 1fr 70mm">
         <div>
-          <span class="box-title">Com a minha parte do casal</span>Com esse botão ligado no painel
-          pessoal, o bloco passa a dizer "Com a sua parte do casal": os recorrentes do casal entram
-          na lista e nos totais pela <b>sua parte</b> (marcados "Casal · Sua parte"), e "Gasto até
-          agora" já inclui a sua parte das despesas do casal.
+          <p>
+            A conta completa do casal tem duas colunas, <span class="ui">Casal</span> e
+            <span class="ui">Sua metade</span> <span class="ref">1</span>. Em cada linha aparecem
+            quem pagou (ou quem paga, no que ainda vai cair) e a sua metade daquele item
+            <span class="ref">2</span>.
+          </p>
+          <div class="box privacy">
+            <svg aria-hidden="true"><use href="#i-lock" /></svg>
+            <div>
+              <span class="box-title">Com a minha parte do casal</span>Com esse botão ligado no
+              painel pessoal, o bloco passa a dizer "Com a sua parte do casal": os recorrentes e as
+              despesas do casal entram pela <b>sua parte</b> (marcados "Casal · Sua parte"). Os seus
+              gastos pessoais continuam só seus: a outra pessoa nunca vê esta conta.
+            </div>
+          </div>
         </div>
+        <figure class="fig">
+          <div
+            class="shot frame"
+            data-cap="recortes/previsto-painel-casal.png"
+            data-src="app"
+            data-ratio="1120/1180"
+            data-alt="A conta completa do casal, com as colunas Casal e Sua metade"
+          >
+            <span class="hl" style="--x: 37.5%; --y: 19.5%; --w: 60.5%; --h: 33.9%"></span>
+            <span class="mark" style="--x: 34.5%; --y: 36.4%">1</span>
+            <span class="hl" style="--x: 3.2%; --y: 77.6%; --w: 93.8%; --h: 20.3%"></span>
+            <span class="mark" style="--x: 62%; --y: 77.6%">2</span>
+          </div>
+          <figcaption>Dezembro do casal, visto pelo Sandro.</figcaption>
+        </figure>
       </div>
 
       <h3>No primeiro mês</h3>
@@ -2183,6 +2365,37 @@
         </div>
       </div>
 
+      <h3>Próximos lançamentos</h3>
+      <p>
+        No mês de hoje, o que você já lançou com data mais para frente (uma parcela, uma conta
+        agendada) não se mistura com os dias que já passaram: fica numa linha fechada no alto da
+        lista, <span class="ui">Próximos lançamentos</span> (ou
+        <span class="ui">Próximas parcelas</span>, quando são todas parcelas), com quantos são e
+        quanto somam. Toque nela para abrir ou fechar. Pelo botão
+        <span class="ui">Ver em Lançamentos</span> do Previsto do mês, ela já chega aberta.
+      </p>
+      <figure class="fig">
+        <div
+          class="shot frame"
+          data-cap="recortes/previsto-ver-lancamentos.png"
+          data-src="app"
+          data-ratio="2760/1140"
+          data-alt="Lançamentos de novembro só com despesas e Próximas parcelas aberta"
+        >
+          <span class="hl" style="--x: 78.9%; --y: 12.3%; --w: 6.8%; --h: 7.4%"></span>
+          <span class="mark" style="--x: 82.3%; --y: 25%">1</span>
+          <span class="hl" style="--x: 22.1%; --y: 37.5%; --w: 15.5%; --h: 8.1%"></span>
+          <span class="mark" style="--x: 30%; --y: 50.5%">2</span>
+          <span class="hl" style="--x: 0.8%; --y: 58.8%; --w: 98.4%; --h: 24.6%"></span>
+          <span class="mark" style="--x: 50%; --y: 58.8%">3</span>
+        </div>
+        <figcaption>
+          Aberto pelo Previsto do mês: <span class="ref">1</span> só despesas;
+          <span class="ref">2</span> o mesmo mês; <span class="ref">3</span> a parcela de amanhã, já
+          à vista.
+        </figcaption>
+      </figure>
+
       <h3>A busca do alto da tela</h3>
       <p>
         Toque na busca, no alto da tela (numa tela menor, na lupa), ou aperte <kbd>/</kbd> ou
@@ -2451,8 +2664,8 @@
         Em <span class="ui">Lançamentos</span>, na aba <span class="ui">Recorrentes</span>. No alto,
         quanto eles somam por mês e qual é o próximo a sair. Na lista, cada um com o dia, a próxima
         data, o banco e o valor. Toque num recorrente para editar. Na Visão geral, o bloco
-        <span class="ui">Previsto do mês</span> mostra os que ainda vão cair no mês (veja "Visão
-        geral").
+        <span class="ui">Previsto do mês</span> mostra os que ainda vão cair no mês, e tocar num
+        deles no painel da conta completa abre a edição dele (veja "Visão geral").
       </p>
       <figure class="fig">
         <div

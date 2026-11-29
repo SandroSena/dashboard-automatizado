@@ -299,3 +299,27 @@ ficaram 88px mais baixos (destaques recalculados); `painel-ritmo`, `painel-dia-a
 menor) e `busca-compra` andou 174px para a direita (o menu ficou mais largo). Destaques do topo
 de todas as telas e da lupa em 1024px reposicionados. As capturas de revisão em
 `docs/design/review/` que o spec também grava foram restauradas (são histórico).
+
+## A conta completa do Previsto do mês (29/11/2026, PR #27)
+
+Feitas pelo teste "previsto do mês: painel pessoal, casal e com a parte do casal" do
+`manual.desktop-only.spec.ts`, numa rodada só com ele e o login
+(`-g "entrar como Sandro|previsto do mês:"`). Além do recorrente do dia 30 (pessoal e do
+casal), o teste lança um "Fone de ouvido" em 3x no Nubank com a 1ª parcela em 30/11 (amanhã):
+assim novembro mostra "Ainda vai cair · recorrentes e parcelas" e a divisão "Lançados com data
+depois de hoje" + "Recorrentes" no painel. Tudo é apagado/cancelado no fim. Dezembro (o mês que
+vem no seed) tem os recorrentes do seed, o curso, o seguro do carro (4/10) e o fone (2/3).
+
+| Captura                                    | Uso no manual                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| `previsto-mes-1440-claro.png` (refeita)    | `recortes/previsto-mes.png` (bloco com as setas, 4 destaques)      |
+| `previsto-mes-casal-1440-claro.png` (ref.) | `recortes/previsto-mes-casal.png` (Sua metade e quem paga)         |
+| `previsto-painel-1440-claro.png`           | `recortes/previsto-painel.png` (dezembro, a conta e as listas)     |
+| `previsto-painel-360-claro.png`            | inteira (a folha no celular, com o X)                              |
+| `previsto-painel-corrente-1440-claro.png`  | `recortes/previsto-painel-corrente.png` (novembro, ainda vai cair) |
+| `previsto-painel-casal-1440-claro.png`     | `recortes/previsto-painel-casal.png` (Casal \| Sua metade)         |
+| `previsto-editor-1440-claro.png`           | `recortes/previsto-editor.png` ("← Previsto do mês")               |
+| `previsto-ver-lancamentos-1440-claro.png`  | `recortes/previsto-ver-lancamentos.png` (Próximas parcelas aberta) |
+
+Destaques calculados pelas caixas (`MANUAL_BOXES`). As capturas de revisão em
+`docs/design/review/recorrentes/` que o mesmo teste grava foram restauradas (são histórico).
