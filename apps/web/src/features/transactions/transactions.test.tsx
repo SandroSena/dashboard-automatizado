@@ -16,6 +16,11 @@ async function pickOption(h: AppHarness, label: string, option: string | RegExp)
   await h.user.click(await h.screen.findByRole('option', { name: option }));
 }
 
+function groupOf(group: HTMLElement | null): HTMLElement {
+  if (!group) throw new Error('grupo Banco');
+  return group;
+}
+
 async function openLaunch(h: AppHarness) {
   await h.user.click(await h.screen.findByRole('button', { name: 'Lançar' }));
   return h.screen.findByRole('dialog', { name: 'Lançar' });
@@ -33,6 +38,18 @@ describe('Lançar (formulário completo)', () => {
     await h.user.type(within(dialog).getByLabelText('Valor'), '1.234,56');
     await h.user.type(within(dialog).getByRole('textbox', { name: 'Descrição' }), 'Notebook novo');
     await pickOption(h, 'Categoria', 'Outros');
+    // Banco: obrigatório no pessoal, nenhum pré-marcado.
+    const bank = within(dialog).getByRole('group', { name: 'Banco' });
+    expect(
+      within(bank)
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('value')),
+    ).toEqual(['bradesco', 'itau', 'nubank', 'other']);
+    for (const radio of within(bank).getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(
+      within(bank).getByText('Banco da conta ou do cartão de onde saiu o dinheiro.'),
+    ).toBeVisible();
+    await h.user.click(within(bank).getByRole('radio', { name: 'Itaú' }));
     await h.user.click(within(dialog).getByRole('button', { name: 'Lançar' }));
 
     await waitFor(() => {
@@ -44,6 +61,7 @@ describe('Lançar (formulário completo)', () => {
       occurredOn: today(),
       type: 'expense',
       context: 'personal',
+      bank: 'itau',
       category: { id: CAT.other },
     });
     // Aparece na lista (otimista + recarga).
@@ -62,6 +80,60 @@ describe('Lançar (formulário completo)', () => {
     expect(within(dialog).getByLabelText('Valor')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('pessoal sem banco: "Escolha o banco." no grupo, foco no 1º botão, nada enviado', async () => {
+    session.user = meSolo;
+    const h = renderApp('/');
+    const dialog = await openLaunch(h);
+    await h.user.type(within(dialog).getByLabelText('Valor'), '45,90');
+    await h.user.type(
+      within(dialog).getByRole('textbox', { name: 'Descrição' }),
+      'iFood sem banco',
+    );
+    await pickOption(h, 'Categoria', 'Restaurantes');
+    await h.user.click(within(dialog).getByRole('button', { name: 'Lançar' }));
+
+    const bank = within(dialog).getByRole('group', { name: 'Banco' });
+    expect(await within(bank).findByText('Escolha o banco.')).toBeVisible();
+    expect(bank).toHaveAttribute('aria-invalid', 'true');
+    expect(bank).toHaveAccessibleDescription(
+      'Banco da conta ou do cartão de onde saiu o dinheiro. Escolha o banco.',
+    );
+    expect(within(bank).getByRole('radio', { name: 'Bradesco' })).toHaveFocus();
+    expect(fake.transactions.some((t) => t.description === 'iFood sem banco')).toBe(false);
+
+    // Escolher tira o erro e lança.
+    await h.user.click(within(bank).getByRole('radio', { name: 'Nubank' }));
+    await h.user.click(within(dialog).getByRole('button', { name: 'Lançar' }));
+    await waitFor(() => {
+      expect(fake.transactions.find((t) => t.description === 'iFood sem banco')?.bank).toBe(
+        'nubank',
+      );
+    });
+  });
+
+  it('receita pessoal: a dica do banco fala de onde o dinheiro entrou', async () => {
+    session.user = meSolo;
+    const h = renderApp('/');
+    const dialog = await openLaunch(h);
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Receita' }));
+    const bank = within(dialog).getByRole('group', { name: 'Banco' });
+    expect(within(bank).getByText('Banco onde o dinheiro entrou.')).toBeVisible();
+  });
+
+  it('casal não tem banco: some ao escolher Casal e volta vazio no Pessoal', async () => {
+    session.user = meCouple;
+    const h = renderApp('/');
+    const dialog = await openLaunch(h);
+    const bankGroup = () => within(dialog).queryByRole('group', { name: 'Banco' });
+    await h.user.click(within(groupOf(bankGroup())).getByRole('radio', { name: 'Nubank' }));
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Casal' }));
+    expect(bankGroup()).not.toBeInTheDocument();
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Pessoal' }));
+    for (const radio of within(groupOf(bankGroup())).getAllByRole('radio')) {
+      expect(radio).not.toBeChecked();
+    }
+  });
+
   it('no casal: só despesa, "quem pagou" e parcelas vão no corpo', async () => {
     setMedia(DESKTOP, true);
     setMedia(WIDE_HEADER, true);
@@ -71,6 +143,7 @@ describe('Lançar (formulário completo)', () => {
     const dialog = await openLaunch(h);
     expect(within(dialog).getByRole('radio', { name: 'Casal' })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: 'Receita' })).toBeDisabled();
+    expect(within(dialog).queryByRole('group', { name: 'Banco' })).not.toBeInTheDocument();
     await h.user.click(within(dialog).getByRole('radio', { name: 'Laura' }));
     await h.user.type(within(dialog).getByLabelText('Valor'), '300');
     await h.user.type(within(dialog).getByRole('textbox', { name: 'Descrição' }), 'Sofá');
@@ -89,6 +162,7 @@ describe('Lançar (formulário completo)', () => {
       context: 'household',
       householdId: HOUSEHOLD_ID,
       paidByUserId: LAURA_ID,
+      bank: null,
       installment: { number: 1, total: 3 },
     });
     expect(await h.screen.findByText('3 parcelas lançadas')).toBeInTheDocument();
@@ -331,6 +405,82 @@ describe('Lançamentos (lista)', () => {
       expect(currentHref(h.history)).toBe('/lancamentos');
     });
     expect(await h.screen.findByText('Lançamento atualizado')).toBeInTheDocument();
+  });
+
+  it('editar um pessoal antigo (sem banco): dica, exige escolher e envia o banco', async () => {
+    setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
+    session.user = meSolo;
+    const uber = fake.transactions.find((t) => t.description === 'Uber');
+    if (!uber) throw new Error('Uber');
+    uber.bank = null;
+    const h = renderApp('/lancamentos');
+    await h.user.click(await h.screen.findByRole('button', { name: /^Uber/ }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Editar lançamento' });
+    const bank = within(dialog).getByRole('group', { name: 'Banco' });
+    expect(
+      within(bank).getByText(
+        'Este lançamento é de antes do campo Banco. Escolha um para completar.',
+      ),
+    ).toBeVisible();
+    for (const radio of within(bank).getAllByRole('radio')) expect(radio).not.toBeChecked();
+
+    await h.user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    expect(await within(bank).findByText('Escolha o banco.')).toBeVisible();
+    expect(uber.bank).toBeNull();
+
+    await h.user.click(within(bank).getByRole('radio', { name: 'Itaú' }));
+    await h.user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => {
+      expect(uber.bank).toBe('itau');
+    });
+  });
+
+  it('editar uma despesa do casal: sem campo Banco', async () => {
+    setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
+    session.user = meCouple;
+    const h = renderApp('/lancamentos?escopo=casal');
+    await h.user.click(await h.screen.findByRole('button', { name: /^Cinema/ }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Editar lançamento' });
+    expect(within(dialog).queryByRole('group', { name: 'Banco' })).not.toBeInTheDocument();
+  });
+
+  it('banco na lista ("Itaú · Pix") e filtro Banco na URL, que some no Casal', async () => {
+    setMedia(DESKTOP, true);
+    setMedia(WIDE_HEADER, true);
+    session.user = meCouple;
+    const h = renderApp('/lancamentos');
+    const [aluguel] = await h.screen.findAllByRole('button', { name: /^Aluguel/ });
+    expect(aluguel).toHaveTextContent(/Itaú · .*Pix/);
+    expect(aluguel).toHaveAccessibleName(/banco ?Itaú, ?Pix/);
+
+    await pickOption(h, 'Banco', 'Bradesco');
+    await waitFor(() => {
+      expect(currentHref(h.history)).toContain('banco=bradesco');
+    });
+    await waitFor(() => {
+      expect(h.screen.queryByRole('button', { name: /^Aluguel/ })).not.toBeInTheDocument();
+    });
+    expect(h.screen.getAllByRole('button', { name: /^Coco Bambu/ }).length).toBeGreaterThan(0);
+
+    // "Sem banco": os pessoais antigos, com o texto em itálico para confirmar o que se vê.
+    await pickOption(h, 'Banco', 'Sem banco');
+    await waitFor(() => {
+      expect(currentHref(h.history)).toContain('banco=sem');
+    });
+    const [old] = await h.screen.findAllByRole('button', { name: /^Mercado/ });
+    expect(within(groupOf(old ?? null)).getAllByText('Sem banco')[0]).toHaveClass('italic');
+    expect(h.screen.queryByRole('button', { name: /^Coco Bambu/ })).not.toBeInTheDocument();
+
+    // Contexto = Casal: o filtro some e sai da URL.
+    await pickOption(h, 'Contexto', 'Casal');
+    await waitFor(() => {
+      expect(currentHref(h.history)).not.toContain('banco=');
+    });
+    expect(h.screen.queryByRole('combobox', { name: 'Banco' })).not.toBeInTheDocument();
+    const [cinema] = await h.screen.findAllByRole('button', { name: /^Cinema/ });
+    expect(cinema).not.toHaveTextContent('Nubank');
   });
 
   it('exclui parcela: "esta e as próximas" com confirmação', async () => {

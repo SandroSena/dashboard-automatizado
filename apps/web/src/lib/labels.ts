@@ -1,4 +1,11 @@
-import type { PaymentMethod, TransactionType } from '@repo/shared';
+import {
+  BANK_LABELS,
+  bankSchema,
+  type Bank,
+  type BankFilter,
+  type PaymentMethod,
+  type TransactionType,
+} from '@repo/shared';
 
 /** Rótulos pt-BR das formas de pagamento (o contrato usa ids em inglês). */
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -12,6 +19,34 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
 };
 
 export const PAYMENT_METHODS = Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[];
+
+/** Rótulos dos bancos (lista fixa do contrato: Bradesco, Itaú, Nubank, Outros). */
+export const BANK_LABEL: Readonly<Record<Bank, string>> = BANK_LABELS;
+/** Ordem fixa dos bancos (botões do formulário, filtro e desempate do bloco do painel). */
+export const BANKS: readonly Bank[] = bankSchema.options;
+/** Lançamento pessoal antigo, de antes do campo Banco (só no filtro e no bloco do painel). */
+export const BANK_NONE_LABEL = 'Sem banco';
+
+/** Banco na URL (pt-BR): `banco=bradesco|itau|nubank|outros|sem`. */
+export const BANK_URL_VALUES = ['bradesco', 'itau', 'nubank', 'outros', 'sem'] as const;
+export type BankUrlValue = (typeof BANK_URL_VALUES)[number];
+
+const BANK_FROM_URL: Readonly<Record<BankUrlValue, BankFilter>> = {
+  bradesco: 'bradesco',
+  itau: 'itau',
+  nubank: 'nubank',
+  outros: 'other',
+  sem: 'none',
+};
+
+/** `banco` da URL → filtro `bank` da API (`outros` → `other`, `sem` → `none`). */
+export const bankFilterFromUrl = (value: BankUrlValue): BankFilter => BANK_FROM_URL[value];
+
+/** Banco (ou `null` = sem banco) → valor de `banco` na URL. */
+export function bankUrlValue(bank: Bank | null): BankUrlValue {
+  if (bank === null) return 'sem';
+  return bank === 'other' ? 'outros' : bank;
+}
 
 export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
   expense: 'Despesa',

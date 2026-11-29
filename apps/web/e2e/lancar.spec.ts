@@ -13,6 +13,12 @@ test('lançar despesa → aparece no dashboard e na lista → editar → excluir
   await dialog.getByLabel('Valor').fill('12,34');
   await dialog.getByRole('textbox', { name: 'Descrição' }).fill(description);
   await pick(page, 'Categoria', 'Mercado');
+  // Banco: obrigatório no pessoal — sem escolher, o formulário avisa e não envia.
+  await dialog.getByRole('button', { name: 'Lançar' }).click();
+  await expect(dialog.getByText('Escolha o banco.')).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Bradesco' })).toBeFocused();
+  // O rádio é visualmente oculto (segmentado): clica-se no botão, como a pessoa faz.
+  await dialog.getByRole('group', { name: 'Banco' }).getByText('Nubank', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Lançar' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Despesa lançada').first()).toBeVisible();
@@ -25,6 +31,15 @@ test('lançar despesa → aparece no dashboard e na lista → editar → excluir
   const row = page.getByRole('button', { name: new RegExp(description) });
   await expect(row).toBeVisible();
   await expect(row).toContainText('R$ 12,34');
+  await expect(row).toContainText('Nubank');
+
+  // Filtro Banco na URL: "Itaú" esconde, "Nubank" mostra.
+  await page.goto(`/lancamentos?q=${encodeURIComponent(description)}&banco=itau`);
+  await expect(
+    page.getByRole('heading', { name: 'Nada encontrado com esses filtros' }),
+  ).toBeVisible();
+  await page.goto(`/lancamentos?q=${encodeURIComponent(description)}&banco=nubank`);
+  await expect(row).toBeVisible();
 
   // Editar.
   await row.click();

@@ -1,5 +1,7 @@
 import {
   consolidatedSchema,
+  spendingByBankSchema,
+  type SpendingByBankDto,
   monthlySeriesSchema,
   upcomingInstallmentsResponseSchema,
   type UpcomingInstallmentsDto,
@@ -65,6 +67,21 @@ export const upcomingInstallmentsQueryOptions = (ctx: FinanceContext) =>
       get(
         `/api/dashboard/upcoming-installments${toSearch(contextParams(ctx))}`,
         upcomingInstallmentsResponseSchema,
+        signal,
+      ),
+  });
+
+/**
+ * Gastos por banco do mês (§22): **sempre pessoal** — o casal não tem banco, e nem a metade do
+ * casal entra (mesmo com "Com a minha parte do casal" ligado). Totais e % vêm da API.
+ */
+export const spendingByBankQueryOptions = (month: string) =>
+  queryOptions({
+    queryKey: [...queryRoots.dashboard, 'spending-by-bank', 'personal', month] as const,
+    queryFn: ({ signal }): Promise<SpendingByBankDto> =>
+      get(
+        `/api/dashboard/spending-by-bank${toSearch({ context: 'personal', month })}`,
+        spendingByBankSchema,
         signal,
       ),
   });

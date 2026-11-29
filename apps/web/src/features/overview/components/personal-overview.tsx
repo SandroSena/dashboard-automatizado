@@ -18,6 +18,7 @@ import { PERSONAL_COLUMNS } from '@/lib/dashboard-layout/layout';
 import { PERSONAL_CONTEXT, activeHousehold } from '@/lib/finance-context';
 import { civilDateOf, formatMonthTitle, formatTime } from '@/lib/format';
 import { useMonthSwap, useSessionEntrance } from '@/lib/motion';
+import { BanksBlock } from './banks-block';
 import { consolidatedQueryOptions, dailyQueryOptions, summaryQueryOptions } from '../api/dashboard';
 import {
   consolidatedHeroFigure,
@@ -209,6 +210,9 @@ export function PersonalOverview({
             consolidated={showConsolidated ? consolidated : undefined}
           />
         );
+      case 'spending-by-bank':
+        // Sempre pessoal (o casal não tem banco), mesmo com a parte do casal ligada.
+        return <BanksBlock month={month} consolidated={showConsolidated} />;
       case 'cash-flow':
         return <CashFlowBlock month={month} size={size} />;
       case 'top-expenses':

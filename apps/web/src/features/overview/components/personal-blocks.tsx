@@ -68,6 +68,10 @@ const PERSONAL_BLOCK_TEXT: Readonly<
     description: 'Gasto somado dia a dia e a estimativa do fim do mês',
   },
   'spending-by-category': { title: 'Para onde foi o dinheiro', description: 'Gasto por categoria' },
+  'spending-by-bank': {
+    title: 'Gastos por banco',
+    description: 'Despesas pessoais do mês por banco',
+  },
   'month-days': { title: 'Dias do mês', description: 'Calendário com quanto saiu em cada dia' },
   highlights: {
     title: 'Destaques',
@@ -93,8 +97,9 @@ const PERSONAL_BLOCK_TEXT: Readonly<
 /**
  * Catálogo dos blocos do painel pessoal na ordem, largura e visibilidade do padrão do contrato
  * (`DEFAULT_PERSONAL_LAYOUT`, opção A "Mês em foco", Fase 7): Resumo G · Ritmo M + Para onde foi
- * P · Dias, Destaques e Recentes P · Evolução P + Orçamento M · Próximas parcelas P; Fluxo de
- * caixa e Maiores gastos ficam ocultos (no catálogo de "Editar painel").
+ * P · Dias, Destaques e Recentes P · Evolução P + Orçamento M · Gastos por banco P + Próximas
+ * parcelas P (estica); Fluxo de caixa e Maiores gastos ficam ocultos (no catálogo de "Editar
+ * painel").
  */
 export const personalCatalog: readonly BlockMeta<PersonalWidgetId>[] = DEFAULT_PERSONAL_LAYOUT.map(
   (d) => ({

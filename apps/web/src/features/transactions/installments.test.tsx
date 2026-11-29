@@ -134,6 +134,7 @@ describe('Compra parcelada (Fase 6, opção B)', () => {
           customColor: null,
         },
         paymentMethod: 'credit',
+        bank: 'nubank',
         paidByUserId: null,
         installmentTotal: 12,
         missingNumbers: [],

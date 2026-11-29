@@ -13,9 +13,9 @@ import { installmentPurchaseQueryOptions } from '@/lib/api/installments';
 import { errorMessage, isApiError } from '@/lib/api-client';
 import { categoryMarks, markOf } from '@/lib/category-marks';
 import { civilDateOf, formatDateShort, formatMoney, formatMonthAxis } from '@/lib/format';
-import { PAYMENT_METHOD_LABEL } from '@/lib/labels';
 import { findMember, memberDotClass, memberOrder, paidByText } from '@/lib/members';
 import { cn } from '@/lib/utils';
+import { BankAndPayment } from './bank-and-payment';
 
 type Item = InstallmentPurchaseDto['items'][number];
 
@@ -219,7 +219,7 @@ function PurchaseMeta({
         <CategoryDot color={mark} />
         {p.category.name}
       </span>
-      {p.paymentMethod ? <span>{PAYMENT_METHOD_LABEL[p.paymentMethod]}</span> : null}
+      <BankAndPayment p={p} />
       <Badge tone={couple ? 'accent' : 'neutral'}>{couple ? 'Casal' : 'Pessoal'}</Badge>
       {couple ? (
         <span className="inline-flex items-center gap-1.5">

@@ -107,7 +107,15 @@ export interface SelectOptionGroup {
   options: readonly SelectOption[];
 }
 
-const isGroup = (o: SelectOption | SelectOptionGroup): o is SelectOptionGroup => 'group' in o;
+/** Fio entre opções (ex.: "Sem banco" separado dos bancos, no fim do filtro). */
+export interface SelectSeparatorOption {
+  separator: string;
+}
+
+type AnyOption = SelectOption | SelectOptionGroup | SelectSeparatorOption;
+
+const isGroup = (o: AnyOption): o is SelectOptionGroup => 'group' in o;
+const isSeparator = (o: AnyOption): o is SelectSeparatorOption => 'separator' in o;
 
 function renderOption(o: SelectOption) {
   return (
@@ -121,8 +129,8 @@ export interface SelectProps {
   /** Rótulo do campo (visível por padrão; `labelHidden` o deixa só para leitor de tela). */
   label: string;
   labelHidden?: boolean;
-  /** Opções soltas e/ou grupos com título (grupos vazios não aparecem). */
-  options: readonly (SelectOption | SelectOptionGroup)[];
+  /** Opções soltas, grupos com título (grupos vazios não aparecem) e fios separadores. */
+  options: readonly AnyOption[];
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
@@ -175,7 +183,12 @@ export function Select({
         </SelectTrigger>
         <SelectContent>
           {options.map((o) =>
-            isGroup(o) ? (
+            isSeparator(o) ? (
+              <SelectPrimitive.Separator
+                key={`fio-${o.separator}`}
+                className="-mx-1 my-1 h-(--size-hairline-width) bg-border"
+              />
+            ) : isGroup(o) ? (
               o.options.length > 0 ? (
                 <SelectGroup key={`grupo-${o.group}`}>
                   <SelectLabel>

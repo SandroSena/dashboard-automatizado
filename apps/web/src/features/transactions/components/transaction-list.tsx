@@ -6,7 +6,13 @@ import { CategoryTag } from '@/components/ui/data-table';
 import { MoneyText } from '@/components/ui/money-text';
 import { civilDateOf, formatDateShort, formatDayHeading } from '@/lib/format';
 import { categoryMarks, markOf, type CategoryMark } from '@/lib/category-marks';
-import { baseDescription, PAYMENT_METHOD_LABEL, signedCents } from '@/lib/labels';
+import {
+  BANK_LABEL,
+  BANK_NONE_LABEL,
+  baseDescription,
+  PAYMENT_METHOD_LABEL,
+  signedCents,
+} from '@/lib/labels';
 import { findMember, memberDotClass, memberOrder, paidByText } from '@/lib/members';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +32,11 @@ export interface TransactionListProps {
   hasMore?: boolean;
   /** Filtro de tipo da lista ("Despesas"/"Receitas"): a soma do dia vira um valor só. */
   typeFilter?: 'expense' | 'income';
+  /**
+   * Filtro "Sem banco" ligado: os pessoais antigos dizem "Sem banco" (em itálico) para confirmar
+   * o que se vê; sem o filtro, o pessoal sem banco não escreve nada (§22).
+   */
+  showNoBank?: boolean;
 }
 
 function groupByDay(items: readonly TransactionDto[]) {
@@ -47,7 +58,14 @@ type RowProps = Omit<TransactionListProps, 'items' | 'today' | 'hasMore' | 'type
  * pagou, no casal) · valor com sinal e cor · seta. No celular empilha: descrição e, embaixo,
  * categoria e pagamento; o valor fica à direita das duas linhas.
  */
-function Row({ t, members, showContext, onOpen, marks }: RowProps & { t: TransactionDto }) {
+function Row({
+  t,
+  members,
+  showContext,
+  showNoBank = false,
+  onOpen,
+  marks,
+}: RowProps & { t: TransactionDto }) {
   const payer = t.context === 'household' ? findMember(members, t.paidByUserId) : undefined;
   const cents = signedCents(t);
   return (
@@ -78,9 +96,14 @@ function Row({ t, members, showContext, onOpen, marks }: RowProps & { t: Transac
         <span className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 desktop:col-start-2 desktop:row-start-1">
           <CategoryTag name={t.category.name} color={markOf(marks, t.category.id)} />
           {/* Celular: o pagamento (e quem pagou) segue a categoria na 2ª linha. */}
-          <Extra t={t} payer={payer} className="inline-flex desktop:hidden" />
+          <Extra
+            t={t}
+            payer={payer}
+            showNoBank={showNoBank}
+            className="inline-flex desktop:hidden"
+          />
         </span>
-        <Extra t={t} payer={payer} className="hidden desktop:flex" />
+        <Extra t={t} payer={payer} showNoBank={showNoBank} className="hidden desktop:flex" />
         <span className="col-start-2 row-span-2 row-start-1 text-right desktop:col-start-4 desktop:row-span-1">
           <MoneyText
             cents={cents}
@@ -101,17 +124,33 @@ function Row({ t, members, showContext, onOpen, marks }: RowProps & { t: Transac
   );
 }
 
-/** Forma de pagamento e, no casal, quem pagou (bolinha na cor fixa do membro + texto). */
+/**
+ * Banco e forma de pagamento ("Nubank · Crédito", só no pessoal — o banco é texto, nunca a cor
+ * da marca) e, no casal, quem pagou (bolinha na cor fixa do membro + texto).
+ */
 function Extra({
   t,
   payer,
+  showNoBank,
   className,
 }: {
   t: TransactionDto;
   payer: HouseholdMemberDto | undefined;
+  showNoBank: boolean;
   className?: string;
 }) {
-  if (t.context !== 'household' && !t.paymentMethod) return null;
+  const personal = t.context !== 'household';
+  const bank = personal ? (
+    t.bank ? (
+      <span>
+        <span className="sr-only">, banco </span>
+        {BANK_LABEL[t.bank]}
+      </span>
+    ) : showNoBank ? (
+      <span className="italic">{BANK_NONE_LABEL}</span>
+    ) : null
+  ) : null;
+  if (personal && !t.paymentMethod && !bank) return null;
   return (
     <span
       className={cn(
@@ -128,7 +167,18 @@ function Extra({
           {paidByText(payer)}
         </span>
       ) : null}
-      {t.paymentMethod ? <span>{PAYMENT_METHOD_LABEL[t.paymentMethod]}</span> : null}
+      {bank || t.paymentMethod ? (
+        <span>
+          {bank}
+          {bank && t.paymentMethod ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="sr-only">, </span>
+            </>
+          ) : null}
+          {t.paymentMethod ? PAYMENT_METHOD_LABEL[t.paymentMethod] : null}
+        </span>
+      ) : null}
     </span>
   );
 }

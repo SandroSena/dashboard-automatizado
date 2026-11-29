@@ -21,6 +21,7 @@ const item = (o: Partial<InstallmentPurchaseSummaryDto> = {}): InstallmentPurcha
     customColor: null,
   },
   paymentMethod: 'credit',
+  bank: 'nubank',
   paidByUserId: null,
   installmentTotal: 10,
   missingNumbers: [],
@@ -74,6 +75,37 @@ describe('PurchaseList (L2) — números da API', () => {
     renderList(0);
     expect(screen.queryByText(/Falta pagar, ao todo/)).not.toBeInTheDocument();
     expect(screen.queryByText(/R\$\s0,00/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Banco na compra (L2, §22)', () => {
+  it('pessoal: "Nubank · Crédito" na linha e "banco Nubank" no nome acessível', () => {
+    renderList(219_030);
+    const row = screen.getByRole('button', { name: /^Seguro do carro, 10x/ });
+    expect(row).toHaveAccessibleName(/Transporte, banco Nubank,/);
+    expect(plain(row.textContent)).toContain('Nubank · , Crédito');
+  });
+
+  it('casal: sem banco', () => {
+    render(
+      <PurchaseList
+        items={[
+          item({
+            context: 'household',
+            householdId: '0193a000-0000-7000-8000-0000000000dd',
+            bank: null,
+          }),
+        ]}
+        purchaseCount={1}
+        remainingCentsTotal={0}
+        month="2026-11"
+        showContext={false}
+        onOpen={vi.fn()}
+      />,
+    );
+    const row = screen.getByRole('button', { name: /^Seguro do carro, 10x/ });
+    expect(row).not.toHaveAccessibleName(/banco/);
+    expect(screen.queryByText('·')).toBeNull();
   });
 });
 

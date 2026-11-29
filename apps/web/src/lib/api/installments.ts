@@ -1,6 +1,7 @@
 import {
   installmentPurchaseSchema,
   listInstallmentPurchasesResponseSchema,
+  type BankFilter,
   type InstallmentPurchaseDto,
   type ListInstallmentPurchasesResponse,
   type PaymentMethod,
@@ -35,6 +36,8 @@ export interface InstallmentPurchaseFilters {
   categoryId?: string;
   type?: TransactionType;
   paymentMethod?: PaymentMethod;
+  /** Banco da parcela de referência (`none` = pessoais sem banco). */
+  bank?: BankFilter;
   q?: string;
 }
 

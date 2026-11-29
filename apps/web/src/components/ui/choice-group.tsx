@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
+import { FieldError } from '@/components/ui/text-field';
 import { cn } from '@/lib/utils';
 
 export interface ChoiceOption<T extends string> {
@@ -15,10 +16,21 @@ export interface ChoiceGroupProps<T extends string> {
   legendHidden?: boolean;
   name?: string;
   options: readonly ChoiceOption<T>[];
-  value: T;
+  /** Opção marcada; `''` = nenhuma (ex.: Banco, que começa sem escolha). */
+  value: T | '';
   onValueChange: (value: T) => void;
   /** `segmented`: botões lado a lado (Despesa | Receita) · `cards`: opções com texto de apoio. */
   variant?: 'segmented' | 'cards';
+  /**
+   * Só no `segmented`: `grid-2-4` = grade 2 × 2 no celular e 4 colunas do tablet em diante (o
+   * Banco: quatro nomes não cabem lado a lado em 328px). Mesmo visual do segmentado.
+   */
+  layout?: 'row' | 'grid-2-4';
+  /**
+   * Ref do rádio que recebe o foco quando o grupo tem erro (o marcado ou, sem nenhum, o 1º
+   * habilitado) — passe o `field.ref` do React Hook Form para o foco ir ao grupo.
+   */
+  inputRef?: Ref<HTMLInputElement>;
   /** Dica abaixo do grupo (associada por `aria-describedby`). */
   hint?: ReactNode;
   error?: string;
@@ -37,6 +49,8 @@ export function ChoiceGroup<T extends string>({
   value,
   onValueChange,
   variant = 'segmented',
+  layout = 'row',
+  inputRef,
   hint,
   error,
   className,
@@ -46,11 +60,15 @@ export function ChoiceGroup<T extends string>({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
+  const focusTarget =
+    options.find((o) => o.value === value && !o.disabled)?.value ??
+    options.find((o) => !o.disabled)?.value;
 
   return (
     <fieldset
       className={cn('flex min-w-0 flex-col gap-1.5', className)}
       aria-describedby={describedBy || undefined}
+      aria-invalid={error ? true : undefined}
     >
       <legend className={cn('mb-1.5 text-label text-text', legendHidden && 'sr-only')}>
         {legend}
@@ -58,7 +76,12 @@ export function ChoiceGroup<T extends string>({
       <div
         className={cn(
           variant === 'segmented'
-            ? 'inline-flex w-full gap-0.5 rounded-control border border-border-input p-0.5'
+            ? cn(
+                'w-full gap-0.5 rounded-control border border-border-input p-0.5',
+                layout === 'grid-2-4' ? 'grid grid-cols-2 tablet:grid-cols-4' : 'inline-flex',
+                // Erro: contorno de 2px (borda + anel de 1px por fora, sem deslocar o layout).
+                error && 'border-negative ring-1 ring-negative',
+              )
             : 'grid gap-2 tablet:grid-cols-2',
         )}
       >
@@ -75,6 +98,7 @@ export function ChoiceGroup<T extends string>({
             )}
           >
             <input
+              ref={o.value === focusTarget ? inputRef : undefined}
               type="radio"
               name={groupName}
               value={o.value}
@@ -105,11 +129,7 @@ export function ChoiceGroup<T extends string>({
           {hint}
         </p>
       ) : null}
-      {error ? (
-        <p id={errorId} className="text-body-sm text-negative">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </fieldset>
   );
 }

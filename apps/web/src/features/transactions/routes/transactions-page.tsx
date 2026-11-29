@@ -26,7 +26,16 @@ import { transactionsInfiniteOptions, type TransactionFilters } from '@/lib/api/
 import { errorMessage } from '@/lib/api-client';
 import { activeHousehold, PERSONAL_CONTEXT } from '@/lib/finance-context';
 import { civilDateOf, formatMonthTitle, monthOf, monthRange } from '@/lib/format';
-import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@/lib/labels';
+import {
+  BANK_LABEL,
+  BANK_NONE_LABEL,
+  BANKS,
+  bankFilterFromUrl,
+  bankUrlValue,
+  BANK_URL_VALUES,
+  PAYMENT_METHOD_LABEL,
+  PAYMENT_METHODS,
+} from '@/lib/labels';
 import { meQueryOptions } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { openLaunch } from '@/stores/launch-store';
@@ -96,6 +105,9 @@ export function TransactionsPage() {
       : scope === 'couple' && household
         ? 'household'
         : 'personal';
+  // Banco só existe no pessoal: com Contexto = Casal o filtro some (e um `banco` na URL é ignorado).
+  const showBank = context !== 'household';
+  const banco = showBank ? search.banco : undefined;
   const filters: TransactionFilters = {
     context,
     ...(context === 'household' && household ? { householdId: household.id } : {}),
@@ -103,6 +115,7 @@ export function TransactionsPage() {
     ...(search.categoria ? { categoryId: search.categoria } : {}),
     ...(search.tipo ? { type: search.tipo === 'receita' ? 'income' : 'expense' } : {}),
     ...(search.pagamento ? { paymentMethod: search.pagamento } : {}),
+    ...(banco ? { bank: bankFilterFromUrl(banco) } : {}),
     ...(search.q ? { q: search.q } : {}),
     ...(search.parcelados ? { installments: 'only' as const } : {}),
   };
@@ -111,6 +124,7 @@ export function TransactionsPage() {
     search.categoria ||
     search.tipo ||
     search.pagamento ||
+    banco ||
     search.q ||
     search.parcelados,
   );
@@ -139,6 +153,7 @@ export function TransactionsPage() {
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
     ...(filters.type ? { type: filters.type } : {}),
     ...(filters.paymentMethod ? { paymentMethod: filters.paymentMethod } : {}),
+    ...(filters.bank ? { bank: filters.bank } : {}),
     ...(filters.q ? { q: filters.q } : {}),
   };
   const purchases = useInfiniteQuery({
@@ -223,6 +238,7 @@ export function TransactionsPage() {
         categoria: undefined,
         tipo: undefined,
         pagamento: undefined,
+        banco: undefined,
         q: undefined,
         parcelados: undefined,
         ver: undefined,
@@ -304,7 +320,13 @@ export function TransactionsPage() {
       <div
         role="search"
         aria-label="Filtrar lançamentos"
-        className="-mt-2 grid grid-cols-2 items-end gap-3 tablet:grid-cols-3 desktop:-mt-4 desktop:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]"
+        className={cn(
+          '-mt-2 grid grid-cols-2 items-end gap-3 tablet:grid-cols-3 desktop:-mt-4',
+          // Busca + 5 filtros (com Banco e Contexto) ou busca + 4.
+          showBank && household
+            ? 'desktop:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]'
+            : 'desktop:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]',
+        )}
       >
         <div className="relative col-span-2 tablet:col-span-3 desktop:col-span-1">
           <label htmlFor="busca-lancamentos" className="sr-only">
@@ -345,6 +367,8 @@ export function TransactionsPage() {
           onValueChange={(v) => {
             setFilter({ categoria: v === ALL ? undefined : v });
           }}
+          // Celular: com o Banco, a Categoria ocupa a linha e Pagamento | Banco ficam lado a lado.
+          className={showBank ? 'col-span-2 tablet:col-span-1' : undefined}
         />
         <Select
           label="Pagamento"
@@ -357,6 +381,21 @@ export function TransactionsPage() {
             setFilter({ pagamento: PAYMENT_METHODS.find((m) => m === v) });
           }}
         />
+        {showBank ? (
+          <Select
+            label="Banco"
+            options={[
+              { value: ALL, label: 'Todos' },
+              ...BANKS.map((b) => ({ value: bankUrlValue(b), label: BANK_LABEL[b] })),
+              { separator: 'sem-banco' },
+              { value: bankUrlValue(null), label: BANK_NONE_LABEL },
+            ]}
+            value={banco ?? ALL}
+            onValueChange={(v) => {
+              setFilter({ banco: BANK_URL_VALUES.find((b) => b === v) });
+            }}
+          />
+        ) : null}
         {household ? (
           <Select
             label="Contexto"
@@ -371,6 +410,8 @@ export function TransactionsPage() {
                 search: (prev) => ({
                   ...prev,
                   categoria: undefined,
+                  // O casal não tem banco: o filtro sai junto.
+                  ...(v === 'casal' ? { banco: undefined } : {}),
                   contexto: v === 'todos' ? 'todos' : undefined,
                   ...(v === 'pessoal' || v === 'casal' ? { escopo: v } : {}),
                 }),
@@ -493,6 +534,7 @@ export function TransactionsPage() {
                 today={today}
                 members={household?.members ?? []}
                 hasMore={list.hasNextPage}
+                showNoBank={banco === 'sem'}
                 typeFilter={
                   search.tipo === 'despesa'
                     ? 'expense'
