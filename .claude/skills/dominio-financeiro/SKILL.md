@@ -1,6 +1,6 @@
 ---
 name: dominio-financeiro
-description: Regras de negócio financeiras do projeto — tipos de transação, categorias, orçamento, parcelamento, regras do casal (50/50, quem pagou, acerto acumulado, privacidade) e interpretação de frases em pt-BR ("ontem", "50 conto", "R$ 1.200,50", "no casal"). Use ao implementar regras de domínio, casos de uso, tools MCP ou testes com frases reais.
+description: Regras de negócio financeiras do projeto — tipos de transação, categorias, banco (só pessoal), orçamento, parcelamento, regras do casal (50/50, quem pagou, acerto acumulado, privacidade) e interpretação de frases em pt-BR ("ontem", "50 conto", "R$ 1.200,50", "no casal"). Use ao implementar regras de domínio, casos de uso, tools MCP ou testes com frases reais.
 ---
 
 # Domínio financeiro
@@ -11,6 +11,15 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 - Contexto: **pessoal** (`owner_id`) ou **casal** (`household_id`) — exatamente um.
 - Campos: valor, tipo, categoria, data (`occurred_on`), descrição, forma de pagamento
   (`pix`, `debit`, `credit`, `cash`, `boleto`, `transfer`, `other`), `created_by`.
+- **Banco** (`bank`, migração 0012, decidido em 2026-11-28): `bradesco` | `itau` | `nubank` |
+  `other` (Bradesco, Itaú, Nubank, Outros — lista fixa). Existe **só no pessoal**: obrigatório em
+  lançamento pessoal novo (despesa e receita) e ao editar; o casal **nunca** tem banco (CHECK
+  `household_id is null or bank is null`; create → 400, PATCH → 422) — o usuário decidiu que o
+  banco não muda nada no espaço do casal. Lançamentos pessoais anteriores à regra ficam `null`
+  ("Sem banco", sem backfill) e só deixam de ser nulos quando o dono edita. Parcelado: todas as
+  parcelas com o mesmo banco. Filtro `bank=none` = só **pessoais** sem banco; "Gastos por banco"
+  (`dashboard/spending-by-bank`) conta só despesas pessoais, nunca a metade do casal, nem no
+  consolidado.
 - **Parcelamento** ("em 10x"): gera N transações mensais vinculadas por `installment_group_id`,
   `installment_number`/`installment_total`, mesmo dia (ou último dia do mês). Valor dividido em
   centavos; resto vai para a 1ª parcela. Sem gestão de fatura no v1.
@@ -37,21 +46,25 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 
 ## Interpretação de frases (pt-BR) — usada pelo Claude via MCP
 
-| Frase                                      | Interpretação                                                                           |
-| ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| "gastei 45 no iFood ontem"                 | expense 4500, Restaurantes e delivery, data = hoje−1 (São Paulo), desc "iFood", pessoal |
-| "recebi 3.200 de salário"                  | income 320000, Salário, hoje                                                            |
-| "50 conto de uber"                         | expense 5000, Transporte                                                                |
-| "R$ 1.200,50"                              | 120050 centavos (ponto = milhar, vírgula = decimal)                                     |
-| "1,5k" / "2 mil" / "mil e duzentos"        | 150000 / 200000 / 120000                                                                |
-| "anteontem", "sexta passada", "dia 5"      | datas relativas; "dia 5" no futuro → mês anterior                                       |
-| "gastei 200 no mercado, conta do casal"    | casal, paid_by = quem fala                                                              |
-| "a Ana pagou 120 da luz do casal"          | casal, paid_by = Ana (membro)                                                           |
-| "comprei uma TV de 3 mil em 10x no cartão" | 10 parcelas de 30000, forma `credit`                                                    |
-| sem menção a casal                         | pessoal                                                                                 |
+| Frase                                       | Interpretação                                                                           |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| "gastei 45 no iFood ontem"                  | expense 4500, Restaurantes e delivery, data = hoje−1 (São Paulo), desc "iFood", pessoal |
+| "recebi 3.200 de salário"                   | income 320000, Salário, hoje                                                            |
+| "50 conto de uber"                          | expense 5000, Transporte                                                                |
+| "R$ 1.200,50"                               | 120050 centavos (ponto = milhar, vírgula = decimal)                                     |
+| "1,5k" / "2 mil" / "mil e duzentos"         | 150000 / 200000 / 120000                                                                |
+| "anteontem", "sexta passada", "dia 5"       | datas relativas; "dia 5" no futuro → mês anterior                                       |
+| "gastei 200 no mercado, conta do casal"     | casal, paid_by = quem fala                                                              |
+| "a Ana pagou 120 da luz do casal"           | casal, paid_by = Ana (membro)                                                           |
+| "comprei uma TV de 3 mil em 10x no cartão"  | 10 parcelas de 30000, forma `credit`                                                    |
+| "gastei 45 no iFood no Nubank"              | pessoal, `bank` nubank ("no Itaú/Itau" → itau, "no Bradesco" → bradesco)                |
+| "paguei 30 de uber no Inter"                | pessoal, `bank` other (qualquer banco fora da lista)                                    |
+| "paguei 150 da farmácia do casal no Nubank" | casal, **sem** `bank` (o banco citado é ignorado)                                       |
+| sem menção a casal                          | pessoal                                                                                 |
 
 **Na dúvida, perguntar** (não chutar): contexto ambíguo ("pagamos"), valor ausente, categoria
-sem correspondência razoável, data impossível. Sinônimos de casal: "casal", "nosso", "da casa",
+sem correspondência razoável, data impossível, **lançamento pessoal sem banco dito** (chutar o
+banco põe o gasto na conta errada sem ninguém perceber — o formulário também não pré-marca). Sinônimos de casal: "casal", "nosso", "da casa",
 "conta conjunta", "dividido".
 
 Corpus de frases de teste em `packages/mcp/test/fixtures/frases.json` (Fase 4).
