@@ -10,14 +10,14 @@ import { LAURA, SANDRO } from './helpers';
 
 /**
  * Capturas dos gastos recorrentes (ADR 0027) para a revisão de design, em
- * `docs/design/review/recorrentes/` (1440 claro e 360 escuro). Só com `CAPTURE=1`:
+ * `apps/web/e2e/.capturas/recorrentes/`, fora do git (1440 claro e 360 escuro). Só com `CAPTURE=1`:
  * `CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop recorrentes-capturas`.
  * Usa os recorrentes do seed; as telas do lançamento gerado e dos piores casos criam dados
  * pela API (rode `pnpm db:seed` depois para voltar ao seed).
  */
 test.skip(!process.env.CAPTURE, 'capturas só com CAPTURE=1');
 
-const OUT = '../../docs/design/review/recorrentes';
+const OUT = 'e2e/.capturas/recorrentes';
 const ORIGIN = 'http://localhost:5173';
 
 const SHOTS = [

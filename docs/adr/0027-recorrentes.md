@@ -124,7 +124,7 @@ SET NULL`) + `recurring_month` (1º dia do mês da cobrança, nunca reescrito pe
 
 ## Revisão 2026-11-29: "Ainda vai cair" com os lançados de data futura e a conta completa
 
-Decidido com o usuário (design aprovado em `docs/design/opcoes/src/opcoes-previsto-detalhes.html`).
+Decidido com o usuário (design aprovado em `opcoes-previsto-detalhes.pdf`, fora do repositório).
 
 - **Correção**: no mês em andamento, uma despesa **já lançada com data depois de hoje** dentro do
   mês (parcela do dia 20 vista no dia 10, avulsa agendada) ficava fora de "Gasto até agora"

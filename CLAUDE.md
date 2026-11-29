@@ -69,8 +69,10 @@ sobe API :3000 e web :5173 se não estiverem no ar e os derruba ao fim). Projeto
 uma vez com Sandro e Laura — o login tem rate limit — e salva as sessões em `e2e/.auth/`),
 `desktop` (1500×1000) e `mobile-360` (ignora `*.desktop-only.spec.ts`); `workers: 1` (os
 fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/acerto, autorizar
-(OAuth), breakpoint 1440, screenshots. Capturas para o manual:
-`CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop screenshots`.
+(OAuth), breakpoint 1440. Capturas do manual (gravam em `docs/manual/capturas/`, versionadas):
+`pnpm --filter @repo/web capture:manual`. Capturas de revisão de design (`CAPTURE=1`; specs
+`screenshots`, `status-financeiro-capturas`, `previsto-detalhes-capturas`,
+`recorrentes-capturas`) gravam em `apps/web/e2e/.capturas/`, **fora do git**. E2E fica fora do CI.
 
 ## API (rotas em `/api`, contrato em `packages/shared`, OpenAPI em `GET /api/openapi.json` fora de produção)
 
@@ -237,8 +239,9 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
 ## Entrega final (pedida pelo usuário em 2026-11-24)
 
 Quando a implementação estiver concluída, testada e funcionando, gerar **três PDFs** (decidido em 2026-11-25: instalação, usuário, técnica) em
-`docs/manual/` (fonte HTML/CSS no estilo Tinta & Papel, gerados com o Edge headless como em
-`docs/design/opcoes/tools/`):
+`docs/manual/` (fonte HTML/CSS no estilo Tinta & Papel em `docs/manual/src/`, gerados com o Edge
+headless por `docs/manual/tools/build.ps1`). **Os PDFs ficam fora do git** (`.gitignore`) e são
+publicados como anexos da GitHub Release (v1.0.0; ao regerar, anexe numa release nova). Conteúdo:
 
 Pedido reforçado pelo usuário: linguagem **fácil de entender**, muitas **figuras** (capturas
 reais, diagramas simples, setas/destaques nos passos) e um **guia de instalação** completo.
@@ -257,8 +260,9 @@ reais, diagramas simples, setas/destaques nos passos) e um **guia de instalaçã
    isolamento (RLS), segurança, design system, testes, deploy (Vercel + Neon), como rodar e
    evoluir, e como o projeto foi desenvolvido (fases, agentes, skills, decisões com o usuário).
 
-Manter ao longo das fases o que for necessário para isso (capturas em `docs/design/review/`,
-ADRs atualizados).
+Manter ao longo das fases o que for necessário para isso (capturas do manual em
+`docs/manual/capturas/`, pareceres em `docs/design/review/<fase>/parecer.md` — PNGs de revisão
+ficam fora do git —, ADRs atualizados).
 
 ## Agentes e skills
 

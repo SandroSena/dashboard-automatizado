@@ -1,6 +1,6 @@
 /**
  * "Status financeiro" (ADR 0028) — domínio e caso de uso com repositórios em memória: o exemplo
- * aprovado no design (docs/design/opcoes/tools/gen-status-financeiro.mjs: veio −R$ 6.395,53, hoje
+ * aprovado no design (PDF de opções, fora do repositório: veio −R$ 6.395,53, hoje
  * −R$ 7.110,13, fim de dezembro R$ 801,48, mais baixo −R$ 10.298,83 em 14/12, volta ao positivo
  * 15/12), mês curto, ponto de partida (fim do dia; no mês corrente; hoje = último dia),
  * recorrente já gerado não duplica, parcela futura (mês seguinte não entra), cobrança de hoje

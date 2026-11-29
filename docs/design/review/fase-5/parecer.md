@@ -1,7 +1,7 @@
 # Parecer de design — Fase 5, "Editar painel"
 
 **Revisão:** designer-ux-ui · 24/11/2026 · branch `feat/fase-5-personalizacao`
-**Referência:** `docs/design/opcoes/fase5-editar-painel.pdf` (abordagem A, aprovada com todas as recomendações)
+**Referência:** `fase5-editar-painel.pdf` (PDF de opções fora do repositório; abordagem A, aprovada com todas as recomendações)
 **Capturas:** as 12 do front nesta pasta + `revisao-*.png` (geradas nesta revisão: tablet 800,
 teclado/foco no escuro, gaveta com oculto, celular do casal com bloco movido, diálogo de descarte).
 

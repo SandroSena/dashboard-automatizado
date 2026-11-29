@@ -1,6 +1,6 @@
 # Princípios de design — Finanças
 
-Valem para qualquer direção visual escolhida (ver `docs/design/opcoes/`). Quando dois princípios
+Valem para qualquer direção visual escolhida (as propostas em PDF ficaram fora do repositório; a escolhida está em `tokens.md`). Quando dois princípios
 entrarem em conflito, vence o que aparece primeiro na lista.
 
 ## 1. Privacidade é visível

@@ -5,7 +5,7 @@
 ## Contexto
 
 No primeiro mês de uso metade do painel ficava vazia ("aparece a partir do segundo mês") e o
-KPI mostrava "+R$ X vs out/26" comparando com zero (`docs/design/opcoes/fase7-painel-primeiro-mes.pdf`).
+KPI mostrava "+R$ X vs out/26" comparando com zero (`fase7-painel-primeiro-mes.pdf`, PDF de opções fora do repositório).
 A opção A ("Mês em foco") põe o mês dia a dia no topo: régua do mês, Ritmo do mês, Dias do mês,
 Destaques e Lançamentos recentes; no casal, os mesmos blocos só com despesas do casal.
 

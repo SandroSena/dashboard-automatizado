@@ -2,7 +2,7 @@
 
 Revisão de 25/11/2026, feita pelo designer antes de a fase ser dada como pronta. Comparei as
 40 capturas desta pasta (10 telas × 1440/360 × claro/escuro) com o PDF aprovado
-`docs/design/opcoes/fase6-parcelas.pdf`, no qual o usuário escolheu todas as recomendações:
+`fase6-parcelas.pdf` (PDF de opções fora do repositório), no qual o usuário escolheu todas as recomendações:
 1A, 2A, 3G1, 4B, 5C e 6L2, com R1 = "saldo até hoje".
 
 ## Parecer final (2ª rodada, 25/11/2026): **aprovado**

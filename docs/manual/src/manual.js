@@ -2,8 +2,8 @@
 // Comportamento comum dos documentos do manual (roda no Edge antes de imprimir).
 //
 // 1. Capturas: <div class="shot" data-cap="nome.png" [data-fallback="caminho"] data-src="app|usuario">
-//    tenta ../capturas/nome.png; se não existir, o data-fallback (captura já aprovada em
-//    docs/design/review); se nada existir, vira placeholder "Captura pendente" com o nome do
+//    tenta ../capturas/nome.png; se não existir, o data-fallback (caminho alternativo; hoje
+//    nenhum HTML usa); se nada existir, vira placeholder "Captura pendente" com o nome do
 //    arquivo. Trocar uma figura = pôr o arquivo em docs/manual/capturas/ e gerar de novo.
 //    Destaques (.mark, .hl, .arrows, .redact) só aparecem quando há imagem.
 // 2. Sumário: preenche .pg[data-for] com window.PAGINAS (arquivo <doc>.paginas.js, gerado

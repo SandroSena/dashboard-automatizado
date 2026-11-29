@@ -3,7 +3,7 @@
 **Status: Ajustes necessários** — 4 itens bloqueantes, todos pequenos. Depois deles, aprovado
 sem nova rodada completa: basta eu conferir os screenshots atualizados.
 
-Revisado por: designer-ux-ui · 24/11/2026 · referência: `docs/design/opcoes/opcao-1-tinta-e-papel-v2.pdf`,
+Revisado por: designer-ux-ui · 24/11/2026 · referência: `opcao-1-tinta-e-papel-v2.pdf` (PDF de opções fora do repositório),
 `docs/design/design-system-v0.md`, `docs/design/tokens.md`.
 
 Material revisado: screenshots em `docs/design/review/fase-1/` (dashboard claro, escuro, escuro

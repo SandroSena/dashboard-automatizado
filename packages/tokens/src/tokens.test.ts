@@ -7,7 +7,7 @@ import { semanticColor, sequentialMix, themes, type SemanticColorName } from './
 const TEXT = 4.5; // WCAG 1.4.3 — texto
 const GRAPHIC = 3; // WCAG 1.4.11 — elementos gráficos e foco
 
-/** Pares da página 2 da v2 (docs/design/opcoes/opcao-1-tinta-e-papel-v2.pdf) + complementos. */
+/** Pares da página 2 da v2 (opcao-1-tinta-e-papel-v2.pdf, PDF de opções fora do repositório) + complementos. */
 const pairs: [fg: SemanticColorName, bg: SemanticColorName, min: number][] = [
   ['text', 'bg', TEXT],
   ['text', 'surface', TEXT],

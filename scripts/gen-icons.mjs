@@ -1,7 +1,7 @@
 // Gera os ícones do app (favicon + atalho no celular) em apps/web/public a partir dos SVGs da
 // opção B aprovada ("F" papel sobre Azul-tinta, cor FIXA — não acompanha a cor de destaque).
 // Decisão e contexto: docs/design/design-system-v0.md (seção "Marca: ícone do app") e
-// docs/design/opcoes/icone-do-app.pdf.
+// icone-do-app.pdf (PDF de opções fora do repositório).
 //
 // Uso: pnpm --filter @repo/web icons     (ou: node scripts/gen-icons.mjs)
 // Requer o Edge instalado (mesmo Playwright do e2e, `channel: 'msedge'`). Os arquivos gerados

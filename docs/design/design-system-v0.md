@@ -361,7 +361,7 @@ categoria, por id estável)._
 
 ## 18. Parcelas e meses futuros — Fase 6 (25/11/2026, escolhas 1A · 2A · 3G1 · 4B · 5C · 6L2)
 
-Fonte: `docs/design/opcoes/fase6-parcelas.pdf` (aprovado pelo usuário). Parecer da revisão em
+Fonte: `fase6-parcelas.pdf` (PDF de opções fora do repositório; aprovado pelo usuário). Parecer da revisão em
 `docs/design/review/fase-6/parecer.md`.
 
 - **Token `--size-overlay-panel` = 560px**: painel lateral (ex.: "Compra parcelada"), da família
@@ -390,7 +390,7 @@ valores não realizados, mesma escala para todos os meses)._
 
 ## 19. O painel no primeiro mês — Fase 7, opção A "Mês em foco" (25/11/2026)
 
-Fonte: `docs/design/opcoes/fase7-painel-primeiro-mes.pdf`. O usuário escolheu a opção A, o
+Fonte: `fase7-painel-primeiro-mes.pdf` (PDF de opções fora do repositório). O usuário escolheu a opção A, o
 casal completo, estimativa só a partir do dia 5, aviso com margem de 5 p.p., e Fluxo e Maiores
 gastos ocultos no padrão. Parecer em `docs/design/review/fase-7/parecer.md`.
 
@@ -420,8 +420,8 @@ gastos ocultos no padrão. Parecer em `docs/design/review/fase-7/parecer.md`.
   parcelas P. Casal: Resumo · Ritmo + Por categoria · Últimas despesas + Dias · Previsto +
   Acertos · Quem pagou (Inteira, série no tempo). **Destaques** passa a vir oculto (repetia a
   média do Resumo, a estimativa do Ritmo e a 1ª categoria). Regra para blocos futuros: juntar na
-  mesma linha blocos de altura parecida, e séries no tempo pedem largura. Antes/depois em
-  `docs/design/review/layout-padrao/`.
+  mesma linha blocos de altura parecida, e séries no tempo pedem largura. Antes/depois nas
+  capturas de revisão (fora do git; o `layout-padrao-capturas` saiu com elas).
 
 _Origem: GOV.UK (não informar só por cor; linguagem simples), Carbon (escala sequencial e
 elevação por cor no escuro), Material 3 (escala derivada da cor dinâmica), skill
@@ -429,7 +429,7 @@ elevação por cor no escuro), Material 3 (escala derivada da cor dinâmica), sk
 
 ## 20. Marca: ícone do app — opção B (25/11/2026, escolhida pelo usuário)
 
-Fonte: `docs/design/opcoes/icone-do-app.pdf`. "F" itálico cor de papel (`#fdfcf8`) sobre
+Fonte: `icone-do-app.pdf` (PDF de opções fora do repositório). "F" itálico cor de papel (`#fdfcf8`) sobre
 Azul-tinta (`#1e5099`, o destaque padrão do tema claro).
 
 - **Cor fixa**: o ícone não acompanha a cor de destaque escolhida pela pessoa (o navegador e o
@@ -449,12 +449,12 @@ Azul-tinta (`#1e5099`, o destaque padrão do tema claro).
   (`--color-bg` escuro) no escuro, por `prefers-color-scheme`. Limite conhecido: segue o tema
   do sistema, não a escolha manual em Preferências (sincronizar exigiria mexer no script
   anti-flash e no hash do CSP — fica para depois, se incomodar).
-- **Prova**: `docs/design/review/icone/` (folha com 16/32 ampliados, cantos, zona segura do
+- **Prova**: folha de revisão (fora do git; 16/32 ampliados, cantos, zona segura do
   maskable e a aba do navegador claro/escuro).
 
 ## 21. Redesenho premium — Fase 3, demais telas (26/11/2026)
 
-Revisão do designer em 26/11/2026 (capturas em `docs/design/review/premium-fase-3/`). Movimento
+Revisão do designer em 26/11/2026 (capturas de revisão fora do git). Movimento
 detalhado no [ADR 0026](../adr/0026-movimento.md#fase-3-demais-telas--o-que-entrou).
 
 - **Indicador deslizante** (aba ativa do menu em `rule`, Pessoal/Casal em `accent`, pílula do
@@ -483,7 +483,7 @@ detalhado no [ADR 0026](../adr/0026-movimento.md#fase-3-demais-telas--o-que-entr
 
 ## 22. Banco nos lançamentos — cores das marcas (28/11/2026, decisão do usuário)
 
-Fonte: `docs/design/opcoes/opcoes-banco.pdf` (p. 2 = proposta original sem cor de marca; p. 3 =
+Fonte: `opcoes-banco.pdf` (PDF de opções fora do repositório; p. 2 = proposta original sem cor de marca; p. 3 =
 cores aprovadas). Escolhas do usuário: bloco **opção A** (barras horizontais ordenadas),
 formulário **F1** (quatro botões, nenhum marcado), banco **só em lançamentos pessoais**, e as
 **cores das marcas** nas barras. Busca reproduzível em `docs/design/opcoes/tools/cores-bancos.mjs`.
@@ -543,8 +543,9 @@ Machado 2009 (daltonismo), skill `dataviz-financeiro`._
 
 ### 23.2 Recorrentes (29/11/2026 — escolhas do `opcoes-recorrentes.pdf`, delegadas ao designer)
 
-Fonte: `docs/design/opcoes/src/opcoes-recorrentes.html` (PDF em `opcoes/opcoes-recorrentes.pdf`).
-Capturas aprovadas: `docs/design/review/recorrentes/` (24, 1440 claro e 360 escuro). Regras do
+Fonte: `opcoes-recorrentes.pdf` (PDF de opções fora do repositório).
+Capturas aprovadas: 24 (1440 claro e 360 escuro), refeitas pelo `recorrentes-capturas` (fora
+do git). Regras do
 produto no [ADR 0027](../adr/0027-recorrentes.md).
 
 - **N2 — aba dentro de Lançamentos** (`/lancamentos/recorrentes`): abas "Lançamentos ·
@@ -722,8 +723,8 @@ explícitos, estados vazio/erro), Atlassian (cartões de resumo com o cálculo v
 
 Página própria, **só pessoal**, no menu entre Lançamentos e Orçamentos (L1). Regras do produto no
 [ADR 0028](../adr/0028-status-financeiro.md) e na revisão "próximo mês"; tudo pronto da API
-(`GET /api/dashboard/balance-status`), o front não soma dinheiro. Capturas aprovadas em
-`docs/design/review/status-financeiro/` e `docs/design/review/status-proximo-mes/`.
+(`GET /api/dashboard/balance-status`), o front não soma dinheiro. Capturas aprovadas refeitas por
+`status-financeiro-capturas` em `apps/web/e2e/.capturas/` (fora do git).
 
 - **Layout A**: dois cartões lado a lado a partir de 1024px (empilhados antes, o corrente
   primeiro), com as linhas da conta alinhadas entre si (`subgrid`). O corrente tem a régua cheia
@@ -761,8 +762,8 @@ Spectrum (copy direta: "sobra no mês" / "falta no mês")._
 
 ## 25. Auditoria de acabamento com as skills do Emil (29/11/2026, PR #24)
 
-Revisão do app inteiro com `.claude/skills/emil-design-eng` e afins. Antes e depois em
-`docs/design/review/auditoria-emil/`.
+Revisão do app inteiro com `.claude/skills/emil-design-eng` e afins. Antes e depois em capturas
+de revisão fora do git.
 
 - **Folhas** (menu do celular, filtros, compra parcelada): sem alça; botão **X de 40px** no canto,
   fora da rolagem. O menu fecha ao tocar num item.

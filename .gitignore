@@ -22,3 +22,9 @@ backups/
 
 # Sessões salvas pelo setup do Playwright (E2E)
 apps/web/e2e/.auth/
+
+# Artefatos pesados fora do git: PDFs do manual vão para a Release; capturas de revisão são locais
+docs/manual/*.pdf
+docs/design/review/**/*.png
+docs/design/opcoes/*.pdf
+apps/web/e2e/.capturas/

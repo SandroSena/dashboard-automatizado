@@ -6,7 +6,7 @@
 ## Contexto
 
 O painel mostra cada mês isolado (receitas − despesas do mês). O usuário quer uma página nova
-("Status financeiro", design em `docs/design/opcoes/opcoes-status-financeiro.pdf`) que responda
+("Status financeiro", design em `opcoes-status-financeiro.pdf`, fora do repositório) que responda
 "quanto sobra — ou falta — no fim do mês", **carregando** o que sobrou ou faltou nos meses
 anteriores, e mostrando quando o saldo fica mais baixo dentro do mês. Decisões do usuário:
 

@@ -2,12 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { LAURA, openLaunch, SANDRO } from './helpers';
 
 /**
- * Capturas para a revisão de design (docs/design/review/fase-3). Só roda com `CAPTURE=1`:
+ * Capturas para a revisão de design (apps/web/e2e/.capturas/fase-3, fora do git). Só roda com `CAPTURE=1`:
  * `CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop screenshots`.
  */
 test.skip(!process.env.CAPTURE, 'capturas só com CAPTURE=1');
 
-const OUT = '../../docs/design/review/fase-3';
+const OUT = 'e2e/.capturas/fase-3';
 
 type Theme = 'light' | 'dark';
 const SIZES = [

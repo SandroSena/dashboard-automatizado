@@ -1,13 +1,14 @@
 # Capturas e figuras dos três PDFs
 
 Fontes em `docs/manual/src/` (`guia-de-instalacao.html`, `manual-do-usuario.html`,
-`documentacao-tecnica.html`). Os PDFs saem em `docs/manual/*.pdf`.
+`documentacao-tecnica.html`). Os PDFs saem em `docs/manual/*.pdf` (fora do git) e são publicados como anexos da
+[Release v1.0.0](https://github.com/SandroSena/dashboard-automatizado/releases/tag/v1.0.0).
 
 ## Como trocar uma figura
 
 Cada captura no HTML é um `<div class="shot" data-cap="<arquivo>.png">`. Ao gerar o PDF, o
 `manual.js` procura **`docs/manual/capturas/<arquivo>.png`** e usa o arquivo se ele existir. Se
-não existir, usa a captura aprovada de `docs/design/review/` indicada em `data-fallback`. Se não
+não existir, usa o caminho indicado em `data-fallback` (hoje nenhum HTML usa). Se não
 houver nenhuma das duas, aparece o quadro tracejado **"Captura pendente"** com o nome do arquivo.
 
 Ou seja: para trocar uma figura, é só salvar o arquivo com o nome certo em
@@ -134,7 +135,7 @@ Os recortes `painel-topo`, `painel-ritmo`, `painel-dias-destaques`, `dia-aberto`
 antigas foram mantidas.
 
 As capturas do painel, do casal, do Editar painel, do tema escuro e do Petróleo deixaram de vir
-de `docs/design/review/fase-5-*` (a tabela abaixo vale para o que sobrou).
+das capturas de revisão da fase 5 (hoje fora do git) (a tabela abaixo vale para o que sobrou).
 
 ## Redesenho premium (26/11/2026): tudo recapturado
 
@@ -145,7 +146,7 @@ e os recortes, destaques e textos do manual foram revistos. O spec agora espera 
 dos elementos de cada captura (px da imagem), usadas para calcular `tools/recortes.json` e as
 posições dos destaques em vez de medir a olho.
 
-**Novas capturas** (antes vinham de `docs/design/review/fase-5-*` pelo `data-fallback`, que saiu
+**Novas capturas** (antes vinham das capturas de revisão da fase 5 (hoje fora do git) pelo `data-fallback`, que saiu
 dos três HTML): `preferencias`, `lancar-1440`/`-360`, `categorias`, `categoria-personalizada`,
 `orcamentos`, `sair-casal-bloqueado`, `autorizar-1440`/`-360` (pedido do claude.ai, sem o aviso
 de programa local); e duas para o que é novo: `cabecalho-1024-claro` (a busca vira lupa abaixo de
@@ -188,7 +189,7 @@ Banco, a lista ganhou o filtro e o painel ganhou o bloco):
 | `banco-filtrado-1440-claro.png`                               | Reserva (lista com `banco=nubank`)                   |
 | `banco-painel-1440-claro.png` / `-outubro-` / `-consolidado-` | Bloco "Gastos por banco" (recorte pelo próprio spec) |
 
-O mesmo teste refaz as capturas do painel em `docs/design/review/banco/` (`banco-painel-*`,
+O mesmo teste refaz as capturas do painel em `apps/web/e2e/.capturas/banco/` (fora do git) (`banco-painel-*`,
 `banco-revisao-painel-*`). Recortes ajustados à janela mais alta: `lancar-preenchido`,
 `lancar-parcelas`, `editar-lancamento`; `proximas-parcelas` passou a recortar só a coluna da
 direita (o bloco divide a linha com "Gastos por banco").
@@ -258,7 +259,7 @@ capturas não dependem da ordem dos blocos e ficaram).
   e `casal-blocos` (Ritmo, Por categoria, Últimas despesas e Dias). Destaques recalculados.
 - **Gastos por banco:** o bloco divide a linha com Dias do mês, que é mais alto; o spec recorta
   até o fim do conteúdo (não da célula esticada), e as figuras mantêm 896×626 e 896×584.
-- Legendas com data passaram para 29 nov. As capturas de revisão em `docs/design/review/banco` e
+- Legendas com data passaram para 29 nov. As capturas de revisão em `apps/web/e2e/.capturas/banco` e
   `recorrentes` que o spec também grava foram restauradas (são histórico).
 
 ## Status financeiro, ponto de partida e auditoria (29/11/2026)
@@ -298,7 +299,7 @@ ficaram 88px mais baixos (destaques recalculados); `painel-ritmo`, `painel-dia-a
 `casal-ex-membro` subiram 58 e 56px; `casal-saldo-ate-hoje` foi refeito (o número do saldo ficou
 menor) e `busca-compra` andou 174px para a direita (o menu ficou mais largo). Destaques do topo
 de todas as telas e da lupa em 1024px reposicionados. As capturas de revisão em
-`docs/design/review/` que o spec também grava foram restauradas (são histórico).
+`apps/web/e2e/.capturas/` que o spec também grava foram restauradas (são histórico).
 
 ## A conta completa do Previsto do mês (29/11/2026, PR #27)
 
@@ -322,4 +323,4 @@ vem no seed) tem os recorrentes do seed, o curso, o seguro do carro (4/10) e o f
 | `previsto-ver-lancamentos-1440-claro.png`  | `recortes/previsto-ver-lancamentos.png` (Próximas parcelas aberta) |
 
 Destaques calculados pelas caixas (`MANUAL_BOXES`). As capturas de revisão em
-`docs/design/review/recorrentes/` que o mesmo teste grava foram restauradas (são histórico).
+`apps/web/e2e/.capturas/recorrentes/` que o mesmo teste grava foram restauradas (são histórico).

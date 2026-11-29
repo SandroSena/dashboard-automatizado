@@ -440,10 +440,10 @@ test('lançar, parcelas e editar', async ({ browser, playwright }) => {
 /**
  * Campo banco (§22): erro "Escolha o banco.", completar um lançamento antigo (outubro de Sandro
  * no seed fica sem banco), o filtro Banco na lista e o bloco "Gastos por banco" do painel. As do
- * painel também atualizam `docs/design/review/banco/` (as antigas eram de antes dos ajustes).
+ * painel também atualizam `apps/web/e2e/.capturas/banco/` (pasta fora do git).
  */
 test('banco: formulário, lançamento antigo, filtro e painel', async ({ browser }) => {
-  const REVIEW = '../../docs/design/review/banco';
+  const REVIEW = 'e2e/.capturas/banco';
   await shoot(browser, {
     file: 'banco-erro-1440-claro.png',
     size: 'desktop',
@@ -569,7 +569,7 @@ test('categorias: nova categoria com a grade de cores', async ({ browser }) => {
 
 /**
  * Redesenho premium (Fase 4 do premium): as telas que o manual ainda tirava de
- * `docs/design/review/fase-5-*` — Preferências, Lançar, Categorias (e a cor personalizada),
+ * as capturas da revisão da fase 5 (fora do git) — Preferências, Lançar, Categorias (e a cor personalizada),
  * Orçamentos, Membros com saldo pendente e Autorizar —, o cabeçalho com a lupa (1024) e
  * Lançamentos em "Pessoal e casal" rolado (dia fixo com a soma "saiu · entrou").
  */
@@ -1231,7 +1231,7 @@ test('recorrentes: lista, criar, valor, cancelar, gerado e casal', async ({
 });
 
 /** Capturas de revisão do designer (§23.3), fora do manual. */
-const REVIEW = '../../docs/design/review/recorrentes';
+const REVIEW = 'e2e/.capturas/recorrentes';
 
 test('previsto do mês: painel pessoal, casal e com a parte do casal', async ({
   browser,

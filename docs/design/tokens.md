@@ -3,7 +3,7 @@
 Fonte da verdade: `packages/tokens/src/tokens/*.ts` (tipado). O build gera
 `packages/tokens/dist/tokens.css` (CSS puro) e `packages/tokens/dist/tailwind-theme.css`
 (Tailwind v4). Decisões e referências de origem: [`design-system-v0.md`](./design-system-v0.md).
-Direção aprovada: **Tinta & Papel v2** (`docs/design/opcoes/opcao-1-tinta-e-papel-v2.pdf`).
+Direção aprovada: **Tinta & Papel v2** (`opcao-1-tinta-e-papel-v2.pdf`, PDF de opções fora do repositório).
 
 ## Como consumir
 

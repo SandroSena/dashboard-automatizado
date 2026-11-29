@@ -184,8 +184,8 @@ packages/mcp      Tools MCP (SDK v2), montadas na API em /mcp
 packages/tokens   Design tokens tipados → variáveis CSS + tema Tailwind
 packages/config   tsconfig compartilhados
 docs/adr          25 decisões de arquitetura
-docs/design       Design system "Tinta & Papel", propostas e revisões
-docs/manual       Guia de instalação, manual do usuário e documentação técnica (PDF)
+docs/design       Design system "Tinta & Papel" e pareceres das revisões
+docs/manual       Fonte HTML do guia, do manual e da documentação técnica (PDFs na Release)
 ```
 
 ### 🛡️ Princípios que não se negociam
@@ -221,14 +221,14 @@ próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 
 ## 📚 Documentação
 
-|                                                                 |                                                                    |
-| --------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 📘 [Guia de instalação](docs/manual/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
-| 📗 [Manual do usuário](docs/manual/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
-| 📙 [Documentação técnica](docs/manual/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
-| 🧭 [Decisões de arquitetura](docs/adr/README.md)                | Os 27 ADRs, do monorepo aos gastos recorrentes                     |
-| 🎨 [Design system](docs/design/design-system-v0.md)             | Tokens, componentes e regras visuais do "Tinta & Papel"            |
-| 🔌 [Contrato OAuth do MCP](docs/mcp-oauth-contract.md)          | Como o conector do Claude se autentica                             |
+|                                                                                                                                   |                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 📘 [Guia de instalação](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
+| 📗 [Manual do usuário](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
+| 📙 [Documentação técnica](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
+| 🧭 [Decisões de arquitetura](docs/adr/README.md)                                                                                  | Os 27 ADRs, do monorepo aos gastos recorrentes                     |
+| 🎨 [Design system](docs/design/design-system-v0.md)                                                                               | Tokens, componentes e regras visuais do "Tinta & Papel"            |
+| 🔌 [Contrato OAuth do MCP](docs/mcp-oauth-contract.md)                                                                            | Como o conector do Claude se autentica                             |
 
 ## 🤝 Como contribuir
 

@@ -2,7 +2,7 @@
 
 Revisão de 25/11/2026. Comparei as 28 capturas desta pasta (`primeiro-mes-*` e `historico-*`,
 painel e casal, 1440/360, claro/escuro, mais dia aberto, régua "na frente", selo "Novo",
-Editar painel e mês futuro) com o PDF aprovado `docs/design/opcoes/fase7-painel-primeiro-mes.pdf`.
+Editar painel e mês futuro) com o PDF aprovado `fase7-painel-primeiro-mes.pdf` (PDF de opções fora do repositório).
 O usuário escolheu:
 
 - a opção A "Mês em foco";

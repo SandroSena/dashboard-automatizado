@@ -2,7 +2,7 @@ pnpm-lock.yaml
 dist
 coverage
 storybook-static
-# HTML gerado das opções de direção visual (fonte dos PDFs em docs/design/opcoes)
+# Fontes do ícone e ferramentas de cor das opções de direção visual (docs/design/opcoes)
 docs/design/opcoes/src
 docs/design/opcoes/tools
 # Service Worker gerado pelo MSW (stories)

@@ -3,14 +3,14 @@ import { SANDRO } from './helpers';
 
 /**
  * Capturas da conta completa do "Previsto do mês" (C1 + P1 + B1, design aprovado em
- * `docs/design/opcoes/opcoes-previsto-detalhes.pdf`) para a revisão de design, em
- * `docs/design/review/previsto-detalhes/` (1440 e 360, claro e escuro). Só com `CAPTURE=1`:
+ * `opcoes-previsto-detalhes.pdf`, fora do repositório) para a revisão de design, em
+ * `apps/web/e2e/.capturas/previsto-detalhes/`, fora do git (1440 e 360, claro e escuro). Só com `CAPTURE=1`:
  * `CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop previsto-detalhes-capturas`.
  * Usa o seed (mês que vem: todos os recorrentes ativos; mês corrente: o que falta). Só leitura.
  */
 test.skip(!process.env.CAPTURE, 'capturas só com CAPTURE=1');
 
-const OUT = '../../docs/design/review/previsto-detalhes';
+const OUT = 'e2e/.capturas/previsto-detalhes';
 
 const SHOTS = [
   { size: '1440', width: 1440, height: 1000, theme: 'light' },

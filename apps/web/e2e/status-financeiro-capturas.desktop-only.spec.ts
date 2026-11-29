@@ -12,19 +12,19 @@ import { SANDRO } from './helpers';
 
 /**
  * Capturas do Status financeiro com o mês corrente e o próximo (ADR 0028, revisão de
- * 2026-11-29; design aprovado em `docs/design/opcoes/opcoes-status-proximo-mes.pdf`) para a
- * revisão de design, em `docs/design/review/status-proximo-mes/` (1440 e 360, claro e escuro).
+ * 2026-11-29; design aprovado em `opcoes-status-proximo-mes.pdf`, fora do repositório) para a
+ * revisão de design, em `apps/web/e2e/.capturas/status-proximo-mes/`, fora do git (1440 e 360, claro e escuro).
  * Só com `CAPTURE=1`:
  * `CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop status-financeiro-capturas`.
  * "real-seed" usa os dados do seed; os outros respondem a API com os cenários de teste
  * (`src/test/balance-status-fixtures.ts`, "hoje" fixo): dezembro como próximo (números do
  * usuário, hoje 29/11), próximo sem receita (hoje 02/12 → janeiro), tudo começa no próximo mês,
  * volta ao positivo, pior caso, vazio, carregando e erro. As capturas anteriores (só o mês
- * corrente) ficam em `docs/design/review/status-financeiro/`.
+ * corrente) ficam em `apps/web/e2e/.capturas/status-financeiro/` (fora do git).
  */
 test.skip(!process.env.CAPTURE, 'capturas só com CAPTURE=1');
 
-const OUT = '../../docs/design/review/status-proximo-mes';
+const OUT = 'e2e/.capturas/status-proximo-mes';
 
 const SHOTS = [
   { size: '1440', width: 1440, height: 1000, theme: 'light' },

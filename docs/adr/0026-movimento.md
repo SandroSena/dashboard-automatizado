@@ -5,7 +5,7 @@
 ## Contexto
 
 O usuário aprovou um redesenho "premium" do app inteiro, mantendo a direção Tinta & Papel
-(protótipo `docs/design/opcoes/src/premium-prototipo.html`, aba "Movimento"). A Fase 1 cuida só
+(protótipo `premium-prototipo.html`, fora do repositório, aba "Movimento"). A Fase 1 cuida só
 da base de movimento; layout, tipografia, cor e tema escuro ficam para a Fase 2.
 
 O movimento de antes (Lightning kinetics: `fast` 150 · `medium` 200 · `slow` 250 · curvas

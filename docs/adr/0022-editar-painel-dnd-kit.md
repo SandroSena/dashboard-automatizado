@@ -9,7 +9,7 @@ ordem** e **com que largura** — no painel pessoal e no do casal, um layout por
 contexto. O contrato já existia (`GET/PUT /api/dashboard/layout`: `version: 1` e uma lista
 `widgets[{ id, visible, size }]`).
 
-A proposta visual (`docs/design/opcoes/fase5-editar-painel.pdf`) comparou duas abordagens:
+A proposta visual (`fase5-editar-painel.pdf`, PDF de opções fora do repositório) comparou duas abordagens:
 
 - **A — lista ordenada, larguras fixas:** os blocos formam uma fila; cada um escolhe Pequeno
   (1/3), Médio (2/3) ou Grande (linha inteira) numa grade de 12 colunas; o último bloco de cada
