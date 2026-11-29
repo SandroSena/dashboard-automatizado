@@ -1,4 +1,5 @@
 import {
+  balanceStatusSchema,
   budgetSchema,
   budgetVsActualSchema,
   consolidatedQuerySchema,
@@ -34,6 +35,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { GetDashboardLayout } from '../../application/use-cases/account/get-dashboard-layout.js';
 import type { SaveDashboardLayout } from '../../application/use-cases/account/save-dashboard-layout.js';
+import type { GetBalanceStatus } from '../../application/use-cases/balance-status/get-balance-status.js';
 import type { DeleteBudget } from '../../application/use-cases/budgets/delete-budget.js';
 import type { ListBudgets } from '../../application/use-cases/budgets/list-budgets.js';
 import type { SetBudget } from '../../application/use-cases/budgets/set-budget.js';
@@ -53,6 +55,7 @@ import type { GetSpendingByCategory } from '../../application/use-cases/dashboar
 import type { GetTopExpenses } from '../../application/use-cases/dashboard/get-top-expenses.js';
 import type { GetUpcomingInstallments } from '../../application/use-cases/dashboard/get-upcoming-installments.js';
 import {
+  balanceStatusDto,
   budgetDto,
   categoryRefDto,
   contextDto,
@@ -82,6 +85,7 @@ export interface DashboardRoutesDeps {
   readonly getConsolidatedPersonal: GetConsolidatedPersonal;
   readonly getUpcomingInstallments: GetUpcomingInstallments;
   readonly getRecurringForecast: GetRecurringForecast;
+  readonly getBalanceStatus: GetBalanceStatus;
   readonly getDailyBreakdown: GetDailyBreakdown;
   readonly getMonthRange: GetMonthRange;
   readonly listBudgets: ListBudgets;
@@ -366,6 +370,34 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
         recurringForecastDto(
           await deps.getRecurringForecast.execute(requireScope(request), request.query),
         ),
+    );
+
+    app.get(
+      '/dashboard/balance-status',
+      {
+        schema: {
+          tags,
+          summary: 'Status financeiro (saldo transportado, só pessoal)',
+          description:
+            'Só os lançamentos **pessoais** de quem pergunta (nunca o casal, nem a metade). Saldo ' +
+            'transportado mês a mês: `carryInCents` (fim do mês anterior) + receitas − despesas = ' +
+            '`closingCents`, desde o primeiro lançamento pessoal ou o ponto de partida ' +
+            '(`/api/me/starting-balance`: vale para o fim daquele dia; lançamentos com data ≤ ' +
+            'ele são ignorados) até o **mês corrente** (São Paulo). Meses futuros não existem ' +
+            'aqui: lançamentos com data depois do fim do mês corrente não entram. Mês corrente ' +
+            'completo = real (data ≤ hoje) + previsto (lançamentos já existentes com data futura ' +
+            'no mês + recorrentes pessoais ativos ainda não gerados; o previsto nunca é gravado). ' +
+            '`current`: saldo de hoje, fim do mês, quebra "já aconteceu" / "ainda vai ' +
+            'acontecer" (com listas), ponto mais baixo do mês e o dia em que volta ao positivo. ' +
+            '`daily`: série do mês corrente (`real` até hoje, `projected` depois). `months`: ' +
+            'tabela do início ao mês corrente. `empty`: sem lançamento pessoal, sem ponto de ' +
+            'partida e sem recorrente a cair (`current = null`).',
+          security: anyAuth,
+          response: { 200: balanceStatusSchema, ...errorResponses },
+        },
+      },
+      async (request) =>
+        balanceStatusDto(await deps.getBalanceStatus.execute(requireScope(request))),
     );
 
     app.get(

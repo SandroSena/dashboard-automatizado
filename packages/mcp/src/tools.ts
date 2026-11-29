@@ -1,5 +1,7 @@
 import type {
+  BalanceStatusDto,
   CategoryDto,
+  StartingBalanceDto,
   CreateRecurringBody,
   CreateTransactionBody,
   HouseholdBalanceDto,
@@ -48,6 +50,7 @@ import {
   renameCategoryInput,
   searchTransactionsInput,
   setBudgetInput,
+  setStartingBalanceInput,
   updateRecurringInput,
   updateTransactionInput,
   type AddRecurringInput,
@@ -62,6 +65,7 @@ import {
   type RegisterSettlementInput,
   type RenameCategoryInput,
   type SetBudgetInput,
+  type SetStartingBalanceInput,
   type UpdateRecurringInput,
   type UpdateTransactionInput,
 } from './schemas.js';
@@ -552,6 +556,143 @@ export async function listHouseholds(ctx: McpContext) {
       })),
     })),
   });
+}
+
+/** "Veio de …" do mês corrente, do ponto de vista do texto. */
+function carryInLabel(s: BalanceStatusDto): string {
+  const c = s.current;
+  if (!c) return '';
+  if (c.carryInSource === 'previous_month') {
+    const [y, m] = c.month.split('-').map(Number);
+    const prev = `${String(m === 1 ? (y ?? 0) - 1 : y)}-${String(m === 1 ? 12 : (m ?? 1) - 1).padStart(2, '0')}`;
+    return `Veio de ${formatMonth(prev).split('/')[0] ?? ''}: ${formatCents(c.carryInCents)}`;
+  }
+  if (c.carryInSource === 'starting_point' && s.startingPoint) {
+    return `Ponto de partida (fim de ${formatDay(s.startingPoint.date, '0000')}): ${formatCents(c.carryInCents)}`;
+  }
+  return 'Começou do zero (sem ponto de partida)';
+}
+
+/**
+ * Texto do status financeiro (tudo já calculado pela API — aqui só a frase): hoje, fim do mês,
+ * ponto mais baixo, aviso sem receita, o que já aconteceu / ainda vai acontecer e os últimos
+ * meses fechados.
+ */
+export function balanceStatusText(s: BalanceStatusDto): string {
+  const c = s.current;
+  if (s.empty || !c) {
+    return 'Status financeiro (só pessoal): ainda não há lançamentos pessoais nem ponto de partida. Lance receitas e despesas (ou defina o ponto de partida em Preferências no app) para ver o saldo acumulado.';
+  }
+  const monthName = formatMonth(c.month).split('/')[0] ?? c.month;
+  const lines = [
+    `Status financeiro de ${formatMonth(c.month)} (só pessoal; não inclui o casal):`,
+    `- ${carryInLabel(s)}`,
+    `- Hoje (${formatDay(s.today, s.today)}): ${formatCents(c.todayBalanceCents)}`,
+    `- Previsto para o fim do mês: ${formatCents(c.closingCents)}`,
+  ];
+  const recovers = c.recoversOn ? `; volta ao positivo em ${formatDay(c.recoversOn, s.today)}` : '';
+  const stays =
+    c.lowest.balanceCents < 0 && !c.recoversOn ? '; não volta ao positivo neste mês' : '';
+  lines.push(
+    `- Ponto mais baixo do mês: ${formatCents(c.lowest.balanceCents)} em ${formatDay(c.lowest.date, s.today)}${recovers}${stays}`,
+  );
+  const h = c.happened;
+  const rec =
+    h.recurringExpenseCount > 0
+      ? `, ${String(h.recurringExpenseCount)} recorrente${h.recurringExpenseCount > 1 ? 's' : ''}`
+      : '';
+  lines.push(
+    `- Já aconteceu: receitas ${formatCents(h.incomeCents)} (${String(h.incomeCount)}) · gastos ${formatCents(h.expenseCents)} (${String(h.expenseCount)}${rec})`,
+  );
+  const u = c.upcoming;
+  if (u.futureIncome.count + u.futureExpenses.count + u.recurring.count > 0) {
+    const parts: string[] = [];
+    if (u.futureIncome.count > 0)
+      parts.push(
+        `receitas lançadas ${formatCents(u.futureIncome.totalCents)} (${String(u.futureIncome.count)})`,
+      );
+    if (u.futureExpenses.count > 0)
+      parts.push(
+        `gastos já lançados (parcelas e outros) ${formatCents(u.futureExpenses.totalCents)} (${String(u.futureExpenses.count)})`,
+      );
+    if (u.recurring.count > 0)
+      parts.push(
+        `recorrentes ainda não lançados ${formatCents(u.recurring.totalCents)} (${String(u.recurring.count)})`,
+      );
+    lines.push(`- Ainda vai acontecer: ${parts.join(' · ')}`);
+  } else {
+    lines.push('- Ainda vai acontecer: nada lançado nem recorrente para o resto do mês');
+  }
+  if (!c.hasIncome)
+    lines.push(
+      `Atenção: nenhuma receita lançada em ${monthName} ainda — o fim do mês pode estar pior do que vai ser.`,
+    );
+  const past = s.months
+    .filter((m) => m.status === 'past')
+    .slice(-3)
+    .reverse();
+  if (past.length > 0) {
+    lines.push(
+      `Meses anteriores: ${past.map((m) => `${formatMonth(m.month)} fechou em ${formatCents(m.closingCents)}`).join(' · ')}`,
+    );
+  }
+  return lines.join('\n');
+}
+
+/** "fim de 31/10/2026: tinha R$ 2.000,00" / "…: estava devendo R$ 500,00". */
+export function startingBalanceLabel(sb: Pick<StartingBalanceDto, 'date' | 'amountCents'>): string {
+  const what =
+    sb.amountCents < 0
+      ? `estava devendo ${formatCents(-sb.amountCents)}`
+      : `tinha ${formatCents(sb.amountCents)}`;
+  return `fim de ${formatDay(sb.date, '0000')}: ${what}`;
+}
+
+export async function getStartingBalance(ctx: McpContext) {
+  const sb = await ctx.backend.getStartingBalance();
+  if (!sb) {
+    return ok(
+      'Você não tem ponto de partida: o saldo acumulado começa do zero no primeiro lançamento pessoal. Para definir, diga a data e quanto tinha (ou devia) no fim daquele dia.',
+      { startingBalance: null },
+    );
+  }
+  return ok(
+    `Ponto de partida (${startingBalanceLabel(sb)}). Lançamentos pessoais com data até esse dia não contam no saldo acumulado; ele começa nesse valor.`,
+    { startingBalance: sb },
+  );
+}
+
+export async function setStartingBalance(ctx: McpContext, input: SetStartingBalanceInput) {
+  if (input.date > ctx.today) {
+    throw new McpUserError(
+      `O ponto de partida não pode ser uma data futura (hoje é ${formatDay(ctx.today, '0000')}). Use hoje ou um dia que já passou.`,
+    );
+  }
+  const before = await ctx.backend.getStartingBalance();
+  const amountCents = input.situation === 'owed' ? -input.amount_cents : input.amount_cents;
+  const sb = await ctx.backend.setStartingBalance({ date: input.date, amountCents });
+  const replaced = before ? ` Substituiu o anterior (${startingBalanceLabel(before)}).` : '';
+  return ok(
+    `Ponto de partida definido (${startingBalanceLabel(sb)}). Só pessoal; lançamentos com data até esse dia deixam de contar no saldo acumulado.${replaced}`,
+    { startingBalance: sb, previous: before },
+  );
+}
+
+export async function clearStartingBalance(ctx: McpContext) {
+  const before = await ctx.backend.getStartingBalance();
+  if (!before) {
+    return ok('Você não tinha ponto de partida; nada mudou.', { removed: false });
+  }
+  await ctx.backend.clearStartingBalance();
+  return ok(
+    `Ponto de partida removido (era ${startingBalanceLabel(before)}). Agora o saldo acumulado começa do zero no primeiro lançamento pessoal.`,
+    { removed: true, previous: before },
+  );
+}
+
+export async function getBalanceStatus(ctx: McpContext) {
+  const status = await ctx.backend.getBalanceStatus();
+  return ok(balanceStatusText(status), { status });
 }
 
 export async function getHouseholdBalance(
@@ -1093,6 +1234,57 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
       annotations: readOnly,
     },
     async (args) => run(ctx, 'get_summary', () => getSummary(ctx, args)),
+  );
+
+  server.registerTool(
+    'get_balance_status',
+    {
+      title: 'Status financeiro (saldo acumulado pessoal)',
+      description: `Saldo ACUMULADO pessoal de quem fala, transportado mês a mês (o que sobrou ou faltou no mês anterior entra no seguinte), até o fim do mês atual: saldo de hoje, previsto para o fim do mês (lançamentos já feitos + parcelas/receitas com data futura no mês + recorrentes ainda não lançados), ponto mais baixo do mês e quando volta ao positivo, e os meses anteriores. Use para "qual meu saldo acumulado?", "como estou financeiramente?", "vou fechar o mês no azul?", "quanto vai sobrar no fim do mês?". Só PESSOAL: nunca inclui o casal (para o casal use get_household_balance). Não mostra meses futuros. Os números vêm prontos: repita-os, não recalcule. ${today}`,
+      annotations: readOnly,
+    },
+    async () => run(ctx, 'get_balance_status', () => getBalanceStatus(ctx)),
+  );
+
+  const startingRules =
+    'O ponto de partida é SÓ PESSOAL (de quem fala; não existe do casal), no máximo um, e vale para o FIM do dia informado: o saldo acumulado (get_balance_status) começa nesse valor e conta só lançamentos pessoais com data depois dele.';
+
+  server.registerTool(
+    'get_starting_balance',
+    {
+      title: 'Ver ponto de partida',
+      description: `Mostra o ponto de partida do saldo acumulado de quem fala (data e quanto tinha ou devia no fim daquele dia), ou diz que não há. Use para "qual é meu ponto de partida?", "a partir de quando o saldo conta?". ${startingRules}`,
+      annotations: readOnly,
+    },
+    async () => run(ctx, 'get_starting_balance', () => getStartingBalance(ctx)),
+  );
+
+  server.registerTool(
+    'set_starting_balance',
+    {
+      title: 'Definir ponto de partida',
+      description: [
+        `Define (ou substitui) o ponto de partida do saldo acumulado. ${startingRules}`,
+        'Exemplos: "meu ponto de partida é 01/11 com 2 mil na conta" → o valor vale para o fim do dia: date do dia 01/11, amount_cents 200000, situation "had_money"; "em 31/10 eu estava devendo 500" → date 31/10, amount_cents 50000, situation "owed".',
+        'amount_cents é SEM sinal; o sinal vem de situation. Se não estiver claro se tinha ou devia, ou qual é a data, PERGUNTE antes. Data futura é recusada. Se já existir um ponto de partida, ele é substituído (a resposta diz qual era).',
+        `Depois, confirme com o texto devolvido. ${today}`,
+      ].join('\n'),
+      inputSchema: setStartingBalanceInput,
+      annotations: { ...write, idempotentHint: true },
+    },
+    async (args) =>
+      requireWrite(ctx) ?? run(ctx, 'set_starting_balance', () => setStartingBalance(ctx, args)),
+  );
+
+  server.registerTool(
+    'clear_starting_balance',
+    {
+      title: 'Remover ponto de partida',
+      description: `Remove o ponto de partida de quem fala: o saldo acumulado volta a começar do zero no primeiro lançamento pessoal (nenhum lançamento é apagado). ANTES de chamar, confirme com o usuário citando a data e o valor atuais (veja get_starting_balance). Ex.: "apaga meu ponto de partida".`,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    async () =>
+      requireWrite(ctx) ?? run(ctx, 'clear_starting_balance', () => clearStartingBalance(ctx)),
   );
 
   server.registerTool(

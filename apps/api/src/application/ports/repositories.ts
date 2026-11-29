@@ -17,6 +17,7 @@ import type { Money } from '../../domain/money.js';
 import type { PersonalToken } from '../../domain/personal-token.js';
 import type { RecurringExpense } from '../../domain/recurring-expense.js';
 import type { Settlement } from '../../domain/settlement.js';
+import type { StartingBalance } from '../../domain/starting-balance.js';
 import type {
   Bank,
   PaymentMethod,
@@ -219,6 +220,15 @@ export interface RecurringExpenseRepository {
   cancelAllOfHousehold(scope: AccessScope, householdId: string, now: Date): Promise<number>;
 }
 
+/** Ponto de partida do saldo transportado (ADR 0028): só do próprio usuário, no máximo um. */
+export interface StartingBalanceRepository {
+  find(scope: AccessScope): Promise<StartingBalance | null>;
+  /** Cria ou substitui o do usuário do scope. */
+  save(scope: AccessScope, startingBalance: StartingBalance): Promise<StartingBalance>;
+  /** `false` se não havia. */
+  delete(scope: AccessScope): Promise<boolean>;
+}
+
 export interface BudgetRepository {
   /** Cria ou substitui (categoria + mês); devolve o orçamento persistido (id estável). */
   upsert(scope: AccessScope, budget: Budget): Promise<Budget>;
@@ -263,7 +273,7 @@ export interface PersonalTokenRepository {
 export interface AccountRepository {
   /**
    * Exclusão de conta: apaga todos os dados pessoais (transações, orçamentos, categorias,
-   * layouts, tokens, sessões, credenciais) e anonimiza a linha de `users` (sem e-mail, nome
+   * ponto de partida, layouts, tokens, sessões, credenciais) e anonimiza a linha de `users` (sem e-mail, nome
    * "Ex-membro", `deleted_at`). A linha fica só para integridade do histórico do casal.
    */
   deletePersonalDataAndAnonymize(scope: AccessScope, now: Date): Promise<void>;
@@ -408,6 +418,12 @@ export interface DashboardQueries {
     householdIds: readonly string[],
     period: Period,
   ): Promise<HouseholdShareTotal[]>;
+  /** Nº de despesas do período geradas por recorrente (`recurring_id` presente). */
+  recurringExpenseCount(
+    scope: AccessScope,
+    context: FinancialContext,
+    period: Period,
+  ): Promise<number>;
   /**
    * Totais para o saldo acumulado; `since` filtra por `created_at` (acerto vigente) e
    * `until` por `occurred_on` das **despesas** (só até hoje — ADR 0024). Acertos não são
@@ -456,6 +472,7 @@ export interface ScopedRepositories {
   readonly transactions: TransactionRepository;
   readonly recurring: RecurringExpenseRepository;
   readonly budgets: BudgetRepository;
+  readonly startingBalance: StartingBalanceRepository;
   readonly settlements: SettlementRepository;
   readonly invites: InviteRepository;
   readonly layouts: DashboardLayoutRepository;

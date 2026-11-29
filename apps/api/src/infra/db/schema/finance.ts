@@ -433,3 +433,34 @@ export const settlements = pgTable(
     index('settlements_household_settled_idx').on(t.householdId, t.settledOn.desc()),
   ],
 );
+
+/**
+ * Ponto de partida do saldo transportado (ADR 0028, "Status financeiro"): **só pessoal**, no
+ * máximo um por usuário. Vale para o FIM de `balance_on`: lançamentos com data ≤ essa data são
+ * ignorados e o acumulado começa em `amount_cents` (com sinal: negativo = "estava devendo").
+ * Só `owner_id` (não existe ponto de partida do casal): a regra "exatamente um de owner/household"
+ * fica garantida por `owner_id not null` — não há coluna de casal. RLS forçado (migração 0014).
+ */
+export const startingBalances = pgTable(
+  'starting_balances',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    balanceOn: date('balance_on', { mode: 'string' }).notNull(),
+    amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'starting_balances_amount_range_chk',
+      sql`amount_cents between -10000000000 and 10000000000`,
+    ),
+    foreignKey({
+      name: 'starting_balances_owner_id_fk',
+      columns: [t.ownerId],
+      foreignColumns: [users.id],
+    }).onDelete('cascade'),
+    // No máximo um por usuário (e a busca por dono usa o próprio índice único).
+    unique('starting_balances_owner_uq').on(t.ownerId),
+  ],
+);

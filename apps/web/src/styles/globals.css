@@ -202,6 +202,18 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Sem o clarão cinza/azul do toque (iOS/Android): cada controle tem o seu `:active`. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Toque responde na hora (sem a espera do toque duplo de zoom); o zoom de pinça continua. */
+  button,
+  a,
+  summary,
+  [role='button'],
+  [role='tab'],
+  label:has(> input[type='radio'], > input[type='checkbox']) {
+    touch-action: manipulation;
   }
 
   body {
@@ -525,4 +537,40 @@ body:has([data-slot='tooltip'][data-state='instant-open'])
 }
 :where([data-reduced-motion]) [data-list-swap][data-stale='filter'] {
   filter: none;
+}
+
+/*
+ * Lista que abre e fecha ("Ver os N…" no Status financeiro): altura pela grade (0fr → 1fr) +
+ * opacidade. Abre em `swap` (220ms) e fecha mais curto (`swap-exit`, 120ms), ease-out forte.
+ * Transição, não keyframes: clicar no meio continua de onde estava. Fechada fica
+ * `visibility: hidden` (sai do foco e do leitor de tela) — a visibilidade só troca no fim do
+ * fechar e no começo do abrir. Menos movimento: a altura troca na hora, fica só o fade.
+ */
+[data-collapse] {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--motion-duration-swap-exit) var(--motion-easing-out),
+    opacity var(--motion-duration-swap-exit) var(--motion-easing-out),
+    visibility var(--motion-duration-swap-exit);
+}
+[data-collapse][data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-duration: var(--motion-duration-swap);
+}
+[data-collapse] > * {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-collapse] {
+    transition-property: opacity, visibility;
+  }
+}
+:where([data-reduced-motion]) [data-collapse] {
+  transition-property: opacity, visibility;
 }

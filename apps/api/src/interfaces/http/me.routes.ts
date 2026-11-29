@@ -5,18 +5,25 @@ import {
   idParamSchema,
   listTokensResponseSchema,
   meResponseSchema,
+  setStartingBalanceBodySchema,
+  startingBalanceResponseSchema,
   updateMeBodySchema,
 } from '@repo/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RateLimiter } from '../../application/ports/system.js';
 import type { DeleteAccount } from '../../application/use-cases/account/delete-account.js';
+import type {
+  DeleteStartingBalance,
+  GetStartingBalance,
+  SetStartingBalance,
+} from '../../application/use-cases/balance-status/starting-balance.js';
 import type { UpdateProfile } from '../../application/use-cases/account/update-profile.js';
 import type { GetMe } from '../../application/use-cases/get-me.js';
 import type { CreatePersonalToken } from '../../application/use-cases/tokens/create-personal-token.js';
 import type { ListPersonalTokens } from '../../application/use-cases/tokens/list-personal-tokens.js';
 import type { RevokePersonalToken } from '../../application/use-cases/tokens/revoke-personal-token.js';
-import { meDto, tokenDto } from './dto.js';
+import { meDto, startingBalanceDto, tokenDto } from './dto.js';
 import { anyAuth, errorResponses, sessionAuth } from './route-helpers.js';
 import { enforceRateLimit, requireScope } from './security.js';
 
@@ -29,6 +36,9 @@ export interface MeRoutesDeps {
   readonly createToken: CreatePersonalToken;
   readonly listTokens: ListPersonalTokens;
   readonly revokeToken: RevokePersonalToken;
+  readonly getStartingBalance: GetStartingBalance;
+  readonly setStartingBalance: SetStartingBalance;
+  readonly deleteStartingBalance: DeleteStartingBalance;
   readonly rateLimiter: RateLimiter;
 }
 
@@ -95,6 +105,70 @@ export function meRoutes(deps: MeRoutesDeps): FastifyPluginAsyncZod {
           'financas.session_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax',
           '__Secure-financas.session_token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
         ]);
+        return reply.status(204).send(null);
+      },
+    );
+
+    // ─── Ponto de partida do status financeiro (ADR 0028) — Preferências ──────────────
+    app.get(
+      '/me/starting-balance',
+      {
+        schema: {
+          tags: ['Preferências'],
+          summary: 'Ponto de partida do saldo (status financeiro)',
+          description:
+            'Só do usuário logado; `startingBalance: null` = não definido (o status começa em ' +
+            'zero no primeiro lançamento pessoal).',
+          security: anyAuth,
+          response: { 200: startingBalanceResponseSchema, ...errorResponses },
+        },
+      },
+      async (request) => {
+        const sb = await deps.getStartingBalance.execute(requireScope(request));
+        return { startingBalance: sb ? startingBalanceDto(sb) : null };
+      },
+    );
+
+    app.put(
+      '/me/starting-balance',
+      {
+        config: { sessionOnly: true },
+        schema: {
+          tags: ['Preferências'],
+          summary: 'Definir ponto de partida',
+          description:
+            'Cria ou substitui (no máximo um por usuário). `date` até hoje (São Paulo): o valor ' +
+            'vale para o **fim** desse dia — lançamentos com data ≤ `date` deixam de contar no ' +
+            'status e o acumulado começa em `amountCents` (com sinal: negativo = "estava ' +
+            'devendo"). |valor| ≤ R$ 100 milhões. Só com sessão do navegador (pelo Claude: tool ' +
+            'MCP `set_starting_balance`, com permissão de escrita).',
+          security: sessionAuth,
+          body: setStartingBalanceBodySchema,
+          response: { 200: startingBalanceResponseSchema, ...errorResponses },
+        },
+      },
+      async (request) => {
+        const sb = await deps.setStartingBalance.execute(requireScope(request), request.body);
+        return { startingBalance: startingBalanceDto(sb) };
+      },
+    );
+
+    app.delete(
+      '/me/starting-balance',
+      {
+        config: { sessionOnly: true },
+        schema: {
+          tags: ['Preferências'],
+          summary: 'Remover ponto de partida',
+          description:
+            'Idempotente (204 mesmo sem ponto de partida). Só com sessão do navegador (pelo ' +
+            'Claude: tool MCP `clear_starting_balance`).',
+          security: sessionAuth,
+          response: { 204: z.null(), ...errorResponses },
+        },
+      },
+      async (request, reply) => {
+        await deps.deleteStartingBalance.execute(requireScope(request));
         return reply.status(204).send(null);
       },
     );

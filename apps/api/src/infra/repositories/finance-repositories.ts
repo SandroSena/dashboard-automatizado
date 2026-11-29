@@ -44,6 +44,7 @@ import {
   recurringExpenses,
   sessions,
   settlements,
+  startingBalances,
   transactions,
   users,
 } from '../db/schema/index.js';
@@ -558,10 +559,12 @@ export class DrizzleAccountRepository implements AccountRepository {
       throw new ConflictError('Saia dos seus casais antes de excluir a conta.');
     }
     const me = scope.userId;
-    // Ordem respeita as FKs: transações → recorrentes → orçamentos → categorias.
+    // Ordem respeita as FKs: transações → recorrentes → orçamentos → categorias (o ponto de
+    // partida não tem FK para elas; sai junto).
     await this.tx.delete(transactions).where(eq(transactions.ownerId, me));
     await this.tx.delete(recurringExpenses).where(eq(recurringExpenses.ownerId, me));
     await this.tx.delete(budgets).where(eq(budgets.ownerId, me));
+    await this.tx.delete(startingBalances).where(eq(startingBalances.ownerId, me));
     await this.tx
       .delete(categories)
       .where(and(isNotNull(categories.ownerId), eq(categories.ownerId, me)));

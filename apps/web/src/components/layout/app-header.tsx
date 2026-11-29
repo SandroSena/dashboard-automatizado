@@ -68,17 +68,26 @@ function NavLinks({
   nav,
   Link,
   vertical = false,
+  compact = false,
 }: {
   nav: readonly NavItem[];
   Link: HeaderLinkComponent;
   vertical?: boolean;
+  /** Desktop estreito (1024–1280px): itens mais juntos (16px) para os 5 itens caberem. */
+  compact?: boolean;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const current = nav.find((item) => item.current)?.href ?? null;
   // Fio de 2px que desliza sob o item ativo (só no desktop; a folha do celular usa o fundo).
   const indicatorRef = useSlidingIndicator(listRef, '[aria-current="page"]', current);
   return (
-    <ul ref={listRef} className={cn('relative flex', vertical ? 'flex-col' : 'items-center gap-6')}>
+    <ul
+      ref={listRef}
+      className={cn(
+        'relative flex',
+        vertical ? 'flex-col' : cn('items-center', compact ? 'gap-4' : 'gap-6'),
+      )}
+    >
       {nav.map((item) => (
         <li key={item.href}>
           <Link
@@ -184,15 +193,16 @@ export function AppHeader({
   if (desktop) {
     return (
       <header className={shell}>
-        {/* Entre 1024 e 1280px a calha encolhe (32 → 24px) e a conta vira só o avatar: nada é cortado. */}
-        <div className={cn(inner, roomy ? 'gap-8' : 'gap-6')}>
+        {/* Entre 1024 e 1280px a calha encolhe (32 → 16px, igual à do menu, que também encolhe —
+            5 itens desde o Status financeiro) e a conta vira só o avatar: nada é cortado. */}
+        <div className={cn(inner, roomy ? 'gap-8' : 'gap-4')}>
           <Brand Link={Link} />
           <nav aria-label="Principal">
-            <NavLinks nav={nav} Link={Link} />
+            <NavLinks nav={nav} Link={Link} compact={!roomy} />
           </nav>
           {search && compactSearch ? (
-            // A lupa segue o menu, com o mesmo espaço entre itens (24px até o texto de
-            // "Categorias": a calha de 24px, menos 8px, mais a folga de 9px do ícone ≈ 25px).
+            // A lupa segue o menu, com o mesmo espaço entre itens (16px até o texto de
+            // "Categorias": a calha de 16px, menos 8px, mais a folga de 9px do ícone ≈ 17px).
             <IconButton
               label="Buscar lançamentos"
               icon={<Search />}

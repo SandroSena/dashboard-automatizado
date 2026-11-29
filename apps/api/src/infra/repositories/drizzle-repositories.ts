@@ -20,6 +20,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { withInviteScope, withScope, withTokenScope } from '../db/scope.js';
+import { DrizzleStartingBalanceRepository } from './starting-balance-repository.js';
 import {
   DrizzleCategoryRepository,
   DrizzleHouseholdRepository,
@@ -48,6 +49,7 @@ export function createScopedRepositories(tx: DbTransaction, ids: IdGenerator): S
     transactions: new DrizzleTransactionRepository(tx),
     recurring: new DrizzleRecurringExpenseRepository(tx),
     budgets: new DrizzleBudgetRepository(tx),
+    startingBalance: new DrizzleStartingBalanceRepository(tx, ids),
     settlements: new DrizzleSettlementRepository(tx),
     invites: new DrizzleInviteRepository(tx),
     layouts: new DrizzleLayoutRepository(tx, ids),

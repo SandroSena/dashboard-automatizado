@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  BalanceStatusDto,
+  StartingBalanceDto,
   CategoryDto,
   CreateRecurringBody,
   CreateTransactionBody,
@@ -88,7 +90,96 @@ function addMonths(iso: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
+/**
+ * Status financeiro de exemplo (hoje 24/11/2026): veio de outubro +R$ 1.850,00, salário em
+ * 05/11, recorrente de aluguel ainda não lançado no dia 28 → mais baixo −R$ 412,30 em 28/11.
+ */
+export function sampleBalanceStatus(): BalanceStatusDto {
+  return {
+    today: '2026-11-24',
+    month: '2026-11',
+    empty: false,
+    startingPoint: null,
+    countedFrom: '2026-10-01',
+    current: {
+      month: '2026-11',
+      carryInCents: 185_000,
+      carryInSource: 'previous_month',
+      todayBalanceCents: 199_700,
+      closingCents: -41_230,
+      incomeCents: 1_200_000,
+      expenseCents: 1_426_230,
+      hasIncome: true,
+      happened: {
+        period: { from: '2026-11-01', to: '2026-11-24' },
+        incomeCents: 1_200_000,
+        incomeCount: 1,
+        expenseCents: 1_185_300,
+        expenseCount: 12,
+        recurringExpenseCount: 1,
+      },
+      upcoming: {
+        period: { from: '2026-11-25', to: '2026-11-30' },
+        incomeCents: 0,
+        expenseCents: 240_930,
+        futureIncome: { totalCents: 0, count: 0, items: [] },
+        futureExpenses: { totalCents: 930, count: 1, items: [] },
+        recurring: {
+          totalCents: 240_000,
+          count: 1,
+          items: [
+            {
+              recurringId: '00000000-0000-7000-8000-0000000000f1',
+              description: 'Aluguel',
+              category: {
+                id: '00000000-0000-7000-8000-0000000000c1',
+                name: 'Moradia',
+                kind: 'expense',
+                systemKey: 'housing',
+                colorIndex: 1,
+                customColor: null,
+              },
+              bank: 'nubank',
+              chargeOn: '2026-11-28',
+              amountCents: 240_000,
+            },
+          ],
+        },
+      },
+      lowest: { date: '2026-11-28', balanceCents: -41_230 },
+      recoversOn: null,
+    },
+    months: [
+      {
+        month: '2026-10',
+        carryInCents: 0,
+        carryInSource: 'none',
+        incomeCents: 1_200_000,
+        expenseCents: 1_015_000,
+        closingCents: 185_000,
+        status: 'past',
+        hasIncome: true,
+      },
+      {
+        month: '2026-11',
+        carryInCents: 185_000,
+        carryInSource: 'previous_month',
+        incomeCents: 1_200_000,
+        expenseCents: 1_426_230,
+        closingCents: -41_230,
+        status: 'current',
+        hasIncome: true,
+      },
+    ],
+    daily: [],
+  };
+}
+
 export class FakeBackend implements FinanceBackend {
+  /** Resposta de `getBalanceStatus` (os testes podem trocar). */
+  balanceStatus: BalanceStatusDto = sampleBalanceStatus();
+  /** Ponto de partida de quem fala (o fake não valida regras da API). */
+  startingBalance: StartingBalanceDto | null = null;
   readonly userId: string;
   readonly transactions: TransactionDto[] = [];
   readonly calls: { method: string; args: unknown[] }[] = [];
@@ -776,5 +867,27 @@ export class FakeBackend implements FinanceBackend {
     r.nextOccurrenceOn = null;
     r.nextOccurrences = [];
     return Promise.resolve(r);
+  }
+
+  getBalanceStatus() {
+    this.log('getBalanceStatus');
+    return Promise.resolve(this.balanceStatus);
+  }
+
+  getStartingBalance() {
+    this.log('getStartingBalance');
+    return Promise.resolve(this.startingBalance);
+  }
+
+  setStartingBalance(body: { date: string; amountCents: number }) {
+    this.log('setStartingBalance', body);
+    this.startingBalance = { ...body, updatedAt: '2026-11-24T15:00:00.000Z' };
+    return Promise.resolve(this.startingBalance);
+  }
+
+  clearStartingBalance() {
+    this.log('clearStartingBalance');
+    this.startingBalance = null;
+    return Promise.resolve();
   }
 }

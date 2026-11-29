@@ -9,7 +9,12 @@ export {
   resolveMember,
   type CategoryMatch,
 } from './resolve.js';
-export { balanceSentence, READ_ONLY_MESSAGE } from './tools.js';
+export {
+  balanceSentence,
+  balanceStatusText,
+  READ_ONLY_MESSAGE,
+  startingBalanceLabel,
+} from './tools.js';
 export {
   createMcpHttpHandler,
   createMcpServer,
