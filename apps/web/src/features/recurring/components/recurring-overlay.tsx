@@ -35,6 +35,7 @@ export function RecurringOverlay({ me }: { me: MeResponse }) {
   const setOverlay = (patch: OverlayPatch) => {
     void navigate({
       to: '.',
+      resetScroll: false,
       search: (prev) => ({ ...prev, previsto: undefined, editarRecorrente: undefined, ...patch }),
     });
   };

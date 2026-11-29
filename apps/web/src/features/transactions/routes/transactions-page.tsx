@@ -635,6 +635,7 @@ export function TransactionsPage() {
                 showContext={context === 'all'}
                 onOpen={(groupId, transactionId) => {
                   void navigate({
+                    resetScroll: false,
                     search: (prev) => ({ ...prev, compra: groupId, parcela: transactionId }),
                   });
                 }}
@@ -656,7 +657,10 @@ export function TransactionsPage() {
                 }
                 showContext={context === 'all'}
                 onOpen={(t) => {
-                  void navigate({ search: (prev) => ({ ...prev, lancamento: t.id }) });
+                  void navigate({
+                    resetScroll: false,
+                    search: (prev) => ({ ...prev, lancamento: t.id }),
+                  });
                 }}
               />
             )}

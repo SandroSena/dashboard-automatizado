@@ -515,6 +515,7 @@ export function CoupleSpace(props: CoupleSpaceProps) {
             onOpenPurchase={(p) => {
               void navigate({
                 to: '.',
+                resetScroll: false,
                 search: (prev) =>
                   p.installmentGroupId
                     ? { ...prev, compra: p.installmentGroupId, parcela: undefined }

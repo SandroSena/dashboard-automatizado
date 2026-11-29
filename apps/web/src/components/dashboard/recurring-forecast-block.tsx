@@ -70,6 +70,7 @@ export function RecurringForecastBlock({
   }) => {
     void navigate({
       to: '.',
+      resetScroll: false,
       search: (prev) => ({
         ...prev,
         previsto: undefined,

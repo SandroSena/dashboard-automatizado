@@ -72,7 +72,11 @@ export function TransactionLines({
           aria-label={`${formatDateShort(t.occurredOn)}, ${name}, ${t.category.name}${payer ? `, ${payer}` : ''}, ${formatMoney(signed(t), { sign: 'always' })}. Abrir lançamento`}
           onClick={() => {
             onOpen?.();
-            void navigate({ to: '.', search: (prev) => ({ ...prev, lancamento: t.id }) });
+            void navigate({
+              to: '.',
+              resetScroll: false,
+              search: (prev) => ({ ...prev, lancamento: t.id }),
+            });
           }}
           className="focus-ring transition-fast grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-1.5 text-left press-row hover:bg-interaction-hover"
         >

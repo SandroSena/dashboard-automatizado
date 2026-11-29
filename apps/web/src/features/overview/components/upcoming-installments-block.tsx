@@ -122,6 +122,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
           onOpen={(groupId, transactionId) => {
             void navigate({
               to: '.',
+              resetScroll: false,
               search: (prev) => ({ ...prev, compra: groupId, parcela: transactionId }),
             });
           }}
@@ -142,6 +143,7 @@ export function UpcomingInstallmentsBlock({ size }: { size: WidgetSize }) {
                     onClick={() => {
                       void navigate({
                         to: '.',
+                        resetScroll: false,
                         search: (prev) => ({
                           ...prev,
                           compra: i.groupId,

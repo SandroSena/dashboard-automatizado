@@ -58,7 +58,11 @@ export function TransactionOverlays({ me }: { me: MeResponse }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const setOverlay = (patch: OverlayPatch) => {
-    void navigate({ to: '.', search: (prev) => ({ ...prev, ...CLOSED, ...patch }) });
+    void navigate({
+      to: '.',
+      resetScroll: false,
+      search: (prev) => ({ ...prev, ...CLOSED, ...patch }),
+    });
   };
 
   const editorId = search.lancamento;

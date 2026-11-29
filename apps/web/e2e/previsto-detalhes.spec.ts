@@ -17,9 +17,12 @@ async function openPanel(page: Page) {
   await page.goto(`/?mes=${nextMonth()}`);
   const block = page.getByRole('region', { name: 'Previsto do mês' });
   await block.scrollIntoViewIfNeeded();
+  const scrollBefore = await page.evaluate(() => window.scrollY);
   await block.getByRole('button', { name: /^Fim do mês com os recorrentes, / }).click();
   const panel = page.getByRole('dialog', { name: /^[A-Z][a-zç]+ de \d{4}$/ });
   await expect(panel.getByText('Previsto do mês · Pessoal')).toBeVisible();
+  // Abrir o painel muda só a URL (`?previsto`): a página não pode pular para o topo.
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore)).toBeLessThan(2);
   await expect(panel.getByRole('table', { name: 'A conta do mês' })).toBeVisible();
   await expect(
     panel.getByRole('list', { name: /^Recorrentes que ainda vão cair em / }),
