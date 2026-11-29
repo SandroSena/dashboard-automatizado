@@ -472,3 +472,45 @@ detalhado no [ADR 0026](../adr/0026-movimento.md#fase-3-demais-telas--o-que-entr
   piscar). O tempo mínimo é decidido na **camada de exibição** das consultas da troca de mês,
   nunca atrasando respostas de outras telas ou da busca. _Origem: padrão "delay + duração
   mínima" de indicadores de carregamento (Material, Carbon Loading)._
+
+## 22. Banco nos lançamentos — cores das marcas (28/11/2026, decisão do usuário)
+
+Fonte: `docs/design/opcoes/opcoes-banco.pdf` (p. 2 = proposta original sem cor de marca; p. 3 =
+cores aprovadas). Escolhas do usuário: bloco **opção A** (barras horizontais ordenadas),
+formulário **F1** (quatro botões, nenhum marcado), banco **só em lançamentos pessoais**, e as
+**cores das marcas** nas barras. Busca reproduzível em `docs/design/opcoes/tools/cores-bancos.mjs`.
+
+| Token                   | Claro                          | Escuro                           | Marca original |
+| ----------------------- | ------------------------------ | -------------------------------- | -------------- |
+| `--color-bank-bradesco` | #d7253a · oklch(57% 0.21 22)   | #dd3241 · oklch(59% 0.205 22)    | #cc092f        |
+| `--color-bank-itau`     | #d37438 · oklch(65.5% 0.14 50) | #e76e08 · oklch(67% 0.175 50)    | #ec7000        |
+| `--color-bank-nubank`   | #820ccf · oklch(49% 0.25 304)  | #a23ff6 · oklch(59.5% 0.255 304) | #820ad1        |
+| `--color-bank-other`    | #555b66 (= `text-subtle`)      | #afaaa0 (= `text-subtle`)        | —              |
+
+- **Como foram achadas**: busca em OKLCH perto da matiz de cada marca (±12°; Itaú só de −3° a
+  +12° para não virar coral), minimizando a distância à cor da marca, com restrições: ≥ 3:1
+  contra `bg`/`surface`/`raised`/`overlay` (WCAG 1.4.11); longe das cores com significado pelo
+  limite de "parecidas" do app (ΔE OKLab ≥ 0,06 típica e ≥ 0,04 com protanopia/deuteranopia,
+  §17) — e com folga contra o **vermelho de despesa** (≥ 0,08 / 0,045); bancos entre si ≥ 0,12
+  típica e ≥ 0,06 com daltonismo. Testado em `packages/tokens/src/tokens.test.ts`.
+- **Medidas** (claro · escuro; típica/protan./deutan.): Bradesco × `negative` 0,081/0,047/0,072 ·
+  0,155/0,184/0,136; Itaú × `warning` 0,072/0,040/0,057 · 0,158/0,173/0,124; Nubank × Lazer
+  (Roxo) 0,156/0,153/0,146 · 0,068/0,059/0,064. Contraste mínimo nas superfícies: Bradesco
+  4,58 · 3,08; Itaú 3,05 · 4,44; Nubank 6,65 · 3,06. Distância à marca: 0,034/0,047/0,003
+  (claro) e 0,055/0,011/0,104 (escuro — o Nubank clareia para passar 3:1 no fundo escuro).
+- **Itaú × cor da Laura** (`member-b`) fica a 0,075 (claro) e 0,099 (escuro): aceito porque
+  **nunca aparecem na mesma tela** — o banco só existe no pessoal e as cores de membro só no
+  espaço do casal.
+- **Mitigações (regra de uso)**: a cor do banco aparece **só** na barra e no marcador quadrado
+  do bloco "Gastos por banco"; nunca em texto, valores (`MoneyText` neutro), selos, fundos ou na
+  lista de lançamentos (lá o banco é texto, "Nubank · Crédito"). O **nome está sempre escrito**
+  ao lado da barra. "Outros" usa `bank-other` (cinza, barra cheia) e "Sem banco" a barra vazada
+  tracejada em `text-subtle` — os dois neutros, para a cor ficar só com quem é marca. Sem
+  logotipos.
+- **Só pessoal**: o banco não existe no casal. O bloco aparece só no contexto pessoal, sempre
+  com gastos pessoais — com "Com a minha parte do casal" ligado, ele continua pessoal e mostra
+  "Só gastos pessoais" no subtítulo.
+
+_Origem: Material 3 (cor ajustada por tema mantendo a matiz), WCAG 1.4.1/1.4.11 e GOV.UK (nunca
+só cor; contraste de gráficos), Fluent 2 (cores "compartilhadas" com papel fixo), simulação
+Machado 2009 (daltonismo), skill `dataviz-financeiro`._

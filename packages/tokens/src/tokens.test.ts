@@ -58,6 +58,45 @@ describe.each(themes)('contraste AA — tema %s', (theme) => {
   });
 });
 
+/** Bancos (design-system-v0 §22): marca reconhecível, mas legível e longe das cores com significado. */
+describe.each(themes)('cores dos bancos — tema %s', (theme) => {
+  const banks = ['bank-bradesco', 'bank-itau', 'bank-nubank', 'bank-other'] as const;
+  const visions = ['normal', 'deuteranopia', 'protanopia'] as const;
+
+  it('cada banco ≥ 3:1 contra fundo, superfície, elevado e janela', () => {
+    const levels: SemanticColorName[] = ['bg', 'surface', 'surface-raised', 'surface-overlay'];
+    for (const bank of banks)
+      for (const level of levels)
+        expect(
+          contrastRatio(semanticColor(bank, theme), semanticColor(level, theme)),
+        ).toBeGreaterThanOrEqual(GRAPHIC);
+  });
+
+  it.each(visions)('bancos distinguíveis entre si (%s)', (vision) => {
+    const colors = banks.map((b) => semanticColor(b, theme));
+    expect(minPairDeltaE(colors, vision)).toBeGreaterThanOrEqual(vision === 'normal' ? 0.12 : 0.06);
+  });
+
+  it.each(visions)('Bradesco longe do vermelho de despesa (%s)', (vision) => {
+    expect(
+      deltaE(semanticColor('bank-bradesco', theme), semanticColor('negative', theme), vision),
+    ).toBeGreaterThanOrEqual(vision === 'normal' ? 0.08 : 0.045);
+  });
+
+  it.each(visions)(
+    'Itaú × atenção e Nubank × Lazer acima do limite de "parecidas" (%s)',
+    (vision) => {
+      const min = vision === 'normal' ? 0.06 : 0.04;
+      expect(
+        deltaE(semanticColor('bank-itau', theme), semanticColor('warning', theme), vision),
+      ).toBeGreaterThanOrEqual(min);
+      expect(
+        deltaE(semanticColor('bank-nubank', theme), categorical[theme][5], vision),
+      ).toBeGreaterThanOrEqual(min);
+    },
+  );
+});
+
 describe('elevação por tom no escuro (Carbon)', () => {
   it('cada nível é mais claro que o anterior: bg → surface → raised → overlay', () => {
     const levels: SemanticColorName[] = ['bg', 'surface', 'surface-raised', 'surface-overlay'];

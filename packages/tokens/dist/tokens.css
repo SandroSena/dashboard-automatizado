@@ -36,6 +36,12 @@
   --ref-color-teal-740: oklch(74% 0.1 225);
   --ref-color-orange-580: oklch(58% 0.15 48);
   --ref-color-orange-760: oklch(76% 0.13 55);
+  --ref-color-bradesco-570: oklch(57% 0.21 22);
+  --ref-color-bradesco-590: oklch(59% 0.205 22);
+  --ref-color-itau-655: oklch(65.5% 0.14 50);
+  --ref-color-itau-670: oklch(67% 0.175 50);
+  --ref-color-nubank-490: oklch(49% 0.25 304);
+  --ref-color-nubank-595: oklch(59.5% 0.255 304);
   --color-bg: oklch(97.2% 0.009 85);
   --color-surface: oklch(98.8% 0.006 85);
   --color-surface-raised: oklch(99.5% 0.004 85);
@@ -54,6 +60,10 @@
   --color-focus: oklch(44% 0.13 258);
   --color-member-a: oklch(50% 0.094 225);
   --color-member-b: oklch(58% 0.15 48);
+  --color-bank-bradesco: oklch(57% 0.21 22);
+  --color-bank-itau: oklch(65.5% 0.14 50);
+  --color-bank-nubank: oklch(49% 0.25 304);
+  --color-bank-other: oklch(47% 0.02 262);
   --color-chart-other: oklch(47% 0.02 262);
   --color-on-member: oklch(100% 0 85);
   --color-on-negative: oklch(100% 0 85);
@@ -243,6 +253,10 @@
   --color-focus: oklch(82% 0.091 255);
   --color-member-a: oklch(74% 0.1 225);
   --color-member-b: oklch(76% 0.13 55);
+  --color-bank-bradesco: oklch(59% 0.205 22);
+  --color-bank-itau: oklch(67% 0.175 50);
+  --color-bank-nubank: oklch(59.5% 0.255 304);
+  --color-bank-other: oklch(74% 0.015 85);
   --color-chart-other: oklch(74% 0.015 85);
   --color-on-member: oklch(18% 0.02 262);
   --color-on-negative: oklch(18% 0.02 262);
@@ -297,6 +311,10 @@
     --color-focus: oklch(82% 0.091 255);
     --color-member-a: oklch(74% 0.1 225);
     --color-member-b: oklch(76% 0.13 55);
+    --color-bank-bradesco: oklch(59% 0.205 22);
+    --color-bank-itau: oklch(67% 0.175 50);
+    --color-bank-nubank: oklch(59.5% 0.255 304);
+    --color-bank-other: oklch(74% 0.015 85);
     --color-chart-other: oklch(74% 0.015 85);
     --color-on-member: oklch(18% 0.02 262);
     --color-on-negative: oklch(18% 0.02 262);

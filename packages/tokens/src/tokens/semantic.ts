@@ -29,6 +29,15 @@ export const semanticColors = {
   focus: { light: 'blue-440', dark: 'blue-820' },
   'member-a': { light: 'teal-500', dark: 'teal-740' },
   'member-b': { light: 'orange-580', dark: 'orange-760' },
+  /**
+   * Bancos (só lançamentos pessoais): cor reconhecível da marca, só na barra/marcador do bloco
+   * "Gastos por banco" — o nome do banco está sempre escrito ao lado. "Outros" é neutro (barra
+   * cheia); "Sem banco" não tem token: barra vazada tracejada em `text-subtle`. §22.
+   */
+  'bank-bradesco': { light: 'bradesco-570', dark: 'bradesco-590' },
+  'bank-itau': { light: 'itau-655', dark: 'itau-670' },
+  'bank-nubank': { light: 'nubank-490', dark: 'nubank-595' },
+  'bank-other': { light: 'ink-470', dark: 'paper-740' },
   /** Texto sobre a cor do membro (iniciais do avatar, rótulo dentro de barra). */
   /** Categoria sem cor própria (9ª em diante ou repetida no mesmo gráfico): desenhada VAZADA. */
   'chart-other': { light: 'ink-470', dark: 'paper-740' },
