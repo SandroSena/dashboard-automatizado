@@ -185,6 +185,7 @@ Dev local: Postgres no Docker. Ver ADRs 0015 e 0016.
   início (não fecha por mês). Centavo ímpar fica com quem pagou.
 - **Saldo conta só despesas com data até hoje** (São Paulo; decidido em 2026-11-25, ADR 0024):
   parcela ou despesa avulsa do casal com data futura só entra no saldo quando a data chegar.
+  Acerto com data futura idem (revisão 2026-11-30 no ADR 0024).
 - Acerto (`settlement`) é transferência entre membros: abate o saldo, **não** é gasto e não
   entra em totais/gráficos.
 - Consolidado pessoal (visível só ao dono) = gastos pessoais + 50% dos gastos do casal.

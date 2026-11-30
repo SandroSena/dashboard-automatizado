@@ -262,6 +262,32 @@ describe('meses futuros nos resumos', () => {
     expect(b.members.find((m) => m.userId === 'laura')?.paidCents).toBe(40_000);
   });
 
+  it('acerto com data futura só abate o saldo quando a data chegar (revisão 2026-11-30)', async () => {
+    const { store, ids, household } = await setup();
+    await household(laura, 40_000, '2026-11-20');
+    const settle = new RegisterSettlement(store, ids);
+    const pay = (settledOn: string) =>
+      settle.execute(sandro, 'casa', {
+        fromUserId: 'sandro',
+        toUserId: 'laura',
+        amountCents: 20_000,
+        settledOn,
+      });
+    await pay('2026-12-05');
+    expect(await new GetHouseholdBalance(store, clock).execute(sandro, 'casa')).toMatchObject({
+      status: 'owed',
+      amountCents: 20_000,
+    });
+    // E por isso não libera sair do casal antes da data.
+    await expect(new LeaveHousehold(store, clock).execute(sandro, 'casa')).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    const later = { now: () => new Date('2026-12-05T15:00:00Z') };
+    expect((await new GetHouseholdBalance(store, later).execute(sandro, 'casa')).status).toBe(
+      'settled',
+    );
+  });
+
   it('sair do casal: bloqueado com despesa futura (409 com as compras), mesmo com saldo zerado', async () => {
     const { store, ids, household } = await setup();
     const leave = new LeaveHousehold(store, clock);

@@ -1,6 +1,7 @@
 import { RotateCw } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { use, useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { SectionBadgeContext } from '@/components/ui/section-header';
 
 /** Erro de um bloco do painel: frase + "Tentar de novo" (pessoal e casal). */
 export function BlockError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -33,6 +34,8 @@ export function CompactEmpty({
   action: ReactNode;
 }) {
   const titleId = useId();
+  // Mesmo selo do cabeçalho completo ("Novo"): o bloco pode estar vazio justo quando é novo.
+  const badge = use(SectionBadgeContext);
   return (
     <section
       aria-labelledby={titleId}
@@ -40,9 +43,12 @@ export function CompactEmpty({
       className="flex items-center justify-between gap-3 rule-t pt-3 pb-1"
     >
       <div className="min-w-0">
-        <h2 id={titleId} className="font-display text-body font-semibold text-text opsz-section">
-          {title}
-        </h2>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 id={titleId} className="font-display text-body font-semibold text-text opsz-section">
+            {title}
+          </h2>
+          {badge}
+        </div>
         <p className="text-body-sm text-text-subtle">{text}</p>
       </div>
       <div className="shrink-0">{action}</div>

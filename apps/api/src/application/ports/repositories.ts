@@ -426,8 +426,8 @@ export interface DashboardQueries {
   ): Promise<number>;
   /**
    * Totais para o saldo acumulado; `since` filtra por `created_at` (acerto vigente) e
-   * `until` por `occurred_on` das **despesas** (só até hoje — ADR 0024). Acertos não são
-   * filtrados por data.
+   * `until` por `occurred_on` das despesas e `settled_on` dos acertos (só até hoje — ADR 0024,
+   * acertos desde a revisão 2026-11-30).
    */
   balanceTotals(
     scope: AccessScope,
