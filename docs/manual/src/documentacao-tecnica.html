@@ -1441,6 +1441,16 @@
               mês" (sem migração).
             </td>
           </tr>
+          <tr>
+            <td class="num">0029</td>
+            <td>Repositório público</td>
+            <td>
+              Histórico reescrito num repositório novo (as refs dos PRs antigos manteriam os commits
+              com force push), PDFs do manual como anexos de release, PNGs de revisão locais, CI
+              obrigatório com a <code>main</code> protegida, Dependabot com overrides para
+              dependências indiretas travadas e licença MIT.
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -2522,7 +2532,7 @@
           publicado num repositório novo, com licença MIT. Os PDFs passam a ser anexos de uma
           release; as capturas de revisão ficam fora do git. Entram CI no GitHub Actions (check e
           integração com Postgres), Dependabot, <code>SECURITY.md</code>, secret scanning e a
-          <code>main</code> protegida (só por PR com o CI verde).
+          <code>main</code> protegida (só por PR com o CI verde). Decisões no ADR 0029.
         </li>
       </ol>
 

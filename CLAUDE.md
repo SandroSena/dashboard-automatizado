@@ -281,7 +281,7 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
 - Commits em Conventional Commits (commitlint no hook), **só quando o usuário pedir**.
 - Dúvida de produto → perguntar antes. Instalar skill/plugin externo → perguntar antes.
 
-## Repositório público (desde 2026-11-29)
+## Repositório público (desde 2026-11-29, ADR 0029)
 
 `SandroSena/dashboard-automatizado` é **público** (portfólio, licença MIT). O histórico anterior
 está no privado `dashboard-automatizado-privado`: PRs e hashes citados antes dessa data são de lá.

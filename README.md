@@ -48,7 +48,7 @@ Você escreve _"gastei 45 no iFood ontem"_ e o gasto aparece no painel.
 - **Dinheiro em centavos inteiros** (`bigint` e um tipo `Money`), nunca ponto flutuante.
 - **1.507 testes automatizados:** 1.208 unitários e de componente e 299 de integração contra
   Postgres real (migrações, autenticação, RLS e isolamento), mais E2E com Playwright.
-- **[28 decisões de arquitetura](docs/adr/README.md)** registradas em ADRs.
+- **[29 decisões de arquitetura](docs/adr/README.md)** registradas em ADRs.
 
 ## ✨ Funcionalidades
 
@@ -212,7 +212,7 @@ packages/shared   Schemas Zod + tipos: o contrato único entre front, API e MCP
 packages/mcp      Tools MCP (SDK v2), montadas na API em /mcp
 packages/tokens   Design tokens tipados → variáveis CSS + tema Tailwind
 packages/config   tsconfig compartilhados
-docs/adr          28 decisões de arquitetura
+docs/adr          29 decisões de arquitetura
 docs/design       Design system "Tinta & Papel" e pareceres das revisões
 docs/manual       Fonte HTML do guia, do manual e da documentação técnica (PDFs na Release)
 ```
@@ -259,7 +259,7 @@ de preview separado do de produção. Passo a passo em [`docs/deploy.md`](docs/d
 | 📘 [Guia de instalação](https://github.com/SandroSena/dashboard-automatizado/releases/latest/download/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
 | 📗 [Manual do usuário](https://github.com/SandroSena/dashboard-automatizado/releases/latest/download/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
 | 📙 [Documentação técnica](https://github.com/SandroSena/dashboard-automatizado/releases/latest/download/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
-| 🧭 [Decisões de arquitetura](docs/adr/README.md)                                                                                  | Os 28 ADRs, do monorepo ao status financeiro                       |
+| 🧭 [Decisões de arquitetura](docs/adr/README.md)                                                                                  | Os 29 ADRs, do monorepo ao repositório público                     |
 | 🎨 [Design system](docs/design/design-system-v0.md)                                                                               | Tokens, componentes e regras visuais do "Tinta & Papel"            |
 | 🔌 [Contrato OAuth do MCP](docs/mcp-oauth-contract.md)                                                                            | Como o conector do Claude se autentica                             |
 
