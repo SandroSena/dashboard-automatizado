@@ -31,7 +31,7 @@
     "@node-rs/argon2": "2.2.2",
     "@repo/mcp": "workspace:*",
     "@repo/shared": "workspace:*",
-    "@vercel/functions": "3.11.3",
+    "@vercel/functions": "3.11.4",
     "@vercel/schedules": "0.0.3",
     "better-auth": "1.7.28",
     "drizzle-orm": "0.45.4",
@@ -44,7 +44,7 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
     "@repo/config": "workspace:*",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@vercel/routing-utils": "6.6.1",
     "drizzle-kit": "0.31.11",
@@ -52,6 +52,6 @@
     "light-my-request": "6.8.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
