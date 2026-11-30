@@ -536,6 +536,21 @@ describe('sair do casal', () => {
       code: 'already_in_household',
       meta: { household: { id: w.ape, name: 'Apê' } },
     });
+    // Sandro, sozinho no casal, lança uma despesa: quem entrar depois não herda a metade.
+    const solo = await call(h.server, 'POST', '/api/transactions', {
+      cookie: w.sandro.cookie,
+      body: {
+        context: 'household',
+        householdId: w.casa,
+        type: 'expense',
+        amountCents: 1_000,
+        categoryId: cat,
+        occurredOn: '2026-11-24',
+        description: 'Mercado sozinho',
+        paidByUserId: w.sandro.id,
+      },
+    });
+    expect(solo.statusCode).toBe(201);
     // Uma pessoa sem casal entra; o acerto começa do zero com ela.
     const carla = await registerUser(h.server, 'carla@exemplo.com', 'Carla');
     expect(

@@ -32,6 +32,20 @@ describe('Household', () => {
     expect(() => h.addMember('a', t1)).toThrow(ConflictError);
     expect(() => h.addMember('b', t1).addMember('c', t1)).toThrow(ConflictError);
   });
+
+  it('acerto vigente: primeira entrada não reinicia; pessoa nova depois de uma saída sim', () => {
+    const t2 = new Date('2026-11-03T12:00:00Z');
+    const t3 = new Date('2026-11-04T12:00:00Z');
+    const casal = Household.create({ id: 'h', name: 'Casa', ownerId: 'laura', now: t0 }).addMember(
+      'sandro',
+      t1,
+    );
+    expect(casal.balanceEpoch).toBeNull();
+    const sozinha = casal.leave('sandro', t2);
+    expect(sozinha.balanceEpoch).toEqual(t2);
+    // Ana não herda o que Laura lançou sozinha entre t2 e t3.
+    expect(sozinha.addMember('ana', t3).balanceEpoch).toEqual(t3);
+  });
 });
 
 describe('Invite', () => {

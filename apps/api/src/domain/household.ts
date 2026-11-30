@@ -113,13 +113,16 @@ export class Household {
 
   /**
    * Início do período de acerto vigente: a mudança de participação mais recente — saída
-   * (quando alguém sai o saldo está zerado — ver `LeaveHousehold`) ou reentrada. `null` =
-   * desde o início do casal.
+   * (quando alguém sai o saldo está zerado — ver `LeaveHousehold`), reentrada ou entrada de
+   * pessoa nova depois de uma saída (não herda o que quem ficou lançou sozinho). A primeira
+   * entrada não reinicia. `null` = desde o início do casal.
    */
   get balanceEpoch(): Date | null {
+    const leaves = this.props.members.flatMap((m) => (m.leftAt ? [m.leftAt.getTime()] : []));
     let latest: Date | null = null;
     for (const m of this.props.members) {
-      for (const d of [m.leftAt, m.rejoinedAt]) {
+      const joinedAfterLeave = leaves.some((l) => l < m.joinedAt.getTime());
+      for (const d of [m.leftAt, m.rejoinedAt, joinedAfterLeave ? m.joinedAt : null]) {
         if (d && (!latest || d.getTime() > latest.getTime())) latest = d;
       }
     }
