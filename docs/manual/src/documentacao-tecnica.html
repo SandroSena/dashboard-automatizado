@@ -2051,19 +2051,22 @@
       </table>
       <p class="mt-4">
         <code>pnpm check</code> = lint (zero warnings) + Prettier + typecheck + unitários, e roda ao
-        fim de cada fase. Commits seguem Conventional Commits (commitlint no hook do Husky).
+        fim de cada fase. Commits seguem Conventional Commits (commitlint no hook do Husky). No
+        GitHub Actions, todo PR e a <code>main</code> rodam o <code>pnpm check</code> e a integração
+        (com um Postgres de serviço); a <code>main</code> só aceita PR com os dois verdes. O ponta a
+        ponta roda localmente (depende do Edge e do banco com seed).
       </p>
       <p class="mt-2">
-        <b>Capturas.</b> As de revisão de design saem de specs com <code>CAPTURE=1</code> (o do
-        Status financeiro, <code>status-financeiro-capturas</code>, responde a API com cenários
-        fixos: dezembro como próximo, próximo sem receita, tudo começando no próximo mês, pior caso,
-        vazio, carregando e erro). As destes documentos saem de
-        <code>pnpm --filter @repo/web capture:manual</code>, num banco descartável com o seed; o
-        teste "status financeiro, ponto de partida e o celular" lança um salário com data 15/12,
-        define e remove um ponto de partida e fotografa o menu e os filtros no celular; o "previsto
-        do mês" cria um recorrente para o dia 30 e uma compra em 3x que começa amanhã, fotografa a
-        conta completa (computador, celular, casal, editor por cima e Ver em Lançamentos) e apaga
-        tudo no fim. O cenário "só parcela a cair" da revisão de design
+        <b>Capturas.</b> As de revisão de design saem de specs com <code>CAPTURE=1</code> e ficam em
+        <code>apps/web/e2e/.capturas/</code>, fora do git (o do Status financeiro,
+        <code>status-financeiro-capturas</code>, responde a API com cenários fixos: dezembro como
+        próximo, próximo sem receita, tudo começando no próximo mês, pior caso, vazio, carregando e
+        erro). As destes documentos saem de <code>pnpm --filter @repo/web capture:manual</code>, num
+        banco descartável com o seed; o teste "status financeiro, ponto de partida e o celular"
+        lança um salário com data 15/12, define e remove um ponto de partida e fotografa o menu e os
+        filtros no celular; o "previsto do mês" cria um recorrente para o dia 30 e uma compra em 3x
+        que começa amanhã, fotografa a conta completa (computador, celular, casal, editor por cima e
+        Ver em Lançamentos) e apaga tudo no fim. O cenário "só parcela a cair" da revisão de design
         (<code>previsto-detalhes-capturas</code>) responde a API interceptando as duas rotas.
       </p>
       <div class="box tip">
@@ -2348,6 +2351,10 @@
           implementação. O trabalho foi feito com o Claude Code, dividido entre agentes
           especializados.
         </p>
+        <p class="mt-2 subtle">
+          Os números de PR abaixo são do repositório original, que continua privado; o código foi
+          publicado num repositório novo em 29/11/2026.
+        </p>
       </div>
 
       <ol class="timeline">
@@ -2507,6 +2514,15 @@
           <code>recurring-forecast/details</code>, sem migração, ADR 0027 revisado. Opções em
           <code>opcoes-previsto-detalhes.pdf</code>, fora do repositório (escolhidas C1 + P1 + B1);
           revisão em capturas fora do repositório.
+        </li>
+        <li>
+          <span class="when">29/11/2026 · Repositório público</span>
+          <h4>O código vira portfólio</h4>
+          Histórico reescrito sem arquivos pesados nem dados pessoais (de 479 MB para 18 MB) e
+          publicado num repositório novo, com licença MIT. Os PDFs passam a ser anexos de uma
+          release; as capturas de revisão ficam fora do git. Entram CI no GitHub Actions (check e
+          integração com Postgres), Dependabot, <code>SECURITY.md</code>, secret scanning e a
+          <code>main</code> protegida (só por PR com o CI verde).
         </li>
       </ol>
 

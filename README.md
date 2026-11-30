@@ -105,6 +105,9 @@ Você:   mercado 230,50 no casal, paguei eu
 Claude: Lancei R$ 230,50 em Mercado no casal, pago por você. Cada um fica com R$ 115,25.
 ```
 
+O endereço abaixo é o da instância de produção, que tem cadastro fechado (allowlist); numa
+instalação própria, troque pelo seu domínio.
+
 **Conectar no claude.ai / celular:** Personalizar → Conectores → adicionar conector personalizado com
 `https://financas-familia-sena.vercel.app/mcp` e entrar com a sua conta.
 
@@ -144,7 +147,9 @@ Frases reais em pt-BR e os argumentos esperados ficam testados em
 **Pré-requisitos:** Node 24, pnpm (via `corepack enable`), Docker e Git.
 
 ```bash
-# 1. Dependências
+# 1. Código e dependências
+git clone https://github.com/SandroSena/dashboard-automatizado.git
+cd dashboard-automatizado
 corepack enable
 pnpm install
 
@@ -244,16 +249,16 @@ seed, então roda localmente.
 ## ☁️ Deploy
 
 Projeto único na Vercel (SPA + função da API em `gru1`) com Postgres no Neon (`aws-sa-east-1`).
-Migrações rodam **manualmente antes do deploy**, nunca no build. Cada PR ganha um preview com banco
-próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
+Migrações rodam **manualmente antes do deploy**, nunca no build. Cada PR ganha um preview, que usa um banco
+de preview separado do de produção. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 
 ## 📚 Documentação
 
 |                                                                                                                                   |                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 📘 [Guia de instalação](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
-| 📗 [Manual do usuário](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
-| 📙 [Documentação técnica](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
+| 📘 [Guia de instalação](https://github.com/SandroSena/dashboard-automatizado/releases/latest/download/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
+| 📗 [Manual do usuário](https://github.com/SandroSena/dashboard-automatizado/releases/latest/download/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
+| 📙 [Documentação técnica](https://github.com/SandroSena/dashboard-automatizado/releases/latest/download/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
 | 🧭 [Decisões de arquitetura](docs/adr/README.md)                                                                                  | Os 28 ADRs, do monorepo ao status financeiro                       |
 | 🎨 [Design system](docs/design/design-system-v0.md)                                                                               | Tokens, componentes e regras visuais do "Tinta & Papel"            |
 | 🔌 [Contrato OAuth do MCP](docs/mcp-oauth-contract.md)                                                                            | Como o conector do Claude se autentica                             |
@@ -263,15 +268,6 @@ próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 Escopo vindo da sessão, RLS forçado, CSRF por `Origin`, rate limit, tokens guardados só como hash,
 OAuth 2.1 com PKCE, CSP com hash e cadastro fechado por allowlist. Para relatar uma falha, use o
 relato privado do GitHub, como descrito em [`SECURITY.md`](SECURITY.md).
-
-## 🤝 Como contribuir
-
-1. Crie um branch a partir de `main`.
-2. Faça mudanças pequenas e rode `pnpm check` (e `pnpm test:integration` se mexeu na API).
-3. Commits em [Conventional Commits](https://www.conventionalcommits.org/pt-br/), validados por hook.
-4. Abra um PR. O preview da Vercel sobe sozinho para você testar.
-
-Nunca edite uma migração já aplicada: crie uma nova.
 
 ## 💡 Sobre o projeto
 

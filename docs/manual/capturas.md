@@ -266,7 +266,7 @@ capturas não dependem da ordem dos blocos e ficaram).
 
 Feitas pelo teste "status financeiro, ponto de partida e o celular" do
 `manual.desktop-only.spec.ts`. As duas rodadas inteiras foram refeitas, porque o cabeçalho ganhou
-"Status financeiro" no menu e a auditoria com as skills do Emil (PR #24) mudou o número grande do
+"Status financeiro" no menu e a auditoria com as skills do Emil (PR #24 do repositório original) mudou o número grande do
 painel (88px mais baixo), o menu e os filtros do celular. O teste lança um "Salário" de
 R$ 11.000,00 com data 15/12 (o caso de uso do usuário), define o ponto de partida (31/08/2026,
 tinha R$ 2.300,00), remove pelo diálogo e apaga o salário no fim.
@@ -301,7 +301,7 @@ menor) e `busca-compra` andou 174px para a direita (o menu ficou mais largo). De
 de todas as telas e da lupa em 1024px reposicionados. As capturas de revisão em
 `apps/web/e2e/.capturas/` que o spec também grava foram restauradas (são histórico).
 
-## A conta completa do Previsto do mês (29/11/2026, PR #27)
+## A conta completa do Previsto do mês (29/11/2026, PR #27 do repositório original)
 
 Feitas pelo teste "previsto do mês: painel pessoal, casal e com a parte do casal" do
 `manual.desktop-only.spec.ts`, numa rodada só com ele e o login

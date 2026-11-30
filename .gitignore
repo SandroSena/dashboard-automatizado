@@ -17,8 +17,15 @@ backups/
 # tokens gerados são versionados (ver docs/design/tokens.md)
 !packages/tokens/dist/
 
-.vercel
-.env*
+# Logs, caches e arquivos de editor/sistema
+*.log
+.eslintcache
+.idea/
+.vscode/
+Thumbs.db
+
+# Worktrees temporárias dos agentes do Claude Code
+.claude/worktrees/
 
 # Sessões salvas pelo setup do Playwright (E2E)
 apps/web/e2e/.auth/

@@ -288,7 +288,7 @@
           </tr>
           <tr>
             <td>Conta no GitHub</td>
-            <td>Guardar o projeto num repositório privado.</td>
+            <td>Guardar a sua cópia do projeto, que a Vercel publica.</td>
             <td>Grátis</td>
           </tr>
           <tr>
@@ -463,14 +463,15 @@
           <h3>Baixar o projeto</h3>
           <p>
             Escolha uma pasta para os seus projetos, abra o terminal nela e rode os três comandos. O
-            endereço do repositório está no botão <span class="ui">Code</span> da página dele no
-            GitHub.
+            código é público, em <code>github.com/SandroSena/dashboard-automatizado</code>; se já
+            tiver o seu próprio repositório com ele, use o endereço do seu (botão
+            <span class="ui">Code</span> da página no GitHub).
           </p>
           <div class="cmd">
             <div class="cmd-head">
               <span>Qualquer terminal</span><span>demora alguns minutos na primeira vez</span>
             </div>
-            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>git clone <span class="fill">endereço-do-repositório</span> financas</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>cd financas</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm install</span></pre>
+            <pre><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>git clone https://github.com/SandroSena/dashboard-automatizado.git financas</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>cd financas</span><span class="line"><svg class="prompt" aria-hidden="true"><use href="#i-prompt"/></svg>pnpm install</span></pre>
           </div>
           <p class="subtle">
             Se o <code>pnpm install</code> perguntar se pode baixar o pnpm 12.23.0, responda que
@@ -759,7 +760,7 @@
           </defs>
           <rect class="node soft" x="10" y="20" width="140" height="56" rx="4" />
           <text class="t title" x="22" y="43">GitHub</text>
-          <text class="s" x="22" y="60">o código, em repositório privado</text>
+          <text class="s" x="22" y="60">o código, no seu repositório</text>
           <rect class="node" x="240" y="20" width="150" height="56" rx="4" />
           <text class="t title" x="252" y="43">Vercel</text>
           <text class="s" x="252" y="60">app + API, em São Paulo</text>
@@ -787,9 +788,10 @@
         <div class="step-body">
           <h3>Ter o projeto no GitHub</h3>
           <p>
-            Se você baixou o projeto do seu próprio repositório no passo 6, já está pronto. Se não,
-            crie um repositório <b>privado</b> no GitHub e envie o projeto para ele. O
-            <code>.env</code> nunca vai junto.
+            Se você baixou o projeto do seu próprio repositório no passo 6, já está pronto. Se
+            baixou do repositório público, crie um repositório seu no GitHub e envie o projeto para
+            ele. O <code>.env</code>
+            nunca vai junto.
           </p>
         </div>
       </div>
@@ -802,8 +804,7 @@
             <li>
               Em <b>vercel.com</b>, clique em <span class="ui">Add New…</span> →
               <span class="ui">Project</span> e importe o repositório do GitHub. Se pedir, autorize
-              a Vercel a ver o repositório privado. A partir daí, cada envio ao GitHub publica
-              sozinho.
+              a Vercel a ver o seu repositório. A partir daí, cada envio ao GitHub publica sozinho.
             </li>
             <li>
               Deixe <span class="ui">Framework Preset</span> como <span class="ui">Other</span> e
