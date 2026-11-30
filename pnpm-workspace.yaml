@@ -23,6 +23,7 @@ minimumReleaseAgeExclude:
   - better-auth@1.7.28
   - '@better-auth/oauth-provider@1.7.28'
   - '@better-auth/cimd@1.7.28'
+  - glob@14.0.7
 
 allowBuilds:
   esbuild: true
@@ -39,3 +40,12 @@ permissions:
 # força a versão corrigida (mesma major 4). Remover quando @vercel/schedules atualizar.
 overrides:
   'zod@<4.6.6': 4.6.7
+  # Alertas em ferramentas de desenvolvimento que o Dependabot não consegue subir sozinho
+  # (dependências indiretas travadas pelos pacotes-pai). Remover quando os pais atualizarem.
+  # path-to-regexp (alto): @vercel/routing-utils.
+  'path-to-regexp@>=4.0.0 <6.3.0': ^6.3.0
+  # esbuild: loader antigo do drizzle-kit (@esbuild-kit), usado só no db:generate.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
+  # glob e minimatch: plugin de docs do Storybook.
+  'glob@>=9.0.0 <14.0.2': ^14.0.7
+  'minimatch@>=7.0.0 <11.0.1': ^11.0.9
