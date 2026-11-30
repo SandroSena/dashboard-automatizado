@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -121,17 +121,30 @@ describe('SearchField — busca', () => {
     expect(searchBox()).toHaveAttribute('placeholder', 'Descrição, categoria ou valor');
   });
 
-  it('aplica debounce de 200ms no termo', async () => {
-    const user = userEvent.setup();
-    const onQueryChange = vi.fn();
-    render(<Harness onQueryChange={onQueryChange} />);
-    await user.click(searchBox());
-    await user.keyboard('ifood');
-    expect(onQueryChange).not.toHaveBeenCalled();
-    await waitFor(() => {
+  it('aplica debounce de 200ms no termo', () => {
+    // Relógio falso: com o real, uma máquina lenta passava dos 200ms entre montar e digitar.
+    // Digita com fireEvent (síncrono): o userEvent espera um setTimeout(0) do Testing Library
+    // que só o relógio falso do Jest sabe avançar, e travaria aqui.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const onQueryChange = vi.fn();
+      render(<Harness onQueryChange={onQueryChange} />);
+      fireEvent.focus(searchBox());
+      for (const term of ['i', 'if', 'ifo', 'ifoo', 'ifood']) {
+        fireEvent.change(searchBox(), { target: { value: term } });
+      }
+      act(() => {
+        vi.advanceTimersByTime(199);
+      });
+      expect(onQueryChange).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onQueryChange).toHaveBeenCalledTimes(1);
       expect(onQueryChange).toHaveBeenCalledWith('ifood');
-    });
-    expect(onQueryChange).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mostra resultados agrupados e navega com setas + Enter', async () => {

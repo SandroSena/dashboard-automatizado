@@ -55,9 +55,7 @@ describe('Busca do cabeçalho', () => {
     const { user, screen } = renderApp('/');
     await user.type(await screen.findByRole('combobox', { name: /Buscar lançamentos/ }), 'ifood');
     // 5xx repete 2× (padrão do QueryClient) antes de mostrar o erro.
-    expect(
-      await screen.findByRole('button', { name: /Tentar de novo/ }, { timeout: 8000 }),
-    ).toBeVisible();
+    expect(await screen.findByRole('button', { name: /Tentar de novo/ })).toBeVisible();
   }, 12_000);
 });
 
