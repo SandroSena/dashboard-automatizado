@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      minor-e-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Versões fixadas de propósito (ver CLAUDE.md, "Notas de versão"): atualizar à mão,
+      # rodando pnpm test:integration.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major] # fica em 6.x (ADR 0017)
+      - dependency-name: better-auth
+      - dependency-name: '@better-auth/*'
+      - dependency-name: '@modelcontextprotocol/*'
+      - dependency-name: '@vercel/schedules' # beta, fixado em 0.0.3
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']

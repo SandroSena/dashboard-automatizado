@@ -17,12 +17,15 @@ Você escreve _"gastei 45 no iFood ontem"_ e o gasto aparece no painel.
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169e1?style=flat-square&logo=postgresql&logoColor=white)
 ![MCP](https://img.shields.io/badge/Claude-MCP-d97757?style=flat-square&logo=anthropic&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-workspaces-f69220?style=flat-square&logo=pnpm&logoColor=white)
+[![CI](https://img.shields.io/github/actions/workflow/status/SandroSena/dashboard-automatizado/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white)](https://github.com/SandroSena/dashboard-automatizado/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licença-MIT-6b7280?style=flat-square)](LICENSE)
 
 [Funcionalidades](#-funcionalidades) ·
 [Lançar pelo Claude](#-lançar-pelo-claude) ·
 [Como rodar](#-como-rodar-localmente) ·
 [Arquitetura](#%EF%B8%8F-arquitetura) ·
-[Documentação](#-documentação)
+[Documentação](#-documentação) ·
+[Segurança](#-segurança)
 
 </div>
 
@@ -32,6 +35,20 @@ Você escreve _"gastei 45 no iFood ontem"_ e o gasto aparece no painel.
   <source media="(prefers-color-scheme: dark)" srcset="docs/manual/capturas/visao-geral-1440-escuro.png" />
   <img src="docs/manual/capturas/visao-geral-1440-claro.png" alt="Visão geral do mês: saldo, ritmo do mês, para onde foi o dinheiro, orçamento, previsto do mês, dias do mês e lançamentos recentes" />
 </picture>
+
+## 🧠 Destaques técnicos
+
+- **Lançamento por linguagem natural via MCP:** o Claude lança, corrige e consulta pelo servidor
+  MCP do próprio app (23 tools), autenticado com **OAuth 2.1 + PKCE** ou token pessoal.
+- **Privacidade garantida pelo banco:** além do escopo vindo da sessão, o Postgres aplica **Row
+  Level Security forçado**, e a API conecta com um papel sem `BYPASSRLS`. Um usuário nunca vê o
+  pessoal do outro, nem por engano no código.
+- **Arquitetura hexagonal:** domínio, casos de uso, infraestrutura e interfaces separados; a tela,
+  a API e o MCP chamam os mesmos casos de uso, com o contrato único em Zod.
+- **Dinheiro em centavos inteiros** (`bigint` e um tipo `Money`), nunca ponto flutuante.
+- **1.507 testes automatizados:** 1.208 unitários e de componente e 299 de integração contra
+  Postgres real (migrações, autenticação, RLS e isolamento), mais E2E com Playwright.
+- **[28 decisões de arquitetura](docs/adr/README.md)** registradas em ADRs.
 
 ## ✨ Funcionalidades
 
@@ -168,12 +185,19 @@ senha `senha-dev-financas`.
 
 ```mermaid
 flowchart LR
-    U[👤 Navegador] -->|cookie de sessão| W[React 19 + Vite<br/>apps/web]
-    C[🤖 Claude] -->|OAuth 2.1 / token<br/>MCP em /mcp| M[packages/mcp<br/>23 tools]
-    W -->|/api| A[Fastify<br/>apps/api]
-    M --> UC
+    U[👤 Navegador] -->|HTTPS| V
+    C[🤖 Claude<br/>claude.ai, celular, Claude Code] -->|OAuth 2.1 / token| V
+    subgraph V [Vercel · mesma origem]
+        W[SPA React 19 + Vite<br/>apps/web]
+        A[Função Fastify em gru1<br/>apps/api: /api e /mcp]
+        S[Vercel Schedules<br/>rotina diária]
+    end
+    W -->|/api, cookie de sessão| A
     A --> UC[Casos de uso<br/>domínio hexagonal]
-    UC -->|AccessScope da sessão| DB[(PostgreSQL<br/>RLS forçado)]
+    M[packages/mcp<br/>23 tools] --> UC
+    A --> M
+    S --> DB
+    UC -->|AccessScope da sessão| DB[(PostgreSQL no Neon<br/>São Paulo · RLS forçado)]
 ```
 
 ```text
@@ -183,7 +207,7 @@ packages/shared   Schemas Zod + tipos: o contrato único entre front, API e MCP
 packages/mcp      Tools MCP (SDK v2), montadas na API em /mcp
 packages/tokens   Design tokens tipados → variáveis CSS + tema Tailwind
 packages/config   tsconfig compartilhados
-docs/adr          25 decisões de arquitetura
+docs/adr          28 decisões de arquitetura
 docs/design       Design system "Tinta & Papel" e pareceres das revisões
 docs/manual       Fonte HTML do guia, do manual e da documentação técnica (PDFs na Release)
 ```
@@ -213,6 +237,10 @@ docs/manual       Fonte HTML do guia, do manual e da documentação técnica (PD
 - **Integração** contra Postgres real: migrações, autenticação, RLS e isolamento entre usuários e casais.
 - **Ponta a ponta** (Playwright): lançar, casal e acerto, autorização OAuth, desktop e celular de 360 px.
 
+O [CI](.github/workflows/ci.yml) roda `pnpm check` e a integração (com um Postgres de serviço) em
+todo PR e na `main`. O E2E fica fora do CI por enquanto: depende do Edge instalado e do banco com
+seed, então roda localmente.
+
 ## ☁️ Deploy
 
 Projeto único na Vercel (SPA + função da API em `gru1`) com Postgres no Neon (`aws-sa-east-1`).
@@ -226,9 +254,15 @@ próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 | 📘 [Guia de instalação](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/guia-de-instalacao.pdf)     | Do zero até usar: ambiente local, Vercel + Neon, conectar o Claude |
 | 📗 [Manual do usuário](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/manual-do-usuario.pdf)       | Passo a passo com capturas de todas as telas                       |
 | 📙 [Documentação técnica](https://github.com/SandroSena/dashboard-automatizado/releases/download/v1.0.0/documentacao-tecnica.pdf) | Arquitetura, dados, segurança, testes e como evoluir               |
-| 🧭 [Decisões de arquitetura](docs/adr/README.md)                                                                                  | Os 27 ADRs, do monorepo aos gastos recorrentes                     |
+| 🧭 [Decisões de arquitetura](docs/adr/README.md)                                                                                  | Os 28 ADRs, do monorepo ao status financeiro                       |
 | 🎨 [Design system](docs/design/design-system-v0.md)                                                                               | Tokens, componentes e regras visuais do "Tinta & Papel"            |
 | 🔌 [Contrato OAuth do MCP](docs/mcp-oauth-contract.md)                                                                            | Como o conector do Claude se autentica                             |
+
+## 🔐 Segurança
+
+Escopo vindo da sessão, RLS forçado, CSRF por `Origin`, rate limit, tokens guardados só como hash,
+OAuth 2.1 com PKCE, CSP com hash e cadastro fechado por allowlist. Para relatar uma falha, use o
+relato privado do GitHub, como descrito em [`SECURITY.md`](SECURITY.md).
 
 ## 🤝 Como contribuir
 
@@ -238,6 +272,21 @@ próprio. Passo a passo em [`docs/deploy.md`](docs/deploy.md).
 4. Abra um PR. O preview da Vercel sobe sozinho para você testar.
 
 Nunca edite uma migração já aplicada: crie uma nova.
+
+## 💡 Sobre o projeto
+
+Projeto pessoal, feito para o dia a dia de um casal e como portfólio. Foi desenvolvido com o
+**[Claude Code](https://claude.com/claude-code)** em fases pequenas: **agentes** com papéis
+definidos (design UX/UI, front-end e back-end, em [`.claude/agents/`](.claude/agents)) e
+**skills** com o conhecimento do projeto (domínio financeiro, banco, segurança, MCP, design system
+e outras, em [`.claude/skills/`](.claude/skills)). Toda decisão de produto passou por mim antes,
+cada tela foi aprovada pelo agente de design antes de ficar pronta e cada decisão técnica virou
+um ADR. A documentação técnica conta como isso foi feito.
+
+## 📄 Licença
+
+[MIT](LICENSE) © 2026 Sandro Sena. As skills de terceiros em `.claude/skills/` mantêm as
+licenças de origem (ver [`THIRD_PARTY.md`](.claude/skills/THIRD_PARTY.md)).
 
 <div align="center">
 <br />
