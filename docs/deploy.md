@@ -57,11 +57,11 @@ pnpm check                         # verde
 npx vercel@latest link
 #  Set up? Y · Scope: conta pessoal · Link to existing project? N · Nome: financas
 #  Diretório: ./ · Modify settings? N  (o vercel.json define install/build/output/função)
-#  Connect Git repository? Y (origin privado no GitHub)
+#  Connect Git repository? Y (o seu repositório no GitHub)
 ```
 
-**[Painel]** Se a Vercel pedir acesso ao repositório privado, instalar o app da Vercel no GitHub
-com acesso ao repo. Em Project → Settings → **Build and Deployment**, conferir: Framework
+**[Painel]** Se a Vercel pedir acesso ao repositório, instalar o app da Vercel no GitHub com
+acesso ao repo. Em Project → Settings → **Build and Deployment**, conferir: Framework
 "Other", Node.js **24.x** (o `engines` força), Root Directory vazio. **Functions**: Fluid compute
 ligado (padrão em projetos novos) e região `gru1` (vem do `vercel.json`).
 

@@ -281,6 +281,26 @@ Conhecimento em `.claude/skills/`: `design-system`, `dataviz-financeiro`, `react
 - Commits em Conventional Commits (commitlint no hook), **só quando o usuário pedir**.
 - Dúvida de produto → perguntar antes. Instalar skill/plugin externo → perguntar antes.
 
+## Repositório público (desde 2026-11-29)
+
+`SandroSena/dashboard-automatizado` é **público** (portfólio, licença MIT). O histórico anterior
+está no privado `dashboard-automatizado-privado`: PRs e hashes citados antes dessa data são de lá.
+
+- **Tudo o que vai para commit, PR, issue, release ou mensagem de commit é público.** Antes de
+  enviar, revisar o diff: nada de `.env*`, URL de banco com senha, `npg_`, tokens `fin_pat_`/
+  `fin_oat_` reais, chaves (`sk-ant-`, `ghp_`, `AKIA`, `PRIVATE KEY`), e-mail pessoal, valores ou
+  lançamentos reais, nem capturas da produção (capturas só com o seed fictício; tokens tarjados).
+  Na dúvida, perguntar ao usuário.
+- Commits com o e-mail noreply `6891210+SandroSena@users.noreply.github.com`.
+- `main` protegida: só por PR, com os jobs do CI (`.github/workflows/ci.yml`: check e integração
+  com Postgres) verdes; sem force push. Secret scanning com push protection ligado.
+- Dependabot semanal (`.github/dependabot.yml`; ignora o que está fixado nas Notas de versão).
+- Fora do git (`.gitignore`): PDFs do manual (anexar numa **Release** nova ao regerar; o README
+  aponta para `releases/latest`), PDFs de opções de design e PNGs de revisão
+  (`docs/design/review/**/*.png`, `apps/web/e2e/.capturas/`). Capturas do manual
+  (`docs/manual/capturas/`) seguem versionadas, otimizadas com pngquant.
+- Segurança: `SECURITY.md` (relato privado pelo GitHub). Skills de terceiros: `.claude/skills/THIRD_PARTY.md`.
+
 ## Notas de versão
 
 - TypeScript fixado em 6.0 (typescript-eslint ainda não suporta 7) — ADR 0017.

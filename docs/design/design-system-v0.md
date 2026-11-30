@@ -525,7 +525,7 @@ Machado 2009 (daltonismo), skill `dataviz-financeiro`._
 
 ## 23. Gastos recorrentes e edição de parcelas (28–29/11/2026)
 
-### 23.1 Editar parcela: "Aplicar as alterações em" (PR #19, 28/11/2026)
+### 23.1 Editar parcela: "Aplicar as alterações em" (PR #19 do repositório original, 28/11/2026)
 
 - Ao editar uma parcela, o formulário mostra **"Aplicar as alterações em"** com três cartões
   (`ChoiceGroup` `variant="cards"`, `grid-3`): **Só esta parcela** (padrão), **Esta e as
@@ -760,7 +760,7 @@ _Origem: GOV.UK (frase de conferência antes de salvar; rótulos de estado escri
 `dataviz-financeiro` (linha para evolução, tracejado = previsto, resumo textual e "ver tabela"),
 Spectrum (copy direta: "sobra no mês" / "falta no mês")._
 
-## 25. Auditoria de acabamento com as skills do Emil (29/11/2026, PR #24)
+## 25. Auditoria de acabamento com as skills do Emil (29/11/2026, PR #24 do repositório original)
 
 Revisão do app inteiro com `.claude/skills/emil-design-eng` e afins. Antes e depois em capturas
 de revisão fora do git.
