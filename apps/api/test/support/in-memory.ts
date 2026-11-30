@@ -392,7 +392,12 @@ export class InMemoryStore implements UnitOfWork {
           );
         }
         const settlements = this.settlements
-          .filter((s) => s.props.householdId === householdId && after(s.props.id))
+          .filter(
+            (s) =>
+              s.props.householdId === householdId &&
+              after(s.props.id) &&
+              !s.props.settledOn.isAfter(until),
+          )
           .map((s) => ({
             fromUserId: s.props.fromUserId,
             toUserId: s.props.toUserId,

@@ -403,6 +403,23 @@ describe('sair do casal', () => {
     expect(asSandro.json()).toMatchObject({
       meta: { direction: 'owed_to_you', amountCents: 61_235 },
     });
+    // Acerto com data futura não zera o saldo antes da data (revisão 2026-11-30, ADR 0024).
+    const future = await call(h.server, 'POST', `/api/households/${w.casa}/settlements`, {
+      cookie: w.laura.cookie,
+      body: {
+        fromUserId: w.laura.id,
+        toUserId: w.sandro.id,
+        amountCents: 61_235,
+        settledOn: '2099-12-31',
+      },
+    });
+    expect(future.statusCode).toBe(201);
+    const stillPending = await call(h.server, 'POST', `/api/households/${w.casa}/leave`, {
+      cookie: w.laura.cookie,
+    });
+    expect(stillPending.json()).toMatchObject({
+      meta: { reason: 'balance_pending', amountCents: 61_235 },
+    });
     const { rows } = await h.owner.pool.query(
       'select 1 from household_members where household_id = $1 and left_at is not null',
       [w.casa],

@@ -22,7 +22,7 @@ geladeira em 10x entrava inteira no saldo no dia da compra). Sair do casal só o
    visível no contexto (`all`/`personal`/`household`, AccessScope + RLS) e
    `maxSelectableMonth` = maior entre o corrente e o último, **limitado a 24 meses à frente**.
 3. **Saldo do acerto conta só despesas com data ≤ hoje** (São Paulo, `Clock`), parcelas ou
-   avulsas. Acertos continuam sem filtro de data. Vale em todo lugar que usa o saldo
+   avulsas. Acertos também só contam com data ≤ hoje (revisão 2026-11-30, abaixo). Vale em todo lugar que usa o saldo
    (`GET …/balance`, sair do casal, MCP `get_household_balance`; excluir conta exige sair).
 4. **Sair do casal** é bloqueado enquanto houver despesa do casal com data futura:
    409 `household_has_future_expenses` com `meta` (contagens, total, última data e até 10
@@ -62,3 +62,12 @@ geladeira em 10x entrava inteira no saldo no dia da compra). Sair do casal só o
   futuras serem excluídas). O saldo "anda" sozinho a cada vencimento.
 - Reverter = voltar o filtro `occurred_on <= hoje` de `balanceTotals` e a checagem do
   `LeaveHousehold`; não há mudança de schema.
+
+## Revisão 2026-11-30 — acertos com data futura
+
+Antes, acertos não tinham filtro de data: um acerto registrado hoje com data futura (ex.: "vou
+pagar no dia do salário") zerava o saldo na hora e liberava sair do casal antes de o dinheiro
+ser pago. Decisão do usuário (achado da auditoria ponytail): **acerto com `settled_on` depois de
+hoje só entra no saldo quando a data chegar**, igual às despesas. Continua aparecendo na lista
+de acertos. Sem migração: só o filtro `settled_on <= hoje` em `balanceTotals`. Reverter = tirar
+esse filtro.

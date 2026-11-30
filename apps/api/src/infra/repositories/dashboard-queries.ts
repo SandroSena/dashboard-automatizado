@@ -327,6 +327,8 @@ export class DrizzleDashboardQueries implements DashboardQueries {
       .where(
         and(
           eq(settlements.householdId, householdId),
+          // Acerto com data futura só conta quando a data chegar (revisão 2026-11-30, ADR 0024).
+          lte(settlements.settledOn, until.toString()),
           since ? sql`${settlements.createdAt} > ${since}` : undefined,
         ),
       )
