@@ -235,11 +235,7 @@ describe('Criar casal e convidar', () => {
     await waitFor(() => {
       expect(currentHref(h.history)).toBe('/?escopo=casal');
     });
-    await h.screen.findByRole(
-      'heading',
-      { name: 'Convide quem vai dividir com você' },
-      { timeout: 8000 },
-    );
+    await h.screen.findByRole('heading', { name: 'Convide quem vai dividir com você' });
     await h.user.click(h.screen.getByRole('button', { name: 'Gerar link de convite' }));
     const field = await h.screen.findByRole('textbox', { name: 'Link de convite' });
     expect((field as HTMLInputElement).value).toMatch(/\/convite#convite-/);

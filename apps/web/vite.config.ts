@@ -40,6 +40,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
-    testTimeout: 20_000,
+    // Folga para máquinas carregadas: a 1ª visita a uma tela lazy importa o código dela dentro
+    // da espera do teste (ver src/test/setup.ts).
+    testTimeout: 30_000,
   },
 });

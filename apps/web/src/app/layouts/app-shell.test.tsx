@@ -35,11 +35,7 @@ describe('Guarda das telas logadas', () => {
       }),
     );
     const { user, screen } = renderApp('/');
-    const retry = await screen.findByRole(
-      'button',
-      { name: 'Tentar de novo' },
-      { timeout: 10_000 },
-    );
+    const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível falar com o servidor');
     await user.click(retry);
     expect(await screen.findByRole('heading', { level: 1, name: /, Sandro$/ })).toBeInTheDocument();

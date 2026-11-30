@@ -32,9 +32,10 @@ window.scrollTo = () => undefined;
 
 resetMatchMedia();
 
-// Rotas são carregadas sob demanda (lazy): o primeiro import de uma tela (com Recharts) pode
-// levar mais que 1s com os arquivos de teste rodando em paralelo.
-configure({ asyncUtilTimeout: 10_000 });
+// Rotas são carregadas sob demanda (lazy): o primeiro import de uma tela (com Recharts) entra na
+// espera do findBy/waitFor. Com os arquivos em paralelo e a máquina carregada, passou de 10s
+// (reproduzido com a suíte levando 94s em vez de 40s); 15s dá folga sem esconder falhas reais.
+configure({ asyncUtilTimeout: 15_000 });
 
 // MSW: qualquer requisição sem handler falha o teste (nada sai para a rede).
 beforeAll(() => {

@@ -285,11 +285,7 @@ describe('Visão geral pessoal (dados reais)', () => {
     fake.failures.set('/api/dashboard/daily', 500);
     const h = renderApp('/');
     const block = await h.screen.findByRole('figure', { name: 'Ritmo do mês' });
-    const retry = await within(block).findByRole(
-      'button',
-      { name: 'Tentar de novo' },
-      { timeout: 10_000 },
-    );
+    const retry = await within(block).findByRole('button', { name: 'Tentar de novo' });
     fake.failures.clear();
     await h.user.click(retry);
     expect(await within(block).findByTestId('month-pace-chart')).toBeInTheDocument();

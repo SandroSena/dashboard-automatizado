@@ -169,11 +169,7 @@ describe('Compra parcelada (Fase 6, opção B)', () => {
     fake.failures.set('/api/transactions/installments', 500);
     const h = renderApp(`/lancamentos?compra=${g}`);
     const p = await h.screen.findByRole('dialog');
-    const retry = await within(p).findByRole(
-      'button',
-      { name: 'Tentar de novo' },
-      { timeout: 10_000 },
-    );
+    const retry = await within(p).findByRole('button', { name: 'Tentar de novo' });
     fake.failures.clear();
     await h.user.click(retry);
     expect(await within(p).findByText('Total da compra')).toBeVisible();
