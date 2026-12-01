@@ -78,3 +78,57 @@ o arquivo.
 - Prettier em `avatar-field.tsx`: ok.
 - `pnpm --filter @repo/web test -- avatar preferences account-menu couple`: 55 arquivos, 566
   testes, todos passaram.
+
+## Revisão 2 (01/12/2026): foto mais nítida e atalho no menu da conta
+
+Pedido do usuário depois de testar o preview: (a) mais qualidade na foto ao lado do nome; (b)
+trocar a foto direto pelo menu da conta. Olhei as 16 capturas novas de
+`apps/web/e2e/.capturas/foto-perfil/` (com destaque para `menu-conta-sem-foto-*` e
+`menu-conta-com-foto-*`, 1440 e 360, claro e escuro) e o diff de `account-menu.tsx`,
+`avatar.tsx` e `lib/avatar-image.ts`.
+
+### Veredito: **APROVADO COM AJUSTES (ajustes aplicados)**
+
+### O que está certo
+
+- **Nitidez.** O arquivo agora tem 512×512, e a redução é de boa qualidade
+  (`resizeQuality: 'high'` ou passos de metade). Com `width`/`height` iguais à caixa, o navegador
+  reduz direto para o tamanho do círculo × densidade da tela. Assim a foto fica nítida no
+  cabeçalho (40px; 80–120 px reais em tela 2x–3x) e no 64px de Preferências. Nas capturas, o
+  círculo do cabeçalho não tem serrilhado nem borrão.
+- **Hierarquia no menu.** "Adicionar foto"/"Trocar foto" (câmera) e "Remover foto"
+  (`ImageMinus`) usam o mesmo item dos outros links: texto `body`, ícone `text-subtle` de 20px,
+  sem cor de destaque nem botão. Eles ficam logo abaixo da identidade, como ações "sobre mim".
+  Não competem com o segmentado de Tema, as amostras de cor, "Todas as preferências" ou "Sair",
+  que continuam em grupos próprios separados por fio. Sem foto, só aparece "Adicionar foto". O
+  texto é o mesmo de Preferências (lá o botão "Remover" fica ao lado da foto e por isso dispensa
+  o "foto").
+- **Rótulo do grupo.** O grupo não tem rótulo visível. Ele seria a terceira linha em caixa alta
+  do menu e ficaria redundante logo abaixo do próprio avatar. O nome do grupo vai só para o
+  leitor de tela (`aria-label="Foto de perfil"`).
+- **Envio.** O menu fecha ao escolher o arquivo. O botão da conta mostra a prévia esmaecida
+  (`opacity-70`, `transition-fast`) com `aria-busy`, e os itens ficam desabilitados
+  (`text-subtle`, `cursor-not-allowed`). O seletor de arquivo fica fora do menu, fora do Tab e
+  com rótulo próprio.
+
+### Ajustes
+
+| #   | Onde                                                                                                                       | Problema                                                                                                                                                                                                  | Ajuste                                                                                                                                                                                              | Estado       |
+| --- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| A3  | `components/layout/account-menu.tsx`, folha do celular (grupo da foto)                                                     | No computador, a foto fica junto da identidade, sem fio (ver captura 1440). Na folha havia um `hairline-t` entre as duas, o que isolava a foto como se fosse uma seção nova. Os dois formatos não batiam. | `className="hairline-t py-2"` → `role="group" aria-label="Foto de perfil" className="pb-2"`. Os dois formatos ficam iguais e a folha ganha o mesmo nome de grupo do dropdown para o leitor de tela. | **Aplicado** |
+| A4  | `components/layout/account-menu.tsx`, todos os itens da folha (foto, Todas as preferências, Tokens, Espaço do casal, Sair) | Os itens tinham 40px (`min-h-10` do `itemClass`), abaixo dos 44px pedidos no celular. Mudar só os itens novos quebraria o ritmo da lista.                                                                 | `cn(itemClass, 'focus-ring')` → `cn(itemClass, 'focus-ring min-h-11')` em todos os itens da folha. O dropdown do computador continua com 40px.                                                      | **Aplicado** |
+
+As capturas não foram refeitas depois de A3/A4. A folha do 360 fica 24px mais alta (6 itens × 4px)
+e cabe com folga em 360×760. Refazer com `CAPTURE=1` é opcional.
+
+### Observação (não bloqueia)
+
+- **O3.** Escolher "Remover foto" pelo menu apaga a foto na hora, sem confirmar, como em
+  Preferências. Subir outra foto desfaz, e o aviso "Foto removida" confirma. Está coerente.
+
+### Verificação
+
+- `pnpm exec eslint --max-warnings 0` e `prettier --write` em `account-menu.tsx`: ok.
+- `pnpm --filter @repo/web typecheck`: ok.
+- `pnpm --filter @repo/web test -- avatar preferences account-menu couple app-shell`: 56
+  arquivos, 578 testes, todos passaram.

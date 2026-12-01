@@ -1460,7 +1460,7 @@
               Foto guardada no próprio Postgres (tabela <code>user_avatars</code>, migração 0015),
               sem serviço de arquivos novo. Visível só para o próprio e para o membro ativo do casal
               (RLS); tipo conferido pelos magic bytes (só JPEG/PNG/WebP, nada de SVG) e até 100 KB;
-              o navegador corta e reduz para 256×256 antes de enviar.
+              o navegador corta e reduz para 512×512 antes de enviar.
             </td>
           </tr>
         </tbody>
@@ -2561,7 +2561,7 @@
           <span class="when">01/12/2026 · Foto de perfil</span>
           <h4>A inicial vira foto</h4>
           Em Preferências, "Adicionar foto" troca a inicial do círculo por uma foto, no menu da
-          conta e nas telas do casal. O navegador corta o quadrado do centro e reduz para 256×256; a
+          conta e nas telas do casal. O navegador corta o quadrado do centro e reduz para 512×512; a
           API confere o tipo pelos bytes e guarda no Postgres (migração 0015, ADR 0030). Só o
           próprio e o membro ativo do casal veem. Sem opções em PDF, por decisão do usuário: o
           designer revisou a tela pronta.

@@ -114,7 +114,7 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   `{ image: <base64> }`, ≤ 100 KB, tipo pelos magic bytes — só JPEG/PNG/WebP; só sessão),
   `DELETE /api/me/avatar` (só sessão) e `GET /api/users/:id/avatar?v=` (o próprio ou membro
   **ativo** do mesmo casal; o resto → 404). `avatarUrl` no `/me` e nos membros (ex-membro `null`).
-  O front corta no centro e reduz para 256×256 antes de enviar; sem tool MCP.
+  O front corta no centro e reduz para 512×512 antes de enviar; sem tool MCP.
 - Parcelas: `GET /api/transactions/installments/:groupId` (compra inteira) e
   `GET /api/transactions?installments=only` — ADR 0024.
 - Editar parcelado: `PATCH /api/transactions/:id` com `scope` no corpo (`this`|`following`|`all`;

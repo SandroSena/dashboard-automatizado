@@ -9,7 +9,8 @@ casal e na lista de membros. O usuário quer poder trocar a inicial por uma foto
 
 - **Quem vê:** o próprio usuário e quem é membro **ativo** do mesmo casal. Mais ninguém.
 - **Onde fica:** no nosso Postgres, sem serviço de arquivos novo (Vercel Blob foi descartado).
-- **Onde trocar:** em Preferências ("Trocar foto" / "Remover"), sem tela de recorte.
+- **Onde trocar:** em Preferências ("Adicionar foto"/"Trocar foto" e "Remover") e, depois do
+  primeiro teste no preview, também direto no menu da conta (clicar no nome), sem tela de recorte.
 - Sem opções visuais em PDF: o círculo continua o mesmo; o designer revisa a tela pronta.
 
 ## Decisão
@@ -32,8 +33,11 @@ casal e na lista de membros. O usuário quer poder trocar a inicial por uma foto
 4. **Contrato:** `avatarUrl: string | null` no `GET /api/me` e em `HouseholdMemberDto`
    (`/api/users/<id>/avatar?v=<epoch ms>`; a versão muda a cada troca e quebra o cache). Ex-membro
    sempre `null`.
-5. **Front:** o navegador corta quadrado no centro, reduz para 256×256 e codifica WebP (ou JPEG),
-   ficando em dezenas de KB. Sem foto ou com erro de carregamento, o `Avatar` mostra a inicial na
+5. **Front:** o navegador corta quadrado no centro, reduz para 512×512 e codifica WebP (ou JPEG),
+   ficando em dezenas de KB.
+   A redução usa reamostragem de alta qualidade (`createImageBitmap` com `resizeQuality: 'high'`
+   ou passos de metade no canvas): a primeira versão, em 256×256 e redução de uma vez, ficou
+   borrada ao lado do nome em telas de alta densidade. Sem foto ou com erro de carregamento, o `Avatar` mostra a inicial na
    cor do membro, como antes.
 6. **Excluir conta** apaga a foto explicitamente em `deletePersonalDataAndAnonymize` (o usuário é
    anonimizado, não removido). **Sair do casal** corta a visibilidade nos dois sentidos pelo RLS.
