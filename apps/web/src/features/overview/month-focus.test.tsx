@@ -1,7 +1,7 @@
 import type { DailyBreakdownDto } from '@repo/shared';
 import { waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { bandOf } from '@/components/charts/days-calendar';
 import {
   addMonths,
@@ -17,6 +17,14 @@ import { dailyOf, fake, showHighlights, thisMonth, today } from '@/test/fake-api
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
 import { plain } from '@/test/text';
+
+// Dia fixo no meio do mês: os textos do ritmo e os dias do mês não podem depender do dia em que
+// a suíte roda (no dia 1º não há "ontem" no mês e antes do dia 5 a API não estima o ritmo).
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-18T15:00:00-03:00') });
+session.reset();
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 /**
  * Painel "Mês em foco" (Fase 7, opção A, ADR 0025): cabeçalho (manchete, setas do mês e régua),
