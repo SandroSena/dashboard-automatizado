@@ -6,7 +6,7 @@
  */
 import type pg from 'pg';
 
-/** Tabelas com RLS + FORCE (nem o dono escapa) — migrações 0001, 0004, 0013 e 0014. */
+/** Tabelas com RLS + FORCE (nem o dono escapa) — migrações 0001, 0004, 0013, 0014 e 0015. */
 export const FORCED_RLS_TABLES = [
   'transactions',
   'categories',
@@ -16,6 +16,7 @@ export const FORCED_RLS_TABLES = [
   'personal_access_tokens',
   'recurring_expenses',
   'starting_balances',
+  'user_avatars',
 ] as const;
 
 /** RLS sem FORCE (lidas por funções SECURITY DEFINER do dono) — ADR 0018. */

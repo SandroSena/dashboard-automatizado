@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  customType,
   foreignKey,
   index,
   jsonb,
@@ -87,6 +88,41 @@ export const dashboardLayouts = pgTable(
       name: 'dashboard_layouts_member_fk',
       columns: [t.householdId, t.userId],
       foreignColumns: [householdMembers.householdId, householdMembers.userId],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** `bytea` ↔ `Uint8Array` (o driver `pg` devolve `Buffer`, que é um `Uint8Array`). */
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (value) => Buffer.from(value.buffer, value.byteOffset, value.byteLength),
+});
+
+/**
+ * Foto de perfil (migração 0015): uma por usuário, guardada no próprio Postgres (até 100 KB;
+ * JPEG/PNG/WebP detectados pelos bytes na API — CHECK repete tipo e tamanho). Não usa
+ * `users.image` do Better Auth. RLS forçado: lê o próprio usuário e quem é membro **ativo** do
+ * mesmo casal (`app.active_co_member_ids()`); escreve só o dono. Excluir conta apaga a linha
+ * explicitamente (o usuário é anonimizado, não apagado).
+ */
+export const userAvatars = pgTable(
+  'user_avatars',
+  {
+    userId: uuid('user_id').primaryKey(),
+    content: bytea('content').notNull(),
+    mimeType: text('mime_type', { enum: ['image/jpeg', 'image/png', 'image/webp'] }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'user_avatars_mime_type_chk',
+      sql`mime_type in ('image/jpeg', 'image/png', 'image/webp')`,
+    ),
+    check('user_avatars_size_chk', sql`octet_length(content) between 1 and 102400`),
+    foreignKey({
+      name: 'user_avatars_user_id_fk',
+      columns: [t.userId],
+      foreignColumns: [users.id],
     }).onDelete('cascade'),
   ],
 );

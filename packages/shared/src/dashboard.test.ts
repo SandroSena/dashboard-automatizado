@@ -178,7 +178,13 @@ describe('PATCH /api/me', () => {
   });
 
   it('me traz dashboardHintDismissedAt (nullable)', () => {
-    const base = { id: HH, email: 'a@exemplo.com', displayName: 'A', households: [] };
+    const base = {
+      id: HH,
+      email: 'a@exemplo.com',
+      displayName: 'A',
+      avatarUrl: null,
+      households: [],
+    };
     expect(meResponseSchema.safeParse({ ...base, dashboardHintDismissedAt: null }).success).toBe(
       true,
     );

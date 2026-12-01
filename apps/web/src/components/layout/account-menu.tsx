@@ -19,6 +19,8 @@ export interface AccountMenuProps {
   email: string;
   /** Cor do avatar: ordem de entrada no casal (fora de um casal: 1). */
   member?: MemberOrder;
+  /** Foto de perfil (`me.avatarUrl`); sem foto → iniciais. */
+  avatarUrl?: string | null;
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
   accent: AccentPresetId;
@@ -73,9 +75,15 @@ const sectionLabelClass = 'px-4 pt-3 pb-1 text-overline text-text-subtle upperca
 function Trigger({
   displayName,
   member,
+  avatarUrl,
   compact,
   ...props
-}: { displayName: string; member: MemberOrder; compact: boolean } & ComponentProps<'button'>) {
+}: {
+  displayName: string;
+  member: MemberOrder;
+  avatarUrl: string | null;
+  compact: boolean;
+} & ComponentProps<'button'>) {
   return (
     <button
       type="button"
@@ -86,7 +94,7 @@ function Trigger({
       )}
       {...props}
     >
-      <Avatar displayName={displayName} member={member} />
+      <Avatar displayName={displayName} member={member} src={avatarUrl} />
       {compact ? null : (
         <>
           <span className="max-w-40 truncate">{displayName}</span>
@@ -101,17 +109,19 @@ function Identity({
   displayName,
   email,
   member,
+  avatarUrl,
   inSheet = false,
 }: {
   displayName: string;
   email: string;
   member: MemberOrder;
+  avatarUrl: string | null;
   /** Na folha, reserva o canto do botão Fechar (X de 40px). */
   inSheet?: boolean;
 }) {
   return (
     <div className={cn('flex items-center gap-3 px-4', inSheet ? 'pt-0 pr-14 pb-3' : 'py-3')}>
-      <Avatar displayName={displayName} member={member} />
+      <Avatar displayName={displayName} member={member} src={avatarUrl} />
       <div className="min-w-0 leading-tight">
         <p className="truncate text-body font-semibold text-text">{displayName}</p>
         <p className="truncate text-body-sm text-text-subtle">{email}</p>
@@ -160,6 +170,7 @@ export function AccountMenu(props: AccountMenuProps) {
     displayName,
     email,
     member = 1,
+    avatarUrl = null,
     theme,
     onThemeChange,
     accent,
@@ -192,14 +203,25 @@ export function AccountMenu(props: AccountMenuProps) {
     return (
       <Sheet open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
         <SheetTrigger asChild>
-          <Trigger displayName={displayName} member={member} compact={compact} />
+          <Trigger
+            displayName={displayName}
+            member={member}
+            avatarUrl={avatarUrl}
+            compact={compact}
+          />
         </SheetTrigger>
         <SheetContent aria-describedby={undefined}>
           <SheetTitle className="sr-only">Conta</SheetTitle>
           <SheetDescription className="sr-only">
             Preferências e conta de {displayName}
           </SheetDescription>
-          <Identity displayName={displayName} email={email} member={member} inSheet />
+          <Identity
+            displayName={displayName}
+            email={email}
+            member={member}
+            avatarUrl={avatarUrl}
+            inSheet
+          />
           <div className="hairline-t pb-2">
             <p className={sectionLabelClass}>Preferências</p>
             <div className="flex items-center justify-between gap-3 px-4 py-2">
@@ -298,7 +320,12 @@ export function AccountMenu(props: AccountMenuProps) {
   return (
     <Menu.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange} modal={false}>
       <Menu.Trigger asChild>
-        <Trigger displayName={displayName} member={member} compact={compact} />
+        <Trigger
+          displayName={displayName}
+          member={member}
+          avatarUrl={avatarUrl}
+          compact={compact}
+        />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
@@ -314,7 +341,12 @@ export function AccountMenu(props: AccountMenuProps) {
         >
           <Menu.Label asChild>
             <div>
-              <Identity displayName={displayName} email={email} member={member} />
+              <Identity
+                displayName={displayName}
+                email={email}
+                member={member}
+                avatarUrl={avatarUrl}
+              />
             </div>
           </Menu.Label>
           <Menu.Separator className="h-px bg-border" />

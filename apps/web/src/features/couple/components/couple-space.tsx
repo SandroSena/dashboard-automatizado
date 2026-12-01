@@ -390,7 +390,13 @@ export function CoupleSpace(props: CoupleSpaceProps) {
             animateGreeting={false}
             figure={undefined}
             figureSwaps={false}
-            figureSlot={<BalanceFigure balance={balance} alone={alone} />}
+            figureSlot={
+              <BalanceFigure
+                balance={balance}
+                alone={alone}
+                avatarUrlOf={(userId) => findMember(household.members, userId)?.avatarUrl ?? null}
+              />
+            }
             lede={balanceLede(balance.data, today, month !== currentMonth, alone)}
             actions={
               <>

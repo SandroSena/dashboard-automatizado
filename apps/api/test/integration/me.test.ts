@@ -42,6 +42,7 @@ describe('GET /api/me', () => {
       id: sandro.id,
       email: 'sandro@exemplo.com',
       displayName: 'Sandro',
+      avatarUrl: null,
       dashboardHintDismissedAt: null,
       households: [],
     });

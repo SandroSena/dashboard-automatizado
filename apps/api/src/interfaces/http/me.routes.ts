@@ -1,10 +1,15 @@
 import {
+  avatarParamsSchema,
+  avatarQuerySchema,
+  avatarResponseSchema,
   createTokenBodySchema,
   createTokenResponseSchema,
   deleteAccountBodySchema,
   idParamSchema,
   listTokensResponseSchema,
   meResponseSchema,
+  problemSchema,
+  setAvatarBodySchema,
   setStartingBalanceBodySchema,
   startingBalanceResponseSchema,
   updateMeBodySchema,
@@ -13,6 +18,9 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RateLimiter } from '../../application/ports/system.js';
 import type { DeleteAccount } from '../../application/use-cases/account/delete-account.js';
+import type { GetAvatar } from '../../application/use-cases/account/get-avatar.js';
+import type { RemoveAvatar } from '../../application/use-cases/account/remove-avatar.js';
+import type { SetAvatar } from '../../application/use-cases/account/set-avatar.js';
 import type {
   DeleteStartingBalance,
   GetStartingBalance,
@@ -23,7 +31,7 @@ import type { GetMe } from '../../application/use-cases/get-me.js';
 import type { CreatePersonalToken } from '../../application/use-cases/tokens/create-personal-token.js';
 import type { ListPersonalTokens } from '../../application/use-cases/tokens/list-personal-tokens.js';
 import type { RevokePersonalToken } from '../../application/use-cases/tokens/revoke-personal-token.js';
-import { meDto, startingBalanceDto, tokenDto } from './dto.js';
+import { avatarUrlFor, meDto, startingBalanceDto, tokenDto } from './dto.js';
 import { anyAuth, errorResponses, sessionAuth } from './route-helpers.js';
 import { enforceRateLimit, requireScope } from './security.js';
 
@@ -39,6 +47,9 @@ export interface MeRoutesDeps {
   readonly getStartingBalance: GetStartingBalance;
   readonly setStartingBalance: SetStartingBalance;
   readonly deleteStartingBalance: DeleteStartingBalance;
+  readonly setAvatar: SetAvatar;
+  readonly removeAvatar: RemoveAvatar;
+  readonly getAvatar: GetAvatar;
   readonly rateLimiter: RateLimiter;
 }
 
@@ -170,6 +181,95 @@ export function meRoutes(deps: MeRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         await deps.deleteStartingBalance.execute(requireScope(request));
         return reply.status(204).send(null);
+      },
+    );
+
+    // ─── Foto de perfil (migração 0015) — trocar/remover só com sessão ────────────────
+    app.put(
+      '/me/avatar',
+      {
+        config: { sessionOnly: true },
+        schema: {
+          tags: ['Preferências'],
+          summary: 'Trocar a foto de perfil',
+          description:
+            'Corpo JSON `{ "image": "<base64 sem o prefixo data:>" }`. A imagem decodificada ' +
+            'tem de ser JPEG, PNG ou WebP (tipo detectado pelos primeiros bytes; o nome/tipo do ' +
+            'cliente é ignorado — SVG e outros → 422) com até 100 KB (maior → 422; corpo acima ' +
+            'de 256 KB → 413). Substitui a anterior e devolve a URL nova (`?v=` muda a cada ' +
+            'troca). Só com sessão do navegador (token pessoal/OAuth → 403; sem tool MCP).',
+          security: sessionAuth,
+          body: setAvatarBodySchema,
+          response: { 200: avatarResponseSchema, ...errorResponses, 413: problemSchema },
+        },
+      },
+      async (request) => {
+        const scope = requireScope(request);
+        const bytes = Buffer.from(request.body.image, 'base64');
+        const avatar = await deps.setAvatar.execute(scope, new Uint8Array(bytes));
+        return { avatarUrl: avatarUrlFor(scope.userId, avatar.props.updatedAt) };
+      },
+    );
+
+    app.delete(
+      '/me/avatar',
+      {
+        config: { sessionOnly: true },
+        schema: {
+          tags: ['Preferências'],
+          summary: 'Remover a foto de perfil',
+          description: 'Idempotente (204 mesmo sem foto). Só com sessão do navegador.',
+          security: sessionAuth,
+          response: { 204: z.null(), ...errorResponses },
+        },
+      },
+      async (request, reply) => {
+        await deps.removeAvatar.execute(requireScope(request));
+        return reply.status(204).send(null);
+      },
+    );
+
+    app.get(
+      '/users/:id/avatar',
+      {
+        schema: {
+          tags: ['Preferências'],
+          summary: 'Foto de perfil (bytes)',
+          description:
+            'Responde a imagem (`Content-Type` gravado: image/jpeg, image/png ou image/webp) ' +
+            'com `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` e ' +
+            "`Content-Security-Policy: default-src 'none'; sandbox`. Visível só ao próprio " +
+            'usuário e a membro **ativo** do mesmo casal; qualquer outro caso (inexistente, ' +
+            'estranho, ex-membro) → 404 igual. `v` = versão da URL do `avatarUrl`: quando bate ' +
+            'com a foto atual, `Cache-Control: private, max-age=31536000, immutable`; senão ' +
+            '`private, no-cache`. Sessão ou token pessoal (inclusive só leitura).',
+          security: anyAuth,
+          params: avatarParamsSchema,
+          querystring: avatarQuerySchema,
+          response: {
+            200: z.unknown().describe('Bytes da imagem (image/jpeg, image/png ou image/webp)'),
+            ...errorResponses,
+          },
+        },
+      },
+      async (request, reply) => {
+        const avatar = await deps.getAvatar.execute(requireScope(request), request.params.id);
+        const current = request.query.v === String(avatar.version);
+        const body = Buffer.from(
+          avatar.props.content.buffer,
+          avatar.props.content.byteOffset,
+          avatar.props.content.byteLength,
+        );
+        return reply
+          .header('content-type', avatar.props.mimeType)
+          .header('x-content-type-options', 'nosniff')
+          .header('content-disposition', 'inline')
+          .header('content-security-policy', "default-src 'none'; sandbox")
+          .header(
+            'cache-control',
+            current ? 'private, max-age=31536000, immutable' : 'private, no-cache',
+          )
+          .send(body);
       },
     );
 

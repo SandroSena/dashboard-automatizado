@@ -231,6 +231,7 @@ export function AppShell() {
         }}
         account={{
           member: memberOrderOf(me),
+          avatarUrl: me.avatarUrl,
           partnerName: partnerNameOf(me),
           theme,
           onThemeChange: setTheme,

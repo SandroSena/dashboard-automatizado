@@ -46,6 +46,7 @@ import {
   settlements,
   startingBalances,
   transactions,
+  userAvatars,
   users,
 } from '../db/schema/index.js';
 import { DELETED_USER_NAME } from './core-repositories.js';
@@ -565,6 +566,8 @@ export class DrizzleAccountRepository implements AccountRepository {
     await this.tx.delete(recurringExpenses).where(eq(recurringExpenses.ownerId, me));
     await this.tx.delete(budgets).where(eq(budgets.ownerId, me));
     await this.tx.delete(startingBalances).where(eq(startingBalances.ownerId, me));
+    // Foto de perfil: o usuário é anonimizado (não apagado), então a FK em cascata não basta.
+    await this.tx.delete(userAvatars).where(eq(userAvatars.userId, me));
     await this.tx
       .delete(categories)
       .where(and(isNotNull(categories.ownerId), eq(categories.ownerId, me)));

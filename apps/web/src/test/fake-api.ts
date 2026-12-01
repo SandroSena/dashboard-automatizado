@@ -2234,6 +2234,7 @@ export const fakeHandlers: HttpHandler[] = [
       isCurrentUser: true,
       former: false,
       leftAt: null,
+      avatarUrl: null,
     };
     const household = { id, name: body.name, role: 'owner' as const, members: [member] };
     fake.user = { ...user, households: [household] };

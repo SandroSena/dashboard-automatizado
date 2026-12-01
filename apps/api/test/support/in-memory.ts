@@ -11,6 +11,7 @@ import type {
   UnitOfWork,
   UserProfile,
 } from '../../src/application/ports/repositories.js';
+import type { Avatar } from '../../src/domain/avatar.js';
 import { Budget } from '../../src/domain/budget.js';
 import { Category } from '../../src/domain/category.js';
 import type { CivilDate, Period } from '../../src/domain/civil-date.js';
@@ -34,7 +35,7 @@ const inPeriod = (t: Transaction, p: Period): boolean => p.contains(t.props.occu
 export class InMemoryStore implements UnitOfWork {
   readonly users = new Map<
     string,
-    Omit<UserProfile, 'dashboardHintDismissedAt'> & {
+    Omit<UserProfile, 'dashboardHintDismissedAt' | 'avatarUpdatedAt'> & {
       dashboardHintDismissedAt?: Date | null;
       deleted?: boolean;
     }
@@ -50,6 +51,8 @@ export class InMemoryStore implements UnitOfWork {
   readonly tokens: PersonalToken[] = [];
   /** Ponto de partida por usuário (ADR 0028). */
   readonly startingBalances = new Map<string, StartingBalance>();
+  /** Foto de perfil por usuário (migração 0015). */
+  readonly avatars = new Map<string, Avatar>();
   /** Momento de criação (para o acerto vigente — `created_at` no banco). */
   readonly createdAt = new Map<string, Date>();
   now = new Date('2026-11-24T15:00:00Z');
@@ -213,6 +216,12 @@ export class InMemoryStore implements UnitOfWork {
       household: h,
       displayNames: new Map(
         h.members.map((m) => [m.userId, this.users.get(m.userId)?.displayName ?? '']),
+      ),
+      avatarVersions: new Map(
+        h.activeMembers.flatMap((m) => {
+          const a = this.avatars.get(m.userId);
+          return a ? [[m.userId, a.props.updatedAt] as const] : [];
+        }),
       ),
     });
     const expensesIn = (context: FinancialContext, period: Period) =>
@@ -461,7 +470,11 @@ export class InMemoryStore implements UnitOfWork {
           const u = this.users.get(scope.userId);
           return Promise.resolve(
             u && !u.deleted
-              ? { ...u, dashboardHintDismissedAt: u.dashboardHintDismissedAt ?? null }
+              ? {
+                  ...u,
+                  dashboardHintDismissedAt: u.dashboardHintDismissedAt ?? null,
+                  avatarUpdatedAt: this.avatars.get(scope.userId)?.props.updatedAt ?? null,
+                }
               : null,
           );
         },
@@ -810,10 +823,25 @@ export class InMemoryStore implements UnitOfWork {
         },
         delete: () => Promise.resolve(this.startingBalances.delete(scope.userId)),
       },
+      avatars: {
+        find: (_s, userId) => {
+          const visible =
+            userId === scope.userId ||
+            scope.householdIds.some((id) => this.households.get(id)?.isMember(userId) === true);
+          return Promise.resolve(visible ? (this.avatars.get(userId) ?? null) : null);
+        },
+        save: (_s, avatar) => {
+          if (avatar.props.userId !== scope.userId) return Promise.reject(new Error('rls'));
+          this.avatars.set(scope.userId, avatar);
+          return Promise.resolve(avatar);
+        },
+        delete: () => Promise.resolve(this.avatars.delete(scope.userId)),
+      },
       account: {
         deletePersonalDataAndAnonymize: () => {
           const me = scope.userId;
           this.startingBalances.delete(me);
+          this.avatars.delete(me);
           const mine = (c: FinancialContext) => c.kind === 'personal' && c.ownerId === me;
           this.transactions = this.transactions.filter((t) => !mine(t.context));
           this.recurring = this.recurring.filter((x) => !mine(x.context));

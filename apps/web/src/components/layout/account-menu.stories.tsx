@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 import { useTheme } from '@/app/providers/theme-provider';
+import { AVATAR_PHOTO } from '@/stories/avatar-fixture';
 import { sessionUser } from '@/stories/fixtures';
 import { AccountMenu, type AccountMenuProps } from './account-menu';
 
@@ -49,6 +50,17 @@ type Story = StoryObj<typeof meta>;
 export const Fechado: Story = {};
 
 export const Aberto: Story = { args: { defaultOpen: true } };
+
+export const ComFoto: Story = {
+  name: 'Com foto de perfil',
+  args: { defaultOpen: true, avatarUrl: AVATAR_PHOTO },
+};
+
+export const ComFotoEscuro: Story = {
+  name: 'Com foto de perfil (escuro)',
+  args: { defaultOpen: true, avatarUrl: AVATAR_PHOTO },
+  globals: { theme: 'dark' },
+};
 
 export const AbertoEscuro: Story = {
   name: 'Aberto (escuro)',

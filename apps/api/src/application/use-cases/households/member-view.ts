@@ -12,6 +12,8 @@ export interface MemberView {
   readonly joinOrder: number;
   readonly isCurrentUser: boolean;
   readonly former: boolean;
+  /** Versão da foto (`null` = sem foto ou não visível; ex-membro sempre `null`). */
+  readonly avatarUpdatedAt: Date | null;
 }
 
 /** Membros (ativos e ex-membros) do ponto de vista de quem vê. */
@@ -25,5 +27,8 @@ export function memberViews(entry: HouseholdWithNames, scope: AccessScope): Memb
     joinOrder: i + 1,
     isCurrentUser: m.userId === scope.userId,
     former: !entry.household.isMember(m.userId),
+    avatarUpdatedAt: entry.household.isMember(m.userId)
+      ? (entry.avatarVersions.get(m.userId) ?? null)
+      : null,
   }));
 }
