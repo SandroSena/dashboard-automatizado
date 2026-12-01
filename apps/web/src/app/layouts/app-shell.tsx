@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { DESKTOP_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { errorMessage } from '@/lib/api-client';
+import { useAvatarUpload } from '@/hooks/use-avatar-upload';
 import { hasHousehold, meQueryOptions, memberOrderOf, partnerNameOf, signOut } from '@/lib/session';
 import { useTransactionSearch } from '@/features/search/api/search';
 import { oauthConnectionsQueryOptions } from '@/lib/api/oauth';
@@ -170,6 +171,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const { theme, setTheme, accent, setAccent } = useTheme();
   const signOutMutation = useSignOut();
+  const photo = useAvatarUpload();
   const { scope, tabsValue, onScopeChange, coupleDisabledReason } = useScope();
   const search = useTransactionSearch(me);
   const tokens = useQuery({ ...tokensQueryOptions, retry: false });
@@ -231,7 +233,13 @@ export function AppShell() {
         }}
         account={{
           member: memberOrderOf(me),
-          avatarUrl: me.avatarUrl,
+          // Enquanto a foto escolhida pelo menu sobe, o cabeçalho já mostra a prévia (esmaecida).
+          avatarUrl: photo.preview ?? me.avatarUrl,
+          photo: {
+            onFile: photo.upload,
+            onRemove: photo.remove,
+            uploading: photo.isUploading,
+          },
           partnerName: partnerNameOf(me),
           theme,
           onThemeChange: setTheme,

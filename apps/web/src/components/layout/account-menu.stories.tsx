@@ -34,6 +34,8 @@ const meta = {
     onOpenConnectors: fn(),
     onOpenCouple: fn(),
     onSignOut: fn(),
+    // Atalho da foto (como no app): "Adicionar foto" sem foto; "Trocar"/"Remover" com foto.
+    photo: { onFile: fn(), onRemove: fn() },
   },
   decorators: [
     (Story) => (
@@ -60,6 +62,17 @@ export const ComFotoEscuro: Story = {
   name: 'Com foto de perfil (escuro)',
   args: { defaultOpen: true, avatarUrl: AVATAR_PHOTO },
   globals: { theme: 'dark' },
+};
+
+export const EnviandoFoto: Story = {
+  name: 'Enviando a foto (prévia esmaecida no botão)',
+  args: { avatarUrl: AVATAR_PHOTO, photo: { onFile: fn(), onRemove: fn(), uploading: true } },
+};
+
+export const MobileFolhaComFoto: Story = {
+  name: 'Mobile (folha inferior, com foto)',
+  args: { presentation: 'sheet', compact: true, defaultOpen: true, avatarUrl: AVATAR_PHOTO },
+  globals: { viewport: { value: 'mobile360', isRotated: false } },
 };
 
 export const AbertoEscuro: Story = {

@@ -22,6 +22,9 @@ const sizeClass = {
   lg: 'size-16 text-section',
 } as const;
 
+/** Lado em CSS px de cada tamanho (atributos `width`/`height` da foto: coerentes com a caixa). */
+const sizePx = { sm: 32, md: 40, lg: 64 } as const;
+
 /**
  * Círculo da pessoa: foto quando houver, senão iniciais na cor fixa do membro (texto
  * `on-member`). Decorativo por padrão (o nome está sempre escrito ao lado).
@@ -48,7 +51,7 @@ export function Avatar({
     >
       {initialsOf(displayName)}
       {/* `key`: foto nova (o `?v=` muda a cada troca) recomeça o estado de carga/erro. */}
-      {src ? <AvatarImage key={src} src={src} /> : null}
+      {src ? <AvatarImage key={src} src={src} px={sizePx[size]} /> : null}
     </span>
   );
 }
@@ -58,9 +61,10 @@ type LoadState = 'loading' | 'loaded' | 'failed';
 /**
  * A foto entra por cima das iniciais só depois de decodificada (opacidade 0 → 1 com o token de
  * hover; sem movimento). Imagem já em cache aparece direto (sem piscar as iniciais). Falhou →
- * sai do DOM e as iniciais continuam.
+ * sai do DOM e as iniciais continuam. Nada de `transform`/`image-rendering`/filtro na foto: o
+ * navegador reduz os 512px do arquivo direto para o tamanho do círculo × densidade da tela.
  */
-function AvatarImage({ src }: { src: string }) {
+function AvatarImage({ src, px }: { src: string; px: number }) {
   const [state, setState] = useState<LoadState>('loading');
   // Imagem do cache pode chegar completa antes do `onLoad` ser ouvido.
   const ref = useCallback((img: HTMLImageElement | null) => {
@@ -73,6 +77,8 @@ function AvatarImage({ src }: { src: string }) {
       ref={ref}
       src={src}
       alt=""
+      width={px}
+      height={px}
       decoding="async"
       draggable={false}
       data-state={state}

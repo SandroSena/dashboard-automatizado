@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AVATAR_INPUT_MAX_BYTES,
+  AVATAR_SIZE,
   AvatarImageError,
   blobToBase64,
   centerSquare,
   encodeWithinLimit,
   prepareAvatarImage,
+  stepDownSizes,
 } from './avatar-image';
 
 const blobOf = (size: number, type: string) => new Blob([new Uint8Array(size)], { type });
@@ -36,21 +38,34 @@ describe('encodeWithinLimit', () => {
     );
     const out = await encodeWithinLimit(encode, 102_400);
     expect(out.mimeType).toBe('image/jpeg');
-    expect(encode).toHaveBeenLastCalledWith('image/jpeg', 0.85);
+    expect(encode).toHaveBeenLastCalledWith('image/jpeg', 0.92);
   });
 
   it('acima de 100 KB: baixa a qualidade até caber', async () => {
     const encode = vi.fn((type: string, quality: number) =>
-      Promise.resolve(blobOf(quality > 0.6 ? 150_000 : 90_000, type)),
+      Promise.resolve(blobOf(quality > 0.75 ? 150_000 : 90_000, type)),
     );
     const out = await encodeWithinLimit(encode, 102_400);
     expect(out.blob.size).toBe(90_000);
-    expect(encode.mock.calls.map((c) => c[1])).toEqual([0.85, 0.75, 0.65, 0.55]);
+    expect(encode.mock.calls.map((c) => c[1])).toEqual([0.92, 0.86, 0.8, 0.72]);
   });
 
   it('nada cabe: erro de preparo', async () => {
     const encode = () => Promise.resolve(blobOf(500_000, 'image/webp'));
     await expect(encodeWithinLimit(encode, 102_400)).rejects.toMatchObject({ code: 'encode' });
+  });
+});
+
+describe('stepDownSizes', () => {
+  it('foto de celular (3000 → 512): metades até antes de passar do alvo', () => {
+    expect(stepDownSizes(3000, 512)).toEqual([1500, 750]);
+  });
+  it('lado que é potência exata do alvo termina nele', () => {
+    expect(stepDownSizes(2048, 512)).toEqual([1024, 512]);
+  });
+  it('já menor que 2× o alvo (ou menor que o alvo): nenhum passo', () => {
+    expect(stepDownSizes(900, 512)).toEqual([]);
+    expect(stepDownSizes(240, 512)).toEqual([]);
   });
 });
 
@@ -108,5 +123,89 @@ describe('prepareAvatarImage', () => {
     } finally {
       proto.decode = originalDecode;
     }
+  });
+
+  describe('redução (canvas simulado: o jsdom não desenha)', () => {
+    const drawImage = vi.fn();
+    const contexts: { canvas: HTMLCanvasElement }[] = [];
+    let restore: () => void;
+
+    const photo = () =>
+      new File([new Uint8Array(2_000_000)], 'celular.jpg', { type: 'image/jpeg' });
+
+    function stubCanvas() {
+      const proto = HTMLCanvasElement.prototype;
+      const getContext = proto.getContext.bind(proto);
+      const toBlob = proto.toBlob.bind(proto);
+      proto.getContext = function (this: HTMLCanvasElement) {
+        contexts.push({ canvas: this });
+        return {
+          drawImage,
+          clearRect: vi.fn(),
+          fillRect: vi.fn(),
+          imageSmoothingEnabled: false,
+          imageSmoothingQuality: 'low',
+        } as unknown as CanvasRenderingContext2D;
+      } as unknown as typeof proto.getContext;
+      proto.toBlob = function (cb: BlobCallback, type?: string) {
+        cb(new Blob([new Uint8Array(60_000)], { type: type ?? 'image/png' }));
+      };
+      restore = () => {
+        proto.getContext = getContext;
+        proto.toBlob = toBlob;
+      };
+    }
+
+    afterEach(() => {
+      restore();
+      drawImage.mockReset();
+      contexts.length = 0;
+    });
+
+    it('usa createImageBitmap com resizeQuality "high" sobre o quadrado central (512×512)', async () => {
+      stubCanvas();
+      const decoded = { width: 4000, height: 3000, close: vi.fn() };
+      const resized = { width: AVATAR_SIZE, height: AVATAR_SIZE, close: vi.fn() };
+      const cib = vi.fn().mockResolvedValueOnce(decoded).mockResolvedValueOnce(resized);
+      vi.stubGlobal('createImageBitmap', cib);
+
+      const out = await prepareAvatarImage(photo());
+
+      expect(AVATAR_SIZE).toBe(512);
+      expect(cib).toHaveBeenNthCalledWith(1, expect.any(File), { imageOrientation: 'from-image' });
+      expect(cib).toHaveBeenNthCalledWith(2, decoded, 500, 0, 3000, 3000, {
+        resizeWidth: 512,
+        resizeHeight: 512,
+        resizeQuality: 'high',
+      });
+      // O desenho final só copia o bitmap já reduzido, sem reamostrar de novo.
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      expect(drawImage).toHaveBeenCalledWith(resized, 0, 0, 512, 512);
+      expect(contexts.at(-1)?.canvas.width).toBe(512);
+      expect(out.mimeType).toBe('image/webp');
+      expect(resized.close).toHaveBeenCalled();
+      expect(decoded.close).toHaveBeenCalled();
+    });
+
+    it('sem as opções de redimensionar: reduz em passos de metade no canvas', async () => {
+      stubCanvas();
+      const decoded = { width: 4000, height: 3000, close: vi.fn() };
+      const cib = vi
+        .fn()
+        .mockResolvedValueOnce(decoded)
+        .mockRejectedValueOnce(new TypeError('resizeQuality não suportado'));
+      vi.stubGlobal('createImageBitmap', cib);
+
+      await prepareAvatarImage(photo());
+
+      const sizes = drawImage.mock.calls.map((c: unknown[]) => c.slice(1));
+      expect(sizes).toEqual([
+        [500, 0, 3000, 3000, 0, 0, 1500, 1500],
+        [0, 0, 1500, 1500, 0, 0, 750, 750],
+        [0, 0, 750, 750, 0, 0, 512, 512],
+        [0, 0, 512, 512],
+      ]);
+      expect(drawImage.mock.calls[0]?.[0]).toBe(decoded);
+    });
   });
 });
