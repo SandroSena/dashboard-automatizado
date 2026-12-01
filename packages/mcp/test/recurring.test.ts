@@ -32,18 +32,25 @@ const netflix = {
 };
 
 describe('tools de recorrentes', () => {
-  it('descrições proíbem receita e valor variável e pedem confirmação no cancelamento', async () => {
+  it('descrições: valor fixo, receita só pessoal, proíbem valor variável e pedem confirmação no cancelamento', async () => {
     const { client } = await open();
     const { tools } = await client.listTools();
     const add = tools.find((t) => t.name === 'add_recurring');
-    expect(add?.description).toContain('SÓ DESPESA DE VALOR FIXO');
-    expect(add?.description).toContain('PROIBIDO para receitas');
+    expect(add?.description).toContain('VALOR FIXO');
+    expect(add?.description).toContain('SÓ PESSOAL');
+    expect(add?.description).toContain('PROIBIDO para VALOR VARIÁVEL');
     expect(add?.description).toContain('luz/energia');
+    expect(add?.description).toContain('salário variável');
+    expect(add?.description).toContain('PERGUNTE se o valor é sempre o mesmo');
     expect(add?.description).toContain('Hoje é 2026-11-24');
     expect(add?.inputSchema.required).toEqual(
       expect.arrayContaining(['description', 'amount_cents', 'category', 'day_of_month']),
     );
-    expect(Object.keys(add?.inputSchema.properties ?? {})).not.toContain('type');
+    expect(add?.inputSchema.required).not.toContain('type');
+    expect(Object.keys(add?.inputSchema.properties ?? {})).toContain('type');
+    const update = tools.find((t) => t.name === 'update_recurring');
+    expect(Object.keys(update?.inputSchema.properties ?? {})).not.toContain('type');
+    expect(update?.description).toContain('O TIPO não muda');
     const cancel = tools.find((t) => t.name === 'cancel_recurring');
     expect(cancel?.annotations?.destructiveHint).toBe(true);
     expect(cancel?.description).toContain('ANTES de chamar, confirme');
@@ -123,11 +130,11 @@ describe('tools de recorrentes', () => {
     await client.callTool({ name: 'add_recurring', arguments: netflix });
     const list = await client.callTool({ name: 'list_recurring', arguments: {} });
     const [item] = (list.structuredContent as { items: RecurringDto[] }).items;
-    expect(textOf(list)).toContain('1 gasto(s) recorrente(s) ativo(s):');
+    expect(textOf(list)).toContain('1 recorrente(s) ativo(s):');
     expect(textOf(list)).toContain(`próximo 15/12 · 0 lançado(s) · id: ${item?.id ?? ''}`);
     expect(textOf(list)).toContain('Total por mês: R$ 55,90 (os do casal pelo valor cheio).');
     expect(list.structuredContent).toMatchObject({
-      summary: { monthlyTotalCents: 5590, yourShareCents: null },
+      summary: { monthlyTotalCents: 5590, monthlyIncomeCents: 0, yourShareCents: null },
     });
 
     const up = await client.callTool({
@@ -149,7 +156,79 @@ describe('tools de recorrentes', () => {
     expect(again.isError).toBe(true);
     expect(textOf(again)).toContain('cancelado');
     const empty = await client.callTool({ name: 'list_recurring', arguments: {} });
-    expect(textOf(empty)).toBe('Nenhum gasto recorrente ativo.');
+    expect(textOf(empty)).toBe('Nenhum recorrente ativo.');
+  });
+
+  it('receita pessoal: type income com categoria de receita; lista mostra tipo e total de receitas', async () => {
+    const { client, backend } = await open();
+    const r = await client.callTool({
+      name: 'add_recurring',
+      arguments: {
+        type: 'income',
+        description: 'Salário',
+        amount_cents: 600_000,
+        category: 'salary',
+        day_of_month: 24,
+        bank: 'itau',
+      },
+    });
+    expect(r.isError, textOf(r)).toBeFalsy();
+    expect(textOf(r)).toContain('Recorrente criado: Receita · R$ 6.000,00 · Salário');
+    expect(textOf(r)).toContain('Já lancei o de 24/11.');
+    expect(backend.calls.find((c) => c.method === 'createRecurring')?.args[0]).toMatchObject({
+      context: 'personal',
+      type: 'income',
+      amountCents: 600_000,
+    });
+    const sc = r.structuredContent as { recurring: RecurringDto; generated: { type: string }[] };
+    expect(sc.recurring.type).toBe('income');
+    expect(sc.generated[0]?.type).toBe('income');
+    await client.callTool({ name: 'add_recurring', arguments: netflix });
+    const list = await client.callTool({ name: 'list_recurring', arguments: {} });
+    expect(textOf(list)).toContain('• Receita · R$ 6.000,00 · Salário');
+    expect(textOf(list)).toContain('Total por mês: R$ 55,90 (os do casal pelo valor cheio).');
+    expect(textOf(list)).toContain('Receitas recorrentes por mês (só pessoais): R$ 6.000,00.');
+    expect(list.structuredContent).toMatchObject({
+      summary: { monthlyTotalCents: 5590, monthlyIncomeCents: 600_000 },
+    });
+  });
+
+  it('receita no casal → recusa antes do backend; update resolve categoria pelo tipo do recorrente', async () => {
+    const { client, backend } = await open();
+    const r = await client.callTool({
+      name: 'add_recurring',
+      arguments: {
+        type: 'income',
+        description: 'Aluguel recebido',
+        amount_cents: 150_000,
+        category: 'salary',
+        day_of_month: 10,
+        context: 'household',
+      },
+    });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain('No casal, recorrente é só despesa');
+    expect(backend.calls.some((c) => c.method === 'createRecurring')).toBe(false);
+
+    const created = await client.callTool({
+      name: 'add_recurring',
+      arguments: {
+        type: 'income',
+        description: 'Salário',
+        amount_cents: 600_000,
+        category: 'salary',
+        day_of_month: 5,
+        bank: 'itau',
+      },
+    });
+    const id = (created.structuredContent as { recurring: RecurringDto }).recurring.id;
+    // Categoria de despesa num recorrente de receita: a resolução procura só receitas.
+    const wrong = await client.callTool({
+      name: 'update_recurring',
+      arguments: { id, category: 'netflix' },
+    });
+    expect(wrong.isError).toBe(true);
+    expect(backend.calls.some((c) => c.method === 'updateRecurring')).toBe(false);
   });
 
   it('escopo read: escrita recusada, listagem permitida', async () => {

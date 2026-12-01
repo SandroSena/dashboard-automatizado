@@ -158,11 +158,14 @@ export async function computeRecurringForecast(
     ...(consolidated ? {} : { context }),
     status: 'active',
   });
+  // Previsto do mês é só de despesas: receitas recorrentes (pessoais) ficam de fora — elas
+  // entram como receita prevista no status financeiro (ADR 0028), nunca aqui.
+  const expenses = list.filter((r) => r.isExpense);
   const visible = consolidated
-    ? list.filter(
+    ? expenses.filter(
         (r) => r.context.kind === 'personal' || householdIds.includes(r.context.householdId),
       )
-    : list;
+    : expenses;
   const charges = forecastCharges(visible, {
     month: window.month,
     today,

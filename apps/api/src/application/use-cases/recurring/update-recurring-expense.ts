@@ -9,6 +9,8 @@ import { todayIn } from '../../support.js';
 import { chargeDue, type RecurringChangeResult } from './recurring-view.js';
 
 export interface UpdateRecurringExpenseInput {
+  /** Só conferência: o tipo é imutável (diferente do atual → erro de validação). */
+  readonly type?: 'expense' | 'income' | undefined;
   readonly description?: string | undefined;
   readonly amountCents?: number | undefined;
   readonly categoryId?: string | undefined;
@@ -55,6 +57,7 @@ export class UpdateRecurringExpense {
       if (!category) throw new NotFoundError('Categoria');
 
       const changes: RecurringChanges = {
+        ...(input.type !== undefined ? { type: input.type } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.amountCents !== undefined ? { amountCents: input.amountCents } : {}),
         ...(input.paymentMethod !== undefined ? { paymentMethod: input.paymentMethod } : {}),

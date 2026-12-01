@@ -192,7 +192,7 @@ function categoryError(error: unknown, name?: string): unknown {
   }
   if (code === 'category_has_recurring') {
     return new McpUserError(
-      'Esta categoria é usada por um gasto recorrente, então não pode ser excluída. Dá para arquivá-la pela tela Categorias do app, ou trocar a categoria do recorrente (update_recurring) antes.',
+      'Esta categoria é usada por um recorrente, então não pode ser excluída. Dá para arquivá-la pela tela Categorias do app, ou trocar a categoria do recorrente (update_recurring) antes.',
     );
   }
   if (error instanceof ForbiddenError) return new McpUserError(error.message);

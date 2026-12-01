@@ -53,6 +53,7 @@ function recurring(n: number, o: Partial<RecurringDto> = {}): RecurringDto {
     id: id(n),
     context: 'personal',
     householdId: null,
+    type: 'expense',
     description: `Recorrente ${String(n)}`,
     amountCents: 1_000,
     category,
@@ -176,7 +177,11 @@ function useApi({
       const items = (context === 'household' ? lists.household : lists.personal) ?? [];
       const res: ListRecurringResponse = {
         items,
-        summary: { monthlyTotalCents: 0, yourShareCents: context === 'household' ? 0 : null },
+        summary: {
+          monthlyTotalCents: 0,
+          monthlyIncomeCents: 0,
+          yourShareCents: context === 'household' ? 0 : null,
+        },
       };
       return HttpResponse.json(res);
     }),
@@ -512,6 +517,15 @@ describe('Previsto do mês (§23.3)', () => {
     await user.click(create);
     expect(await screen.findByText('Aba Recorrentes')).toBeInTheDocument();
     expect(history.location.pathname).toBe('/lancamentos/recorrentes');
+  });
+
+  it('só receita recorrente ativa conta como nenhum gasto recorrente', async () => {
+    useApi({
+      body: forecast(),
+      lists: { personal: [recurring(1, { type: 'income', description: 'Salário fixo' })] },
+    });
+    renderBlock();
+    expect(await screen.findByText('Nenhum gasto recorrente.')).toBeInTheDocument();
   });
 
   it('mês corrente com tudo lançado: frase + "ver recorrentes", sem totais', async () => {

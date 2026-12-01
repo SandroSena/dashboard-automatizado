@@ -8,6 +8,7 @@ import {
   januaryNoIncomeScenario,
   noIncomeScenario,
   positiveScenario,
+  recurringIncomeScenario,
   singleDayScenario,
   startsNextMonthScenario,
   worstCaseScenario,
@@ -134,7 +135,7 @@ describe('Status financeiro — o mês corrente e o próximo (números do usuár
     );
 
     const rows = [
-      'Receitas do mês',
+      'Receitas lançadas',
       'Gastos lançados',
       'Recorrentes que ainda vão cair',
       'Resultado de MÊS',
@@ -155,8 +156,8 @@ describe('Status financeiro — o mês corrente e o próximo (números do usuár
     fake.balanceStatus = decemberNextScenario();
     const h = await openPage();
     const nov = await currentCard(h, 'Novembro');
-    expect(text(accountRow(nov, /^Receitas do mês/))).toContain('+R$ 12.613,47');
-    expect(text(accountRow(nov, /^Receitas do mês/))).toContain(
+    expect(text(accountRow(nov, /^Receitas lançadas/))).toContain('+R$ 12.613,47');
+    expect(text(accountRow(nov, /^Receitas lançadas/))).toContain(
       '2 lançamentos · Salário 05/11, Reembolso do plano 28/11',
     );
     const spent = text(accountRow(nov, /^Gastos lançados/));
@@ -198,7 +199,7 @@ describe('Status financeiro — o mês corrente e o próximo (números do usuár
     fake.balanceStatus = decemberNextScenario();
     const h = await openPage();
     const dec = await nextCard(h, 'Dezembro');
-    const income = text(accountRow(dec, /^Receitas do mês/));
+    const income = text(accountRow(dec, /^Receitas lançadas/));
     expect(income).toContain('2 com data em dezembro · Salário 05/12, Freela 18/12');
     expect(income).toContain('+R$ 12.999,84');
     const spent = text(accountRow(dec, /^Gastos lançados/));
@@ -239,6 +240,60 @@ describe('Status financeiro — o mês corrente e o próximo (números do usuár
   });
 });
 
+describe('Status financeiro — receita recorrente prevista (salário fixo)', () => {
+  it('linha "Receitas recorrentes a entrar" nos dois cartões; "Receitas lançadas" só as lançadas', async () => {
+    desktop();
+    session.user = meSolo;
+    fake.balanceStatus = recurringIncomeScenario();
+    const h = await openPage();
+    const dec = await currentCard(h, 'Dezembro');
+    const jan = await nextCard(h, 'Janeiro');
+
+    const rows = [
+      'Receitas lançadas',
+      'Receitas recorrentes a entrar',
+      'Gastos lançados',
+      'Recorrentes que ainda vão cair',
+    ];
+    expect(accountLabels(dec).slice(0, 4)).toEqual(rows);
+    expect(accountLabels(jan).slice(0, 4)).toEqual(rows);
+
+    // Corrente: a venda já lançada (R$ 180) e o salário de 15/12 ainda a entrar.
+    expect(text(accountRow(dec, /^Receitas lançadas/))).toContain('+R$ 180,00');
+    const decIncome = text(accountRow(dec, /^Receitas recorrentes a entrar/));
+    expect(decIncome).toContain('1 recorrente · Salário 15/12');
+    expect(decIncome).toContain('+R$ 12.000,00');
+    expect(within(dec).queryByTestId('no-income-note')).not.toBeInTheDocument();
+
+    // Próximo: o freela lançado e o salário de janeiro previsto.
+    const janLaunched = text(accountRow(jan, /^Receitas lançadas/));
+    expect(janLaunched).toContain('1 com data em janeiro · Freela 20/01');
+    expect(janLaunched).toContain('+R$ 1.500,00');
+    const janIncome = text(accountRow(jan, /^Receitas recorrentes a entrar/));
+    expect(janIncome).toContain('1 recorrente · Salário 15/01');
+    expect(janIncome).toContain('+R$ 12.000,00');
+
+    // A lista abre com o sinal de receita.
+    await h.user.click(
+      within(accountRow(dec, /^Receitas recorrentes a entrar/)).getByRole('button', {
+        name: /^Ver (1 )?receita recorrente/,
+      }),
+    );
+    expect(text(accountRow(dec, /^Receitas recorrentes a entrar/))).toContain(
+      '15/12Salário+R$ 12.000,00',
+    );
+  });
+
+  it('sem receita recorrente nos dois meses, a linha não aparece', async () => {
+    desktop();
+    session.user = meSolo;
+    fake.balanceStatus = decemberNextScenario();
+    const h = await openPage();
+    const nov = await currentCard(h, 'Novembro');
+    expect(accountLabels(nov)).not.toContain('Receitas recorrentes a entrar');
+  });
+});
+
 describe('Status financeiro — próximo mês sem receita (hoje 02/12)', () => {
   it('aviso no próximo, linha de receitas zerada e a frase no corrente', async () => {
     desktop();
@@ -251,7 +306,7 @@ describe('Status financeiro — próximo mês sem receita (hoje 02/12)', () => {
     expect(text(within(jan).getByTestId('no-income-note'))).toBe(
       'Nenhuma receita lançada em janeiro ainda. Por enquanto só aparecem os gastos.',
     );
-    const income = text(accountRow(jan, /^Receitas do mês/));
+    const income = text(accountRow(jan, /^Receitas lançadas/));
     expect(income).toContain('nenhuma com data em janeiro');
     expect(income).toContain('R$ 0,00');
     expect(text(within(jan).getByTestId('pair-result'))).toBe(
@@ -383,7 +438,7 @@ describe('Status financeiro — negativo que volta ao positivo', () => {
     session.user = meSolo;
     const h = await openPage();
     const dec = await currentCard(h);
-    const income = text(accountRow(dec, /^Receitas do mês/));
+    const income = text(accountRow(dec, /^Receitas lançadas/));
     expect(income).toContain('2 lançamentos · Venda de livros 01/12, Salário 15/12');
     const rec = text(accountRow(dec, /^Recorrentes/));
     expect(rec).toContain('Aluguel 10/12, Academia 10/12, Netflix 12/12 e mais 3');

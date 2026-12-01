@@ -1127,7 +1127,7 @@
           <h4>Vercel Schedules <span class="ver">@vercel/schedules 0.0.3</span></h4>
           <p>
             <span class="k">Para que serve</span>Dispara a rotina diária às 06:00 de São Paulo:
-            limpeza do que venceu e os gastos recorrentes do dia.
+            limpeza do que venceu e os recorrentes do dia.
           </p>
           <p>
             <span class="k">Por quê</span>Função privada, sem rota pública nem segredo compartilhado
@@ -1424,13 +1424,15 @@
           </tr>
           <tr>
             <td class="num">0027</td>
-            <td>Gastos recorrentes</td>
+            <td>Recorrentes</td>
             <td>
               Despesa de valor fixo lançada todo mês: cursor <code>next_charge_on</code> +
               <code>UNIQUE(recurring_id, recurring_month)</code> (nunca duplica), sem retroativo,
               rotina diária junto com a limpeza, sair do casal cancela. Migração 0013. Revisto em
               29/11: "ainda vai cair" inclui as despesas já lançadas com data futura no mês e ganha
-              a conta completa (<code>recurring-forecast/details</code>, sem migração).
+              a conta completa (<code>recurring-forecast/details</code>, sem migração). Revisto em
+              01/12: aceita também <b>receita de valor fixo, só pessoal</b> (coluna
+              <code>type</code>, migração 0016); a página passa a se chamar "Recorrentes".
             </td>
           </tr>
           <tr>
@@ -1440,7 +1442,8 @@
               Saldo transportado só pessoal, ponto de partida opcional (tabela
               <code>starting_balances</code>, migração 0014), tudo calculado no banco e nada gravado
               por mês. Revisto no mesmo dia: vai até o <b>próximo mês</b> e ganha o "resultado do
-              mês" (sem migração).
+              mês" (sem migração). Revisto em 01/12: as receitas recorrentes pessoais entram como
+              receita prevista nos dois meses.
             </td>
           </tr>
           <tr>
@@ -2238,8 +2241,8 @@
       </p>
       <p class="mt-2">
         A <b>mesma função</b> (<code>schedules.cleanup-expired</code>, nome mantido de propósito)
-        também roda <code>GenerateRecurringCharges</code>: lança os gastos recorrentes vencidos.
-        Escolhida em vez de um segundo agendamento porque o Schedules é beta e o deploy falha se a
+        também roda <code>GenerateRecurringCharges</code>: lança os recorrentes vencidos. Escolhida
+        em vez de um segundo agendamento porque o Schedules é beta e o deploy falha se a
         configuração estiver errada — dobrar o agendamento dobraria o risco sem ganho. As duas
         etapas são <b>independentes</b> (uma falha não impede a outra; qualquer falha vira 500 no
         painel da Vercel) e <b>idempotentes</b> (reenviar é seguro: o cursor e o
@@ -2566,6 +2569,16 @@
           próprio e o membro ativo do casal veem. Sem opções em PDF, por decisão do usuário: o
           designer revisou a tela pronta.
         </li>
+        <li>
+          <span class="when">01/12/2026 · Receita recorrente</span>
+          <h4>O salário fixo também se lança sozinho</h4>
+          Recorrente passa a aceitar <b>receita de valor fixo, só no pessoal</b> (o casal continua
+          só com despesas). Coluna <code>type</code> na tabela (migração 0016); no formulário, o
+          seletor Despesa | Receita só no pessoal e só de leitura na edição; na lista, receita com
+          "+" e a cor de receita, e o resumo separa gastos e receitas por mês. O Status financeiro
+          ganha a linha "Receitas recorrentes a entrar" nos dois meses; o Previsto do mês continua
+          só com despesas. A página "Gastos recorrentes" vira "Recorrentes".
+        </li>
       </ol>
 
       <h3>Agentes e skills</h3>
@@ -2647,9 +2660,10 @@
           com a dica); pelo Claude, se a frase não disser o alcance, ele pergunta.
         </li>
         <li>
-          Gastos recorrentes (29/11/2026): só <b>despesa de valor fixo</b> (receitas e contas
-          variáveis, como luz, água e salário PJ, ficam de fora — o Claude pergunta se o valor é
-          sempre o mesmo); lançado sozinho no dia (mês curto → último dia), sem nunca duplicar; sem
+          Recorrentes (29/11/2026): só <b>valor fixo</b> — despesa e, desde 01/12, receita só no
+          pessoal, como o salário fixo (contas e receitas variáveis, como luz, água e salário PJ,
+          ficam de fora — o Claude pergunta se o valor é sempre o mesmo; o tipo não muda depois de
+          criado); lançado sozinho no dia (mês curto → último dia), sem nunca duplicar; sem
           preencher meses passados; mudar o valor vale a partir do próximo lançamento ainda não
           feito (inclusive o deste mês); cancelar para os próximos, mantém os feitos e é definitivo;
           gerados editáveis um a um; no casal, quem paga é sempre quem criou e qualquer membro ativo
@@ -2660,12 +2674,13 @@
         </li>
         <li>
           Status financeiro (29/11/2026): página própria, <b>só pessoal</b>; saldo transportado de
-          um mês para o outro; ponto de partida opcional (vale para o fim do dia); sem receita
-          recorrente (o salário varia e é lançado à mão, com a data em que cai); ponto mais baixo e
-          aviso "nenhuma receita lançada". Depois, mostrar também o <b>próximo mês</b>, lado a lado
-          (layout A), com o resultado de cada mês; "Hoje", gráfico e ponto mais baixo só no mês
-          corrente. Gestão de fatura de cartão ficou para depois: a compra conta na data dela, e o
-          fim do próximo mês já mostra se o resto do salário atual mais o próximo cobrem a fatura.
+          um mês para o outro; ponto de partida opcional (vale para o fim do dia); receita
+          recorrente só a partir de 01/12 (salário fixo, como receita prevista; o variável é lançado
+          à mão, com a data em que cai); ponto mais baixo e aviso "nenhuma receita lançada". Depois,
+          mostrar também o <b>próximo mês</b>, lado a lado (layout A), com o resultado de cada mês;
+          "Hoje", gráfico e ponto mais baixo só no mês corrente. Gestão de fatura de cartão ficou
+          para depois: a compra conta na data dela, e o fim do próximo mês já mostra se o resto do
+          salário atual mais o próximo cobrem a fatura.
         </li>
         <li>
           Previsto do mês (29/11/2026): o valor vira botão (C1), a conta abre no painel lateral da

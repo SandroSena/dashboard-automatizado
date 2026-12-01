@@ -111,12 +111,13 @@ export const categories = pgTable(
 );
 
 /**
- * Gasto recorrente (ADR 0027): despesa de valor fixo lançada todo mês no `day_of_month` (mês
+ * Recorrente (ADR 0027): lançamento de valor fixo gerado todo mês no `day_of_month` (mês
  * curto → último dia). `next_charge_on` é o cursor da próxima cobrança ainda não gerada; a
- * rotina diária trava a linha (`FOR UPDATE`), gera o que venceu e avança o cursor. Só despesa
- * (`type` fixo, que também ancora a FK composta da categoria de despesa). Casal: sem banco e
- * `created_by_user_id` é membro do casal (FK composta) — ele é o `paid_by` dos gerados.
- * RLS (enable + force) na migração `0013_recurring_expenses`.
+ * rotina diária trava a linha (`FOR UPDATE`), gera o que venceu e avança o cursor. `type`
+ * despesa ou receita (receita só no pessoal — migração 0016, revisão 2026-12-01); o `type`
+ * ancora a FK composta da categoria (categoria do mesmo tipo e contexto). Casal: só despesa,
+ * sem banco e `created_by_user_id` é membro do casal (FK composta) — ele é o `paid_by` dos
+ * gerados. RLS (enable + force) na migração `0013_recurring_expenses`.
  */
 export const recurringExpenses = pgTable(
   'recurring_expenses',
@@ -124,9 +125,7 @@ export const recurringExpenses = pgTable(
     id: uuid('id').primaryKey(),
     ownerId: uuid('owner_id'),
     householdId: uuid('household_id'),
-    type: text('type', { enum: ['expense'] })
-      .notNull()
-      .default('expense'),
+    type: text('type', { enum: TRANSACTION_TYPES }).notNull().default('expense'),
     description: text('description').notNull(),
     amountCents: bigint('amount_cents', { mode: 'number' }).notNull(),
     categoryId: uuid('category_id').notNull(),
@@ -149,7 +148,12 @@ export const recurringExpenses = pgTable(
       'recurring_expenses_owner_xor_household_chk',
       sql`(owner_id is null) <> (household_id is null)`,
     ),
-    check('recurring_expenses_type_chk', sql`type = 'expense'`),
+    check('recurring_expenses_type_chk', sql`type in ('expense', 'income')`),
+    // Casal: só despesa (ADR 0011); receita recorrente só no pessoal.
+    check(
+      'recurring_expenses_household_expense_chk',
+      sql`household_id is null or type = 'expense'`,
+    ),
     check('recurring_expenses_amount_positive_chk', sql`amount_cents > 0`),
     check(
       'recurring_expenses_description_len_chk',

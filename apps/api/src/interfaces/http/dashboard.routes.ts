@@ -357,8 +357,9 @@ export function dashboardRoutes(deps: DashboardRoutesDeps): FastifyPluginAsyncZo
           description:
             'Gasto do mês (`spentSoFarCents`) + o que **ainda vai cair** (`forecastCents` = ' +
             '`recurringCents` + `scheduledCents`) = "Fim do mês com os recorrentes" ' +
-            '(`projectedTotalCents`). `items`/`recurringCents`: recorrentes ativos ainda não ' +
-            'lançados (corrente: os não gerados, inclusive o de hoje antes da rotina das 06:00; ' +
+            '(`projectedTotalCents`). `items`/`recurringCents`: **despesas** recorrentes ' +
+            'ativas ainda não lançadas — receitas recorrentes nunca entram (corrente: as não ' +
+            'geradas, inclusive a de hoje antes da rotina das 06:00; ' +
             'futuro, até 24 meses: todas as cobranças do mês, respeitando início e cancelamento, ' +
             'mês curto → último dia; passado: nenhuma). `scheduledCents`: só no mês em ' +
             'andamento, despesas já lançadas com data depois de hoje (parcelas, avulsas; ' +

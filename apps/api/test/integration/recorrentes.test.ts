@@ -9,6 +9,7 @@ import type { Client } from '@modelcontextprotocol/client';
 import {
   listRecurringResponseSchema,
   listTransactionsResponseSchema,
+  recurringForecastSchema,
   previewRecurringResponseSchema,
   recurringChangeResponseSchema,
   recurringSchema,
@@ -150,10 +151,10 @@ describe('POST /api/recurring', () => {
     expect(await chargesOf(r.recurring.id)).toEqual([]);
   });
 
-  it('receita → 400 claro; categoria de receita → 422; banco no casal / falta no pessoal → 400', async () => {
-    const income = await post(w.sandro, await netflixBody(w.sandro, { type: 'income' }));
+  it('receita no casal → 400 claro; categoria de outro tipo → 422; banco no casal / falta no pessoal → 400', async () => {
+    const income = await post(w.sandro, await householdBody(w.casa, { type: 'income' }));
     expect(income.statusCode).toBe(400);
-    expect(income.body).toContain('Recorrente é só para despesa de valor fixo');
+    expect(income.body).toContain('No casal, recorrente é só despesa');
     const salary = await post(
       w.sandro,
       await netflixBody(w.sandro, {
@@ -161,7 +162,11 @@ describe('POST /api/recurring', () => {
       }),
     );
     expect(salary.statusCode).toBe(422);
-    expect(salary.body).toContain('despesa de valor fixo');
+    expect(salary.body).toContain('categoria de despesa');
+    // Receita pessoal com categoria de despesa → 422.
+    const wrongKind = await post(w.sandro, await netflixBody(w.sandro, { type: 'income' }));
+    expect(wrongKind.statusCode).toBe(422);
+    expect(wrongKind.body).toContain('categoria de receita');
     const bank = await post(w.sandro, await householdBody(w.casa, { bank: 'itau' }));
     expect(bank.statusCode).toBe(400);
     expect(bank.json<{ errors: { path: string }[] }>().errors[0]?.path).toBe('body.bank');
@@ -535,8 +540,16 @@ describe('GET /api/recurring — summary', () => {
     const q = { context: 'household', householdId: w.casa, status: 'all' };
     const sandro = listRecurringResponseSchema.parse((await list(w.sandro, q)).json());
     const laura = listRecurringResponseSchema.parse((await list(w.laura, q)).json());
-    expect(sandro.summary).toEqual({ monthlyTotalCents: 9_975, yourShareCents: 4_488 + 500 });
-    expect(laura.summary).toEqual({ monthlyTotalCents: 9_975, yourShareCents: 4_487 + 500 });
+    expect(sandro.summary).toEqual({
+      monthlyTotalCents: 9_975,
+      monthlyIncomeCents: 0,
+      yourShareCents: 4_488 + 500,
+    });
+    expect(laura.summary).toEqual({
+      monthlyTotalCents: 9_975,
+      monthlyIncomeCents: 0,
+      yourShareCents: 4_487 + 500,
+    });
     expect(sandro.items).toHaveLength(4);
   });
 
@@ -545,12 +558,24 @@ describe('GET /api/recurring — summary', () => {
       (await list(w.sandro, { context: 'personal' })).json(),
     );
     // Aluguel 2.400,00 + Netflix 59,90 + Internet 129,90 (seed).
-    expect(personal.summary).toEqual({ monthlyTotalCents: 258_980, yourShareCents: null });
+    expect(personal.summary).toEqual({
+      monthlyTotalCents: 258_980,
+      monthlyIncomeCents: 0,
+      yourShareCents: null,
+    });
     const lauraAll = listRecurringResponseSchema.parse((await list(w.laura, {})).json());
     // Aluguel + Pilates (dela) + Seguro residencial do casal (valor cheio).
-    expect(lauraAll.summary).toEqual({ monthlyTotalCents: 272_000 + 8_975, yourShareCents: null });
+    expect(lauraAll.summary).toEqual({
+      monthlyTotalCents: 272_000 + 8_975,
+      monthlyIncomeCents: 0,
+      yourShareCents: null,
+    });
     const ana = listRecurringResponseSchema.parse((await list(w.ana, {})).json());
-    expect(ana.summary).toEqual({ monthlyTotalCents: 0, yourShareCents: null });
+    expect(ana.summary).toEqual({
+      monthlyTotalCents: 0,
+      monthlyIncomeCents: 0,
+      yourShareCents: null,
+    });
     const anaCasa = await list(w.ana, { context: 'household', householdId: w.casa });
     expect(anaCasa.statusCode).toBe(404);
   });
@@ -695,5 +720,230 @@ describe('GET /api/transactions?recurringId=', () => {
       query: { recurringId: 'nao-e-uuid' },
     });
     expect(bad.statusCode).toBe(400);
+  });
+});
+
+describe('receita recorrente pessoal (revisão 2026-12-01)', () => {
+  const salaryBody = async (person: Person, extra: Record<string, unknown> = {}) => ({
+    context: 'personal',
+    type: 'income',
+    description: 'Salário fixo',
+    amountCents: 600_000,
+    categoryId: await categoryId(h, { ownerId: person.id }, 'salary'),
+    bank: 'itau',
+    paymentMethod: 'transfer',
+    dayOfMonth: 24,
+    ...extra,
+  });
+
+  async function typesOf(recurringId: string): Promise<string[]> {
+    const { rows } = await h.owner.pool.query<{ t: string }>(
+      'select type as t from transactions where recurring_id = $1 order by occurred_on',
+      [recurringId],
+    );
+    return rows.map((r) => r.t);
+  }
+
+  it('cria, gera receitas (na criação e na rotina), aparece com type e no total de receitas', async () => {
+    const r = await create(w.sandro, await salaryBody(w.sandro));
+    expect(r.recurring).toMatchObject({
+      context: 'personal',
+      type: 'income',
+      amountCents: 600_000,
+      bank: 'itau',
+      generatedCount: 1,
+      category: { systemKey: 'salary', kind: 'income' },
+    });
+    expect(r.generated[0]).toMatchObject({
+      type: 'income',
+      occurredOn: '2026-11-24',
+      recurringId: r.recurring.id,
+    });
+    at('2027-01-25');
+    await job().execute();
+    expect(await chargesOf(r.recurring.id)).toEqual(['2026-11-24', '2026-12-24', '2027-01-24']);
+    expect(await typesOf(r.recurring.id)).toEqual(['income', 'income', 'income']);
+    // Despesa sem `type` continua sendo despesa (compatibilidade).
+    const max = await create(w.sandro, await netflixBody(w.sandro));
+    expect(max.recurring.type).toBe('expense');
+
+    const list = listRecurringResponseSchema.parse(
+      (
+        await call(h.server, 'GET', '/api/recurring', {
+          cookie: w.sandro.cookie,
+          query: { context: 'personal' },
+        })
+      ).json(),
+    );
+    expect(list.items.find((i) => i.id === r.recurring.id)?.type).toBe('income');
+    // Seed (2.589,80 de despesas) + Max; a receita fica só em monthlyIncomeCents.
+    expect(list.summary).toEqual({
+      monthlyTotalCents: 258_980 + 3_490,
+      monthlyIncomeCents: 600_000,
+      yourShareCents: null,
+    });
+  });
+
+  it('tipo é imutável (PATCH com outro tipo → 422); mesmo tipo e valor novo passam', async () => {
+    const r = await create(w.sandro, await salaryBody(w.sandro, { dayOfMonth: 5 }));
+    const patch = (body: Record<string, unknown>) =>
+      call(h.server, 'PATCH', `/api/recurring/${r.recurring.id}`, {
+        cookie: w.sandro.cookie,
+        body,
+      });
+    const changed = await patch({ type: 'expense' });
+    expect(changed.statusCode).toBe(422);
+    expect(changed.body).toContain('não muda depois de criado');
+    const wrongCategory = await patch({
+      categoryId: await categoryId(h, { ownerId: w.sandro.id }, 'subscriptions'),
+    });
+    expect(wrongCategory.statusCode).toBe(422);
+    const ok = await patch({ type: 'income', amountCents: 650_000 });
+    expect(ok.statusCode).toBe(200);
+    expect(recurringChangeResponseSchema.parse(ok.json()).recurring).toMatchObject({
+      type: 'income',
+      amountCents: 650_000,
+    });
+  });
+
+  it('CHECK do banco barra receita no casal; FK composta barra categoria de outro tipo', async () => {
+    const casa = await create(w.sandro, await householdBody(w.casa, { dayOfMonth: 28 }));
+    await expect(
+      h.owner.pool.query("update recurring_expenses set type = 'income' where id = $1", [
+        casa.recurring.id,
+      ]),
+    ).rejects.toThrow(/recurring_expenses_household_expense_chk/);
+    const mine = await create(w.sandro, await netflixBody(w.sandro));
+    await expect(
+      h.owner.pool.query("update recurring_expenses set type = 'income' where id = $1", [
+        mine.recurring.id,
+      ]),
+    ).rejects.toThrow(/recurring_expenses_owner_category_fk/);
+    await expect(
+      h.owner.pool.query("update recurring_expenses set type = 'other' where id = $1", [
+        mine.recurring.id,
+      ]),
+    ).rejects.toThrow(/recurring_expenses_type_chk/);
+  });
+
+  it('Previsto do mês ignora receitas recorrentes (pessoal e consolidado)', async () => {
+    const forecast = async (query: Record<string, string>) =>
+      recurringForecastSchema.parse(
+        (
+          await call(h.server, 'GET', '/api/dashboard/recurring-forecast', {
+            cookie: w.sandro.cookie,
+            query,
+          })
+        ).json(),
+      );
+    const before = await forecast({ context: 'personal' });
+    const beforeConsolidated = await forecast({ context: 'personal', consolidated: 'true' });
+    const beforeNext = await forecast({ context: 'personal', month: '2026-12' });
+    await create(w.sandro, await salaryBody(w.sandro, { dayOfMonth: 28 }));
+    const after = await forecast({ context: 'personal' });
+    expect(after.recurringCents).toBe(before.recurringCents);
+    expect(after.items.map((i) => i.description)).not.toContain('Salário fixo');
+    expect((await forecast({ context: 'personal', consolidated: 'true' })).recurringCents).toBe(
+      beforeConsolidated.recurringCents,
+    );
+    expect((await forecast({ context: 'personal', month: '2026-12' })).recurringCents).toBe(
+      beforeNext.recurringCents,
+    );
+  });
+
+  it('isolamento: outro membro do casal e outro casal não veem (sessão, token, MCP, RLS)', async () => {
+    const r = await create(w.sandro, await salaryBody(w.sandro, { dayOfMonth: 5 }));
+    for (const person of [w.laura, w.ana]) {
+      const get = await call(h.server, 'GET', `/api/recurring/${r.recurring.id}`, {
+        cookie: person.cookie,
+      });
+      expect(get.statusCode).toBe(404);
+      const list = listRecurringResponseSchema.parse(
+        (
+          await call(h.server, 'GET', '/api/recurring', {
+            cookie: person.cookie,
+            query: { status: 'all' },
+          })
+        ).json(),
+      );
+      expect(list.items.some((i) => i.type === 'income')).toBe(false);
+      expect(list.summary.monthlyIncomeCents).toBe(0);
+    }
+    const lauraToken = await createToken(h, w.laura, ['read']);
+    const viaToken = await call(h.server, 'GET', `/api/recurring/${r.recurring.id}`, {
+      token: lauraToken.token,
+    });
+    expect(viaToken.statusCode).toBe(404);
+    const tokenList = listRecurringResponseSchema.parse(
+      (await call(h.server, 'GET', '/api/recurring', { token: lauraToken.token })).json(),
+    );
+    expect(tokenList.items.map((i) => i.id)).not.toContain(r.recurring.id);
+    expect(tokenList.summary.monthlyIncomeCents).toBe(0);
+    // Casal: monthlyIncomeCents sempre 0, mesmo para quem tem receita pessoal.
+    const casa = listRecurringResponseSchema.parse(
+      (
+        await call(h.server, 'GET', '/api/recurring', {
+          cookie: w.sandro.cookie,
+          query: { context: 'household', householdId: w.casa },
+        })
+      ).json(),
+    );
+    expect(casa.summary.monthlyIncomeCents).toBe(0);
+
+    const laura = await mcpClient(h.server, (await createToken(h, w.laura)).token);
+    open.push(laura);
+    const lauraList = await callTool(laura, 'list_recurring', { status: 'all' });
+    expect(lauraList.text).not.toContain('Salário fixo');
+    expect(lauraList.text).not.toContain('Receitas recorrentes');
+    const lauraUpdate = await callTool(laura, 'update_recurring', {
+      id: r.recurring.id,
+      amount_cents: 1,
+    });
+    expect(lauraUpdate.isError).toBe(true);
+    expect(lauraUpdate.text).toContain('não encontrado');
+
+    const count = (userId: string) =>
+      withScope(h.app.db, userId, async (tx) => {
+        const res = await tx.execute<{ n: number }>(
+          sql`select count(*)::int as n from recurring_expenses where id = ${r.recurring.id}`,
+        );
+        return res.rows[0]?.n;
+      });
+    expect(await count(w.sandro.id)).toBe(1);
+    expect(await count(w.laura.id)).toBe(0);
+    expect(await count(w.bruno.id)).toBe(0);
+  });
+
+  it('MCP: add_recurring type income no pessoal; casal recusado; list mostra o tipo e o total', async () => {
+    const sandro = await mcpClient(h.server, (await createToken(h, w.sandro)).token);
+    open.push(sandro);
+    const added = await callTool(sandro, 'add_recurring', {
+      type: 'income',
+      description: 'Salário fixo',
+      amount_cents: 600_000,
+      category: 'salary',
+      day_of_month: 5,
+      bank: 'itau',
+    });
+    expect(added.isError, added.text).toBe(false);
+    expect(added.text).toContain('Recorrente criado: Receita · R$ 6.000,00 · Salário fixo');
+    expect((added.data.recurring as RecurringDto).type).toBe('income');
+    const household = await callTool(sandro, 'add_recurring', {
+      type: 'income',
+      description: 'Aluguel recebido',
+      amount_cents: 150_000,
+      category: 'salary',
+      day_of_month: 10,
+      context: 'household',
+    });
+    expect(household.isError).toBe(true);
+    expect(household.text).toContain('No casal, recorrente é só despesa');
+    const listed = await callTool(sandro, 'list_recurring', { context: 'personal' });
+    expect(listed.text).toContain('• Receita · R$ 6.000,00 · Salário fixo');
+    expect(listed.text).toContain('Receitas recorrentes por mês (só pessoais): R$ 6.000,00.');
+    const { rows } = await h.owner.pool.query<{ n: number }>(
+      "select count(*)::int as n from recurring_expenses where type = 'income' and household_id is not null",
+    );
+    expect(rows[0]?.n).toBe(0);
   });
 });

@@ -6,6 +6,7 @@ import {
   descriptionSchema,
   isoDateSchema,
   paymentMethodSchema,
+  transactionTypeSchema,
   updateRecurringBodySchema,
   type CreateRecurringBody,
   type MeResponse,
@@ -41,6 +42,8 @@ const NO_PAYMENT = 'nao-informado';
 const formSchema = z
   .object({
     scope: z.enum(['personal', 'couple']),
+    /** Receita recorrente só no pessoal (o casal só tem despesas). */
+    type: transactionTypeSchema,
     description: descriptionSchema,
     amount: z.string(),
     categoryId: z.uuid(),
@@ -54,6 +57,13 @@ const formSchema = z
     const cents = parseMoneyInput(v.amount);
     if (cents === null || cents <= 0) {
       ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Informe o valor.' });
+    }
+    if (v.scope === 'couple' && v.type !== 'expense') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['type'],
+        message: 'No casal, recorrente é só despesa.',
+      });
     }
     if (v.scope === 'personal' && !v.bank) {
       ctx.addIssue({ code: 'custom', path: ['bank'], message: 'Escolha o banco.' });
@@ -69,6 +79,7 @@ type Field = keyof RecurringFormValues;
 
 const messages = fieldErrorMap<Field>({
   scope: () => 'Escolha Pessoal ou Casal.',
+  type: () => 'Escolha Despesa ou Receita.',
   description: (issue) =>
     issue.code === 'too_big'
       ? 'Use no máximo 200 caracteres.'
@@ -83,6 +94,7 @@ const messages = fieldErrorMap<Field>({
 
 /** Campos do contrato que podem voltar com erro do servidor. */
 const SERVER_FIELDS = [
+  'type',
   'description',
   'amountCents',
   'categoryId',
@@ -128,6 +140,7 @@ function initialValues(props: RecurringFormProps): RecurringFormValues {
   if (initial) {
     return {
       scope,
+      type: initial.type,
       description: initial.description,
       amount: formatMoneyInput(initial.amountCents),
       categoryId: initial.category.id,
@@ -139,6 +152,7 @@ function initialValues(props: RecurringFormProps): RecurringFormValues {
   }
   return {
     scope,
+    type: scope === 'personal' ? (draft?.type ?? 'expense') : 'expense',
     description: draft?.description ?? '',
     amount: draft?.amount ?? '',
     categoryId: draft?.categoryId ?? '',
@@ -173,9 +187,10 @@ function ReadOnlyField({
 }
 
 /**
- * Criar/editar recorrente (opção aprovada): o formulário de lançar sem "Tipo" e sem "Parcelas",
- * com o aviso de que só entra despesa de valor fixo. Banco só no pessoal; no casal, "Quem paga"
- * é quem criou (só leitura). Datas da prévia e "vale a partir de" vêm da API (`nextOccurrences`,
+ * Criar/editar recorrente (opção aprovada): o formulário de lançar sem "Parcelas", com o aviso de
+ * que só entra valor fixo. "Tipo" (Despesa | Receita) só no pessoal — receita recorrente só no
+ * pessoal (revisão 2026-12-01 do ADR 0027) — e só de leitura na edição (o tipo não muda). Banco
+ * só no pessoal; no casal, "Quem paga" é quem criou (só leitura). Datas da prévia e "vale a partir de" vêm da API (`nextOccurrences`,
  * `nextOccurrenceOn`); o front só as escreve.
  */
 export function RecurringForm(props: RecurringFormProps) {
@@ -200,18 +215,17 @@ export function RecurringForm(props: RecurringFormProps) {
   });
 
   const scope = useWatch({ control, name: 'scope' });
+  const type = useWatch({ control, name: 'type' });
+  const income = type === 'income';
   const ctx = contextFor(me, scope);
   const categories = useQuery(categoriesQueryOptions(ctx));
-  const options: { id: string; name: string }[] = categoriesOfKind(
-    categories.data ?? [],
-    'expense',
-  );
+  const options: { id: string; name: string }[] = categoriesOfKind(categories.data ?? [], type);
   // Editando com categoria arquivada: ela continua na lista para não sumir do recorrente.
   if (initial && !options.some((c) => c.id === initial.category.id)) {
     options.push({ id: initial.category.id, name: initial.category.name });
   }
 
-  // Trocou de lugar (ou o rascunho trouxe uma categoria de receita): a escolhida pode não existir.
+  // Trocou de lugar ou de tipo: a categoria escolhida pode não existir na nova lista.
   useEffect(() => {
     if (!categories.data) return;
     const current = getValues('categoryId');
@@ -324,7 +338,9 @@ export function RecurringForm(props: RecurringFormProps) {
         return;
       }
       const body = createRecurringBodySchema.parse({
-        ...(couple ? { context: 'household', householdId: household.id } : { context: 'personal' }),
+        ...(couple
+          ? { context: 'household', householdId: household.id }
+          : { context: 'personal', type: values.type }),
         description: values.description.trim(),
         amountCents,
         categoryId: values.categoryId,
@@ -368,46 +384,85 @@ export function RecurringForm(props: RecurringFormProps) {
       ) : null}
 
       {editing ? null : (
-        <FormAlert tone="info" title="Só despesas com o mesmo valor todo mês">
-          Como aluguel, assinaturas e mensalidades. Contas que mudam de valor (luz, água, gás) e
-          receitas continuam sendo lançadas uma a uma.
+        <FormAlert tone="info" title="Só o que tem o mesmo valor todo mês">
+          Como aluguel, assinaturas ou um salário fixo. Contas que mudam de valor (luz, água, gás)
+          continuam sendo lançadas uma a uma.
+          {household ? ' Receita recorrente só no pessoal.' : ''}
         </FormAlert>
       )}
 
-      {household ? (
-        <Controller
-          control={control}
-          name="scope"
-          render={({ field }) => (
-            <ChoiceGroup
-              legend="Onde lançar"
-              options={[
-                {
-                  value: 'personal',
-                  label: 'Pessoal',
-                  disabled: editing && field.value !== 'personal',
-                },
-                { value: 'couple', label: 'Casal', disabled: editing && field.value !== 'couple' },
-              ]}
-              value={field.value}
-              onValueChange={(v) => {
-                field.onChange(v);
-                // O casal não tem banco: a escolha é descartada (e volta vazia no pessoal).
-                setValue('bank', '');
-                clearErrors('bank');
-              }}
-              hint={editing ? 'Para mudar de lugar, cancele este e crie outro.' : undefined}
-              error={errors.scope?.message}
-              className="tablet:w-1/2 tablet:pr-2"
+      {household || scope === 'personal' ? (
+        <div className="grid gap-4 tablet:grid-cols-2">
+          {household ? (
+            <Controller
+              control={control}
+              name="scope"
+              render={({ field }) => (
+                <ChoiceGroup
+                  legend="Onde lançar"
+                  options={[
+                    {
+                      value: 'personal',
+                      label: 'Pessoal',
+                      disabled: editing && field.value !== 'personal',
+                    },
+                    {
+                      value: 'couple',
+                      label: 'Casal',
+                      disabled: editing && field.value !== 'couple',
+                    },
+                  ]}
+                  value={field.value}
+                  onValueChange={(v) => {
+                    field.onChange(v);
+                    // O casal só tem despesas: a receita volta a ser despesa.
+                    if (v === 'couple') setValue('type', 'expense');
+                    // O casal não tem banco: a escolha é descartada (e volta vazia no pessoal).
+                    setValue('bank', '');
+                    clearErrors(['bank', 'type']);
+                  }}
+                  hint={editing ? 'Para mudar de lugar, cancele este e crie outro.' : undefined}
+                  error={errors.scope?.message}
+                />
+              )}
             />
-          )}
-        />
+          ) : null}
+          {scope === 'personal' ? (
+            <Controller
+              control={control}
+              name="type"
+              render={({ field }) => (
+                <ChoiceGroup
+                  legend="Tipo"
+                  options={[
+                    {
+                      value: 'expense',
+                      label: 'Despesa',
+                      disabled: editing && field.value !== 'expense',
+                    },
+                    {
+                      value: 'income',
+                      label: 'Receita',
+                      disabled: editing && field.value !== 'income',
+                    },
+                  ]}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  hint={editing ? 'Para mudar o tipo, cancele este e crie outro.' : undefined}
+                  error={errors.type?.message}
+                />
+              )}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <div className="grid gap-4 tablet:grid-cols-2">
         <TextField
           label="Descrição"
-          placeholder="Ex.: Netflix, Aluguel, Academia"
+          placeholder={
+            income ? 'Ex.: Salário, Aluguel recebido' : 'Ex.: Netflix, Aluguel, Academia'
+          }
           autoComplete="off"
           maxLength={200}
           error={errors.description?.message}
@@ -449,7 +504,8 @@ export function RecurringForm(props: RecurringFormProps) {
               }
               disabled={categories.isPending || categories.isError}
               options={options.map((c) => ({ value: c.id, label: c.name }))}
-              value={field.value || undefined}
+              // '' (nunca undefined) volta ao placeholder ao limpar: o Select segue controlado.
+              value={field.value}
               onValueChange={field.onChange}
               error={errors.categoryId?.message}
             />
@@ -486,7 +542,11 @@ export function RecurringForm(props: RecurringFormProps) {
               value={field.value}
               onValueChange={field.onChange}
               inputRef={field.ref}
-              hint="Banco da conta ou do cartão de onde sai o dinheiro."
+              hint={
+                income
+                  ? 'Banco da conta onde o dinheiro entra.'
+                  : 'Banco da conta ou do cartão de onde sai o dinheiro.'
+              }
               error={errors.bank?.message}
             />
           )}
@@ -506,7 +566,7 @@ export function RecurringForm(props: RecurringFormProps) {
 
       <div className="grid gap-4 tablet:grid-cols-2">
         <TextField
-          label="Dia da cobrança"
+          label={income ? 'Dia do recebimento' : 'Dia da cobrança'}
           leading="Todo dia"
           inputMode="numeric"
           autoComplete="off"
@@ -536,7 +596,9 @@ export function RecurringForm(props: RecurringFormProps) {
           dayValid ? (
             previewText
           ) : (
-            <p>Escolha o dia da cobrança para ver as próximas datas.</p>
+            <p>
+              Escolha o dia {income ? 'do recebimento' : 'da cobrança'} para ver as próximas datas.
+            </p>
           )
         ) : scheduleChanged ? (
           <>

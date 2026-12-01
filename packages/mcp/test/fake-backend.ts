@@ -111,6 +111,7 @@ export function sampleBalanceStatus(): BalanceStatusDto {
       expenseCents: 1_426_230,
       monthResultCents: -226_230,
       launchedExpenseCents: 1_186_230,
+      launchedIncomeCents: 1_200_000,
       hasIncome: true,
       income: { totalCents: 1_200_000, count: 1, items: [] },
       expenses: { totalCents: 1_186_230, count: 13, items: [] },
@@ -128,6 +129,7 @@ export function sampleBalanceStatus(): BalanceStatusDto {
         expenseCents: 240_930,
         futureIncome: { totalCents: 0, count: 0, items: [] },
         futureExpenses: { totalCents: 930, count: 1, items: [] },
+        recurringIncome: { totalCents: 0, count: 0, items: [] },
         recurring: {
           totalCents: 240_000,
           count: 1,
@@ -160,6 +162,7 @@ export function sampleBalanceStatus(): BalanceStatusDto {
       period: { from: '2026-12-01', to: '2026-12-31' },
       carryInCents: -41_230,
       incomeCents: 1_299_984,
+      launchedIncomeCents: 1_299_984,
       expenseCents: 339_830 + 357_450,
       launchedExpenseCents: 339_830,
       monthResultCents: 602_704,
@@ -167,6 +170,7 @@ export function sampleBalanceStatus(): BalanceStatusDto {
       hasIncome: true,
       income: { totalCents: 1_299_984, count: 2, items: [] },
       expenses: { totalCents: 339_830, count: 5, items: [] },
+      recurringIncome: { totalCents: 0, count: 0, items: [] },
       recurring: {
         totalCents: 357_450,
         count: 8,
@@ -818,7 +822,8 @@ export class FakeBackend implements FinanceBackend {
         (query.status === 'all' || r.status === query.status),
     );
     // Mesma regra da API: ativos já iniciados; metade por recorrente (ímpar com quem criou).
-    const counted = items.filter((r) => r.status === 'active' && r.startsOn <= '2026-11-24');
+    const active = items.filter((r) => r.status === 'active' && r.startsOn <= '2026-11-24');
+    const counted = active.filter((r) => r.type === 'expense');
     const share = (r: RecurringDto) =>
       r.createdByUserId === this.userId
         ? r.amountCents - Math.floor(r.amountCents / 2)
@@ -827,6 +832,9 @@ export class FakeBackend implements FinanceBackend {
       items,
       summary: {
         monthlyTotalCents: counted.reduce((s, r) => s + r.amountCents, 0),
+        monthlyIncomeCents: active
+          .filter((r) => r.type === 'income' && r.context === 'personal')
+          .reduce((s, r) => s + r.amountCents, 0),
         yourShareCents:
           query.context === 'household' ? counted.reduce((s, r) => s + share(r), 0) : null,
       },
@@ -846,6 +854,11 @@ export class FakeBackend implements FinanceBackend {
       (c) => c.id === body.categoryId,
     );
     if (!category) throw new McpUserError('Categoria não encontrada');
+    const type = body.type ?? 'expense';
+    if (type === 'income' && body.context === 'household') {
+      throw new McpUserError('No casal, recorrente é só despesa');
+    }
+    if (category.kind !== type) throw new McpUserError('Categoria de outro tipo');
     const today = '2026-11-24';
     const from = body.startsOn && body.startsOn > today ? body.startsOn : today;
     const dates = this.upcoming(from, body.dayOfMonth, 4);
@@ -854,6 +867,7 @@ export class FakeBackend implements FinanceBackend {
       id: randomUUID(),
       context: body.context,
       householdId: body.householdId ?? null,
+      type,
       description: body.description,
       amountCents: body.amountCents,
       category: {
@@ -883,7 +897,7 @@ export class FakeBackend implements FinanceBackend {
       ? await this.createTransaction({
           context: body.context,
           ...(body.householdId ? { householdId: body.householdId } : {}),
-          type: 'expense',
+          type,
           amountCents: body.amountCents,
           categoryId: body.categoryId,
           occurredOn: today,

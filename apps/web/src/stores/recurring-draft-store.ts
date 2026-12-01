@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Bank, PaymentMethod } from '@repo/shared';
+import type { Bank, PaymentMethod, TransactionType } from '@repo/shared';
 
 /**
  * O que já estava preenchido no "Lançar" quando a pessoa escolheu "Criar como recorrente":
@@ -7,6 +7,8 @@ import type { Bank, PaymentMethod } from '@repo/shared';
  */
 export interface RecurringDraft {
   scope: 'personal' | 'couple';
+  /** Receita só no pessoal (o formulário do recorrente garante despesa no casal). */
+  type: TransactionType;
   description: string;
   /** Valor como digitado ("55,90"). */
   amount: string;

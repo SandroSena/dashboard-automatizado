@@ -4,7 +4,7 @@ import { pick, SANDRO, unique } from './helpers';
 test.use({ storageState: SANDRO });
 
 /**
- * Gastos recorrentes (ADR 0027): criar um pessoal pela aba Lançamentos → Recorrentes, vê-lo na
+ * Recorrentes (ADR 0027): criar um pessoal pela aba Lançamentos → Recorrentes, vê-lo na
  * lista e cancelar (vai para "Cancelados"). Dia 28: a 1ª cobrança não é hoje (nada é lançado
  * nos totais do seed, salvo no dia 28).
  */
@@ -20,7 +20,8 @@ test('criar recorrente pessoal, ver na aba e cancelar', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Novo recorrente' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Novo recorrente' });
-  await expect(dialog.getByText('Só despesas com o mesmo valor todo mês')).toBeVisible();
+  await expect(dialog.getByText('Só o que tem o mesmo valor todo mês')).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Despesa' })).toBeChecked();
   await dialog.getByRole('textbox', { name: 'Descrição' }).fill(name);
   await dialog.getByLabel('Valor por mês').fill('34,90');
   await pick(page, 'Categoria', 'Assinaturas');
@@ -67,4 +68,39 @@ test('casal: "Sua metade" vem da API', async ({ page }) => {
     }),
   ).toBeVisible();
   await expect(page.getByLabel('Resumo dos recorrentes')).toContainText(/Sua metade: R\$\s[\d.,]+/);
+});
+
+/**
+ * Receita recorrente (revisão 2026-12-01 do ADR 0027): só no pessoal. Cria um salário fixo, vê o
+ * "+" na lista e o resumo "Receitas por mês" (do `summary` da API) e cancela para não sobrar nada
+ * nos totais (dia 28: só lança na criação se hoje for 28).
+ */
+test('criar receita recorrente pessoal e cancelar', async ({ page }) => {
+  const name = unique('E2E Salário fixo');
+  await page.goto('/lancamentos/recorrentes?escopo=pessoal');
+  await page.getByRole('button', { name: 'Novo recorrente' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Novo recorrente' });
+  await dialog.getByText('Receita', { exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Descrição' }).fill(name);
+  await dialog.getByLabel('Valor por mês').fill('1.234,00');
+  await pick(page, 'Categoria', 'Salário');
+  await dialog.getByText('Itaú', { exact: true }).click();
+  await dialog.getByLabel('Dia do recebimento').fill('28');
+  await dialog.getByRole('button', { name: 'Criar recorrente' }).click();
+  await expect(dialog).toBeHidden();
+
+  const active = page.getByRole('list', { name: 'Recorrentes ativos' });
+  const row = active.getByRole('button', { name: new RegExp(`^${name}`) });
+  await expect(row).toContainText('+R$ 1.234,00');
+  await expect(page.getByLabel('Resumo dos recorrentes')).toContainText('Receitas por mês');
+
+  await row.click();
+  const editor = page.getByRole('dialog', { name: 'Editar recorrente' });
+  await expect(editor.getByRole('radio', { name: 'Despesa' })).toBeDisabled();
+  await editor.getByRole('button', { name: 'Cancelar recorrente' }).click();
+  await page
+    .getByRole('alertdialog', { name: `Cancelar o recorrente ${name}?` })
+    .getByRole('button', { name: 'Cancelar recorrente' })
+    .click();
+  await expect(active.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(0);
 });

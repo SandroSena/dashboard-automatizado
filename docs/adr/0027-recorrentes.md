@@ -1,6 +1,7 @@
 # 0027 — Gastos recorrentes (despesa de valor fixo lançada todo mês)
 
-**Status:** Aceito · 2026-11-29 (decisões do usuário; complementa 0006, 0011, 0019, 0023 e 0024)
+**Status:** Aceito · 2026-11-29 (decisões do usuário; complementa 0006, 0011, 0019, 0023 e 0024) ·
+**revisado** em 2026-12-01: aceita também **receita de valor fixo só pessoal** (última seção)
 
 ## Contexto
 
@@ -153,3 +154,54 @@ forecastCents`. Mês futuro: o "Já lançado" (`spentSoFarCents`) já conta tudo
   2ª camada; testes de isolamento HTTP (sessão e token) em `test/integration/recurring-forecast.test.ts`.
 - Sem migração (consultas existentes: `totals`, `householdShares`, `transactions.list`). Sem tool
   MCP afetada (nenhuma usa o previsto; `get_summary`/`list_recurring` seguem iguais).
+
+## Revisão 2026-12-01: receita recorrente pessoal
+
+**Por quê (usuário).** Quem tem salário fixo (CLT, pró-labore fixo) lançava a mesma receita à
+mão todo mês, e o Status financeiro (ADR 0028) mostrava o aviso "nenhuma receita lançada" no
+próximo mês mesmo com o salário garantido. Decisão de 2026-12-01: recorrente passa a aceitar
+também **receita de valor fixo, só no pessoal**. O casal continua **só despesa** (ADR 0011) e
+valor variável continua fora (despesa ou receita: luz, água, gás, salário variável, PJ/freela).
+
+**Decisão.**
+
+1. **Migração `0016_recurring_income`** (sem renomear a tabela `recurring_expenses`):
+   `recurring_expenses_type_chk` passa a `type in ('expense','income')` e entra
+   `recurring_expenses_household_expense_chk` = `household_id is null or type = 'expense'`. As FKs
+   compostas da 0013 (`category_id`, `owner_id|household_id`, `type`) → `categories(id,
+owner_id|household_id, kind)` já garantem que receita recorrente só usa **categoria de receita
+   do mesmo dono**. Sem índice novo (as consultas são as mesmas). **Down seguro**: falha
+   (`RAISE EXCEPTION`, nada apagado) se existir alguma receita recorrente — apagar em silêncio
+   perderia dados e convertê-las em despesa lançaria despesa errada todo mês; para reverter,
+   remover as receitas recorrentes conscientemente antes.
+2. **Domínio**: `RecurringExpense.type` (`expense`|`income`), **imutável** (PATCH com outro tipo →
+   422 "O tipo do recorrente … não muda depois de criado"); categoria do mesmo tipo (422);
+   receita no casal → `ValidationError` (na API, o Zod responde antes com 400 "No casal,
+   recorrente é só despesa…"). O lançamento gerado usa o tipo do recorrente. Agenda, geração
+   diária, idempotência (cursor + UNIQUE), sem retroativo, mudança "do próximo não gerado" e
+   cancelamento: iguais para os dois tipos.
+3. **API**: `type` no `POST /api/recurring` (opcional, padrão `expense` — compatível com clientes
+   antigos) e no `RecurringDto`; `PATCH` aceita `type` só para conferência. `summary` da lista:
+   `monthlyTotalCents` soma **só despesas**; novo `monthlyIncomeCents` (receitas ativas já
+   iniciadas; no casal sempre 0); `yourShareCents` segue só despesas do casal.
+4. **Previsto do mês** (painel, `recurring-forecast` e `details`): **só despesas** — receitas
+   recorrentes ficam fora (o bloco responde "quanto vou gastar").
+5. **Status financeiro**: receitas recorrentes pessoais ativas ainda não geradas entram como
+   **receita prevista** no mês corrente e no próximo (mesma agenda `forecastCharges`) — ver a
+   revisão 2026-12-01 do ADR 0028.
+6. **MCP**: `add_recurring` aceita `type` (`expense` padrão | `income`, só pessoal — receita no
+   casal é recusada antes do backend); `update_recurring` não tem `type` e resolve a categoria
+   pelo tipo do recorrente; `list_recurring` marca "Receita" na linha e traz o total mensal das
+   receitas em linha própria. Descrições e instruções do servidor: recorrente = valor **fixo**
+   todo mês (despesa: aluguel, Netflix; receita pessoal: salário fixo), nunca valor variável — na
+   dúvida, perguntar se o valor é sempre o mesmo.
+
+**Não muda.** Seed (nenhum exemplo de receita recorrente; os números de nov/2026 seguem iguais),
+RLS e políticas, rotina diária, casal (só despesa, `paid_by` = quem criou), categoria em uso
+(409 `category_has_recurring`).
+
+**Consequências.** `0016` precisa estar aplicada antes do deploy (`pnpm db:migrate:prod`): sem
+ela, criar receita recorrente pessoal falha no CHECK antigo (500). Testes: domínio (receita
+pessoal ok, casal recusado, categoria de outro tipo, tipo imutável, geração cria receita),
+resumo, previsto ignora receita, status com receita prevista, MCP e integração (CHECK do banco,
+FK de categoria, isolamento por sessão, token, MCP e RLS).

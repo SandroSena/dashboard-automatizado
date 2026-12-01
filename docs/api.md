@@ -16,10 +16,14 @@ Detalhe das rotas, campos e revisões. As regras de produto ficam no `CLAUDE.md`
 - "Hoje" vem do `Clock` (São Paulo); mês em andamento é contado até hoje; mês futuro conta o já
   lançado (`monthStatus`); seletor até `month-range.maxSelectableMonth` (≤ 24 meses à frente).
 - Recorrentes (ADR 0027): `GET/POST /api/recurring`, `GET/PATCH /api/recurring/:id`,
-  `POST /api/recurring/:id/cancel` (`context`/`householdId`/`status`); DTO traz `nextOccurrences`
-  e `generatedCount`; lançamento gerado tem `recurringId`.
+  `POST /api/recurring/:id/cancel` (`context`/`householdId`/`status`); DTO traz `type`,
+  `nextOccurrences` e `generatedCount`; lançamento gerado tem `recurringId`. `type` no POST:
+  `expense` (padrão; pessoal ou casal) ou `income` (**só pessoal**, valor fixo — migração 0016,
+  revisão 2026-12-01; casal → 400; categoria de outro tipo → 422); imutável (PATCH com outro
+  `type` → 422). `summary`: `monthlyTotalCents` (só despesas), `monthlyIncomeCents` (receitas;
+  casal sempre 0), `yourShareCents` (só casal, só despesas).
   "Previsto do mês": `GET /api/dashboard/recurring-forecast` (`context`/`householdId`/`month`/`consolidated`)
-  = cobranças ainda não geradas no mês + `spentSoFarCents` (corrente 1º..hoje; futuro = tudo já
+  = cobranças de **despesas** recorrentes ainda não geradas no mês (receitas recorrentes nunca) + `spentSoFarCents` (corrente 1º..hoje; futuro = tudo já
   lançado no mês) + "Ainda vai cair" `forecastCents` = `recurringCents` + `scheduledCents`
   (despesas já lançadas com data depois de hoje no mês em andamento; receitas nunca; revisão
   2026-11-29) → `projectedTotalCents` (casal: `yourShare` com os mesmos campos); o previsto não
@@ -31,10 +35,12 @@ Detalhe das rotas, campos e revisões. As regras de produto ficam no `CLAUDE.md`
   (`carryIn` + receitas − despesas = `closing`) do 1º lançamento pessoal ou do ponto de partida
   até o **próximo mês** (só um à frente — revisão 2026-11-29; lançamentos depois do fim do
   próximo mês não entram), com o mês corrente real + previsto (lançados com data futura no mês +
-  recorrentes não gerados), saldo de hoje, ponto mais baixo/volta ao positivo e série dia a dia
+  recorrentes não gerados — despesas em `upcoming.recurring`, receitas recorrentes pessoais em
+  `upcoming.recurringIncome`, somadas em `incomeCents`; `launchedIncomeCents` = só lançadas;
+  revisão 2026-12-01), saldo de hoje, ponto mais baixo/volta ao positivo e série dia a dia
   (esses **só do corrente**), e `next` = próximo mês todo previsto (veio = fim do corrente +
-  receitas/despesas lançadas nele − recorrentes daquele mês pela agenda do `forecastCharges`, com
-  listas); `monthResultCents` (receitas − despesas, sem o saldo anterior) nos dois; tabela com
+  receitas/despesas lançadas nele ± recorrentes daquele mês pela agenda do `forecastCharges`, com
+  listas `income`/`expenses`/`recurring`/`recurringIncome` e `launchedIncomeCents`); `monthResultCents` (receitas − despesas, sem o saldo anterior) nos dois; tabela com
   `status` `past|current|next`. Tudo começando no próximo mês não é "vazio". Ponto de partida
   (Preferências, no máx. 1, vale para o fim do dia): `GET/PUT/DELETE /api/me/starting-balance`
   (PUT/DELETE só sessão; data futura → 422) e pelo Claude (`get/set/clear_starting_balance`, write

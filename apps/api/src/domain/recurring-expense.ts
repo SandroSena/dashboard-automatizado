@@ -11,18 +11,26 @@ import {
   validateDescription,
   type Bank,
   type PaymentMethod,
+  type TransactionType,
 } from './transaction.js';
 
 /**
- * Gasto recorrente (ADR 0027): **despesa de valor fixo** lançada todo mês no dia de cobrança
- * (dia inexistente no mês → último dia), até ser cancelada. Receitas e contas de valor variável
- * (luz, água, gás…) ficam de fora por decisão do usuário.
+ * Recorrente (ADR 0027): lançamento de **valor fixo** gerado todo mês no dia de cobrança
+ * (dia inexistente no mês → último dia), até ser cancelado. Despesa (pessoal ou do casal) ou,
+ * desde a revisão 2026-12-01, **receita só pessoal** (ex.: salário fixo). Contas e receitas de
+ * valor variável (luz, água, gás, salário variável) ficam de fora por decisão do usuário. O tipo
+ * é imutável depois de criado.
  *
  * O cursor `nextChargeOn` é a próxima cobrança **ainda não gerada**: gerar avança o cursor (com o
  * registro travado), então apagar um lançamento gerado nunca o faz voltar. Sem retroativo: a 1ª
  * cobrança é a primeira data de cobrança ≥ max(início, dia da criação).
  */
-export const RECURRING_NOT_EXPENSE_MESSAGE = 'Recorrente é só para despesa de valor fixo';
+/** Receita recorrente pedida no casal (o casal só tem despesas — ADR 0011). */
+export const RECURRING_HOUSEHOLD_INCOME_MESSAGE =
+  'No casal, recorrente é só despesa: receita recorrente só no pessoal';
+/** PATCH tentando trocar despesa ↔ receita. */
+export const RECURRING_TYPE_IMMUTABLE_MESSAGE =
+  'O tipo do recorrente (despesa ou receita) não muda depois de criado: cancele e crie outro';
 
 /** Teto de cobranças geradas numa execução (catch-up de uma rotina parada por muito tempo). */
 export const MAX_CHARGES_PER_RUN = 120;
@@ -32,6 +40,8 @@ export const MAX_START_MONTHS_AHEAD = 24;
 export interface RecurringExpenseProps {
   readonly id: string;
   readonly context: FinancialContext;
+  /** Despesa ou receita (receita só no pessoal); imutável. */
+  readonly type: TransactionType;
   readonly description: string;
   readonly amount: Money;
   readonly categoryId: string;
@@ -62,6 +72,8 @@ export type NewRecurringContext =
 
 export interface NewRecurringInput {
   readonly id: string;
+  /** Padrão `expense` (compatibilidade com quem não manda o tipo). */
+  readonly type?: TransactionType | undefined;
   readonly description: string;
   readonly amountCents: number;
   readonly category: Category;
@@ -75,6 +87,8 @@ export interface NewRecurringInput {
 }
 
 export interface RecurringChanges {
+  /** Só para conferir: diferente do atual → `ValidationError` (o tipo é imutável). */
+  readonly type?: TransactionType;
   readonly description?: string;
   readonly amountCents?: number;
   readonly paymentMethod?: PaymentMethod | null;
@@ -138,14 +152,21 @@ function validateStart(startsOn: CivilDate, today: CivilDate): CivilDate {
   return startsOn;
 }
 
-function validateCategory(category: Category, context: FinancialContext, current?: string): void {
+function validateCategory(
+  category: Category,
+  context: FinancialContext,
+  type: TransactionType,
+  current?: string,
+): void {
   if (!category.belongsTo(context)) {
     throw ValidationError.field('categoryId', 'Categoria não pertence a este contexto');
   }
-  if (category.kind !== 'expense') {
+  if (category.kind !== type) {
     throw ValidationError.field(
       'categoryId',
-      `${RECURRING_NOT_EXPENSE_MESSAGE}: escolha uma categoria de despesa`,
+      type === 'expense'
+        ? 'Recorrente de despesa precisa de uma categoria de despesa'
+        : 'Recorrente de receita precisa de uma categoria de receita',
     );
   }
   if (category.isArchived && category.id !== current) {
@@ -158,9 +179,11 @@ export class RecurringExpense {
 
   /**
    * Regras: pessoal só do próprio dono (com banco); casal só por membro ativo, sem banco, e os
-   * lançamentos saem como pagos por quem criou. Categoria de despesa do mesmo contexto, ativa.
+   * lançamentos saem como pagos por quem criou, e só despesa. Categoria do mesmo tipo e
+   * contexto, ativa.
    */
   static create(context: NewRecurringContext, input: NewRecurringInput): RecurringExpense {
+    const type: TransactionType = input.type ?? 'expense';
     let financialContext: FinancialContext;
     let bank: Bank | null = null;
     if (context.kind === 'personal') {
@@ -173,14 +196,18 @@ export class RecurringExpense {
       if (!context.household.isMember(input.createdByUserId)) {
         throw new ForbiddenError('Só membros do casal podem criar recorrentes no casal');
       }
+      if (type !== 'expense') {
+        throw ValidationError.field('type', RECURRING_HOUSEHOLD_INCOME_MESSAGE);
+      }
       if (input.bank !== undefined && input.bank !== null) throw householdBank();
       financialContext = { kind: 'household', householdId: context.household.id };
     }
-    validateCategory(input.category, financialContext);
+    validateCategory(input.category, financialContext, type);
     const nextChargeOn = firstChargeForNew(input);
     return new RecurringExpense({
       id: input.id,
       context: financialContext,
+      type,
       description: validateDescription(input.description),
       amount: Money.positive(input.amountCents, 'amountCents'),
       categoryId: input.category.id,
@@ -210,6 +237,14 @@ export class RecurringExpense {
     return this.props.context;
   }
 
+  get type(): TransactionType {
+    return this.props.type;
+  }
+
+  get isExpense(): boolean {
+    return this.props.type === 'expense';
+  }
+
   get isCanceled(): boolean {
     return this.props.canceledAt !== null;
   }
@@ -234,8 +269,11 @@ export class RecurringExpense {
     if (this.isCanceled) {
       throw ValidationError.field('id', 'Recorrente cancelado não pode ser alterado');
     }
+    if (changes.type !== undefined && changes.type !== p.type) {
+      throw ValidationError.field('type', RECURRING_TYPE_IMMUTABLE_MESSAGE);
+    }
     if (p.context.kind === 'household' && changes.bank !== undefined) throw householdBank();
-    validateCategory(deps.category, p.context, p.categoryId);
+    validateCategory(deps.category, p.context, p.type, p.categoryId);
 
     const schedule = this.reschedule(changes, today);
 
@@ -359,7 +397,7 @@ export class RecurringExpense {
     return Transaction.restore({
       id,
       context: p.context,
-      type: 'expense',
+      type: p.type,
       amount: p.amount,
       occurredOn: date,
       description: p.description,
@@ -376,8 +414,10 @@ export class RecurringExpense {
 
 /** Resumo mensal de uma lista de recorrentes (cabeçalho da tela; o front não calcula). */
 export interface RecurringMonthlySummary {
-  /** Σ valor dos **ativos que já começaram** (`startsOn` ≤ hoje). */
+  /** Σ valor das **despesas** ativas que já começaram (`startsOn` ≤ hoje). */
   readonly monthlyTotal: Money;
+  /** Σ valor das **receitas** ativas que já começaram (só pessoais; casal → 0). */
+  readonly monthlyIncome: Money;
   /**
    * Só quando a lista é de um casal: a parte de quem pergunta, somada **recorrente a
    * recorrente** com a regra 50/50 (ADR 0011) — quem criou é quem paga os gerados e arca com o
@@ -400,15 +440,19 @@ export function summarizeRecurring(
     readonly householdView: boolean;
   },
 ): RecurringMonthlySummary {
-  const counted = list.filter((r) => !r.isCanceled && !r.props.startsOn.isAfter(options.today));
+  const active = list.filter((r) => !r.isCanceled && !r.props.startsOn.isAfter(options.today));
+  const counted = active.filter((r) => r.isExpense);
   const monthlyTotal = Money.sum(counted.map((r) => r.props.amount));
-  if (!options.householdView) return { monthlyTotal, yourShare: null };
+  const monthlyIncome = Money.sum(
+    active.filter((r) => !r.isExpense && r.context.kind === 'personal').map((r) => r.props.amount),
+  );
+  if (!options.householdView) return { monthlyTotal, monthlyIncome, yourShare: null };
   const yourShare = Money.sum(
     counted
       .filter((r) => r.context.kind === 'household')
       .map((r) => r.shareOf(options.viewerUserId) ?? Money.ofCents(0)),
   );
-  return { monthlyTotal, yourShare };
+  return { monthlyTotal, monthlyIncome, yourShare };
 }
 
 /** Uma cobrança prevista ("Previsto do mês"): ainda não gerada, nunca entra nos totais reais. */

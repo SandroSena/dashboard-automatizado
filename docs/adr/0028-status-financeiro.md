@@ -144,7 +144,8 @@ decisão original não veja que ela foi revista.
    `expenseCents = launchedExpenseCents + upcoming.recurring.totalCents`) e listas
    `current.income`/`current.expenses` do **mês inteiro** (dias contados — com ponto de partida no
    mês, só depois dele), mesmo formato e limite de 100 do `next`. Não há `launchedIncomeCents`:
-   receita nunca é recorrente, então `incomeCents` já é "receitas lançadas". `next` ganha
+   receita nunca é recorrente, então `incomeCents` já é "receitas lançadas" (**revisto em
+   2026-12-01**: com receita recorrente pessoal, entra `launchedIncomeCents` — ver a última seção). `next` ganha
    `launchedExpenseCents` (= `expenses.totalCents`) por simetria. `happened`/`upcoming` ficam
    (o MCP e a série continuam usando).
 5. **"Hoje", `daily`, ponto mais baixo e `recoversOn` continuam só do mês corrente** (preferência do
@@ -184,3 +185,39 @@ listagem já existentes, com o índice parcial `(owner_id, occurred_on)`.
   ano, mês curto (dia 31 → 28/02), recorrente que começa no próximo mês / depois dele / cancelado,
   ponto de partida no mês corrente e hoje no último dia, 1º lançamento só no próximo mês, mais de
   100 itens, isolamento (casal e outro membro não mudam nada; HTTP e MCP com RLS).
+
+## Revisão 2026-12-01: receita recorrente prevista
+
+**Por quê.** O ADR 0027 passou a aceitar receita recorrente de valor fixo **só pessoal** (salário
+fixo). Uma receita que o Finanças vai lançar sozinho é tão previsível quanto uma despesa
+recorrente: deixá-la de fora faria o fim do mês e o próximo mês parecerem piores do que serão (e
+mostraria o aviso "nenhuma receita" com o salário garantido).
+
+**Decisão.**
+
+1. Cobranças de **receitas recorrentes pessoais ativas ainda não geradas** entram como **receita
+   prevista** no mês corrente e no próximo, pela mesma agenda `forecastCharges` (respeita início,
+   cancelamento, mês curto → último dia; a de hoje ainda não gerada entra amanhã na série, como as
+   despesas). Somam em `incomeCents`, no resultado do mês e no fim do mês; na série `daily`,
+   entram com sinal positivo. Só despesas continuam em `upcoming.recurring` / `next.recurring`.
+2. **Campos novos** (os existentes mantêm nome e significado; com dados antigos os números não
+   mudam):
+   - `current.launchedIncomeCents` — receitas lançadas no mês inteiro (sem as recorrentes a cair);
+     `incomeCents = launchedIncomeCents + upcoming.recurringIncome.totalCents`.
+   - `current.upcoming.recurringIncome` — grupo `{ totalCents, count, items }` no mesmo formato de
+     `upcoming.recurring`; `upcoming.incomeCents = futureIncome.totalCents +
+recurringIncome.totalCents`.
+   - `next.launchedIncomeCents` (= `next.income.totalCents`) e `next.recurringIncome`;
+     `next.incomeCents = launchedIncomeCents + recurringIncome.totalCents`.
+   - `current.income.totalCents` passa a ser igual a `launchedIncomeCents` (é a lista de
+     lançadas; antes coincidia com `incomeCents` porque não havia receita recorrente).
+   - No domínio, `pendingRecurringIncomeCents` (corrente e próximo) espelha o
+     `pendingRecurringCents` das despesas.
+3. `hasIncome` (e o aviso) considera também a receita recorrente prevista. Uma receita recorrente
+   a cair basta para o status não ficar vazio (como um recorrente de despesa).
+4. **MCP** (`get_balance_status`): "Ainda vai acontecer" ganha "receitas recorrentes ainda não
+   lançadas" e o próximo mês ganha a linha "Receitas recorrentes do mês" quando houver.
+
+**Não muda.** Só pessoal (receita recorrente nunca existe no casal), escopo + RLS, ponto de
+partida (cobrança com data ≤ ponto de partida não conta), sem ciclo de pagamento nem fatura.
+Sem migração além da `0016` do ADR 0027.

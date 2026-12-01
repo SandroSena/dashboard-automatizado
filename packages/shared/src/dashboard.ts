@@ -426,8 +426,10 @@ const recurringForecastItemSchema = z.object({
 export type RecurringForecastItemDto = z.infer<typeof recurringForecastItemSchema>;
 
 /**
- * "Previsto do mês" (ADR 0027, revisão 2026-11-29). `items`: cobranças de recorrentes **ativos**
- * que a rotina ainda vai lançar no mês, por data — corrente: as ainda não geradas (inclusive a
+ * "Previsto do mês" (ADR 0027, revisão 2026-11-29). `items`: cobranças de **despesas**
+ * recorrentes **ativas** que a rotina ainda vai lançar no mês, por data (receitas recorrentes
+ * pessoais nunca entram aqui — revisão 2026-12-01; elas são receita prevista no status
+ * financeiro) — corrente: as ainda não geradas (inclusive a
  * de hoje antes das 06:00); futuro (até 24 meses à frente): todas as do mês (início e
  * cancelamento respeitados; mês curto → último dia); passado: nenhuma. "Ainda vai cair"
  * (`forecastCents`) = recorrentes (`recurringCents`) + despesas já lançadas com data depois de

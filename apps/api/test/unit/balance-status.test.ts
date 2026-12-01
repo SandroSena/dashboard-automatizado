@@ -132,14 +132,16 @@ async function setup(today: string, time = '12:00') {
     day: number,
     nextChargeOn: string,
     lastChargedOn: string | null = null,
+    type: 'expense' | 'income' = 'expense',
   ) =>
     store.recurring.push(
       RecurringExpense.restore({
         id,
         context: { kind: 'personal', ownerId: owner },
+        type,
         description,
         amount: Money.ofCents(cents),
-        categoryId: cat(owner, 'subscriptions'),
+        categoryId: cat(owner, type === 'income' ? 'salary' : 'subscriptions'),
         paymentMethod: null,
         bank: 'nubank',
         dayOfMonth: day,
@@ -620,7 +622,13 @@ function expectBalanced(r: Status): void {
   // Cartão do corrente no mesmo formato do próximo: receitas / gastos lançados / recorrentes.
   expect(c.expenseCents).toBe(c.launchedExpenseCents + c.upcoming.recurring.totalCents);
   expect(c.expenses.totalCents).toBe(c.launchedExpenseCents);
-  expect(c.income.totalCents).toBe(c.incomeCents);
+  expect(c.income.totalCents).toBe(c.launchedIncomeCents);
+  expect(c.incomeCents).toBe(c.launchedIncomeCents + c.upcoming.recurringIncome.totalCents);
+  expect(c.upcoming.incomeCents).toBe(
+    c.upcoming.futureIncome.totalCents + c.upcoming.recurringIncome.totalCents,
+  );
+  expect(n.income.totalCents).toBe(n.launchedIncomeCents);
+  expect(n.incomeCents).toBe(n.launchedIncomeCents + n.recurringIncome.totalCents);
   expect(c.launchedExpenseCents).toBe(
     c.happened.expenseCents + c.upcoming.futureExpenses.totalCents,
   );
@@ -632,7 +640,6 @@ function expectBalanced(r: Status): void {
   expect(c.carryInCents + c.monthResultCents).toBe(c.closingCents);
   expect(n.monthResultCents).toBe(n.incomeCents - n.expenseCents);
   expect(n.expenseCents).toBe(n.expenses.totalCents + n.recurring.totalCents);
-  expect(n.incomeCents).toBe(n.income.totalCents);
   expect(n.carryInCents + n.monthResultCents).toBe(n.closingCents);
   expect(r.months.at(-1)).toMatchObject({
     status: 'next',
@@ -857,6 +864,7 @@ describe('próximo mês (regras)', () => {
       RecurringExpense.restore({
         id: over.id,
         context: { kind: 'personal', ownerId: 'sandro' },
+        type: 'expense',
         description: over.id,
         amount: Money.ofCents(over.cents ?? 10_000),
         categoryId: s.cat('sandro', 'subscriptions'),
@@ -1003,5 +1011,84 @@ describe('próximo mês (regras)', () => {
     const dates =
       r.next?.expenses.items.map((i) => i.transaction.props.occurredOn.toString()) ?? [];
     expect([...dates].sort()).toEqual(dates);
+  });
+});
+
+describe('receita recorrente pessoal (revisão 2026-12-01)', () => {
+  it('entra como receita prevista no corrente e no próximo (fora dos gastos e dos recorrentes de despesa)', async () => {
+    const s = await setup('2026-12-08');
+    s.tx('sandro', -50_000, '2026-12-02');
+    // Salário fixo dia 15: ainda não gerado em dezembro.
+    s.recurring(
+      'sandro',
+      'rec-salario',
+      'Salário',
+      600_000,
+      15,
+      '2026-12-15',
+      '2026-11-15',
+      'income',
+    );
+    s.recurring('sandro', 'rec-netflix', 'Netflix', 5_590, 20, '2026-12-20', '2026-11-20');
+    // Receita recorrente de outra pessoa nunca entra.
+    s.recurring('laura', 'rec-salario-laura', 'Salário', 999_999, 10, '2026-12-10', null, 'income');
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    const c = r.current;
+    const n = r.next;
+    if (!c || !n) throw new Error('current/next');
+    expect(c.upcoming.recurringIncome).toMatchObject({ totalCents: 600_000, count: 1 });
+    expect(c.upcoming.recurringIncome.items[0]?.chargeOn.toString()).toBe('2026-12-15');
+    expect(c.upcoming.recurring).toMatchObject({ totalCents: 5_590, count: 1 });
+    expect(c).toMatchObject({
+      incomeCents: 600_000,
+      launchedIncomeCents: 0,
+      expenseCents: 50_000 + 5_590,
+      hasIncome: true,
+      todayBalanceCents: -50_000,
+      closingCents: 600_000 - 55_590,
+    });
+    expect(c.upcoming.incomeCents).toBe(600_000);
+    // Série: o salário entra no dia 15.
+    const day = (iso: string) => r.daily.find((p) => p.date.toString() === iso)?.balanceCents;
+    expect(day('2026-12-14')).toBe(-50_000);
+    expect(day('2026-12-15')).toBe(550_000);
+    expect(n).toMatchObject({
+      incomeCents: 600_000,
+      launchedIncomeCents: 0,
+      expenseCents: 5_590,
+      hasIncome: true,
+      closingCents: 600_000 - 55_590 + 600_000 - 5_590,
+    });
+    expect(n.recurringIncome).toMatchObject({ totalCents: 600_000, count: 1 });
+    expect(n.recurringIncome.items[0]?.chargeOn.toString()).toBe('2027-01-15');
+    expect(n.recurring.totalCents).toBe(5_590);
+  });
+
+  it('receita recorrente já gerada no mês não é prevista de novo; só ela basta para não ficar vazio', async () => {
+    const s = await setup('2026-12-20');
+    s.recurring(
+      'sandro',
+      'rec-salario',
+      'Salário',
+      600_000,
+      5,
+      '2027-01-05',
+      '2026-12-05',
+      'income',
+    );
+    s.tx('sandro', 600_000, '2026-12-05', { description: 'Salário', recurringId: 'rec-salario' });
+    const r = await s.status.execute(sandro);
+    expectBalanced(r);
+    expect(r.current?.upcoming.recurringIncome.count).toBe(0);
+    expect(r.current?.incomeCents).toBe(600_000);
+    expect(r.next?.recurringIncome.totalCents).toBe(600_000);
+
+    const only = await setup('2026-12-08');
+    only.recurring('sandro', 'rec-salario', 'Salário', 600_000, 5, '2027-01-05', null, 'income');
+    const r2 = await only.status.execute(sandro);
+    expect(r2.empty).toBe(false);
+    expect(r2.countedFrom?.toString()).toBe('2027-01-01');
+    expect(r2.next?.closingCents).toBe(600_000);
   });
 });

@@ -67,7 +67,7 @@ export interface FakeState {
   transactions: TransactionDto[];
   budgets: BudgetDto[];
   settlements: SettlementDto[];
-  /** Gastos recorrentes (ADR 0027); datas recalculadas a cada resposta (`recurringView`). */
+  /** Recorrentes (ADR 0027; despesas e receitas pessoais); datas recalculadas a cada resposta (`recurringView`). */
   recurring: RecurringDto[];
   tokens: PersonalTokenDto[];
   oauthRequests: Map<string, OAuthRequestDto>;
@@ -1082,6 +1082,8 @@ export interface RecurringOptions {
   paidByUserId?: string | null;
   canceledAt?: string | null;
   createdByUserId?: string;
+  /** Padrão `expense`; `income` só pessoal (categoria de receita). */
+  type?: RecurringDto['type'];
 }
 
 /** Acrescenta um recorrente ao estado falso (testes e stories). */
@@ -1095,6 +1097,7 @@ export function addRecurring(o: RecurringOptions): RecurringDto {
     id: uuid(fake.seq++, 'ab'),
     context: c.context,
     householdId: c.householdId,
+    type: o.type ?? 'expense',
     description: o.description,
     amountCents: o.amountCents,
     category: categoryRef(c),
@@ -1204,7 +1207,7 @@ function forecastParts(ctx: Ctx, month: string, consolidated: boolean) {
   const active = fake.recurring
     .filter(visibleRecurring)
     .map(recurringView)
-    .filter((r) => r.status === 'active')
+    .filter((r) => r.status === 'active' && r.type === 'expense')
     .filter((r) => (consolidated ? true : inCtx(r, ctx)));
   const items: RecurringForecastDto['items'] =
     status === 'past'
@@ -1435,7 +1438,7 @@ export const fakeHandlers: HttpHandler[] = [
       return problem(
         409,
         'category_has_recurring',
-        'Esta categoria é usada por um gasto recorrente; arquive-a em vez de apagar.',
+        'Esta categoria é usada por um recorrente; arquive-a em vez de apagar.',
       );
     }
     fake.categories = fake.categories.filter((x) => x !== c);
@@ -1692,13 +1695,18 @@ export const fakeHandlers: HttpHandler[] = [
       .filter((r) => status === 'all' || r.status === status)
       .map(recurringView);
     // Resumo como a API (ADR 0027): ativos já iniciados; metade por recorrente (ímpar com quem criou).
-    const counted = items.filter((r) => r.status === 'active' && r.startsOn <= today());
+    // Só despesas no total; receitas (só pessoais) em `monthlyIncomeCents`.
+    const started = items.filter((r) => r.status === 'active' && r.startsOn <= today());
+    const counted = started.filter((r) => r.type === 'expense');
     const share = (r: (typeof items)[number]) =>
       r.createdByUserId === fake.user?.id
         ? r.amountCents - Math.floor(r.amountCents / 2)
         : Math.floor(r.amountCents / 2);
     const summary = {
       monthlyTotalCents: counted.reduce((s, r) => s + r.amountCents, 0),
+      monthlyIncomeCents: started
+        .filter((r) => r.type === 'income')
+        .reduce((s, r) => s + r.amountCents, 0),
       yourShareCents: context === 'household' ? counted.reduce((s, r) => s + share(r), 0) : null,
     };
     return json({ items, summary });
@@ -1722,6 +1730,7 @@ export const fakeHandlers: HttpHandler[] = [
         id: nextId(),
         context: 'personal',
         householdId: null,
+        type: 'expense' as const,
         description: '',
         amountCents: 1,
         category: categoryRef(fake.categories[0] as CategoryDto),
@@ -1763,12 +1772,16 @@ export const fakeHandlers: HttpHandler[] = [
     const b = parsed.data;
     const c = fake.categories.find((x) => x.id === b.categoryId);
     if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
-    if (c.kind !== 'expense') {
+    const type = b.type ?? 'expense';
+    if (c.kind !== type) {
       return problem(422, 'validation_failed', 'Dados inválidos', {
         errors: [
           {
             path: 'categoryId',
-            message: 'Recorrente é só para despesa de valor fixo: escolha uma categoria de despesa',
+            message:
+              type === 'expense'
+                ? 'Recorrente de despesa precisa de uma categoria de despesa'
+                : 'Recorrente de receita precisa de uma categoria de receita',
           },
         ],
       });
@@ -1783,6 +1796,7 @@ export const fakeHandlers: HttpHandler[] = [
       id: nextId(),
       context: b.context,
       householdId: b.context === 'household' ? (b.householdId ?? null) : null,
+      type,
       description: b.description,
       amountCents: b.amountCents,
       category: categoryRef(c),
@@ -1807,7 +1821,7 @@ export const fakeHandlers: HttpHandler[] = [
         id: nextId(),
         context: r.context,
         householdId: r.householdId,
-        type: 'expense',
+        type: r.type,
         amountCents: r.amountCents,
         occurredOn: today(),
         description: r.description,
@@ -1842,7 +1856,18 @@ export const fakeHandlers: HttpHandler[] = [
         'Este recorrente foi cancelado e não pode mais ser alterado.',
       );
     }
-    const { categoryId, startsOn, ...rest } = parsed.data;
+    const { categoryId, startsOn, type, ...rest } = parsed.data;
+    if (type !== undefined && type !== r.type) {
+      return problem(422, 'validation_failed', 'Dados inválidos', {
+        errors: [
+          {
+            path: 'type',
+            message:
+              'O tipo do recorrente (despesa ou receita) não muda depois de criado: cancele e crie outro',
+          },
+        ],
+      });
+    }
     if (startsOn !== undefined && startsOn !== r.startsOn && r.lastOccurrenceOn !== null) {
       return problem(422, 'validation_failed', 'Dados inválidos', {
         errors: [
@@ -1853,6 +1878,11 @@ export const fakeHandlers: HttpHandler[] = [
     if (categoryId) {
       const c = fake.categories.find((x) => x.id === categoryId);
       if (!c) return problem(404, 'not_found', 'Categoria não encontrada');
+      if (c.kind !== r.type) {
+        return problem(422, 'validation_failed', 'Dados inválidos', {
+          errors: [{ path: 'categoryId', message: 'Categoria de outro tipo' }],
+        });
+      }
       r.category = categoryRef(c);
     }
     Object.assign(r, rest, startsOn !== undefined ? { startsOn } : {});

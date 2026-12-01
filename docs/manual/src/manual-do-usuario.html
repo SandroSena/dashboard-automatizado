@@ -107,8 +107,7 @@
               ><span class="pg" data-for="parcelas"></span>
             </li>
             <li>
-              <a href="#recorrentes">Gastos recorrentes</a
-              ><span class="pg" data-for="recorrentes"></span>
+              <a href="#recorrentes">Recorrentes</a><span class="pg" data-for="recorrentes"></span>
             </li>
             <li>
               <a href="#status">Status financeiro</a><span class="pg" data-for="status"></span>
@@ -1399,8 +1398,8 @@
           <tr>
             <td class="say">minha Netflix de 55,90 é todo dia 15, no Nubank</td>
             <td>
-              Cria um <b>gasto recorrente</b>: <span class="num">R$ 55,90</span> lançado sozinho
-              todo dia 15 (veja "Gastos recorrentes").
+              Cria um <b>recorrente</b>: <span class="num">R$ 55,90</span> lançado sozinho todo dia
+              15 (veja "Recorrentes").
             </td>
           </tr>
           <tr>
@@ -1768,7 +1767,7 @@
       <p>
         Responde a uma pergunta: <b>quanto vou ter gasto no fim do mês?</b> O bloco mostra dois
         totais. <span class="ui">Ainda vai cair</span> soma o que ainda vai sair neste mês: os
-        <b>gastos recorrentes</b> que o app vai lançar e as despesas que você já lançou com data
+        <b>recorrentes de despesa</b> que o app vai lançar e as despesas que você já lançou com data
         mais para frente (uma parcela do dia 30, por exemplo).
         <span class="ui">Fim do mês com os recorrentes</span> é o que você já gastou mais o que
         ainda vai cair, com a conta escrita embaixo. Embaixo, cada recorrente com a data e o valor.
@@ -2647,10 +2646,10 @@
     <section class="sheet flow chap doc-usuario">
       <div class="chapter">
         <p class="overline">Manual do usuário · Todo dia</p>
-        <h2 id="recorrentes">Gastos recorrentes</h2>
+        <h2 id="recorrentes">Recorrentes</h2>
         <p>
-          Aluguel, condomínio, Netflix, academia: contas que se repetem todo mês com o mesmo valor.
-          Cadastre uma vez e o app lança sozinho, no dia certo, até você cancelar.
+          Aluguel, condomínio, Netflix, academia, um salário fixo: o que se repete todo mês com o
+          mesmo valor. Cadastre uma vez e o app lança sozinho, no dia certo, até você cancelar.
         </p>
       </div>
 
@@ -2658,15 +2657,17 @@
         <div class="box tip">
           <svg aria-hidden="true"><use href="#i-tip" /></svg>
           <div>
-            <span class="box-title">Entra</span>Despesa de <b>valor fixo</b> que se repete todo mês:
-            aluguel, condomínio, assinaturas, mensalidades, plano de celular.
+            <span class="box-title">Entra</span>Despesa de <b>valor fixo</b> que se repete todo mês
+            (aluguel, condomínio, assinaturas, mensalidades, plano de celular) e,
+            <b>só no pessoal</b>, receita de valor fixo, como um salário que é sempre o mesmo.
           </div>
         </div>
         <div class="box warn">
           <svg aria-hidden="true"><use href="#i-warn" /></svg>
           <div>
-            <span class="box-title">Não entra</span>Conta que muda de valor (luz, água, gás, fatura
-            do cartão) e qualquer receita, como o salário. Essas você lança mês a mês.
+            <span class="box-title">Não entra</span>O que muda de valor (luz, água, gás, fatura do
+            cartão, salário variável, freela) e receita no casal, que só tem despesas. Esses você
+            lança mês a mês.
           </div>
         </div>
       </div>
@@ -2674,10 +2675,12 @@
       <h3>Onde ficam</h3>
       <p>
         Em <span class="ui">Lançamentos</span>, na aba <span class="ui">Recorrentes</span>. No alto,
-        quanto eles somam por mês e qual é o próximo a sair. Na lista, cada um com o dia, a próxima
-        data, o banco e o valor. Toque num recorrente para editar. Na Visão geral, o bloco
-        <span class="ui">Previsto do mês</span> mostra os que ainda vão cair no mês, e tocar num
-        deles no painel da conta completa abre a edição dele (veja "Visão geral").
+        quanto eles somam por mês e qual é o próximo a sair; com uma receita recorrente, os gastos e
+        as receitas por mês aparecem separados. Na lista, cada um com o dia, a próxima data, o banco
+        e o valor (receita com <span class="num">+</span> e a cor de receita). Toque num recorrente
+        para editar. Na Visão geral, o bloco <span class="ui">Previsto do mês</span> mostra os que
+        ainda vão cair no mês, e tocar num deles no painel da conta completa abre a edição dele
+        (veja "Visão geral").
       </p>
       <figure class="fig">
         <div
@@ -2705,10 +2708,13 @@
 
       <h3>Criar um recorrente</h3>
       <p>
-        Toque em <span class="ui">Novo recorrente</span>. O formulário é o de lançar, sem tipo e sem
-        parcelas: descrição, valor por mês, categoria, forma de pagamento, banco (no pessoal), o
-        <b>dia da cobrança</b> e quando começa. Embaixo, o app já mostra as próximas datas. Confira
-        e toque em <span class="ui">Criar recorrente</span>.
+        Toque em <span class="ui">Novo recorrente</span>. O formulário é o de lançar, sem parcelas:
+        no pessoal, o <b>tipo</b> (<span class="ui">Despesa</span> ou
+        <span class="ui">Receita</span>; despesa já vem marcada), descrição, valor por mês,
+        categoria (do tipo escolhido), forma de pagamento, banco (no pessoal), o
+        <b>dia da cobrança</b> (na receita, dia do recebimento) e quando começa. Embaixo, o app já
+        mostra as próximas datas. Confira e toque em <span class="ui">Criar recorrente</span>. O
+        tipo não muda depois: para trocar, cancele e crie outro.
       </p>
       <figure class="fig narrow-lg center">
         <div
@@ -2740,7 +2746,7 @@
 
       <h3>Pelo botão Lançar</h3>
       <p>
-        Lançando uma despesa à vista que se repete? Embaixo do formulário,
+        Lançando uma despesa à vista ou uma receita pessoal que se repete? Embaixo do formulário,
         <span class="ui">Criar como recorrente</span> leva o que você já preencheu para o formulário
         do recorrente.
       </p>
@@ -2803,7 +2809,7 @@
 
       <h3>Os lançamentos que ele gera</h3>
       <p>
-        Cada lançamento feito por um recorrente aparece na lista com o selo
+        Cada lançamento feito por um recorrente (despesa ou receita) aparece na lista com o selo
         <span class="ui">↻ Recorrente</span>. Dá para editar ou excluir um deles como qualquer
         outro: muda só aquele mês. Para mudar os próximos, use
         <span class="ui">Editar o recorrente</span>.
@@ -2859,11 +2865,11 @@
 
       <h3>No casal</h3>
       <p>
-        Com <span class="ui">Casal</span> escolhido no alto, a aba mostra os recorrentes do casal.
-        Eles são divididos meio a meio como as outras despesas, e
-        <b>quem paga é sempre quem criou</b> o recorrente. No alto, além do total por mês, aparece
-        <span class="ui">Sua metade</span>. Qualquer um dos dois pode editar ou cancelar. O casal
-        não tem banco.
+        Com <span class="ui">Casal</span> escolhido no alto, a aba mostra os recorrentes do casal,
+        que são sempre despesas (receita recorrente só no pessoal). Eles são divididos meio a meio
+        como as outras despesas, e <b>quem paga é sempre quem criou</b> o recorrente. No alto, além
+        do total por mês, aparece <span class="ui">Sua metade</span>. Qualquer um dos dois pode
+        editar ou cancelar. O casal não tem banco.
       </p>
       <figure class="fig">
         <div
@@ -2917,8 +2923,12 @@
             <td>Começa em janeiro; em fevereiro sai no dia 28.</td>
           </tr>
           <tr>
-            <td class="say">quais são meus gastos recorrentes?</td>
-            <td>Lista os seus e os do casal, com o total por mês.</td>
+            <td class="say">meu salário fixo de 6 mil cai todo dia 5 no Itaú</td>
+            <td>Cria uma receita recorrente pessoal (no casal, não: o casal só tem despesas).</td>
+          </tr>
+          <tr>
+            <td class="say">quais são meus recorrentes?</td>
+            <td>Lista os seus e os do casal, com o total de despesas e o de receitas por mês.</td>
           </tr>
           <tr>
             <td class="say">a Netflix subiu para 59,90</td>
@@ -2949,8 +2959,9 @@
             <span class="who">Você</span>recebo salário todo dia 5, cadastra pra mim
           </div>
           <div class="msg bot">
-            <span class="who">Claude</span>Recorrente é só para despesas de valor fixo, então o
-            salário não entra. Quando ele cair, posso lançar como receita — quer lançar o deste mês?
+            <span class="who">Claude</span>O valor do salário é sempre o mesmo? Se for, cadastro
+            como receita recorrente pessoal; se variar, é melhor lançar mês a mês. Qual o valor e em
+            qual banco ele cai?
           </div>
           <div class="msg me">
             <span class="who">Você</span>a água vem todo dia 20, põe pra lançar sozinho
@@ -2961,8 +2972,8 @@
           </div>
         </div>
         <figcaption>
-          Ilustração. A Netflix vira recorrente; luz, água e salário, não. As palavras do Claude
-          podem variar.
+          Ilustração. A Netflix vira recorrente; luz e água, não; o salário, só se for sempre o
+          mesmo valor. As palavras do Claude podem variar.
         </figcaption>
       </figure>
     </section>
@@ -3019,9 +3030,9 @@
       <dl class="terms">
         <dt>Resultado de &lt;mês&gt;</dt>
         <dd>
-          O que <b>sobra ou falta</b> só naquele mês: receitas − gastos lançados − recorrentes que
-          ainda vão cair. Verde com <b>+</b> e "sobra no mês"; vermelho com <b>−</b> e "falta no
-          mês".
+          O que <b>sobra ou falta</b> só naquele mês: receitas (com as receitas recorrentes a
+          entrar) − gastos lançados − recorrentes que ainda vão cair. Verde com <b>+</b> e "sobra no
+          mês"; vermelho com <b>−</b> e "falta no mês".
         </dd>
         <dt>Fim de &lt;mês&gt;</dt>
         <dd>
@@ -3037,8 +3048,9 @@
 
       <h3>A conta, linha a linha</h3>
       <p>
-        Embaixo dos números, cada cartão abre a conta: receitas do mês, gastos lançados, recorrentes
-        que ainda vão cair, o resultado, o que veio do mês anterior e o fim. Toque em
+        Embaixo dos números, cada cartão abre a conta: receitas do mês, receitas recorrentes a
+        entrar (só quando você tem uma, como um salário fixo), gastos lançados, recorrentes que
+        ainda vão cair, o resultado, o que veio do mês anterior e o fim. Toque em
         <span class="ui">Ver …</span> para ver a lista de cada linha.
       </p>
       <figure class="fig narrow-lg center">
@@ -3068,9 +3080,11 @@
 
       <h3>Exemplo: o salário que cai no dia 15</h3>
       <p>
-        O app não adivinha receitas: o salário varia e entra quando você lança. Lance o salário
+        O app não adivinha receitas: um salário que varia entra quando você lança. Lance o salário
         assim que souber o valor, <b>com a data em que ele cai</b> (por exemplo, 15 de dezembro),
-        pelo botão Lançar ou pelo Claude. Ele já entra na conta do próximo mês.
+        pelo botão Lançar ou pelo Claude. Ele já entra na conta do próximo mês. Se o salário é
+        <b>sempre o mesmo</b>, cadastre-o como receita recorrente (veja "Recorrentes"): ele aparece
+        sozinho em <span class="ui">Receitas recorrentes a entrar</span>, neste mês e no próximo.
       </p>
       <figure class="fig narrow-lg center">
         <div
@@ -3141,7 +3155,7 @@
         <li><b>Compra no cartão conta na data da compra</b>, não no dia em que a fatura é paga.</li>
         <li>
           <b>O próximo mês</b> soma o que já tem data nele (receitas, gastos com data marcada e
-          parcelas) e os recorrentes do mês. Meses depois dele não entram.
+          parcelas) e os recorrentes do mês, de despesa e de receita. Meses depois dele não entram.
         </li>
         <li><b>O casal não entra.</b> Nem a sua metade.</li>
       </ul>
@@ -3943,8 +3957,8 @@
       <ul class="mt-4">
         <li>Quem sai perde o acesso ao espaço do casal.</li>
         <li>
-          Os <b>gastos recorrentes do casal</b> são cancelados (de quem saiu e de quem ficou); os
-          que já foram lançados continuam no histórico. Quem ficou cria outros, se quiser.
+          Os <b>recorrentes do casal</b> são cancelados (de quem saiu e de quem ficou); os que já
+          foram lançados continuam no histórico. Quem ficou cria outros, se quiser.
         </li>
         <li>
           O histórico (despesas e acertos) continua para quem ficou, com a pessoa como

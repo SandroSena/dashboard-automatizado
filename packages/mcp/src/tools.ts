@@ -611,11 +611,18 @@ export function balanceStatusText(s: BalanceStatusDto): string {
     `- Já aconteceu: receitas ${formatCents(h.incomeCents)} (${String(h.incomeCount)}) · gastos ${formatCents(h.expenseCents)} (${String(h.expenseCount)}${rec})`,
   );
   const u = c.upcoming;
-  if (u.futureIncome.count + u.futureExpenses.count + u.recurring.count > 0) {
+  if (
+    u.futureIncome.count + u.futureExpenses.count + u.recurring.count + u.recurringIncome.count >
+    0
+  ) {
     const parts: string[] = [];
     if (u.futureIncome.count > 0)
       parts.push(
         `receitas lançadas ${formatCents(u.futureIncome.totalCents)} (${String(u.futureIncome.count)})`,
+      );
+    if (u.recurringIncome.count > 0)
+      parts.push(
+        `receitas recorrentes ainda não lançadas ${formatCents(u.recurringIncome.totalCents)} (${String(u.recurringIncome.count)})`,
       );
     if (u.futureExpenses.count > 0)
       parts.push(
@@ -643,6 +650,11 @@ export function balanceStatusText(s: BalanceStatusDto): string {
       `Próximo mês — ${formatMonth(n.month)} (tudo previsto; só pessoal):`,
       `- Veio de ${monthName} (fim previsto): ${formatCents(n.carryInCents)}`,
       `- Receitas já lançadas: ${formatCents(n.income.totalCents)} (${String(n.income.count)})`,
+      ...(n.recurringIncome.count > 0
+        ? [
+            `- Receitas recorrentes do mês: ${formatCents(n.recurringIncome.totalCents)} (${String(n.recurringIncome.count)})`,
+          ]
+        : []),
       `- Gastos já lançados (parcelas e outros): ${formatCents(n.expenses.totalCents)} (${String(n.expenses.count)})`,
       `- Recorrentes do mês: ${formatCents(n.recurring.totalCents)} (${String(n.recurring.count)})`,
       `- Resultado de ${nextName} (receitas − gastos − recorrentes): ${signedCents(n.monthResultCents)}`,
@@ -977,11 +989,15 @@ export async function deleteCategory(ctx: McpContext, input: DeleteCategoryInput
   );
 }
 
-// ─── gastos recorrentes (ADR 0027) ───────────────────────────────────────────────────────
+// ─── recorrentes (ADR 0027) ──────────────────────────────────────────────────────────────
 
-/** "R$ 55,90 · Netflix · Assinaturas · todo dia 15 · Pessoal · Nubank". */
+/**
+ * "R$ 55,90 · Netflix · Assinaturas · todo dia 15 · Pessoal · Nubank" (despesa) ou
+ * "Receita · R$ 6.000,00 · Salário · Salário · todo dia 5 · Pessoal · Itaú".
+ */
 function recurringSummary(me: Me, r: RecurringDto): string {
   const parts = [
+    ...(r.type === 'income' ? ['Receita'] : []),
     formatCents(r.amountCents),
     r.description,
     r.category.name,
@@ -1020,6 +1036,12 @@ function generatedText(generated: readonly TransactionDto[], today: string): str
 
 export async function addRecurring(ctx: McpContext, input: AddRecurringInput) {
   const me = await ctx.backend.me();
+  const type = input.type;
+  if (type === 'income' && input.context === 'household') {
+    throw new McpUserError(
+      'No casal, recorrente é só despesa: receita recorrente só no pessoal. Pergunte se é uma receita pessoal (aí crie com context "personal" e bank) — nada foi criado.',
+    );
+  }
   const household = householdContext(me, input.context, input.household);
   if (household && input.bank) {
     throw new McpUserError(
@@ -1035,12 +1057,12 @@ export async function addRecurring(ctx: McpContext, input: AddRecurringInput) {
     ref: input.category,
     context: input.context,
     ...(household ? { householdId: household.id } : {}),
-    kind: 'expense',
+    kind: type,
   });
   const body: CreateRecurringBody = {
     context: input.context,
     ...(household ? { householdId: household.id } : {}),
-    type: 'expense',
+    type,
     description: input.description,
     amountCents: input.amount_cents,
     categoryId: category.id,
@@ -1077,9 +1099,9 @@ export async function listRecurring(ctx: McpContext, input: ListRecurringInput) 
     input.status === 'canceled' ? ' cancelado(s)' : input.status === 'all' ? '' : ' ativo(s)';
   const text =
     items.length === 0
-      ? `Nenhum gasto recorrente${label.replace('(s)', '')}.`
+      ? `Nenhum recorrente${label.replace('(s)', '')}.`
       : [
-          `${String(items.length)} gasto(s) recorrente(s)${label}:`,
+          `${String(items.length)} recorrente(s)${label}:`,
           ...items.map((r) => recurringLine(me, r, ctx.today)),
           recurringTotalText(summary, input.context),
         ]
@@ -1089,16 +1111,26 @@ export async function listRecurring(ctx: McpContext, input: ListRecurringInput) 
 }
 
 /**
- * Total mensal (só ativos já iniciados — vem pronto da API) e, no casal, a metade de quem fala
- * (centavo ímpar com quem criou, calculado no servidor). Nada a somar → sem linha.
+ * Totais mensais (só ativos já iniciados — vêm prontos da API): despesas e, no casal, a metade
+ * de quem fala (centavo ímpar com quem criou, calculado no servidor); receitas (só pessoais) em
+ * linha separada. Nada a somar → sem linha.
  */
 function recurringTotalText(summary: RecurringSummaryDto, context: string): string {
-  if (summary.monthlyTotalCents === 0) return '';
-  const total = `Total por mês: ${formatCents(summary.monthlyTotalCents)}`;
-  if (summary.yourShareCents !== null) {
-    return `${total} · sua metade: ${formatCents(summary.yourShareCents)}.`;
+  const lines: string[] = [];
+  if (summary.monthlyTotalCents > 0) {
+    const total = `Total por mês: ${formatCents(summary.monthlyTotalCents)}`;
+    if (summary.yourShareCents !== null) {
+      lines.push(`${total} · sua metade: ${formatCents(summary.yourShareCents)}.`);
+    } else {
+      lines.push(context === 'all' ? `${total} (os do casal pelo valor cheio).` : `${total}.`);
+    }
   }
-  return context === 'all' ? `${total} (os do casal pelo valor cheio).` : `${total}.`;
+  if (summary.monthlyIncomeCents > 0) {
+    lines.push(
+      `Receitas recorrentes por mês (só pessoais): ${formatCents(summary.monthlyIncomeCents)}.`,
+    );
+  }
+  return lines.join('\n');
 }
 
 export async function updateRecurring(ctx: McpContext, input: UpdateRecurringInput) {
@@ -1127,7 +1159,7 @@ export async function updateRecurring(ctx: McpContext, input: UpdateRecurringInp
         ref: input.category,
         context: current.context,
         ...(current.householdId ? { householdId: current.householdId } : {}),
-        kind: 'expense',
+        kind: current.type,
       })
     ).id;
   }
@@ -1421,16 +1453,16 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
   );
 
   const recurringRules =
-    'Recorrente = SÓ DESPESA DE VALOR FIXO que se repete todo mês no mesmo dia (aluguel, condomínio, Netflix, Spotify, academia, mensalidade, plano de celular). PROIBIDO para receitas (salário, freela, pró-labore, aluguel recebido) e para contas de VALOR VARIÁVEL (luz/energia, água, gás, fatura do cartão, salário PJ, consumo): essas se lançam mês a mês com add_transaction. Na dúvida, PERGUNTE se o valor é sempre o mesmo antes de criar.';
+    'Recorrente = lançamento de VALOR FIXO que se repete todo mês no mesmo dia. Despesa fixa (type "expense", pessoal ou do casal): aluguel, condomínio, Netflix, Spotify, academia, mensalidade, plano de celular. Receita fixa (type "income", SÓ PESSOAL — o casal só tem despesas): salário fixo (CLT), pró-labore fixo, aluguel recebido de valor fixo. PROIBIDO para VALOR VARIÁVEL, despesa ou receita (luz/energia, água, gás, fatura do cartão, consumo, salário variável/comissão, PJ ou freela que muda todo mês): esses se lançam mês a mês com add_transaction. Na dúvida, PERGUNTE se o valor é sempre o mesmo antes de criar. Receita no casal → explique que no casal recorrente é só despesa e pergunte se é pessoal.';
 
   server.registerTool(
     'add_recurring',
     {
-      title: 'Criar gasto recorrente',
+      title: 'Criar recorrente (despesa ou receita fixa)',
       description: [
-        'Cria um gasto recorrente: o Finanças lança a despesa sozinho todo mês no dia de cobrança (mês sem o dia → último dia), até ser cancelado. Use quando o usuário pedir para lançar todo mês ("minha Netflix de 55,90 é todo dia 15, no Nubank" → description "Netflix", amount_cents 5590, category "netflix", day_of_month 15, bank "nubank").',
+        'Cria um recorrente: o Finanças lança sozinho todo mês, no dia de cobrança (mês sem o dia → último dia), até ser cancelado. Use quando o usuário pedir para lançar todo mês. Despesa: "minha Netflix de 55,90 é todo dia 15, no Nubank" → type "expense", description "Netflix", amount_cents 5590, category "netflix", day_of_month 15, bank "nubank". Receita pessoal: "meu salário fixo de 6 mil cai todo dia 5 no Itaú" → type "income", description "Salário", amount_cents 600000, category "salary", day_of_month 5, bank "itau".',
         recurringRules,
-        'Contexto: sem menção ao casal → "personal" (bank OBRIGATÓRIO: sem banco dito, pergunte). "do casal"/"nosso"/"da casa" → "household" (sem bank; os lançamentos saem pagos por quem está falando).',
+        'Contexto: sem menção ao casal → "personal" (bank OBRIGATÓRIO: sem banco dito, pergunte). "do casal"/"nosso"/"da casa" → "household" (só despesa; sem bank; os lançamentos saem pagos por quem está falando).',
         `Sem retroativo: início no passado não lança meses passados; se a cobrança é hoje, o lançamento de hoje sai na hora. ${today}`,
         'Depois, confirme ao usuário com o texto devolvido (inclui as próximas datas).',
       ].join('\n'),
@@ -1443,8 +1475,8 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
   server.registerTool(
     'list_recurring',
     {
-      title: 'Listar gastos recorrentes',
-      description: `Lista os gastos recorrentes (pessoais de quem fala e do casal) com valor, dia, próxima cobrança, quantos já foram lançados e o id (para update_recurring/cancel_recurring), mais o total por mês dos ativos já iniciados e, com context "household", a metade de quem fala (já calculada: use o texto, não recalcule). Padrão: só os ativos. ${today}`,
+      title: 'Listar recorrentes',
+      description: `Lista os recorrentes (pessoais de quem fala e do casal) com tipo (receitas marcadas "Receita"; o resto é despesa), valor, dia, próxima cobrança, quantos já foram lançados e o id (para update_recurring/cancel_recurring), mais o total por mês das despesas ativas já iniciadas, o total mensal das receitas recorrentes (só pessoais) e, com context "household", a metade de quem fala (já calculada: use o texto, não recalcule). Padrão: só os ativos. ${today}`,
       inputSchema: listRecurringInput,
       annotations: readOnly,
     },
@@ -1454,9 +1486,9 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
   server.registerTool(
     'update_recurring',
     {
-      title: 'Alterar gasto recorrente',
+      title: 'Alterar recorrente',
       description: [
-        'Altera um recorrente pelo id (de list_recurring; se houver mais de um candidato, pergunte qual): valor, dia, descrição, categoria, forma de pagamento, banco (só pessoal) ou início (só antes do 1º lançamento). "A Netflix subiu para 59,90" → amount_cents 5990.',
+        'Altera um recorrente pelo id (de list_recurring; se houver mais de um candidato, pergunte qual): valor, dia, descrição, categoria (do mesmo tipo), forma de pagamento, banco (só pessoal) ou início (só antes do 1º lançamento). "A Netflix subiu para 59,90" → amount_cents 5990. O TIPO não muda: despesa não vira receita nem o contrário — para isso, cancele (com confirmação) e crie outro com add_recurring.',
         'A mudança vale a partir do próximo lançamento ainda não feito (inclusive o deste mês, se ainda não saiu); os já lançados NÃO mudam (para corrigir um deles, use update_transaction). Cancelado não se altera.',
         recurringRules,
       ].join('\n'),
@@ -1470,7 +1502,7 @@ export function registerTools(server: McpServer, ctx: McpContext): void {
   server.registerTool(
     'cancel_recurring',
     {
-      title: 'Cancelar gasto recorrente',
+      title: 'Cancelar recorrente',
       description:
         'Cancela um recorrente pelo id: para de lançar os próximos meses; os lançamentos já feitos continuam. ANTES de chamar, confirme com o usuário citando descrição, valor e dia. Não dá para reativar: para voltar, crie outro com add_recurring.',
       inputSchema: cancelRecurringInput,
