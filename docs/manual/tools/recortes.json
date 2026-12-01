@@ -136,7 +136,7 @@
     {
       "origem": "preferencias-1440-claro.png",
       "saida": "preferencias.png",
-      "recorte": [0, 180, 1760, 1580]
+      "recorte": [0, 180, 1760, 1660]
     },
     {
       "origem": "painel-mes-futuro-1440-claro.png",

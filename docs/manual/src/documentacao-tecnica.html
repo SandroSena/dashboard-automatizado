@@ -475,7 +475,9 @@
               <code>me</code> (GET/PATCH/DELETE), <code>tokens</code>,
               <code>me/starting-balance</code> (GET com sessão ou token; PUT/DELETE só com sessão —
               ponto de partida do Status financeiro, ADR 0028; data futura → 422; DELETE
-              idempotente, 204)
+              idempotente, 204), <code>me/avatar</code> (PUT/DELETE só com sessão — foto de perfil,
+              ADR 0030) e <code>users/:id/avatar</code> (GET da foto: o próprio ou membro ativo do
+              casal; o resto → 404)
             </td>
           </tr>
           <tr>
@@ -1451,6 +1453,16 @@
               dependências indiretas travadas e licença MIT.
             </td>
           </tr>
+          <tr>
+            <td class="num">0030</td>
+            <td>Foto de perfil</td>
+            <td>
+              Foto guardada no próprio Postgres (tabela <code>user_avatars</code>, migração 0015),
+              sem serviço de arquivos novo. Visível só para o próprio e para o membro ativo do casal
+              (RLS); tipo conferido pelos magic bytes (só JPEG/PNG/WebP, nada de SVG) e até 100 KB;
+              o navegador corta e reduz para 256×256 antes de enviar.
+            </td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -1653,6 +1665,16 @@
           os lançamentos depois dele.
         </li>
         <li>
+          <b>Foto de perfil</b> (tabela <code>user_avatars</code>, migração 0015, ADR 0030):
+          <code>user_id</code> como chave (no máximo uma por pessoa), os bytes em
+          <code>bytea</code> com <code>CHECK</code> de tipo (JPEG/PNG/WebP) e de tamanho (até 100
+          KB). Fica separada de <code>users</code> para as consultas do dia a dia não carregarem a
+          imagem; o <code>/me</code> e a lista de membros leem só o <code>updated_at</code>, que
+          vira a versão da URL (<code>?v=</code>) e quebra o cache. RLS <b>enable + force</b>:
+          leitura pelo próprio ou por quem está em <code>app.active_co_member_ids()</code> (membros
+          ativos dos casais ativos, SECURITY DEFINER); escrita só pelo próprio.
+        </li>
+        <li>
           <b>Status financeiro</b>: derivado, nunca gravado. <code>planBalanceWindow</code> e
           <code>buildBalanceTimeline</code> (domínio puro) montam a janela e a conta; o banco agrega
           por mês e por dia (índice parcial <code>(owner_id, occurred_on)</code>), sem carregar o
@@ -1660,9 +1682,9 @@
           número nenhum. O previsto dos recorrentes usa a mesma agenda do "Previsto do mês".
         </li>
         <li>
-          <b>Excluir conta</b> apaga os dados pessoais (inclusive o ponto de partida, apagado de
-          forma explícita, porque o usuário é anonimizado e não removido) e anonimiza o usuário para
-          manter o histórico do casal.
+          <b>Excluir conta</b> apaga os dados pessoais (inclusive o ponto de partida e a foto,
+          apagados de forma explícita, porque o usuário é anonimizado e não removido) e anonimiza o
+          usuário para manter o histórico do casal.
         </li>
       </ul>
 
@@ -1671,9 +1693,10 @@
         <code>drizzle-kit generate</code> gera só o <em>up</em>; o runner próprio
         (<code>infra/db/migrator.ts</code>) exige <code>migrations/down/&lt;tag&gt;.sql</code>,
         registra o checksum e recusa migração aplicada editada (ADR 0018). Migração aplicada nunca
-        se edita: cria-se outra. Hoje são 15, de <code>0000_init</code> a
-        <code>0014_starting_balances</code> (a <code>0012_transaction_bank</code> trouxe o banco dos
-        lançamentos e a <code>0013_recurring_expenses</code>, os recorrentes).
+        se edita: cria-se outra. Hoje são 16, de <code>0000_init</code> a
+        <code>0015_user_avatars</code> (a <code>0012_transaction_bank</code> trouxe o banco dos
+        lançamentos, a <code>0013_recurring_expenses</code> os recorrentes e a
+        <code>0014_starting_balances</code> o ponto de partida).
       </p>
     </section>
 
@@ -2533,6 +2556,15 @@
           release; as capturas de revisão ficam fora do git. Entram CI no GitHub Actions (check e
           integração com Postgres), Dependabot, <code>SECURITY.md</code>, secret scanning e a
           <code>main</code> protegida (só por PR com o CI verde). Decisões no ADR 0029.
+        </li>
+        <li>
+          <span class="when">01/12/2026 · Foto de perfil</span>
+          <h4>A inicial vira foto</h4>
+          Em Preferências, "Adicionar foto" troca a inicial do círculo por uma foto, no menu da
+          conta e nas telas do casal. O navegador corta o quadrado do centro e reduz para 256×256; a
+          API confere o tipo pelos bytes e guarda no Postgres (migração 0015, ADR 0030). Só o
+          próprio e o membro ativo do casal veem. Sem opções em PDF, por decisão do usuário: o
+          designer revisou a tela pronta.
         </li>
       </ol>
 
