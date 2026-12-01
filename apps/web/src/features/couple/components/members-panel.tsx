@@ -206,7 +206,12 @@ export function MembersPanel({
           // Celular: o selo desce para baixo do texto e o avatar fica no topo — ao lado, ele
           // espremia a data em duas linhas (auditoria B12).
           <li key={m.userId} className="flex items-start gap-3 py-2 hairline-b tablet:items-center">
-            <Avatar displayName={m.displayName} member={memberOrder(m)} size="sm" />
+            <Avatar
+              displayName={m.displayName}
+              member={memberOrder(m)}
+              src={m.avatarUrl}
+              size="sm"
+            />
             <span className="flex min-w-0 flex-1 flex-col gap-1 tablet:flex-row tablet:items-center tablet:gap-3">
               <span className="min-w-0 flex-1">
                 <span className="block text-body wrap-break-word text-text">

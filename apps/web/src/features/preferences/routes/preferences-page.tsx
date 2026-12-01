@@ -9,6 +9,7 @@ import { SectionBlock } from '@/components/ui/section-header';
 import { buttonVariants } from '@/components/ui/button';
 import { textLinkClass } from '@/components/ui/text-link';
 import { hasHousehold, meQueryOptions, partnerNameOf } from '@/lib/session';
+import { AvatarField } from '../components/avatar-field';
 import { DeleteAccount } from '../components/delete-account';
 import { DisplayNameForm } from '../components/display-name-form';
 import { StartingBalanceForm } from '../components/starting-balance-form';
@@ -39,7 +40,7 @@ export function PreferencesPage() {
       <PageTitle
         overline={`Sua conta · ${me.displayName}`}
         title="Preferências"
-        lead="Tema e cor de destaque ficam salvos neste navegador; o nome vale em qualquer lugar onde você entrar."
+        lead="Tema e cor de destaque ficam salvos neste navegador; o nome e a foto valem em qualquer lugar onde você entrar."
       />
 
       <div className="grid max-w-3xl gap-8 desktop:gap-10">
@@ -97,6 +98,7 @@ export function PreferencesPage() {
         </SectionBlock>
 
         <SectionBlock title="Conta" subtitle="Como você aparece no app">
+          <AvatarField me={me} />
           <DisplayNameForm me={me} />
           <dl>
             <dt className="text-label text-text-subtle">E-mail</dt>

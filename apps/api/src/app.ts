@@ -8,8 +8,11 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Clock, IdGenerator, SecretGenerator } from './application/ports/system.js';
 import { DeleteAccount } from './application/use-cases/account/delete-account.js';
+import { GetAvatar } from './application/use-cases/account/get-avatar.js';
 import { GetDashboardLayout } from './application/use-cases/account/get-dashboard-layout.js';
 import { SaveDashboardLayout } from './application/use-cases/account/save-dashboard-layout.js';
+import { RemoveAvatar } from './application/use-cases/account/remove-avatar.js';
+import { SetAvatar } from './application/use-cases/account/set-avatar.js';
 import { UpdateProfile } from './application/use-cases/account/update-profile.js';
 import { DeleteBudget } from './application/use-cases/budgets/delete-budget.js';
 import { ListBudgets } from './application/use-cases/budgets/list-budgets.js';
@@ -218,6 +221,9 @@ export function buildApp(deps: AppDeps): App {
       getStartingBalance,
       setStartingBalance,
       deleteStartingBalance,
+      setAvatar: new SetAvatar(uow, clock),
+      removeAvatar: new RemoveAvatar(uow),
+      getAvatar: new GetAvatar(uow),
       rateLimiter,
     }),
     api,

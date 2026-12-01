@@ -1,11 +1,19 @@
 import { waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { HOUSEHOLD_ID, LAURA_ID, meCouple, meSolo, SANDRO_ID, session } from '@/test/api-mocks';
 import { fake, showHighlights, thisMonth, today } from '@/test/fake-api';
 import { addMonths, formatMonthName } from '@/lib/format';
 import { setMedia } from '@/test/match-media';
 import { currentHref, renderApp } from '@/test/render-app';
 import { plain } from '@/test/text';
+
+// Dia fixo no meio do mês: os textos do ritmo e os dias do mês não podem depender do dia em que
+// a suíte roda (no dia 1º não há "ontem" no mês e antes do dia 5 a API não estima o ritmo).
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-18T15:00:00-03:00') });
+session.reset();
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 const DESKTOP = '(min-width: 64rem)';
 

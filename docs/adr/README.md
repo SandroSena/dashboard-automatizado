@@ -34,3 +34,4 @@ Para mudar uma decisão, crie um novo ADR que substitua o anterior — não rees
 | 0027 | [Gastos recorrentes (despesa de valor fixo todo mês)](0027-recorrentes.md)                                  | Aceito |
 | 0028 | [Status financeiro: saldo transportado pessoal e ponto de partida](0028-status-financeiro.md)               | Aceito |
 | 0029 | [Repositório público: histórico limpo, artefatos fora do git e CI obrigatório](0029-repositorio-publico.md) | Aceito |
+| 0030 | [Foto de perfil guardada no Postgres](0030-foto-de-perfil.md)                                               | Aceito |

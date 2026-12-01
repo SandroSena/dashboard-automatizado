@@ -252,6 +252,7 @@ export class FakeBackend implements FinanceBackend {
       isCurrentUser: userId === this.userId,
       former,
       leftAt: former ? '2026-02-01T12:00:00.000Z' : null,
+      avatarUrl: null,
     });
     this.personalCategories = categoriesFor('personal', null);
     this.householdCategories = categoriesFor('household', HOUSEHOLD);

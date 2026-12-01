@@ -5,6 +5,7 @@
  * - **Todo método recebe o `AccessScope`** e filtra por ele, além do RLS (duas camadas).
  * - Recurso fora do scope é tratado como inexistente (`null` → 404).
  */
+import type { Avatar } from '../../domain/avatar.js';
 import type { Budget } from '../../domain/budget.js';
 import type { Category } from '../../domain/category.js';
 import type { CivilDate, Period, YearMonth } from '../../domain/civil-date.js';
@@ -32,6 +33,8 @@ export interface UserProfile {
   readonly displayName: string;
   /** Dica de primeiro uso do "Editar painel" dispensada (`null` = mostrar). */
   readonly dashboardHintDismissedAt: Date | null;
+  /** Versão da foto de perfil (`updated_at`), `null` = sem foto. Nunca carrega os bytes. */
+  readonly avatarUpdatedAt: Date | null;
 }
 
 export interface ProfileChanges {
@@ -50,6 +53,11 @@ export interface HouseholdWithNames {
   readonly household: Household;
   /** `userId` → `display_name` dos membros, inclusive ex-membros (só de casais do scope). */
   readonly displayNames: ReadonlyMap<string, string>;
+  /**
+   * `userId` → versão da foto (`updated_at`) dos membros cuja foto é visível a quem vê (RLS:
+   * o próprio e membros ativos do mesmo casal). Ex-membros nunca aparecem aqui.
+   */
+  readonly avatarVersions: ReadonlyMap<string, Date>;
 }
 
 export interface HouseholdRepository {
@@ -220,6 +228,19 @@ export interface RecurringExpenseRepository {
   cancelAllOfHousehold(scope: AccessScope, householdId: string, now: Date): Promise<number>;
 }
 
+/**
+ * Foto de perfil (migração 0015). Escrita só do próprio usuário do scope; leitura de quem o scope
+ * enxerga (o próprio ou membro ativo de um casal do scope) — além do RLS.
+ */
+export interface AvatarRepository {
+  /** `null` se não existe **ou** não é visível ao scope (sem diferença). */
+  find(scope: AccessScope, userId: string): Promise<Avatar | null>;
+  /** Cria ou substitui a do usuário do scope. */
+  save(scope: AccessScope, avatar: Avatar): Promise<Avatar>;
+  /** `false` se não havia. */
+  delete(scope: AccessScope): Promise<boolean>;
+}
+
 /** Ponto de partida do saldo transportado (ADR 0028): só do próprio usuário, no máximo um. */
 export interface StartingBalanceRepository {
   find(scope: AccessScope): Promise<StartingBalance | null>;
@@ -273,8 +294,8 @@ export interface PersonalTokenRepository {
 export interface AccountRepository {
   /**
    * Exclusão de conta: apaga todos os dados pessoais (transações, orçamentos, categorias,
-   * ponto de partida, layouts, tokens, sessões, credenciais) e anonimiza a linha de `users` (sem e-mail, nome
-   * "Ex-membro", `deleted_at`). A linha fica só para integridade do histórico do casal.
+   * ponto de partida, foto de perfil, layouts, tokens, sessões, credenciais) e anonimiza a
+   * linha de `users` (sem e-mail, nome "Ex-membro", `deleted_at`). A linha fica só para integridade do histórico do casal.
    */
   deletePersonalDataAndAnonymize(scope: AccessScope, now: Date): Promise<void>;
 }
@@ -473,6 +494,7 @@ export interface ScopedRepositories {
   readonly recurring: RecurringExpenseRepository;
   readonly budgets: BudgetRepository;
   readonly startingBalance: StartingBalanceRepository;
+  readonly avatars: AvatarRepository;
   readonly settlements: SettlementRepository;
   readonly invites: InviteRepository;
   readonly layouts: DashboardLayoutRepository;

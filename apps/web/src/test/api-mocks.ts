@@ -11,6 +11,7 @@ import type {
 } from '@repo/shared';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { setupServer } from 'msw/node';
+import { withAvatarUrl } from '@/lib/session';
 import { fake, fakeHandlers, seedFake } from './fake-api';
 
 export const SANDRO_ID = '0193a000-0000-7000-8000-000000000001';
@@ -21,6 +22,7 @@ export const meSolo: MeResponse = {
   id: SANDRO_ID,
   email: 'sandro@exemplo.com',
   displayName: 'Sandro',
+  avatarUrl: null,
   dashboardHintDismissedAt: '2026-11-01T12:00:00.000Z',
   households: [],
 };
@@ -42,6 +44,7 @@ export const meCouple: MeResponse = {
           isCurrentUser: true,
           former: false,
           leftAt: null,
+          avatarUrl: null,
         },
         {
           userId: LAURA_ID,
@@ -52,6 +55,7 @@ export const meCouple: MeResponse = {
           isCurrentUser: false,
           former: false,
           leftAt: null,
+          avatarUrl: null,
         },
       ],
     },
@@ -217,6 +221,20 @@ export const handlers = [
         : {}),
     };
     return HttpResponse.json(session.user);
+  }),
+  // Foto de perfil: o servidor falso não guarda bytes, só a URL nova (versão = agora).
+  http.put('*/api/me/avatar', async ({ request }) => {
+    await record(request);
+    if (!session.user) return unauthenticated();
+    const avatarUrl = `/api/users/${session.user.id}/avatar?v=${String(Date.now())}`;
+    session.user = withAvatarUrl(session.user, avatarUrl);
+    return HttpResponse.json({ avatarUrl });
+  }),
+  http.delete('*/api/me/avatar', async ({ request }) => {
+    await record(request);
+    if (!session.user) return unauthenticated();
+    session.user = withAvatarUrl(session.user, null);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post('*/api/invites/preview', async ({ request }) => {
     await record(request);

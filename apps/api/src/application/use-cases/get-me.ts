@@ -10,6 +10,8 @@ export interface MeView {
   readonly id: string;
   readonly email: string;
   readonly displayName: string;
+  /** Versão da foto de perfil (`null` = sem foto). */
+  readonly avatarUpdatedAt: Date | null;
   readonly dashboardHintDismissedAt: Date | null;
   readonly households: readonly {
     readonly id: string;
@@ -32,6 +34,7 @@ export class GetMe {
         id: profile.id,
         email: profile.email,
         displayName: profile.displayName,
+        avatarUpdatedAt: profile.avatarUpdatedAt,
         dashboardHintDismissedAt: profile.dashboardHintDismissedAt,
         households: list
           .filter(({ household }) => household.isMember(scope.userId))

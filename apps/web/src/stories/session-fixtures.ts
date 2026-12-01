@@ -5,6 +5,7 @@ export const meSandroSolo: MeResponse = {
   id: '0193a000-0000-7000-8000-000000000001',
   email: 'sandro@exemplo.com',
   displayName: 'Sandro',
+  avatarUrl: null,
   dashboardHintDismissedAt: '2026-11-01T12:00:00.000Z',
   households: [],
 };
@@ -26,6 +27,7 @@ export const meSandroCasal: MeResponse = {
           isCurrentUser: true,
           former: false,
           leftAt: null,
+          avatarUrl: null,
         },
         {
           userId: '0193a000-0000-7000-8000-000000000002',
@@ -36,6 +38,7 @@ export const meSandroCasal: MeResponse = {
           isCurrentUser: false,
           former: false,
           leftAt: null,
+          avatarUrl: null,
         },
       ],
     },

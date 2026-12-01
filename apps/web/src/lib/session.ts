@@ -1,5 +1,7 @@
 import {
+  avatarResponseSchema,
   meResponseSchema,
+  type AvatarResponse,
   type MeResponse,
   type SignInBody,
   type SignUpBody,
@@ -57,6 +59,32 @@ export function dismissDashboardHint(): Promise<MeResponse> {
     body: { dashboardHintDismissed: true },
     schema: meResponseSchema,
   });
+}
+
+/** `PUT /api/me/avatar` (só sessão): a foto já preparada, em base64 puro. */
+export function setAvatar(image: string): Promise<AvatarResponse> {
+  return apiRequest('/api/me/avatar', {
+    method: 'PUT',
+    body: { image },
+    schema: avatarResponseSchema,
+  });
+}
+
+/** `DELETE /api/me/avatar` (só sessão): volta às iniciais. */
+export async function removeAvatar(): Promise<void> {
+  await apiRequest('/api/me/avatar', { method: 'DELETE' });
+}
+
+/** O `/api/me` com a foto de quem está na sessão trocada (topo e lista de membros do casal). */
+export function withAvatarUrl(me: MeResponse, avatarUrl: string | null): MeResponse {
+  return {
+    ...me,
+    avatarUrl,
+    households: me.households.map((h) => ({
+      ...h,
+      members: h.members.map((m) => (m.isCurrentUser ? { ...m, avatarUrl } : m)),
+    })),
+  };
 }
 
 export async function signOut(): Promise<void> {

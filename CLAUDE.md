@@ -110,6 +110,11 @@ fluxos mexem no mesmo banco de dev). Specs em `apps/web/e2e/`: lançar, casal/ac
   (Preferências, no máx. 1, vale para o fim do dia): `GET/PUT/DELETE /api/me/starting-balance`
   (PUT/DELETE só sessão; data futura → 422) e pelo Claude (`get/set/clear_starting_balance`, write
   como as outras escritas). Excluir conta apaga o ponto de partida.
+- Foto de perfil (ADR 0030, migração 0015 `user_avatars`): `PUT /api/me/avatar` (JSON
+  `{ image: <base64> }`, ≤ 100 KB, tipo pelos magic bytes — só JPEG/PNG/WebP; só sessão),
+  `DELETE /api/me/avatar` (só sessão) e `GET /api/users/:id/avatar?v=` (o próprio ou membro
+  **ativo** do mesmo casal; o resto → 404). `avatarUrl` no `/me` e nos membros (ex-membro `null`).
+  O front corta no centro e reduz para 512×512 antes de enviar; sem tool MCP.
 - Parcelas: `GET /api/transactions/installments/:groupId` (compra inteira) e
   `GET /api/transactions?installments=only` — ADR 0024.
 - Editar parcelado: `PATCH /api/transactions/:id` com `scope` no corpo (`this`|`following`|`all`;
@@ -322,5 +327,7 @@ está no privado `dashboard-automatizado-privado`: PRs e hashes citados antes de
 - Status financeiro: ADR 0028 (migração 0014 `starting_balances`, RLS forçado, só `owner_id`;
   agregação no banco, previsto dos recorrentes pela mesma agenda do `forecastCharges`); revisão
   2026-11-29 no próprio ADR: corrente + **próximo mês** (`next`, `monthResultCents`, sem migração).
+- Foto de perfil: ADR 0030 (migração 0015, RLS forçado, leitura pelo próprio ou por membro ativo
+  do casal via `app.active_co_member_ids()`; excluir conta apaga a foto).
 - Dados de exemplo do seed ficam em `infra/db/seed/dev-data.ts` (usados também nos testes de
   integração para conferir os números dos mocks).

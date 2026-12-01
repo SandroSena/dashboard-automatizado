@@ -32,8 +32,11 @@ import { balanceSentence } from '../lib/balance';
 export function BalanceFigure({
   balance,
   alone,
+  avatarUrlOf,
 }: {
   balance: UseQueryResult<HouseholdBalanceDto>;
+  /** Foto de cada membro (vem de `me.households[].members`; o saldo não a traz). */
+  avatarUrlOf?: (userId: string) => string | null;
   /** O casal só tem quem vê (ninguém entrou ainda ou a outra pessoa saiu). */
   alone: boolean;
 }) {
@@ -80,7 +83,12 @@ export function BalanceFigure({
         {...enter('fade', 60)}
       >
         {other ? (
-          <Avatar displayName={other.displayName} member={memberOrder(other)} size="sm" />
+          <Avatar
+            displayName={other.displayName}
+            member={memberOrder(other)}
+            src={avatarUrlOf?.(other.userId)}
+            size="sm"
+          />
         ) : null}
         {label}
       </p>

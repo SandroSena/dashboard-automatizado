@@ -190,6 +190,16 @@ export function recurringChangeDto(r: RecurringChangeResult): RecurringChangeRes
   return { recurring: recurringDto(r), generated: r.generated.map(transactionDto) };
 }
 
+/** URL da foto com a versão (`updated_at` em ms) para quebrar o cache do navegador. */
+export function avatarUrlFor(userId: string, updatedAt: Date): string {
+  return `/api/users/${userId}/avatar?v=${String(updatedAt.getTime())}`;
+}
+
+/** `null` = sem foto (ou não visível). */
+export function avatarUrl(userId: string, updatedAt: Date | null): string | null {
+  return updatedAt ? avatarUrlFor(userId, updatedAt) : null;
+}
+
 export function memberDto(m: MemberView): HouseholdMemberDto {
   return {
     userId: m.userId,
@@ -200,6 +210,7 @@ export function memberDto(m: MemberView): HouseholdMemberDto {
     isCurrentUser: m.isCurrentUser,
     former: m.former,
     leftAt: isoOrNull(m.leftAt),
+    avatarUrl: avatarUrl(m.userId, m.avatarUpdatedAt),
   };
 }
 
@@ -397,6 +408,7 @@ export function meDto(view: MeView): MeResponse {
     id: view.id,
     email: view.email,
     displayName: view.displayName,
+    avatarUrl: avatarUrl(view.id, view.avatarUpdatedAt),
     dashboardHintDismissedAt: isoOrNull(view.dashboardHintDismissedAt),
     households: view.households.map((h) => ({
       id: h.id,

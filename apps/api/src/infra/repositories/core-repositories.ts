@@ -28,6 +28,7 @@ import {
   personalAccessTokens,
   recurringExpenses,
   transactions,
+  userAvatars,
   users,
 } from '../db/schema/index.js';
 import {
@@ -57,8 +58,11 @@ export class DrizzleUserRepository implements UserRepository {
         email: users.email,
         displayName: users.displayName,
         dashboardHintDismissedAt: users.dashboardHintDismissedAt,
+        // Só a versão da foto (nunca o bytea).
+        avatarUpdatedAt: userAvatars.updatedAt,
       })
       .from(users)
+      .leftJoin(userAvatars, eq(userAvatars.userId, users.id))
       .where(and(eq(users.id, scope.userId), isNull(users.deletedAt)));
     return row?.email
       ? {
@@ -66,6 +70,7 @@ export class DrizzleUserRepository implements UserRepository {
           email: row.email,
           displayName: row.displayName,
           dashboardHintDismissedAt: row.dashboardHintDismissedAt,
+          avatarUpdatedAt: row.avatarUpdatedAt,
         }
       : null;
   }
@@ -106,10 +111,14 @@ export class DrizzleHouseholdRepository implements HouseholdRepository {
         leftAt: householdMembers.leftAt,
         rejoinedAt: householdMembers.rejoinedAt,
         displayName: users.displayName,
+        // Versão da foto: o RLS de user_avatars só mostra a do próprio e de membros ativos de um
+        // casal em comum (ex-membro → null). Nunca o bytea.
+        avatarUpdatedAt: userAvatars.updatedAt,
       })
       .from(households)
       .innerJoin(householdMembers, eq(householdMembers.householdId, households.id))
       .innerJoin(users, eq(users.id, householdMembers.userId))
+      .leftJoin(userAvatars, eq(userAvatars.userId, householdMembers.userId))
       .where(inArray(households.id, allowed))
       .orderBy(asc(households.createdAt), asc(householdMembers.joinedAt));
 
@@ -121,6 +130,7 @@ export class DrizzleHouseholdRepository implements HouseholdRepository {
         archivedAt: Date | null;
         members: HouseholdMember[];
         names: Map<string, string>;
+        avatars: Map<string, Date>;
       }
     >();
     for (const r of rows) {
@@ -132,6 +142,7 @@ export class DrizzleHouseholdRepository implements HouseholdRepository {
           archivedAt: r.archivedAt,
           members: [],
           names: new Map(),
+          avatars: new Map(),
         };
         grouped.set(r.id, g);
       }
@@ -143,6 +154,7 @@ export class DrizzleHouseholdRepository implements HouseholdRepository {
         rejoinedAt: r.rejoinedAt,
       });
       g.names.set(r.userId, r.displayName);
+      if (r.avatarUpdatedAt && !r.leftAt) g.avatars.set(r.userId, r.avatarUpdatedAt);
     }
     return [...grouped.entries()]
       .map(([id, g]) => ({
@@ -154,6 +166,7 @@ export class DrizzleHouseholdRepository implements HouseholdRepository {
           members: g.members,
         }),
         displayNames: g.names,
+        avatarVersions: g.avatars,
       }))
       .filter(({ household }) => household.isMember(scope.userId) && !household.archivedAt);
   }
