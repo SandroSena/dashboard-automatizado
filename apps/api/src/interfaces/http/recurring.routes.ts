@@ -32,7 +32,8 @@ export interface RecurringRoutesDeps {
 const tags = ['Recorrentes'];
 
 /**
- * Gastos recorrentes (ADR 0027). Sessão ou token pessoal; escrita exige escopo `write` (o hook
+ * Recorrentes (ADR 0027): despesas de valor fixo (pessoal ou casal) e receitas de valor fixo
+ * (só pessoal). Sessão ou token pessoal; escrita exige escopo `write` (o hook
  * de segurança recusa métodos não seguros com `read`). Recorrente de outra pessoa ou de casal
  * fora do escopo → 404.
  */
@@ -43,11 +44,13 @@ export function recurringRoutes(deps: RecurringRoutesDeps): FastifyPluginAsyncZo
       {
         schema: {
           tags,
-          summary: 'Listar gastos recorrentes',
+          summary: 'Listar recorrentes',
           description:
             '`context=all` (padrão) = pessoais do usuário + casais ativos. `status` = `active` ' +
             '(padrão), `canceled` ou `all`. Ativos primeiro, pela próxima cobrança. `summary`: ' +
-            '`monthlyTotalCents` = soma dos **ativos já iniciados** (`startsOn` ≤ hoje) da lista; ' +
+            '`monthlyTotalCents` = soma das **despesas** ativas já iniciadas (`startsOn` ≤ hoje) ' +
+            'da lista; `monthlyIncomeCents` = soma das **receitas** ativas já iniciadas (só ' +
+            'pessoais; casal → 0); ' +
             '`yourShareCents` só com `context=household` — a parte de quem pergunta, somada por ' +
             'recorrente (quem criou arca com o centavo ímpar; o outro deve `floor(valor/2)`), ' +
             '`null` nos outros contextos.',
@@ -72,10 +75,12 @@ export function recurringRoutes(deps: RecurringRoutesDeps): FastifyPluginAsyncZo
       {
         schema: {
           tags,
-          summary: 'Criar gasto recorrente',
+          summary: 'Criar recorrente',
           description:
-            'Só **despesa de valor fixo** (`type=income` → 400 "Recorrente é só para despesa de ' +
-            'valor fixo"; categoria de receita → 422). `bank` obrigatório no pessoal e proibido ' +
+            'Lançamento de **valor fixo** todo mês. `type` = `expense` (padrão; pessoal ou casal) ' +
+            'ou `income` (**só pessoal**, ex.: salário fixo — no casal → 400 "No casal, ' +
+            'recorrente é só despesa…"). Categoria de outro tipo → 422. `bank` obrigatório no ' +
+            'pessoal e proibido ' +
             'no casal (400). Casal: membro ativo; os lançamentos saem pagos por quem criou. Lança ' +
             'automaticamente no `dayOfMonth` (mês curto → último dia). Sem retroativo: a 1ª ' +
             'cobrança é a primeira data ≥ max(`startsOn`, hoje); se for **hoje**, o lançamento sai ' +
@@ -142,7 +147,8 @@ export function recurringRoutes(deps: RecurringRoutesDeps): FastifyPluginAsyncZo
             'a deste mês se ainda não saiu); lançamentos já gerados não mudam. `dayOfMonth` ' +
             'recalcula a cobrança do mês ainda não lançado (se o novo dia já passou, ela sai ' +
             'agora, em `generated`). `startsOn` só antes da 1ª cobrança (422). No casal qualquer ' +
-            'membro ativo altera. Cancelado → 409 `recurring_canceled`.',
+            'membro ativo altera. `type` é imutável (diferente do atual → 422). Cancelado → 409 ' +
+            '`recurring_canceled`.',
           security: anyAuth,
           params: idParamSchema,
           body: updateRecurringBodySchema,

@@ -9,7 +9,7 @@ import {
 import { LAURA, SANDRO } from './helpers';
 
 /**
- * Capturas dos gastos recorrentes (ADR 0027) para a revisão de design, em
+ * Capturas dos recorrentes (ADR 0027) para a revisão de design, em
  * `apps/web/e2e/.capturas/recorrentes/`, fora do git (1440 claro e 360 escuro). Só com `CAPTURE=1`:
  * `CAPTURE=1 pnpm --filter @repo/web test:e2e --project=desktop recorrentes-capturas`.
  * Usa os recorrentes do seed; as telas do lançamento gerado e dos piores casos criam dados

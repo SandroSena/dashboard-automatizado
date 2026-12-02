@@ -86,14 +86,20 @@ async function recorrente(
   cents: number,
   day: number,
   startsOn?: string,
+  type: 'expense' | 'income' = 'expense',
 ) {
   const res = await call(h.server, 'POST', '/api/recurring', {
     cookie: person.cookie,
     body: {
       context: 'personal',
+      type,
       description,
       amountCents: cents,
-      categoryId: await categoryId(h, { ownerId: person.id }, 'subscriptions'),
+      categoryId: await categoryId(
+        h,
+        { ownerId: person.id },
+        type === 'income' ? 'salary' : 'subscriptions',
+      ),
       bank: 'nubank',
       dayOfMonth: day,
       ...(startsOn ? { startsOn } : {}),
@@ -739,5 +745,82 @@ describe('próximo mês pela API (números reais do usuário; revisão de 2026-1
       expect(other.next?.income.items.some((t) => t.createdByUserId === w.ana.id)).toBe(false);
       expect(other.next?.expenses.items.some((t) => t.createdByUserId === w.ana.id)).toBe(false);
     }
+  });
+});
+
+describe('receita recorrente prevista (revisão 2026-12-01)', () => {
+  it('entra como receita no corrente e no próximo; Bruno (mesmo casal) não vê; MCP igual à rota', async () => {
+    // Hoje 03/12/2026 (Ana, sem seed). Gasto já feito + salário fixo dia 15 + Netflix dia 20.
+    await lancar(w.ana, -50_000, '2026-12-02');
+    await recorrente(w.ana, 'Salário fixo', 600_000, 15, undefined, 'income');
+    await recorrente(w.ana, 'Netflix', 5_590, 20);
+    const s = await status(w.ana);
+    const c = s.current;
+    const n = s.next;
+    if (!c || !n) throw new Error('current/next');
+    expect(c.upcoming.recurringIncome).toMatchObject({ totalCents: 600_000, count: 1 });
+    expect(c.upcoming.recurringIncome.items[0]).toMatchObject({
+      description: 'Salário fixo',
+      chargeOn: '2026-12-15',
+      amountCents: 600_000,
+      bank: 'nubank',
+    });
+    expect(c.upcoming.recurring).toMatchObject({ totalCents: 5_590, count: 1 });
+    expect(c).toMatchObject({
+      incomeCents: 600_000,
+      launchedIncomeCents: 0,
+      expenseCents: 55_590,
+      launchedExpenseCents: 50_000,
+      hasIncome: true,
+      todayBalanceCents: -50_000,
+      closingCents: 544_410,
+      monthResultCents: 544_410,
+    });
+    expect(c.upcoming.incomeCents).toBe(600_000);
+    expect(c.income.totalCents).toBe(0);
+    expect(s.daily.find((p) => p.date === '2026-12-15')?.balanceCents).toBe(550_000);
+    expect(n).toMatchObject({
+      month: '2027-01',
+      incomeCents: 600_000,
+      launchedIncomeCents: 0,
+      expenseCents: 5_590,
+      hasIncome: true,
+      monthResultCents: 594_410,
+      closingCents: 544_410 + 594_410,
+    });
+    expect(n.recurringIncome.items[0]?.chargeOn).toBe('2027-01-15');
+    expect(n.income.totalCents).toBe(0);
+
+    // Bruno (mesmo casal da Ana) não vê nada; Laura/Sandro também não mudam.
+    const bruno = await status(w.bruno);
+    expect(bruno.empty).toBe(true);
+    const sandroBefore = await status(w.sandro);
+    expect(sandroBefore.current?.upcoming.recurringIncome.count).toBe(0);
+
+    // Token e MCP: mesmos números, texto com a receita prevista.
+    const { token } = await createToken(h, w.ana, ['read']);
+    expect(await status(w.ana, token)).toEqual(s);
+    const client = await mcpClient(h.server, token);
+    open.push(client);
+    const r = await callTool(client, 'get_balance_status', {});
+    expect(r.isError).toBe(false);
+    expect(r.text).toContain('receitas recorrentes ainda não lançadas R$ 6.000,00 (1)');
+    expect(r.text).toContain('- Receitas recorrentes do mês: R$ 6.000,00 (1)');
+    expect((r.data as { status: BalanceStatusDto }).status).toEqual(s);
+    const { token: brunoToken } = await createToken(h, w.bruno, ['read']);
+    const brunoClient = await mcpClient(h.server, brunoToken);
+    open.push(brunoClient);
+    const rb = await callTool(brunoClient, 'get_balance_status', {});
+    expect(rb.text).not.toContain('Salário fixo');
+    expect(rb.text).toContain('ainda não há lançamentos pessoais');
+  });
+
+  it('gerada no dia: deixa de ser prevista e vira receita lançada (sem contar 2×)', async () => {
+    await recorrente(w.ana, 'Salário fixo', 600_000, 3, undefined, 'income');
+    const s = await status(w.ana);
+    expect(s.current?.upcoming.recurringIncome.count).toBe(0);
+    expect(s.current?.launchedIncomeCents).toBe(600_000);
+    expect(s.current?.incomeCents).toBe(600_000);
+    expect(s.next?.recurringIncome.totalCents).toBe(600_000);
   });
 });

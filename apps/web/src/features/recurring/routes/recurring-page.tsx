@@ -87,8 +87,14 @@ export function RecurringPage() {
   const canceled = all
     .filter((r) => r.status === 'canceled')
     .sort((a, b) => (b.canceledAt ?? '').localeCompare(a.canceledAt ?? ''));
-  const started = active.filter((r) => !notStarted(r, today));
-  const later = active.length - started.length;
+  // Receitas recorrentes (só pessoal): com alguma já valendo, ganham o próprio resumo e o
+  // primeiro passa a contar só os gastos. Contagens são só texto; o dinheiro vem do `summary`.
+  const monthlyIncome = summary?.monthlyIncomeCents ?? 0;
+  const showIncome = !couple && monthlyIncome > 0;
+  const counted = showIncome ? active.filter((r) => r.type === 'expense') : active;
+  const started = counted.filter((r) => !notStarted(r, today));
+  const later = counted.length - started.length;
+  const incomeStarted = active.filter((r) => r.type === 'income' && !notStarted(r, today)).length;
   const nextUp = active.find((r) => r.nextOccurrenceOn !== null);
 
   // Diálogos pela URL: `?recorrente=novo` | `?recorrente=<id>`.
@@ -158,6 +164,8 @@ export function RecurringPage() {
       <span>
         <span aria-hidden="true">· </span>
         {[
+          // Os KPIs são neutros (sem sinal): a palavra diz que o próximo é uma entrada.
+          ...(nextUp.type === 'income' ? ['receita'] : []),
           nextDateText(nextUp.nextOccurrenceOn, today),
           ...(couple ? [paysText(findMember(members, nextUp.paidByUserId)).toLowerCase()] : []),
         ].join(' · ')}
@@ -190,7 +198,7 @@ export function RecurringPage() {
         lead={
           couple
             ? 'Despesas do casal com valor fixo, lançadas sozinhas todo mês e divididas meio a meio.'
-            : 'Despesas de valor fixo que o app lança sozinho todo mês, no dia da cobrança.'
+            : 'Despesas e receitas de valor fixo que o app lança sozinho todo mês, no dia certo.'
         }
         aside={all.length > 0 ? newButton('secondary') : undefined}
       />
@@ -213,10 +221,17 @@ export function RecurringPage() {
         <EmptyState
           title="Nenhum recorrente ainda"
           description={
-            <>
-              Cadastre uma despesa que se repete todo mês com o mesmo valor, como aluguel ou uma
-              assinatura, e o app lança sozinho no dia da cobrança.
-            </>
+            couple ? (
+              <>
+                Cadastre uma despesa do casal que se repete todo mês com o mesmo valor, como o
+                aluguel, e o app lança sozinho no dia da cobrança.
+              </>
+            ) : (
+              <>
+                Cadastre o que se repete todo mês com o mesmo valor, como aluguel, uma assinatura ou
+                um salário fixo, e o app lança sozinho no dia certo.
+              </>
+            )
           }
           action={
             <div className="flex flex-col items-start gap-3">
@@ -235,15 +250,22 @@ export function RecurringPage() {
         <>
           <KpiStrip
             aria-label="Resumo dos recorrentes"
-            className="desktop:max-w-3xl desktop:grid-cols-2"
+            className={
+              showIncome
+                ? // 3 tiles abaixo do desktop: o 3º (Próximo lançamento) ocupa as 2 colunas.
+                  'max-desktop:[&>*:nth-child(3)]:col-span-2 desktop:max-w-5xl desktop:grid-cols-3'
+                : 'desktop:max-w-3xl desktop:grid-cols-2'
+            }
           >
             <KpiStat
-              label={couple ? 'Por mês, no casal' : 'Por mês'}
+              label={couple ? 'Por mês, no casal' : showIncome ? 'Gastos por mês' : 'Por mês'}
               value={{ kind: 'money', cents: summary?.monthlyTotalCents ?? 0 }}
               hint={
                 started.length === 0 ? (
                   later > 0 ? (
                     `nenhum começou ainda · ${plural(later, 'começa depois', 'começam depois')}`
+                  ) : showIncome ? (
+                    'nenhum gasto ativo'
                   ) : (
                     'nenhum ativo'
                   )
@@ -264,14 +286,21 @@ export function RecurringPage() {
                   [
                     plural(
                       started.length,
-                      couple ? 'ativo' : 'recorrente ativo',
-                      couple ? 'ativos' : 'recorrentes ativos',
+                      couple ? 'ativo' : showIncome ? 'gasto ativo' : 'recorrente ativo',
+                      couple ? 'ativos' : showIncome ? 'gastos ativos' : 'recorrentes ativos',
                     ),
                     ...(later > 0 ? [plural(later, 'começa depois', 'começam depois')] : []),
                   ].join(' · ')
                 )
               }
             />
+            {showIncome ? (
+              <KpiStat
+                label="Receitas por mês"
+                value={{ kind: 'money', cents: monthlyIncome }}
+                hint={plural(incomeStarted, 'receita ativa', 'receitas ativas')}
+              />
+            ) : null}
             <KpiStat
               label="Próximo lançamento"
               value={nextUp ? { kind: 'money', cents: nextUp.amountCents } : { kind: 'empty' }}

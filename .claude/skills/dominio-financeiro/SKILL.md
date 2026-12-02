@@ -1,6 +1,6 @@
 ---
 name: dominio-financeiro
-description: Regras de negócio financeiras do projeto — tipos de transação, categorias, banco (só pessoal), orçamento, parcelamento, gastos recorrentes, regras do casal (50/50, quem pagou, acerto acumulado, privacidade) e interpretação de frases em pt-BR ("ontem", "50 conto", "R$ 1.200,50", "no casal"). Use ao implementar regras de domínio, casos de uso, tools MCP ou testes com frases reais.
+description: Regras de negócio financeiras do projeto — tipos de transação, categorias, banco (só pessoal), orçamento, parcelamento, recorrentes (despesa fixa; receita fixa só pessoal), regras do casal (50/50, quem pagou, acerto acumulado, privacidade) e interpretação de frases em pt-BR ("ontem", "50 conto", "R$ 1.200,50", "no casal"). Use ao implementar regras de domínio, casos de uso, tools MCP ou testes com frases reais.
 ---
 
 # Domínio financeiro
@@ -28,11 +28,14 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
   valor, data e tipo só parcela a parcela (422), porque mudá-los em lote desmontaria a soma e o
   calendário da compra. Tudo numa transação; não parcelado ignora o `scope`.
 
-- **Gasto recorrente** (ADR 0027, `recurring_expenses`): **só despesa de valor fixo** todo mês
-  (aluguel, Netflix). Receitas e contas variáveis (luz, água, gás) ficam de fora — um valor fixo
-  errado viraria lançamento errado todo mês sem ninguém notar. Campos como os do lançamento (banco
-  só no pessoal) + `dayOfMonth` (mês curto → último dia) e `startsOn`. No casal, `paid_by` dos
-  gerados = sempre quem criou; qualquer membro ativo edita/cancela.
+- **Recorrente** (ADR 0027 e revisão 2026-12-01, `recurring_expenses`): **só valor fixo** todo
+  mês — despesa (aluguel, Netflix; pessoal ou do casal) ou **receita só pessoal** (salário fixo).
+  Contas e salários variáveis (luz, água, gás, salário PJ/com extras) ficam de fora — um valor fixo
+  errado viraria lançamento errado todo mês sem ninguém notar. Receita no casal é recusada (o casal
+  só tem despesas; CHECK no banco) e a categoria tem de ser do mesmo tipo. `type` é imutável.
+  Campos como os do lançamento (banco só no pessoal) + `dayOfMonth` (mês curto → último dia) e
+  `startsOn`. No casal, `paid_by` dos gerados = sempre quem criou; qualquer membro ativo
+  edita/cancela.
   - Cursor `next_charge_on` = próxima cobrança não gerada; gerar trava a linha e avança o cursor.
     Por isso apagar ou mudar a data de um gerado **nunca** o faz voltar; UNIQUE(`recurring_id`,
     `recurring_month`) é a segunda barreira contra duplicar.
@@ -65,10 +68,11 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 - **Status financeiro** (ADR 0028, revisão 2026-11-29): saldo **transportado** só pessoal
   (veio + receitas − despesas = fim, que vira o veio do mês seguinte), do início até o **próximo
   mês** — nunca mais longe (depois dele não há previsão). Corrente = real + previsto (lançados com
-  data futura + recorrentes não gerados); próximo = todo previsto (veio = fim do corrente +
-  lançados com data nele − recorrentes daquele mês). **Resultado do mês** = receitas − gastos
-  lançados − recorrentes, sem o saldo anterior: neutro quanto ao dia em que a pessoa recebe (sem
-  ciclo de pagamento, sem fatura, sem receita recorrente). Hoje, série e mais baixo: só o corrente.
+  data futura + recorrentes não gerados, despesas e receitas); próximo = todo previsto (veio = fim do corrente +
+  lançados com data nele ± recorrentes daquele mês). **Resultado do mês** = receitas (inclusive
+  receita recorrente prevista) − gastos lançados − recorrentes de despesa, sem o saldo anterior:
+  neutro quanto ao dia em que a pessoa recebe (sem ciclo de pagamento, sem fatura). O "Previsto do
+  mês" do painel é só de despesas: receita recorrente não entra nele. Hoje, série e mais baixo: só o corrente.
 
 ## Interpretação de frases (pt-BR) — usada pelo Claude via MCP
 
@@ -87,7 +91,9 @@ description: Regras de negócio financeiras do projeto — tipos de transação,
 | "paguei 30 de uber no Inter"                | pessoal, `bank` other (qualquer banco fora da lista)                                    |
 | "paguei 150 da farmácia do casal no Nubank" | casal, **sem** `bank` (o banco citado é ignorado)                                       |
 | "Netflix de 55,90 todo dia 15 no Nubank"    | recorrente pessoal 5590, dia 15, nubank                                                 |
-| "luz todo dia 10" / "salário todo dia 5"    | **não** é recorrente (variável / receita): explicar e oferecer lançar o do mês          |
+| "salário de 5 mil todo dia 5 no Itaú"       | receita recorrente pessoal 500000, dia 5, itau — antes, confirmar que o valor é fixo    |
+| "luz todo dia 10" / salário que varia       | **não** é recorrente (variável): explicar e oferecer lançar o do mês                    |
+| "salário da casa todo mês, no casal"        | **não**: receita recorrente só no pessoal (o casal só tem despesas)                     |
 | sem menção a casal                          | pessoal                                                                                 |
 | "quanto vai sobrar em dezembro?"            | `get_balance_status` (dezembro = mês atual ou o próximo; depois dele não há previsão)   |
 | "como fica o mês que vem?"                  | `get_balance_status`, bloco "Próximo mês" (veio, receitas, gastos, recorrentes, fim)    |

@@ -11,10 +11,11 @@ import type { StartingBalance } from './starting-balance.js';
  * mês não entram em número nenhum.
  *
  * Mês corrente completo: real (data ≤ hoje) + previsto (lançamentos já existentes com data
- * depois de hoje no mês + cobranças de recorrentes pessoais ativos ainda não geradas no mês).
- * Próximo mês, todo previsto: veio = fim previsto do corrente; receitas e despesas já lançadas
- * com data nele + cobranças dos recorrentes pessoais ativos daquele mês. O previsto nunca é
- * gravado. Em cada mês, **resultado do mês** = receitas − despesas (com os recorrentes), sem o
+ * depois de hoje no mês + cobranças de recorrentes pessoais ativos ainda não geradas no mês —
+ * despesas recorrentes como gasto previsto e, desde 2026-12-01, receitas recorrentes como receita
+ * prevista). Próximo mês, todo previsto: veio = fim previsto do corrente; receitas e despesas já
+ * lançadas com data nele + cobranças dos recorrentes pessoais ativos daquele mês (despesas e
+ * receitas). O previsto nunca é gravado. Em cada mês, **resultado do mês** = receitas − despesas (com os recorrentes), sem o
  * saldo anterior; veio + resultado = fim do mês.
  */
 
@@ -49,7 +50,10 @@ export interface BalanceMonthRow extends FlowTotals {
   readonly monthResultCents: number;
   /** `past` = fechado; `current` = mês corrente (real + previsto); `next` = próximo (previsto). */
   readonly status: 'past' | 'current' | 'next';
-  /** Houve receita lançada no mês (no corrente: real ou com data futura no mês). */
+  /**
+   * Houve receita no mês (no corrente: real, com data futura no mês ou receita recorrente ainda
+   * não gerada; no próximo: lançada ou recorrente).
+   */
   readonly hasIncome: boolean;
 }
 
@@ -151,12 +155,16 @@ export interface NextMonthTimeline {
   readonly month: YearMonth;
   /** = `closingCents` do mês corrente. */
   readonly carryInCents: number;
-  /** Receitas já lançadas com data no próximo mês. */
+  /** `launchedIncomeCents + pendingRecurringIncomeCents`. */
   readonly incomeCents: number;
   /** Despesas já lançadas com data no próximo mês (parcelas e outras). */
   readonly launchedExpenseCents: number;
-  /** Σ cobranças dos recorrentes pessoais ativos no próximo mês. */
+  /** Σ cobranças das **despesas** recorrentes pessoais ativas no próximo mês. */
   readonly pendingRecurringCents: number;
+  /** Receitas já lançadas com data no próximo mês (sem as recorrentes). */
+  readonly launchedIncomeCents: number;
+  /** Σ cobranças das **receitas** recorrentes pessoais ativas no próximo mês. */
+  readonly pendingRecurringIncomeCents: number;
   /** `launchedExpenseCents + pendingRecurringCents`. */
   readonly expenseCents: number;
   /** Resultado do mês: `incomeCents − expenseCents` (sem o saldo anterior). */
@@ -180,8 +188,10 @@ export interface BalanceTimeline {
   readonly happened: FlowTotals;
   /** Lançamentos já existentes com data depois de hoje no mês (receitas e despesas). */
   readonly upcoming: FlowTotals;
-  /** Σ cobranças de recorrentes ainda não geradas no mês. */
+  /** Σ cobranças de **despesas** recorrentes ainda não geradas no mês. */
   readonly pendingRecurringCents: number;
+  /** Σ cobranças de **receitas** recorrentes ainda não geradas no mês (receita prevista). */
+  readonly pendingRecurringIncomeCents: number;
   /** Menor saldo de fim de dia no mês (real + previsto); 1ª data em caso de empate. */
   readonly lowest: { readonly date: CivilDate; readonly balanceCents: number };
   /** Lowest < 0: primeiro dia depois dele com saldo ≥ 0 no mês (`null` se não volta). */
@@ -200,7 +210,9 @@ const sum = (values: readonly number[]): number =>
  * lançamento podem faltar). `currentDays`: totais por dia do mês corrente (≥ `currentFrom`, o mês
  * inteiro, inclusive datas futuras). `pending`: cobranças ainda não geradas, já sem as de data ≤
  * ponto de partida. `nextFlow`: lançados no próximo mês (≥ `nextFrom`); `nextPending`: cobranças
- * dos recorrentes no próximo mês. A série, o "hoje", o mais baixo e o `recoversOn` são só do mês
+ * dos recorrentes no próximo mês. `pending`/`nextPending` são despesas recorrentes;
+ * `pendingIncome`/`nextPendingIncome` (opcionais), receitas recorrentes — mesma agenda, sinal
+ * oposto. A série, o "hoje", o mais baixo e o `recoversOn` são só do mês
  * corrente (preferência do usuário).
  */
 export function buildBalanceTimeline(input: {
@@ -212,6 +224,8 @@ export function buildBalanceTimeline(input: {
   readonly pending: readonly PendingCharge[];
   readonly nextFlow: FlowTotals;
   readonly nextPending: readonly PendingCharge[];
+  readonly pendingIncome?: readonly PendingCharge[];
+  readonly nextPendingIncome?: readonly PendingCharge[];
 }): BalanceTimeline {
   const { today, window } = input;
   const month = window.month;
@@ -250,7 +264,9 @@ export function buildBalanceTimeline(input: {
   };
   const pending = input.pending;
   const pendingRecurringCents = sum(pending.map((c) => c.amountCents));
-  const incomeCents = happened.incomeCents + upcoming.incomeCents;
+  const pendingIncome = input.pendingIncome ?? [];
+  const pendingRecurringIncomeCents = sum(pendingIncome.map((c) => c.amountCents));
+  const incomeCents = happened.incomeCents + upcoming.incomeCents + pendingRecurringIncomeCents;
   const expenseCents = happened.expenseCents + upcoming.expenseCents + pendingRecurringCents;
   const closingCents = carry + incomeCents - expenseCents;
   const hasIncome = incomeCents > 0;
@@ -271,18 +287,26 @@ export function buildBalanceTimeline(input: {
   const nextPendingCents = sum(
     input.nextPending.filter((c) => nextMonth.contains(c.chargeOn)).map((c) => c.amountCents),
   );
+  const nextPendingIncomeCents = sum(
+    (input.nextPendingIncome ?? [])
+      .filter((c) => nextMonth.contains(c.chargeOn))
+      .map((c) => c.amountCents),
+  );
   const nextExpenseCents = input.nextFlow.expenseCents + nextPendingCents;
-  const nextResult = input.nextFlow.incomeCents - nextExpenseCents;
+  const nextIncomeCents = input.nextFlow.incomeCents + nextPendingIncomeCents;
+  const nextResult = nextIncomeCents - nextExpenseCents;
   const next: NextMonthTimeline = {
     month: nextMonth,
     carryInCents: closingCents,
-    incomeCents: input.nextFlow.incomeCents,
+    incomeCents: nextIncomeCents,
+    launchedIncomeCents: input.nextFlow.incomeCents,
+    pendingRecurringIncomeCents: nextPendingIncomeCents,
     launchedExpenseCents: input.nextFlow.expenseCents,
     pendingRecurringCents: nextPendingCents,
     expenseCents: nextExpenseCents,
     monthResultCents: nextResult,
     closingCents: closingCents + nextResult,
-    hasIncome: input.nextFlow.incomeCents > 0,
+    hasIncome: nextIncomeCents > 0,
   };
   months.push({
     month: nextMonth,
@@ -303,6 +327,7 @@ export function buildBalanceTimeline(input: {
   };
   for (const d of days) add(d.date, d.incomeCents - d.expenseCents);
   for (const c of pending) add(effectiveChargeDate(c.chargeOn, today), -c.amountCents);
+  for (const c of pendingIncome) add(effectiveChargeDate(c.chargeOn, today), c.amountCents);
 
   const daily: BalancePoint[] = [];
   let balance = carry;
@@ -335,6 +360,7 @@ export function buildBalanceTimeline(input: {
     happened,
     upcoming,
     pendingRecurringCents,
+    pendingRecurringIncomeCents,
     lowest: { date: lowest.date, balanceCents: lowest.balanceCents },
     recoversOn,
     monthResultCents: incomeCents - expenseCents,

@@ -1,10 +1,6 @@
 import { CivilDate } from '../../../domain/civil-date.js';
-import { NotFoundError, ValidationError } from '../../../domain/errors.js';
-import {
-  RECURRING_NOT_EXPENSE_MESSAGE,
-  RecurringExpense,
-  type NewRecurringContext,
-} from '../../../domain/recurring-expense.js';
+import { NotFoundError } from '../../../domain/errors.js';
+import { RecurringExpense, type NewRecurringContext } from '../../../domain/recurring-expense.js';
 import type { Bank, PaymentMethod } from '../../../domain/transaction.js';
 import type { AccessScope } from '../../access-scope.js';
 import type { UnitOfWork } from '../../ports/repositories.js';
@@ -13,7 +9,7 @@ import { requireHousehold, resolveContext, todayIn, type ContextInput } from '..
 import { chargeDue, type RecurringChangeResult } from './recurring-view.js';
 
 export interface CreateRecurringExpenseInput extends ContextInput {
-  /** Só `expense`; `income` → erro claro (receita nunca é recorrente). */
+  /** Padrão `expense`. `income` só no pessoal (no casal → erro de validação claro). */
   readonly type?: 'expense' | 'income' | undefined;
   readonly description: string;
   readonly amountCents: number;
@@ -27,7 +23,7 @@ export interface CreateRecurringExpenseInput extends ContextInput {
 }
 
 /**
- * Cria um gasto recorrente (ADR 0027). Se a primeira cobrança é **hoje**, o lançamento sai já
+ * Cria um recorrente (ADR 0027): despesa (pessoal ou do casal) ou receita pessoal. Se a primeira cobrança é **hoje**, o lançamento sai já
  * na criação (mesma transação); datas anteriores nunca são preenchidas (sem retroativo). As
  * próximas ficam com a rotina diária.
  */
@@ -42,7 +38,6 @@ export class CreateRecurringExpense {
     scope: AccessScope,
     input: CreateRecurringExpenseInput,
   ): Promise<RecurringChangeResult> {
-    if (input.type === 'income') throw ValidationError.field('type', RECURRING_NOT_EXPENSE_MESSAGE);
     const context = resolveContext(scope, input);
     const today = todayIn(this.clock);
     const startsOn = input.startsOn ? CivilDate.parse(input.startsOn, 'startsOn') : today;
@@ -60,6 +55,7 @@ export class CreateRecurringExpense {
 
       const created = RecurringExpense.create(ctx, {
         id: this.ids.next(),
+        type: input.type ?? 'expense',
         description: input.description,
         amountCents: input.amountCents,
         category,

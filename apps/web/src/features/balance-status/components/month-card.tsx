@@ -32,8 +32,12 @@ type Next = NonNullable<Status['next']>;
 /** Origem do saldo = ponto de partida (a frase muda de forma). */
 const POINT = 'ponto';
 
-/** Linhas que cada cartão ocupa: cabeçalho, par, notas, título da conta + as 6 da conta. */
-const CARD_ROW_SPAN = 'desktop:row-span-10';
+/**
+ * Linhas que cada cartão ocupa: cabeçalho, par, notas, título da conta + as 6 da conta (7 com a
+ * linha das receitas recorrentes). Classes literais para o Tailwind encontrá-las.
+ */
+const CARD_ROW_SPAN = { base: 'desktop:row-span-10', withIncome: 'desktop:row-span-11' };
+const ACCOUNT_ROW_SPAN = { base: 'desktop:row-span-6', withIncome: 'desktop:row-span-7' };
 
 interface Carry {
   label: string;
@@ -165,8 +169,13 @@ interface MonthCardProps {
   carry: Carry;
   /** Entre o par e a conta: hoje, avisos, frase, ponto mais baixo. */
   notes: ReactNode;
-  /** As três linhas de fluxo (receitas, gastos lançados, recorrentes), sempre presentes. */
+  /**
+   * As linhas de fluxo: receitas, (receitas recorrentes), gastos lançados e recorrentes. As três
+   * fixas sempre aparecem; a das receitas recorrentes, nos dois cartões ou em nenhum.
+   */
   flowRows: ReactNode;
+  /** Há a linha "Receitas recorrentes a entrar" (os dois cartões dividem as mesmas linhas). */
+  withRecurringIncome: boolean;
 }
 
 /** O cartão comum aos dois meses: cabeçalho, par Resultado + Fim, notas e a conta. */
@@ -181,7 +190,9 @@ function MonthCard({
   carry,
   notes,
   flowRows,
+  withRecurringIncome,
 }: MonthCardProps) {
+  const span = withRecurringIncome ? 'withIncome' : 'base';
   const titleId = useId();
   const badgeId = useId();
   const name = formatMonthName(month);
@@ -191,7 +202,10 @@ function MonthCard({
     <section
       aria-labelledby={`${titleId} ${badgeId}`}
       data-testid={`month-card-${kind}`}
-      className={cn('flex min-w-0 flex-col desktop:grid desktop:grid-rows-subgrid', CARD_ROW_SPAN)}
+      className={cn(
+        'flex min-w-0 flex-col desktop:grid desktop:grid-rows-subgrid',
+        CARD_ROW_SPAN[span],
+      )}
     >
       {/* Fio cheio (em andamento) × tracejado (próximo) e o estado escrito: nunca só o traço. */}
       <header
@@ -243,7 +257,10 @@ function MonthCard({
       </h3>
       <ul
         aria-label={`A conta de ${name}`}
-        className="flex min-w-0 flex-col desktop:row-span-6 desktop:grid desktop:grid-rows-subgrid"
+        className={cn(
+          'flex min-w-0 flex-col desktop:grid desktop:grid-rows-subgrid',
+          ACCOUNT_ROW_SPAN[span],
+        )}
       >
         {flowRows}
         <li
@@ -309,12 +326,13 @@ const recurringItems = (
     description: string;
     amountCents: number;
   }[],
+  sign: 1 | -1,
 ): AccountItem[] =>
   rs.map((r) => ({
     key: `${r.recurringId}-${r.chargeOn}`,
     date: r.chargeOn,
     label: r.description,
-    cents: -r.amountCents,
+    cents: sign * r.amountCents,
   }));
 
 const lineOf = (items: readonly AccountItem[], total: number) =>
@@ -331,7 +349,7 @@ function RecurringRow({
   group: Current['upcoming']['recurring'];
   emptyHint: string;
 }) {
-  const items = recurringItems(group.items);
+  const items = recurringItems(group.items, -1);
   return (
     <AccountRow
       label="Recorrentes que ainda vão cair"
@@ -346,6 +364,36 @@ function RecurringRow({
       itemsLabel={`Ver ${plural(group.count, 'recorrente', 'recorrentes')}`}
     />
   );
+}
+
+/** "Receitas recorrentes a entrar" (ex.: salário fixo; só aparece quando há alguma). */
+function RecurringIncomeRow({
+  group,
+  emptyHint,
+}: {
+  group: Current['upcoming']['recurringIncome'];
+  emptyHint: string;
+}) {
+  const items = recurringItems(group.items, 1);
+  return (
+    <AccountRow
+      label="Receitas recorrentes a entrar"
+      hint={
+        group.count > 0
+          ? `${plural(group.count, 'recorrente', 'recorrentes')} · ${lineOf(items, group.count)}`
+          : emptyHint
+      }
+      value={<Flow cents={group.totalCents} />}
+      items={items}
+      total={group.count}
+      itemsLabel={`Ver ${plural(group.count, 'receita recorrente', 'receitas recorrentes')}`}
+    />
+  );
+}
+
+/** Algum dos dois meses tem receita recorrente a entrar (a linha vai para os dois cartões). */
+export function hasRecurringIncome(current: Current, next: Next | null): boolean {
+  return current.upcoming.recurringIncome.count > 0 || (next?.recurringIncome.count ?? 0) > 0;
 }
 
 /** De onde veio o saldo do começo do mês corrente. */
@@ -391,16 +439,27 @@ export interface CurrentMonthCardProps {
   current: Current;
   /** Tudo começa no próximo mês: o corrente aparece zerado (sem hoje nem ponto mais baixo). */
   startsNext: boolean;
+  /** Mostra a linha "Receitas recorrentes a entrar" (`hasRecurringIncome`). */
+  withRecurringIncome: boolean;
 }
 
 /** Mês corrente: o par, "Hoje", avisos, o ponto mais baixo e a conta do mês inteiro. */
-export function CurrentMonthCard({ status, current, startsNext }: CurrentMonthCardProps) {
+export function CurrentMonthCard({
+  status,
+  current,
+  startsNext,
+  withRecurringIncome,
+}: CurrentMonthCardProps) {
   const { today, startingPoint, countedFrom } = status;
   const { happened, upcoming } = current;
   const name = formatMonthName(current.month);
   const { carry, closingHint, origin } = currentCarry(current, startingPoint, startsNext);
   const { income, expenses } = current;
-  const nothing = income.count === 0 && expenses.count === 0 && upcoming.recurring.count === 0;
+  const nothing =
+    income.count === 0 &&
+    expenses.count === 0 &&
+    upcoming.recurring.count === 0 &&
+    upcoming.recurringIncome.count === 0;
 
   // Listas do mês inteiro (as que já entraram e as com data marcada), prontas da API.
   const incomeItems = toItems(income.items, 1);
@@ -454,21 +513,29 @@ export function CurrentMonthCard({ status, current, startsNext }: CurrentMonthCa
       closingHint={closingHint}
       carry={carry}
       notes={notes}
+      withRecurringIncome={withRecurringIncome}
       flowRows={
         <>
           <AccountRow
-            label="Receitas do mês"
+            label="Receitas lançadas"
             hint={
               income.count > 0
                 ? `${plural(income.count, 'lançamento', 'lançamentos')} · ${lineOf(incomeItems, income.count)}`
                 : 'nenhuma lançada'
             }
-            value={<Flow cents={current.incomeCents} />}
+            // Só as lançadas: as receitas recorrentes a entrar têm a linha delas.
+            value={<Flow cents={current.launchedIncomeCents} />}
             items={incomeItems}
             total={income.count}
             moreLink={{ month: current.month }}
             itemsLabel={`Ver ${plural(income.count, 'receita', 'receitas')}`}
           />
+          {withRecurringIncome ? (
+            <RecurringIncomeRow
+              group={upcoming.recurringIncome}
+              emptyHint="nenhuma a entrar neste mês"
+            />
+          ) : null}
           <AccountRow
             label="Gastos lançados"
             hint={
@@ -492,14 +559,19 @@ export function CurrentMonthCard({ status, current, startsNext }: CurrentMonthCa
 export interface NextMonthCardProps {
   current: Current;
   next: Next;
+  /** Mostra a linha "Receitas recorrentes a entrar" (`hasRecurringIncome`). */
+  withRecurringIncome: boolean;
 }
 
 /** Próximo mês: só a conta (sem hoje, gráfico nem ponto mais baixo). */
-export function NextMonthCard({ current, next }: NextMonthCardProps) {
+export function NextMonthCard({ current, next, withRecurringIncome }: NextMonthCardProps) {
   const name = formatMonthName(next.month);
   const currentName = formatMonthName(current.month);
   const nothing =
-    next.income.count === 0 && next.expenses.count === 0 && next.recurring.count === 0;
+    next.income.count === 0 &&
+    next.expenses.count === 0 &&
+    next.recurring.count === 0 &&
+    next.recurringIncome.count === 0;
   const incomeItems = toItems(next.income.items, 1);
   const expenseItems = toItems(next.expenses.items, -1);
   const { from: firstDay, to: lastDay } = monthRange(next.month);
@@ -541,21 +613,25 @@ export function NextMonthCard({ current, next }: NextMonthCardProps) {
       closingHint={`com o que veio de ${currentName}`}
       carry={{ label: `Veio de ${currentName}`, hint: `fim previsto de ${currentName}` }}
       notes={notes}
+      withRecurringIncome={withRecurringIncome}
       flowRows={
         <>
           <AccountRow
-            label="Receitas do mês"
+            label="Receitas lançadas"
             hint={
               next.income.count > 0
                 ? `${String(next.income.count)} com data em ${name} · ${lineOf(incomeItems, next.income.count)}`
                 : `nenhuma com data em ${name}`
             }
-            value={<Flow cents={next.incomeCents} />}
+            value={<Flow cents={next.launchedIncomeCents} />}
             items={incomeItems}
             total={next.income.count}
             moreLink={{ month: next.month }}
             itemsLabel={`Ver ${plural(next.income.count, 'receita', 'receitas')}`}
           />
+          {withRecurringIncome ? (
+            <RecurringIncomeRow group={next.recurringIncome} emptyHint={`nenhuma em ${name}`} />
+          ) : null}
           <AccountRow
             label="Gastos lançados"
             hint={

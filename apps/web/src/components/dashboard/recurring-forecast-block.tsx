@@ -94,8 +94,9 @@ export function RecurringForecastBlock({
     lists.flatMap((l) => (l.data?.items ?? []).map((r) => [r.id, r] as const)),
   );
   const listsReady = lists.every((l) => l.isSuccess || l.isError);
+  // Receita recorrente não entra no previsto (só despesas): só elas ativas = nenhum gasto.
   const noneActive = lists.every(
-    (l) => l.isSuccess && !l.data.items.some((r) => r.status === 'active'),
+    (l) => l.isSuccess && !l.data.items.some((r) => r.status === 'active' && r.type === 'expense'),
   );
 
   const monthName = formatMonthName(month);

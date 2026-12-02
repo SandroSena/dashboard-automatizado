@@ -149,6 +149,8 @@ describe('HTTP sem banco', () => {
     const listed = JSON.stringify(paths['/api/recurring']?.get);
     expect(listed).toContain('"monthlyTotalCents"');
     expect(listed).toContain('"yourShareCents"');
+    expect(listed).toContain('"monthlyIncomeCents"');
+    expect(created).toContain('"income"');
     expect(Object.keys(paths['/api/recurring/preview'] ?? {})).toEqual(['post']);
     const preview = JSON.stringify(paths['/api/recurring/preview']?.post);
     expect(preview).toContain('"recurringId"');

@@ -11,11 +11,14 @@ import {
 import { descriptionSchema, transactionSchema } from './transactions.js';
 
 /**
- * Gastos recorrentes (ADR 0027): **despesa de valor fixo** lançada automaticamente todo mês no
- * dia de cobrança (mês sem esse dia → último dia), até ser cancelada. Receitas e contas de valor
- * variável (luz, água, gás) não são recorrentes.
+ * Recorrentes (ADR 0027): lançamento de **valor fixo** gerado automaticamente todo mês no dia de
+ * cobrança (mês sem esse dia → último dia), até ser cancelado. Despesa (pessoal ou do casal) ou
+ * — revisão 2026-12-01 — **receita só pessoal** (ex.: salário fixo). Contas e receitas de valor
+ * variável (luz, água, gás, salário variável) não são recorrentes. O tipo não muda depois de
+ * criado.
  */
-export const RECURRING_ONLY_FIXED_EXPENSE = 'Recorrente é só para despesa de valor fixo';
+export const RECURRING_HOUSEHOLD_ONLY_EXPENSE =
+  'No casal, recorrente é só despesa: receita recorrente só no pessoal';
 
 /** Dia de cobrança (1–31). */
 export const dayOfMonthSchema = z.number().int().min(1).max(31);
@@ -27,6 +30,8 @@ export const recurringSchema = z.object({
   id: z.uuid(),
   context: contextKindSchema,
   householdId: z.uuid().nullable(),
+  /** `expense` (pessoal ou casal) ou `income` (só pessoal). Imutável depois de criado. */
+  type: transactionTypeSchema,
   description: z.string(),
   amountCents: positiveCentsSchema,
   category: categoryRefSchema,
@@ -57,9 +62,10 @@ export const recurringSchema = z.object({
 export type RecurringDto = z.infer<typeof recurringSchema>;
 
 /**
- * `POST /api/recurring`. `type` é opcional e só aceita despesa (`income` → 400 com
- * "Recorrente é só para despesa de valor fixo"). `bank` obrigatório no pessoal e proibido no
- * casal (mesmas regras do lançamento). `startsOn` padrão = hoje (São Paulo).
+ * `POST /api/recurring`. `type` opcional, padrão `expense`; `income` só no pessoal (casal → 400
+ * "No casal, recorrente é só despesa…"). A categoria tem de ser do mesmo tipo (422). `bank`
+ * obrigatório no pessoal e proibido no casal (mesmas regras do lançamento). `startsOn` padrão =
+ * hoje (São Paulo).
  */
 export const createRecurringBodySchema = z
   .object({
@@ -75,8 +81,8 @@ export const createRecurringBodySchema = z
   })
   .superRefine((v, ctx) => {
     refineContext(v, ctx);
-    if (v.type === 'income') {
-      ctx.addIssue({ code: 'custom', path: ['type'], message: RECURRING_ONLY_FIXED_EXPENSE });
+    if (v.type === 'income' && v.context === 'household') {
+      ctx.addIssue({ code: 'custom', path: ['type'], message: RECURRING_HOUSEHOLD_ONLY_EXPENSE });
     }
     if (v.context === 'household' && v.bank !== undefined) {
       ctx.addIssue({
@@ -95,9 +101,11 @@ export type CreateRecurringBody = z.infer<typeof createRecurringBodySchema>;
  * `PATCH /api/recurring/:id`. Vale a partir da próxima cobrança ainda não lançada (inclusive a
  * deste mês, se ainda não saiu); lançamentos já gerados não mudam. `startsOn` só antes da 1ª
  * cobrança; `bank` só no pessoal (não volta a ficar vazio). Cancelado → 409 `recurring_canceled`.
+ * `type` é imutável: aceito só para conferência — diferente do atual → 422.
  */
 export const updateRecurringBodySchema = z
   .object({
+    type: transactionTypeSchema.optional(),
     description: descriptionSchema.optional(),
     amountCents: positiveCentsSchema.optional(),
     categoryId: z.uuid().optional(),
@@ -144,11 +152,16 @@ export type ListRecurringQuery = z.infer<typeof listRecurringQuerySchema>;
  * mesmo com `status=all`.
  */
 export const recurringSummarySchema = z.object({
-  /** Σ `amountCents` dos ativos já iniciados da lista (no casal, o valor cheio). */
+  /** Σ `amountCents` das **despesas** ativas já iniciadas da lista (no casal, o valor cheio). */
   monthlyTotalCents: z.number().int().min(0),
   /**
+   * Σ `amountCents` das **receitas** recorrentes ativas já iniciadas da lista (só pessoais; com
+   * `context=household` é sempre 0).
+   */
+  monthlyIncomeCents: z.number().int().min(0),
+  /**
    * Só com `context=household` ("sua metade"); `null` em `personal`/`all`. Somado recorrente a
-   * recorrente pela regra 50/50: quem criou (o `paidByUserId` dos gerados) arca com o centavo
+   * recorrente pela regra 50/50 (só despesas — o casal não tem receita): quem criou (o `paidByUserId` dos gerados) arca com o centavo
    * ímpar, o outro membro deve `floor(amountCents/2)`. Ex.: 8975 criado por Sandro → Sandro
    * 4488, Laura 4487.
    */

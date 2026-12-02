@@ -1,5 +1,5 @@
 {
-  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco. Edição de parcelado (update_transaction com scope): os ids das compras do setup são fixos — compra i (1ª = 0), parcela n → 3000000i-0000-7000-8000-<n com 12 dígitos>. Recorrentes (add_recurring): só despesa de VALOR FIXO; receita ou conta variável (luz, água) vira pergunta/recusa, nunca add_recurring.",
+  "$comment": "Corpus de frases pt-BR → chamadas de tool esperadas (skill dominio-financeiro). Documentação para o modelo/humanos e teste: os args precisam passar no schema da tool e, quando há 'expect', o lançamento resultante é conferido com o backend falso. Hoje = 2026-11-24 (terça-feira), quem fala = Sandro, casal 'Sandro & Laura'. Banco (bank) só existe no pessoal: lançamento pessoal sem banco vira pergunta ('Em qual banco…?'); no casal o bank é omitido, mesmo que a frase cite um banco. Edição de parcelado (update_transaction com scope): os ids das compras do setup são fixos — compra i (1ª = 0), parcela n → 3000000i-0000-7000-8000-<n com 12 dígitos>. Recorrentes (add_recurring): só VALOR FIXO — despesa (pessoal ou casal) ou receita SÓ PESSOAL (type income, ex.: salário fixo); conta ou receita variável (luz, água, salário variável/PJ) e receita no casal viram pergunta/recusa, nunca add_recurring.",
   "today": "2026-11-24",
   "speaker": "Sandro",
   "household": {
@@ -1112,7 +1112,35 @@
         "structured": {
           "items": []
         },
-        "text": "Nenhum gasto recorrente ativo."
+        "text": "Nenhum recorrente ativo."
+      }
+    },
+    {
+      "frase": "meu salário fixo de 6 mil cai todo dia 5 no Itaú, cadastra como recorrente",
+      "tool": "add_recurring",
+      "args": {
+        "type": "income",
+        "description": "Salário",
+        "amount_cents": 600000,
+        "category": "salary",
+        "day_of_month": 5,
+        "bank": "itau"
+      },
+      "expect": {
+        "structured": {
+          "recurring": {
+            "context": "personal",
+            "type": "income",
+            "amountCents": 600000,
+            "dayOfMonth": 5,
+            "bank": "itau",
+            "category": {
+              "systemKey": "salary"
+            }
+          },
+          "generated": []
+        },
+        "text": "Recorrente criado: Receita · R$ 6.000,00 · Salário · Salário · todo dia 5 · Pessoal · Itaú. Próximos lançamentos: 05/12, 05/01/2027, 05/02/2027."
       }
     },
     {
@@ -1124,8 +1152,20 @@
     {
       "frase": "recebo salário todo dia 5, cadastra pra mim",
       "ask": true,
-      "motivo": "Receita nunca é recorrente (recusar; add_recurring é só despesa).",
-      "pergunta": "Recorrente é só para despesas de valor fixo, então o salário não entra. Quando ele cair, posso lançar como receita — quer lançar o deste mês?"
+      "motivo": "Receita recorrente só se o valor for FIXO (e pessoal, com banco): falta confirmar o valor fixo, o valor e o banco.",
+      "pergunta": "O salário é sempre o mesmo valor? Se for fixo, cadastro como receita recorrente todo dia 5 — qual o valor e em qual banco ele cai? Se variar, é melhor lançar mês a mês."
+    },
+    {
+      "frase": "meu salário de PJ cai todo dia 10, cada mês é um valor",
+      "ask": true,
+      "motivo": "Receita de valor variável nunca é recorrente.",
+      "pergunta": "Como o valor muda todo mês, não dá para cadastrar como recorrente (só valores fixos). Quer lançar o deste mês? Quanto foi e em qual banco?"
+    },
+    {
+      "frase": "o aluguel que a gente recebe do apartamento, 1.500 todo dia 10, põe no casal",
+      "ask": true,
+      "motivo": "No casal recorrente é só despesa: receita recorrente só no pessoal.",
+      "pergunta": "No casal só entram despesas, então essa receita não pode ser recorrente do casal. Quer cadastrar como receita recorrente pessoal? Em qual banco ela cai?"
     },
     {
       "frase": "a água vem todo dia 20, põe pra lançar sozinho",

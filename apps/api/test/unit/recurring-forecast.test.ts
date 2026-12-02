@@ -626,3 +626,32 @@ describe('Ainda vai cair: lançados com data futura no mês em andamento (revis�
     expect(d.spentSoFarCents).toBe(n * 100);
   });
 });
+
+describe('receita recorrente fica fora do Previsto do mês (revisão 2026-12-01)', () => {
+  it('pessoal, consolidado e detalhes: só despesas recorrentes', async () => {
+    const env = await setup('2026-11-24');
+    await env.personalRec(sandro);
+    await env.personalRec(sandro, {
+      type: 'income',
+      description: 'Salário',
+      amountCents: 600_000,
+      categoryId: env.store.categories.find(
+        (c) =>
+          c.systemKey === 'salary' &&
+          c.context.kind === 'personal' &&
+          c.context.ownerId === 'sandro',
+      )?.id,
+      dayOfMonth: 27,
+    });
+    const f = await env.personal(sandro);
+    expect(f.recurringCents).toBe(5_590);
+    expect(f.items.map((i) => i.recurring.props.description)).toEqual(['Netflix']);
+    const c = await env.forecast.execute(sandro, { context: 'personal', consolidated: true });
+    expect(c.recurringCents).toBe(5_590);
+    const det = await env.details.execute(sandro, { context: 'personal' });
+    expect(det.recurring.items.every((i) => i.recurring.isExpense)).toBe(true);
+    expect(det.recurring.totalCents).toBe(5_590);
+    const next = await env.personal(sandro, '2026-12');
+    expect(next.recurringCents).toBe(5_590);
+  });
+});

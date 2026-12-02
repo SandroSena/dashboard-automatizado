@@ -28,7 +28,8 @@ import { Household } from '../../src/domain/household.js';
 import {
   chargeDateIn,
   firstChargeOnOrAfter,
-  RECURRING_NOT_EXPENSE_MESSAGE,
+  RECURRING_HOUSEHOLD_INCOME_MESSAGE,
+  RECURRING_TYPE_IMMUTABLE_MESSAGE,
   summarizeRecurring,
 } from '../../src/domain/recurring-expense.js';
 import { InMemoryStore } from '../support/in-memory.js';
@@ -210,14 +211,12 @@ describe('CreateRecurringExpense', () => {
     ]);
   });
 
-  it('receita → 422 claro; categoria de receita → 422; banco no casal / sem banco no pessoal', async () => {
+  it('categoria de outro tipo → 422; banco no casal / sem banco no pessoal', async () => {
     const { netflix, aluguel, cat } = await setup();
-    await expect(netflix(sandro, { type: 'income' })).rejects.toThrow(
-      RECURRING_NOT_EXPENSE_MESSAGE,
-    );
     await expect(netflix(sandro, { categoryId: cat('sandro', 'salary') })).rejects.toThrow(
-      /despesa de valor fixo/,
+      /categoria de despesa/,
     );
+    await expect(netflix(sandro, { type: 'income' })).rejects.toThrow(/categoria de receita/);
     await expect(aluguel(sandro, { bank: 'nubank' })).rejects.toThrow(/não tem banco/);
     await expect(netflix(sandro, { bank: undefined })).rejects.toThrow(/Informe o banco/);
     await expect(netflix(sandro, { dayOfMonth: 32 })).rejects.toBeInstanceOf(ValidationError);
@@ -602,5 +601,111 @@ describe('ListTransactions: filtro recurringId', () => {
     expect((await page(ana, a.recurring.id)).items).toEqual([]);
     // Casal: os dois membros veem os gerados do casal.
     expect((await page(laura, a.recurring.id)).items).toHaveLength(2);
+  });
+});
+
+describe('receita recorrente (revisão 2026-12-01: só pessoal)', () => {
+  const salario = (
+    create: Awaited<ReturnType<typeof setup>>['create'],
+    cat: Awaited<ReturnType<typeof setup>>['cat'],
+    scope: AccessScope = sandro,
+    extra: Record<string, unknown> = {},
+  ) =>
+    create.execute(scope, {
+      context: 'personal',
+      type: 'income',
+      description: 'Salário',
+      amountCents: 600_000,
+      categoryId: cat(scope.userId, 'salary'),
+      bank: 'itau',
+      paymentMethod: 'transfer',
+      dayOfMonth: 5,
+      ...extra,
+    });
+
+  it('pessoal ok: tipo income; gera lançamentos de receita (na criação e na rotina)', async () => {
+    const { create, cat, clock, job, generated, store } = await setup('2026-11-05');
+    const r = await salario(create, cat);
+    expect(r.recurring.type).toBe('income');
+    const first = r.generated[0]?.transaction.props;
+    expect(first?.type).toBe('income');
+    expect(first?.bank).toBe('itau');
+    expect(first?.amount.cents).toBe(600_000);
+    clock.at('2027-01-06');
+    expect((await job.execute()).generated).toBe(2);
+    expect(generated(r.recurring.id)).toEqual(['2026-11-05', '2026-12-05', '2027-01-05']);
+    expect(
+      store.transactions
+        .filter((t) => t.props.recurrence?.recurringId === r.recurring.id)
+        .every((t) => t.props.type === 'income'),
+    ).toBe(true);
+  });
+
+  it('casal → recusado com mensagem clara; categoria de despesa → recusada', async () => {
+    const { create, cat } = await setup();
+    await expect(
+      create.execute(sandro, {
+        context: 'household',
+        householdId: 'casa',
+        type: 'income',
+        description: 'Aluguel recebido',
+        amountCents: 100_000,
+        categoryId: cat('casa', 'housing'),
+        dayOfMonth: 5,
+      }),
+    ).rejects.toThrow(RECURRING_HOUSEHOLD_INCOME_MESSAGE);
+    await expect(
+      salario(create, cat, sandro, { categoryId: cat('sandro', 'subscriptions') }),
+    ).rejects.toThrow(/categoria de receita/);
+  });
+
+  it('tipo é imutável: PATCH com outro tipo → validação; mesmo tipo passa', async () => {
+    const { create, cat, update, netflix } = await setup();
+    const r = await salario(create, cat);
+    await expect(
+      update.execute(sandro, r.recurring.id, {
+        type: 'expense',
+        categoryId: cat('sandro', 'other'),
+      }),
+    ).rejects.toThrow(RECURRING_TYPE_IMMUTABLE_MESSAGE);
+    await expect(
+      update.execute(sandro, r.recurring.id, { type: 'expense' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    const same = await update.execute(sandro, r.recurring.id, {
+      type: 'income',
+      amountCents: 650_000,
+    });
+    expect(same.recurring.props.amount.cents).toBe(650_000);
+    // Despesa não vira receita (nem trocando para uma categoria de receita).
+    const n = await netflix();
+    await expect(
+      update.execute(sandro, n.recurring.id, { categoryId: cat('sandro', 'salary') }),
+    ).rejects.toThrow(/categoria de despesa/);
+  });
+
+  it('resumo: monthlyTotal só despesas, monthlyIncome só receitas; isolamento', async () => {
+    const { create, cat, netflix, aluguel, list, get } = await setup();
+    const r = await salario(create, cat);
+    await salario(create, cat, sandro, { description: 'Futuro', startsOn: '2026-12-10' });
+    await netflix();
+    await aluguel();
+    const personal = await list.execute(sandro, { context: 'personal', status: 'active' });
+    expect(personal.summary.monthlyTotal.cents).toBe(5_590);
+    expect(personal.summary.monthlyIncome.cents).toBe(600_000);
+    const all = await list.execute(sandro, { context: 'all', status: 'active' });
+    expect(all.summary.monthlyTotal.cents).toBe(5_590 + 250_001);
+    expect(all.summary.monthlyIncome.cents).toBe(600_000);
+    const casa = await list.execute(sandro, {
+      context: 'household',
+      householdId: 'casa',
+      status: 'active',
+    });
+    expect(casa.summary.monthlyIncome.cents).toBe(0);
+    // Laura (mesmo casal) e Ana não veem a receita recorrente de Sandro.
+    const lauraAll = await list.execute(laura, { context: 'all', status: 'all' });
+    expect(lauraAll.items.some((i) => i.recurring.type === 'income')).toBe(false);
+    expect(lauraAll.summary.monthlyIncome.cents).toBe(0);
+    await expect(get.execute(laura, r.recurring.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(get.execute(ana, r.recurring.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

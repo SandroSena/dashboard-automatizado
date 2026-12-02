@@ -48,12 +48,15 @@ export interface BalanceStatusCurrent {
   readonly carryInSource: CarryInSource;
   readonly todayBalanceCents: number;
   readonly closingCents: number;
+  /** Receitas do mês inteiro: lançadas + receitas recorrentes ainda não geradas. */
   readonly incomeCents: number;
   readonly expenseCents: number;
   /** Resultado do mês: `incomeCents − expenseCents` (com recorrentes; sem o saldo anterior). */
   readonly monthResultCents: number;
   /** Despesas lançadas no mês inteiro (já aconteceu + com data futura; sem os recorrentes a cair). */
   readonly launchedExpenseCents: number;
+  /** Receitas lançadas no mês inteiro (sem as receitas recorrentes a cair). */
+  readonly launchedIncomeCents: number;
   readonly hasIncome: boolean;
   /** Receitas lançadas no mês inteiro (dias contados), mesmo formato do `next.income`. */
   readonly income: FutureGroup<FutureTransactionItem>;
@@ -76,7 +79,10 @@ export interface BalanceStatusCurrent {
     readonly expenseCents: number;
     readonly futureIncome: FutureGroup<FutureTransactionItem>;
     readonly futureExpenses: FutureGroup<FutureTransactionItem>;
+    /** Despesas recorrentes ainda não geradas no mês. */
     readonly recurring: FutureGroup<PendingRecurringItem>;
+    /** Receitas recorrentes ainda não geradas no mês (receita prevista). */
+    readonly recurringIncome: FutureGroup<PendingRecurringItem>;
   };
   readonly lowest: { readonly date: CivilDate; readonly balanceCents: number };
   readonly recoversOn: CivilDate | null;
@@ -89,7 +95,10 @@ export interface BalanceStatusNext {
   readonly period: Period;
   /** = `closingCents` do mês corrente. */
   readonly carryInCents: number;
+  /** Receitas lançadas + receitas recorrentes. */
   readonly incomeCents: number;
+  /** Receitas lançadas com data no mês (= `income.totalCents`). */
+  readonly launchedIncomeCents: number;
   /** Despesas lançadas + recorrentes. */
   readonly expenseCents: number;
   /** Despesas lançadas com data no mês (= `expenses.totalCents`). */
@@ -101,8 +110,10 @@ export interface BalanceStatusNext {
   readonly income: FutureGroup<FutureTransactionItem>;
   /** Despesas já lançadas com data no próximo mês (parcelas e outras). */
   readonly expenses: FutureGroup<FutureTransactionItem>;
-  /** Cobranças dos recorrentes pessoais ativos no próximo mês (mesma agenda do `forecastCharges`). */
+  /** Cobranças das despesas recorrentes pessoais ativas no próximo mês (agenda do `forecastCharges`). */
   readonly recurring: FutureGroup<PendingRecurringItem>;
+  /** Cobranças das receitas recorrentes pessoais ativas no próximo mês (mesma agenda). */
+  readonly recurringIncome: FutureGroup<PendingRecurringItem>;
 }
 
 export interface BalanceStatus {
@@ -123,8 +134,9 @@ export interface BalanceStatus {
  * dele; nada de casal, nem a metade). Saldo transportado mês a mês do início até o **próximo
  * mês**; mês corrente completo = real (data ≤ hoje) + previsto (lançamentos já existentes com
  * data futura no mês + cobranças de recorrentes pessoais ativos ainda não geradas, pela mesma
- * agenda do `forecastCharges`). Próximo mês = veio (fim previsto do corrente) + lançados com data
- * nele − cobranças dos recorrentes daquele mês. Depois do próximo mês nada entra.
+ * agenda do `forecastCharges`: despesas recorrentes como gasto previsto, receitas recorrentes como
+ * receita prevista). Próximo mês = veio (fim previsto do corrente) + lançados com data nele ±
+ * cobranças dos recorrentes daquele mês. Depois do próximo mês nada entra.
  *
  * Agregações no banco (min de data, totais por mês, totais por dia do mês corrente, totais do
  * próximo mês); em memória só as listas (limitadas) e os recorrentes ativos.
@@ -150,19 +162,23 @@ export class GetBalanceStatus {
         context: personal,
         status: 'active',
       });
-      const chargesOf = (m: YearMonth): RecurringForecastCharge[] =>
+      const allChargesOf = (m: YearMonth): RecurringForecastCharge[] =>
         forecastCharges(recurringList, { month: m, today, viewerUserId: scope.userId }).filter(
           (c) => !after || c.chargeOn.isAfter(after),
         );
-      const charges = chargesOf(month);
-      const nextCharges = chargesOf(nextMonth);
+      const allCharges = allChargesOf(month);
+      const allNextCharges = allChargesOf(nextMonth);
+      const charges = allCharges.filter((c) => c.recurring.isExpense);
+      const nextCharges = allNextCharges.filter((c) => c.recurring.isExpense);
+      const incomeCharges = allCharges.filter((c) => !c.recurring.isExpense);
+      const nextIncomeCharges = allNextCharges.filter((c) => !c.recurring.isExpense);
 
       const window = planBalanceWindow({
         today,
         startingPoint,
         firstTransactionOn: first,
-        hasPendingCharges: charges.length > 0,
-        hasNextPendingCharges: nextCharges.length > 0,
+        hasPendingCharges: allCharges.length > 0,
+        hasNextPendingCharges: allNextCharges.length > 0,
       });
       if (window.empty) {
         return {
@@ -214,6 +230,8 @@ export class GetBalanceStatus {
         pending: toPending(charges),
         nextFlow: { incomeCents: nextTotals.incomeCents, expenseCents: nextTotals.expenseCents },
         nextPending: toPending(nextCharges),
+        pendingIncome: toPending(incomeCharges),
+        nextPendingIncome: toPending(nextIncomeCharges),
       });
 
       const happenedPeriod =
@@ -293,9 +311,10 @@ export class GetBalanceStatus {
           expenseCents: lastCurrent.expenseCents,
           monthResultCents: timeline.monthResultCents,
           launchedExpenseCents: timeline.happened.expenseCents + timeline.upcoming.expenseCents,
+          launchedIncomeCents: timeline.happened.incomeCents + timeline.upcoming.incomeCents,
           hasIncome: timeline.hasIncome,
           income: {
-            totalCents: lastCurrent.incomeCents,
+            totalCents: timeline.happened.incomeCents + timeline.upcoming.incomeCents,
             count: currentTotals.incomeCount,
             items: await listed(currentPeriod, 'income'),
           },
@@ -314,7 +333,7 @@ export class GetBalanceStatus {
           },
           upcoming: {
             period: upcomingPeriod,
-            incomeCents: timeline.upcoming.incomeCents,
+            incomeCents: timeline.upcoming.incomeCents + timeline.pendingRecurringIncomeCents,
             expenseCents: timeline.upcoming.expenseCents + timeline.pendingRecurringCents,
             futureIncome: {
               totalCents: timeline.upcoming.incomeCents,
@@ -327,6 +346,7 @@ export class GetBalanceStatus {
               items: await listed(upcomingPeriod, 'expense'),
             },
             recurring: recurringGroup(charges),
+            recurringIncome: recurringGroup(incomeCharges),
           },
           lowest: timeline.lowest,
           recoversOn: timeline.recoversOn,
@@ -336,13 +356,14 @@ export class GetBalanceStatus {
           period: nextPeriod,
           carryInCents: n.carryInCents,
           incomeCents: n.incomeCents,
+          launchedIncomeCents: n.launchedIncomeCents,
           expenseCents: n.expenseCents,
           launchedExpenseCents: n.launchedExpenseCents,
           monthResultCents: n.monthResultCents,
           closingCents: n.closingCents,
           hasIncome: n.hasIncome,
           income: {
-            totalCents: n.incomeCents,
+            totalCents: n.launchedIncomeCents,
             count: nextTotals.incomeCount,
             items: await listed(nextPeriod, 'income'),
           },
@@ -352,6 +373,7 @@ export class GetBalanceStatus {
             items: await listed(nextPeriod, 'expense'),
           },
           recurring: recurringGroup(nextCharges),
+          recurringIncome: recurringGroup(nextIncomeCharges),
         },
         months: timeline.months,
         daily: timeline.daily,

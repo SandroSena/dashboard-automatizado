@@ -92,11 +92,13 @@ Dev local: Postgres no Docker (ADRs 0015 e 0016).
 - Só fluxos (receitas/despesas); sem saldo de contas. Forma de pagamento é atributo.
 - Cadastro fechado por allowlist (`SIGNUP_ALLOWLIST`) + convite do casal por link copiável; sem
   provedor de e-mail no v1.
-- **Gastos recorrentes** (ADR 0027): só **despesa de valor fixo** (nunca receita nem conta
-  variável); lança sozinho no dia (mês curto → último dia), sem retroativo e sem duplicar (apagar
-  um gerado não o recria); mudança vale do próximo não gerado; cancelar é definitivo e mantém os
+- **Recorrentes** (ADR 0027): só **valor fixo** — despesa (pessoal ou do casal) ou **receita só
+  pessoal** (ex.: salário fixo; revisão 2026-12-01); nunca valor variável; tipo imutável. Lança
+  sozinho no dia (mês curto → último dia), sem retroativo e sem duplicar (apagar um gerado não o
+  recria); mudança vale do próximo não gerado; cancelar é definitivo e mantém os
   gerados. Casal: `paid_by` = quem criou; qualquer membro edita/cancela; sair do casal cancela os
-  do casal. "Previsto do mês" não entra em nenhum outro total.
+  do casal. "Previsto do mês" é só de despesas e não entra em nenhum outro total; receita
+  recorrente entra como receita prevista no Status financeiro.
 - **Status financeiro** (ADR 0028): saldo transportado mês a mês **só pessoal** (nunca o casal
   nem a metade), até o **próximo mês**; ponto de partida opcional (no máx. 1).
 - **Foto de perfil** (ADR 0030): vista só pelo próprio e por membro **ativo** do mesmo casal.

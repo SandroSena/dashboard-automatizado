@@ -20,6 +20,7 @@ export function toRecurringExpense(row: RecurringRow): RecurringExpense {
   return RecurringExpense.restore({
     id: row.id,
     context: rowContext(row),
+    type: row.type,
     description: row.description,
     amount: Money.ofCents(row.amountCents),
     categoryId: row.categoryId,
@@ -37,7 +38,7 @@ export function toRecurringExpense(row: RecurringRow): RecurringExpense {
   });
 }
 
-/** Colunas alteráveis (contexto, criador e criação nunca mudam). */
+/** Colunas alteráveis (contexto, tipo, criador e criação nunca mudam). */
 function mutableColumns(x: RecurringExpense) {
   const p = x.props;
   return {
@@ -65,6 +66,7 @@ export class DrizzleRecurringExpenseRepository implements RecurringExpenseReposi
     await this.tx.insert(r).values({
       id: p.id,
       ...contextColumns(p.context),
+      type: p.type,
       ...mutableColumns(x),
       createdOn: p.createdOn.toString(),
       createdByUserId: p.createdByUserId,

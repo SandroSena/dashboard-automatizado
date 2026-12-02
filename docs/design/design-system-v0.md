@@ -592,6 +592,18 @@ _Origem: Material 3 (aba para variações da mesma coleção), GOV.UK (dizer o q
 de agir; botões com verbo + objeto), Atlassian (diálogo de ação destrutiva com saída segura em
 foco), Spectrum (voz e copy diretas), skill `dataviz-financeiro` (rótulo sempre junto da cor)._
 
+**Revisão 2026-12-01 — receita recorrente (só pessoal; ADR 0027).** A página passa a se chamar
+**"Recorrentes"**. O formulário ganha **"Tipo" (Despesa | Receita) ao lado de "Onde lançar"**,
+como no Lançar, só no pessoal; na edição o tipo não escolhido fica desabilitado com "Para mudar o
+tipo, cancele este e crie outro.". Em receita: "Dia do recebimento", placeholder "Ex.: Salário,
+Aluguel recebido" e dica do banco "Banco da conta onde o dinheiro entra.". Na lista, **só a receita
+leva "+" e `positive`** (despesa segue neutra, sem sinal — é o padrão da página); cancelada fica
+`text-subtle` mas **mantém o "+"** (o sinal, não a cor, carrega o tipo). Com receita ativa, a faixa
+de KPIs vira "Gastos por mês · Receitas por mês (neutro) · Próximo lançamento"; abaixo do
+desktop, o 3º tile ocupa as duas colunas (nada de tile órfão) e, se o próximo for receita, a
+linha de apoio diz "receita". O atalho "Criar como recorrente" do Lançar vale também para receita
+pessoal. Nenhum token novo.
+
 ### 23.3 Bloco "Previsto do mês" (29/11/2026 — decisão do usuário; era o P1 do `opcoes-recorrentes`)
 
 Entra no painel **pessoal** e no do **casal**. Diz o que dos recorrentes ainda vai cair no mês
@@ -735,9 +747,12 @@ Página própria, **só pessoal**, no menu entre Lançamentos e Orçamentos (L1)
   de <mês>" (+ o que veio do mês anterior; neutro, em tinta). Quando os sinais diferem, uma frase
   explica ("Em dezembro falta R$ X, mas ainda termina positivo graças aos R$ Y que vêm de
   novembro").
-- **Conta aberta (R1)**: Receitas do mês · Gastos lançados · Recorrentes que ainda vão cair · =
-  Resultado (faixa `surface-sunken`) · ↳ Veio de <mês> · = Fim (régua). Cada linha com contagem,
-  os 3 primeiros itens e "Ver N …" para abrir a lista.
+- **Conta aberta (R1)**: Receitas lançadas · (Receitas recorrentes a entrar) · Gastos lançados ·
+  Recorrentes que ainda vão cair · = Resultado (faixa `surface-sunken`) · ↳ Veio de <mês> · = Fim
+  (régua). Cada linha com contagem, os 3 primeiros itens e "Ver N …" para abrir a lista. A linha
+  das receitas recorrentes (revisão 2026-12-01) aparece **nos dois cartões ou em nenhum** — só
+  quando algum dos meses tem receita recorrente —, para as linhas do `subgrid` seguirem
+  alinhadas; "Receitas lançadas" (antes "Receitas do mês") deixa claro que ela não é o total.
 - **Só no mês corrente**: "Hoje, 29 de novembro: R$ X", a frase do ponto mais baixo (fio verde
   "positivo o mês todo" ou vermelho "chega a −R$ X no dia N · volta ao positivo no dia M") e o
   gráfico "Saldo dia a dia" (linha cheia = aconteceu, tracejada = ainda vai acontecer, ponto no

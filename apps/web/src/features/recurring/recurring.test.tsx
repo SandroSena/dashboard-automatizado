@@ -168,14 +168,17 @@ describe('Recorrentes — lista', () => {
 });
 
 describe('Recorrentes — criar', () => {
-  it('pessoal exige banco; sem Tipo nem Parcelas; cria e mostra na lista', async () => {
+  it('pessoal exige banco; Tipo Despesa por padrão, sem Parcelas; cria e mostra na lista', async () => {
     desktop();
     session.user = meSolo;
     const h = await openPage();
     await h.user.click(await h.screen.findByRole('button', { name: 'Novo recorrente' }));
     const dialog = await h.screen.findByRole('dialog', { name: 'Novo recorrente' });
-    expect(within(dialog).getByText('Só despesas com o mesmo valor todo mês')).toBeVisible();
-    expect(within(dialog).queryByRole('group', { name: 'Tipo' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Só o que tem o mesmo valor todo mês')).toBeVisible();
+    // Sem casal, o aviso não fala do casal.
+    expect(within(dialog).queryByText(/Receita recorrente só no pessoal/)).not.toBeInTheDocument();
+    const type = within(dialog).getByRole('group', { name: 'Tipo' });
+    expect(within(type).getByRole('radio', { name: 'Despesa' })).toBeChecked();
     expect(within(dialog).queryByLabelText('Parcelas')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('Começa em')).toHaveValue(today());
 
@@ -200,6 +203,7 @@ describe('Recorrentes — criar', () => {
     const created = fake.recurring.find((r) => r.description === 'Spotify');
     expect(created).toMatchObject({
       context: 'personal',
+      type: 'expense',
       amountCents: 2190,
       bank: 'nubank',
       dayOfMonth: 30,
@@ -218,6 +222,9 @@ describe('Recorrentes — criar', () => {
     await h.user.click(await h.screen.findByRole('button', { name: 'Novo recorrente' }));
     const dialog = await h.screen.findByRole('dialog', { name: 'Novo recorrente' });
     expect(within(dialog).getByRole('radio', { name: 'Casal' })).toBeChecked();
+    // Casal só tem despesa: sem o seletor de Tipo; o aviso diz onde fica a receita.
+    expect(within(dialog).queryByRole('group', { name: 'Tipo' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Receita recorrente só no pessoal\./)).toBeVisible();
     expect(within(dialog).queryByRole('group', { name: 'Banco' })).not.toBeInTheDocument();
     expect(within(dialog).getByText('Quem paga')).toBeVisible();
     expect(within(dialog).getByText('Você')).toBeVisible();
@@ -236,6 +243,7 @@ describe('Recorrentes — criar', () => {
     const created = fake.recurring.find((r) => r.description === 'Condomínio');
     expect(created).toMatchObject({
       context: 'household',
+      type: 'expense',
       householdId: HOUSEHOLD_ID,
       bank: null,
       amountCents: 68000,
@@ -282,12 +290,15 @@ describe('Recorrentes — criar', () => {
     await h.user.type(within(launch).getByLabelText('Valor'), '55,90');
     await h.user.type(within(launch).getByRole('textbox', { name: 'Descrição' }), 'Disney+');
     await h.user.click(within(launch).getByRole('radio', { name: 'Nubank' }));
-    // Receita não tem o atalho.
-    await h.user.click(within(launch).getByRole('radio', { name: 'Receita' }));
+    // Despesa parcelada não tem o atalho.
+    const installments = within(launch).getByLabelText('Parcelas');
+    await h.user.clear(installments);
+    await h.user.type(installments, '3');
     expect(
       within(launch).queryByRole('button', { name: 'Criar como recorrente' }),
     ).not.toBeInTheDocument();
-    await h.user.click(within(launch).getByRole('radio', { name: 'Despesa' }));
+    await h.user.clear(installments);
+    await h.user.type(installments, '1');
     expect(within(launch).getByText(/Repete todo mês com o mesmo valor\?/)).toBeVisible();
     await h.user.click(within(launch).getByRole('button', { name: 'Criar como recorrente' }));
 
@@ -299,6 +310,79 @@ describe('Recorrentes — criar', () => {
     expect(within(dialog).getByLabelText('Dia da cobrança')).toHaveValue(
       String(Number(today().slice(8))),
     );
+    expect(within(dialog).getByRole('radio', { name: 'Despesa' })).toBeChecked();
+  });
+
+  it('atalho do Lançar com Receita pessoal leva o tipo junto', async () => {
+    desktop();
+    session.user = meSolo;
+    const h = renderApp('/lancamentos');
+    await h.screen.findByRole('heading', { level: 1, name: 'Lançamentos' });
+    await h.user.click(await h.screen.findByRole('button', { name: 'Lançar' }));
+    const launch = await h.screen.findByRole('dialog', { name: 'Lançar' });
+    await h.user.click(within(launch).getByRole('radio', { name: 'Receita' }));
+    await h.user.type(within(launch).getByLabelText('Valor'), '5.000');
+    await h.user.type(within(launch).getByRole('textbox', { name: 'Descrição' }), 'Salário');
+    await h.user.click(within(launch).getByRole('button', { name: 'Criar como recorrente' }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Novo recorrente' });
+    expect(within(dialog).getByRole('radio', { name: 'Receita' })).toBeChecked();
+    expect(within(dialog).getByRole('textbox', { name: 'Descrição' })).toHaveValue('Salário');
+    expect(within(dialog).getByLabelText('Dia do recebimento')).toBeInTheDocument();
+  });
+
+  it('receita pessoal: troca a lista de categorias, limpa a incompatível e cria com type income', async () => {
+    desktop();
+    session.user = meSolo;
+    const h = await openPage();
+    await h.user.click(await h.screen.findByRole('button', { name: 'Novo recorrente' }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Novo recorrente' });
+    await pickOption(h, 'Categoria', 'Assinaturas');
+    expect(within(dialog).getByRole('combobox', { name: 'Categoria' })).toHaveTextContent(
+      'Assinaturas',
+    );
+
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Receita' }));
+    // A categoria de despesa não vale para receita: volta a vazia.
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: 'Categoria' })).toHaveTextContent(
+        'Escolha uma categoria',
+      );
+    });
+    await h.user.click(within(dialog).getByRole('combobox', { name: 'Categoria' }));
+    expect(await h.screen.findByRole('option', { name: 'Salário' })).toBeInTheDocument();
+    expect(h.screen.queryByRole('option', { name: 'Assinaturas' })).not.toBeInTheDocument();
+    await h.user.click(h.screen.getByRole('option', { name: 'Salário' }));
+
+    await h.user.type(within(dialog).getByRole('textbox', { name: 'Descrição' }), 'Salário fixo');
+    await h.user.type(within(dialog).getByLabelText('Valor por mês'), '5.000,00');
+    await h.user.type(within(dialog).getByLabelText('Dia do recebimento'), '5');
+    expect(within(dialog).getByText('Banco da conta onde o dinheiro entra.')).toBeVisible();
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Itaú' }));
+    await h.user.click(within(dialog).getByRole('button', { name: 'Criar recorrente' }));
+
+    await waitFor(() => {
+      expect(fake.recurring.some((r) => r.description === 'Salário fixo')).toBe(true);
+    });
+    expect(fake.recurring.find((r) => r.description === 'Salário fixo')).toMatchObject({
+      context: 'personal',
+      type: 'income',
+      amountCents: 500_000,
+      bank: 'itau',
+      category: { id: CAT.salary },
+    });
+  });
+
+  it('casal: escolher Casal some com o Tipo e volta a Despesa', async () => {
+    desktop();
+    session.user = meCouple;
+    const h = await openPage();
+    await h.user.click(await h.screen.findByRole('button', { name: 'Novo recorrente' }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Novo recorrente' });
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Receita' }));
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Casal' }));
+    expect(within(dialog).queryByRole('group', { name: 'Tipo' })).not.toBeInTheDocument();
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Pessoal' }));
+    expect(within(dialog).getByRole('radio', { name: 'Despesa' })).toBeChecked();
   });
 });
 
@@ -371,6 +455,155 @@ describe('Recorrentes — prévia das datas (API)', () => {
     ).toBeVisible();
     const text = await within(dialog).findByText(/Próximos lançamentos: 20\//);
     expect(text.textContent).toMatch(DATES);
+  });
+});
+
+describe('Recorrentes — receita (só pessoal)', () => {
+  function addSalary(o: { startsOn?: string; canceledAt?: string } = {}) {
+    return addRecurring({
+      description: 'Salário fixo',
+      amountCents: 500_000,
+      categoryId: CAT.salary,
+      dayOfMonth: 5,
+      bank: 'itau',
+      paymentMethod: null,
+      createdByUserId: meSolo.id,
+      type: 'income',
+      ...o,
+    });
+  }
+
+  it('lista: receita com "+" e a cor de receita; resumo separa gastos e receitas', async () => {
+    desktop();
+    session.user = meSolo;
+    addSalary();
+    const h = await openPage();
+    const list = await activeList(h);
+    const row = within(list).getByRole('button', { name: /^Salário fixo/ });
+    expect(row.getAttribute('aria-label')).toMatch(
+      /^Salário fixo, receita de R\$\s5\.000,00 por mês/,
+    );
+    const value = within(row).getByText(/R\$\s5\.000,00/);
+    expect(plain(value.textContent)).toBe('+R$ 5.000,00');
+    expect(value).toHaveClass('text-positive');
+    // Despesa continua sem sinal e neutra.
+    const netflix = within(within(list).getByRole('button', { name: /^Netflix/ })).getByText(
+      /R\$\s55,90/,
+    );
+    expect(plain(netflix.textContent)).toBe('R$ 55,90');
+    expect(netflix).not.toHaveClass('text-positive');
+
+    const summary = h.screen.getByLabelText('Resumo dos recorrentes');
+    expect(plain(summary.textContent)).toContain('Gastos por mês');
+    expect(plain(summary.textContent)).toContain('R$ 574,80');
+    expect(plain(summary.textContent)).toContain('3 gastos ativos · 1 começa depois');
+    expect(plain(summary.textContent)).toContain('Receitas por mês');
+    expect(plain(summary.textContent)).toContain('R$ 5.000,00');
+    expect(plain(summary.textContent)).toContain('1 receita ativa');
+  });
+
+  it('receita que ainda não começou: resumo continua só "Por mês"', async () => {
+    desktop();
+    session.user = meSolo;
+    addSalary({ startsOn: '2099-01-01' });
+    const h = await openPage();
+    await activeList(h);
+    const summary = h.screen.getByLabelText('Resumo dos recorrentes');
+    expect(plain(summary.textContent)).not.toContain('Receitas por mês');
+    expect(plain(summary.textContent)).toContain('Por mês');
+  });
+
+  it('editar: Tipo só leitura (Despesa desabilitada) e não é enviado', async () => {
+    desktop();
+    session.user = meSolo;
+    const salary = addSalary();
+    const h = await openPage();
+    const dialog = await openRow(h, /^Salário fixo/);
+    const type = within(dialog).getByRole('group', { name: 'Tipo' });
+    expect(within(type).getByRole('radio', { name: 'Receita' })).toBeChecked();
+    expect(within(type).getByRole('radio', { name: 'Despesa' })).toBeDisabled();
+    expect(within(dialog).getByText('Para mudar o tipo, cancele este e crie outro.')).toBeVisible();
+    expect(within(dialog).getByLabelText('Dia do recebimento')).toHaveValue('5');
+
+    const value = within(dialog).getByLabelText('Valor por mês');
+    await h.user.clear(value);
+    await h.user.type(value, '5.200,00');
+    await h.user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(rec('Salário fixo').amountCents).toBe(520_000);
+    });
+    expect(rec('Salário fixo')).toMatchObject({ id: salary.id, type: 'income' });
+  });
+
+  it('editar despesa do pessoal: Receita desabilitada', async () => {
+    desktop();
+    session.user = meSolo;
+    const h = await openPage();
+    const dialog = await openRow(h, /^Netflix/);
+    const type = within(dialog).getByRole('group', { name: 'Tipo' });
+    expect(within(type).getByRole('radio', { name: 'Despesa' })).toBeChecked();
+    expect(within(type).getByRole('radio', { name: 'Receita' })).toBeDisabled();
+  });
+
+  it('editar do casal: sem o Tipo', async () => {
+    desktop();
+    session.user = meCouple;
+    const h = await openPage('/lancamentos/recorrentes?escopo=casal');
+    const dialog = await openRow(h, /^Aluguel/);
+    expect(within(dialog).queryByRole('group', { name: 'Tipo' })).not.toBeInTheDocument();
+  });
+
+  it('cancelada abre só leitura com "Tipo: Receita"', async () => {
+    desktop();
+    session.user = meSolo;
+    addSalary({ canceledAt: `${today()}T12:00:00.000Z` });
+    const h = await openPage();
+    await h.user.click(await h.screen.findByText('Cancelados (2)'));
+    const list = h.screen.getByRole('list', { name: 'Recorrentes cancelados' });
+    await h.user.click(within(list).getByRole('button', { name: /^Salário fixo/ }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Recorrente cancelado' });
+    expect(plain(dialog.textContent)).toContain('TipoReceita');
+    expect(plain(dialog.textContent)).toContain('Dia do recebimento');
+  });
+
+  it('servidor recusa receita no casal: a mensagem vai para o formulário', async () => {
+    desktop();
+    session.user = meCouple;
+    server.use(
+      http.post('*/api/recurring', () =>
+        HttpResponse.json(
+          {
+            type: 'urn:financas:problem:validation_failed',
+            title: 'Dados inválidos',
+            status: 400,
+            code: 'validation_failed',
+            detail: 'Dados inválidos',
+            errors: [
+              {
+                path: 'type',
+                message: 'No casal, recorrente é só despesa: receita recorrente só no pessoal',
+              },
+            ],
+          },
+          { status: 400, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    const h = await openPage();
+    await h.user.click(await h.screen.findByRole('button', { name: 'Novo recorrente' }));
+    const dialog = await h.screen.findByRole('dialog', { name: 'Novo recorrente' });
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Receita' }));
+    await pickOption(h, 'Categoria', 'Salário');
+    await h.user.type(within(dialog).getByRole('textbox', { name: 'Descrição' }), 'Salário');
+    await h.user.type(within(dialog).getByLabelText('Valor por mês'), '5.000');
+    await h.user.type(within(dialog).getByLabelText('Dia do recebimento'), '5');
+    await h.user.click(within(dialog).getByRole('radio', { name: 'Itaú' }));
+    await h.user.click(within(dialog).getByRole('button', { name: 'Criar recorrente' }));
+    expect(
+      await within(dialog).findByText(
+        'No casal, recorrente é só despesa: receita recorrente só no pessoal',
+      ),
+    ).toBeVisible();
   });
 });
 
@@ -593,7 +826,7 @@ describe('Recorrentes — na lista de lançamentos (M1)', () => {
     const confirm = await h.screen.findByRole('alertdialog', { name: 'Excluir Pets?' });
     await h.user.click(within(confirm).getByRole('button', { name: 'Excluir' }));
     expect(
-      await within(confirm).findByText(/Esta categoria é usada por um gasto recorrente/),
+      await within(confirm).findByText(/Esta categoria é usada por um recorrente/),
     ).toBeVisible();
   });
 });

@@ -45,7 +45,7 @@ function whenNext(r: RecurringDto, today: string): { text: string; soon: boolean
 function rowLabel(r: RecurringDto, today: string, payer: string | null): string {
   const parts = [
     r.description,
-    `${formatMoney(r.amountCents)} por mês`,
+    `${r.type === 'income' ? 'receita de ' : ''}${formatMoney(r.amountCents)} por mês`,
     everyDayText(r.dayOfMonth, true),
   ];
   if (r.status === 'canceled') parts.push('cancelado');
@@ -117,6 +117,7 @@ function Row({
   onOpen: (r: RecurringDto) => void;
 }) {
   const off = r.status === 'canceled';
+  const income = r.type === 'income';
   const when = whenNext(r, today);
   const payer = r.context === 'household' ? paysText(findMember(members, r.paidByUserId)) : null;
   const extra = extraParts(r, members);
@@ -152,12 +153,17 @@ function Row({
           <span className="hidden desktop:inline-flex">{tag}</span>
         </span>
 
-        {/* Valor por mês: nunca quebra nem corta. */}
+        {/* Valor por mês: nunca quebra nem corta. Receita com "+" e a cor de receita. */}
         <span className="col-start-2 row-start-1 self-start text-right whitespace-nowrap desktop:col-start-4 desktop:self-center">
           <span className="flex items-baseline justify-end gap-1 desktop:flex-col desktop:items-end desktop:gap-0">
             <MoneyText
               cents={r.amountCents}
-              className={cn('text-body font-semibold', off ? 'text-text-subtle' : 'text-text')}
+              sign={income ? 'always' : 'auto'}
+              tone={income && !off ? 'semantic' : 'neutral'}
+              className={cn(
+                'text-body font-semibold',
+                off ? 'text-text-subtle' : income ? undefined : 'text-text',
+              )}
             />
             <span className="text-label text-text-subtle">por mês</span>
           </span>

@@ -277,7 +277,7 @@ export const deleteCategoryInput = z.object({
 });
 export type DeleteCategoryInput = z.infer<typeof deleteCategoryInput>;
 
-// ─── gastos recorrentes (ADR 0027) ────────────────────────────────────────────────────────
+// ─── recorrentes (ADR 0027): despesa fixa (pessoal/casal) ou receita fixa (só pessoal) ─────
 
 const recurringId = z.uuid().describe('Id do recorrente (de list_recurring).');
 
@@ -291,14 +291,19 @@ const dayOfMonth = z
   );
 
 export const addRecurringInput = z.object({
+  type: transactionTypeSchema
+    .default('expense')
+    .describe(
+      '"expense" (padrão: despesa fixa — aluguel, Netflix) ou "income" (receita fixa, ex.: salário fixo). "income" só no PESSOAL: o casal só tem despesas.',
+    ),
   description: descriptionSchema.describe(
-    'Descrição curta, como o usuário disse (ex.: "Netflix", "Aluguel", "Academia").',
+    'Descrição curta, como o usuário disse (ex.: "Netflix", "Aluguel", "Academia", "Salário").',
   ),
   amount_cents: amountCents.describe(
     'Valor FIXO de cada mês em CENTAVOS inteiros ("55,90" → 5590). Só para valor que é sempre o mesmo.',
   ),
   category: categoryRef.describe(
-    'Categoria de DESPESA por nome, apelido ou system_key (Netflix/Spotify → subscriptions; aluguel/condomínio → housing; academia → subscriptions).',
+    'Categoria do MESMO tipo, por nome, apelido ou system_key. Despesa: Netflix/Spotify → subscriptions; aluguel/condomínio → housing; academia → subscriptions. Receita: salário → salary.',
   ),
   day_of_month: dayOfMonth,
   starts_on: isoDateSchema
@@ -332,11 +337,14 @@ export const listRecurringInput = z.object({
 });
 export type ListRecurringInput = z.infer<typeof listRecurringInput>;
 
+/** Sem `type`: o tipo (despesa/receita) de um recorrente nunca muda depois de criado. */
 export const updateRecurringInput = z.object({
   id: recurringId,
   description: descriptionSchema.optional(),
   amount_cents: amountCents.optional().describe('Novo valor fixo mensal em centavos.'),
-  category: categoryRef.optional(),
+  category: categoryRef
+    .optional()
+    .describe('Nova categoria, do mesmo tipo do recorrente (despesa ou receita).'),
   day_of_month: dayOfMonth.optional(),
   starts_on: isoDateSchema
     .optional()

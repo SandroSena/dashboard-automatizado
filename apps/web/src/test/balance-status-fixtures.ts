@@ -28,7 +28,10 @@ export interface StatusEvent {
   kind: 'income' | 'expense';
   cents: number;
   label: string;
-  /** `recurring`: cobrança de recorrente (no futuro, ainda não gerada; no passado, gerada). */
+  /**
+   * `recurring`: cobrança de recorrente (no futuro, ainda não gerada; no passado, gerada). Com
+   * `kind: 'income'`, receita recorrente (revisão 2026-12-01).
+   */
   source?: 'transaction' | 'recurring';
 }
 
@@ -87,7 +90,8 @@ function recurringItem(e: StatusEvent) {
   return {
     recurringId: `0193a000-0000-7000-8000-a${String(h).padStart(11, '0')}`,
     description: e.label,
-    category: category('Assinaturas', 'expense'),
+    category:
+      e.kind === 'income' ? category('Salário', 'income') : category('Assinaturas', 'expense'),
     bank: 'nubank' as const,
     chargeOn: e.date,
     amountCents: e.cents,
@@ -125,7 +129,8 @@ export function buildBalanceStatus(s: StatusScenario): BalanceStatusDto {
 
   const hIncome = happened.filter((e) => e.kind === 'income');
   const hExpense = happened.filter((e) => e.kind === 'expense');
-  const fIncome = upcoming.filter((e) => e.kind === 'income');
+  const fIncome = upcoming.filter((e) => e.kind === 'income' && e.source !== 'recurring');
+  const fRecurringIncome = upcoming.filter((e) => e.kind === 'income' && e.source === 'recurring');
   const fExpense = upcoming.filter((e) => e.kind === 'expense' && e.source !== 'recurring');
   const fRecurring = upcoming.filter((e) => e.kind === 'expense' && e.source === 'recurring');
   const incomeCents = sum(s.events.filter((e) => e.kind === 'income'));
@@ -142,10 +147,12 @@ export function buildBalanceStatus(s: StatusScenario): BalanceStatusDto {
     expenseCents,
     monthResultCents: incomeCents - expenseCents,
     launchedExpenseCents: sum(hExpense) + sum(fExpense),
+    // Lançadas = todas as receitas menos as recorrentes ainda não geradas.
+    launchedIncomeCents: incomeCents - sum(fRecurringIncome),
     hasIncome,
     // Listas do mês inteiro (já entraram + com data marcada), por data.
     income: {
-      totalCents: incomeCents,
+      totalCents: incomeCents - sum(fRecurringIncome),
       count: hIncome.length + fIncome.length,
       items: [...hIncome, ...fIncome].map(tx),
     },
@@ -164,7 +171,7 @@ export function buildBalanceStatus(s: StatusScenario): BalanceStatusDto {
     },
     upcoming: {
       period: !startsNext && s.today < to ? { from: addDays(s.today, 1), to } : null,
-      incomeCents: sum(fIncome),
+      incomeCents: sum(fIncome) + sum(fRecurringIncome),
       expenseCents: sum(fExpense) + sum(fRecurring),
       futureIncome: { totalCents: sum(fIncome), count: fIncome.length, items: fIncome.map(tx) },
       futureExpenses: {
@@ -177,6 +184,11 @@ export function buildBalanceStatus(s: StatusScenario): BalanceStatusDto {
         count: fRecurring.length,
         items: fRecurring.map(recurringItem),
       },
+      recurringIncome: {
+        totalCents: sum(fRecurringIncome),
+        count: fRecurringIncome.length,
+        items: fRecurringIncome.map(recurringItem),
+      },
     },
     lowest: { date: lowest.date, balanceCents: lowest.balanceCents },
     recoversOn,
@@ -186,10 +198,13 @@ export function buildBalanceStatus(s: StatusScenario): BalanceStatusDto {
   const nextMonth = monthOf(addDays(to, 1));
   const nextRange = monthRange(nextMonth);
   const nextEvents = [...(s.nextEvents ?? [])].sort((a, b) => a.date.localeCompare(b.date));
-  const nIncome = nextEvents.filter((e) => e.kind === 'income');
+  const nIncome = nextEvents.filter((e) => e.kind === 'income' && e.source !== 'recurring');
+  const nRecurringIncome = nextEvents.filter(
+    (e) => e.kind === 'income' && e.source === 'recurring',
+  );
   const nExpense = nextEvents.filter((e) => e.kind === 'expense' && e.source !== 'recurring');
   const nRecurring = nextEvents.filter((e) => e.kind === 'expense' && e.source === 'recurring');
-  const nextIncomeCents = sum(nIncome);
+  const nextIncomeCents = sum(nIncome) + sum(nRecurringIncome);
   const nextExpenseCents = sum(nExpense) + sum(nRecurring);
   const nextClosing = closing + nextIncomeCents - nextExpenseCents;
   const next: NonNullable<BalanceStatusDto['next']> = {
@@ -200,17 +215,23 @@ export function buildBalanceStatus(s: StatusScenario): BalanceStatusDto {
     },
     carryInCents: closing,
     incomeCents: nextIncomeCents,
+    launchedIncomeCents: sum(nIncome),
     expenseCents: nextExpenseCents,
     launchedExpenseCents: sum(nExpense),
     monthResultCents: nextIncomeCents - nextExpenseCents,
     closingCents: nextClosing,
     hasIncome: nextIncomeCents > 0,
-    income: { totalCents: nextIncomeCents, count: nIncome.length, items: nIncome.map(tx) },
+    income: { totalCents: sum(nIncome), count: nIncome.length, items: nIncome.map(tx) },
     expenses: { totalCents: sum(nExpense), count: nExpense.length, items: nExpense.map(tx) },
     recurring: {
       totalCents: sum(nRecurring),
       count: nRecurring.length,
       items: nRecurring.map(recurringItem),
+    },
+    recurringIncome: {
+      totalCents: sum(nRecurringIncome),
+      count: nRecurringIncome.length,
+      items: nRecurringIncome.map(recurringItem),
     },
   };
 
@@ -681,6 +702,32 @@ export function startsNextMonthScenario(): BalanceStatusDto {
       { date: '2026-12-03', kind: 'expense', cents: 28_990, label: 'Geladeira (1/10)' },
       { date: '2026-12-12', kind: 'expense', cents: 5_590, label: 'Netflix', source: 'recurring' },
       { date: '2026-12-15', kind: 'income', cents: 500_000, label: 'Salário' },
+    ],
+  });
+}
+
+/**
+ * Salário fixo como receita recorrente (revisão 2026-12-01 do ADR 0027): o mesmo exemplo do
+ * `recoversScenario`, mas o salário de 15/12 ainda não foi gerado (receita prevista) e o de
+ * janeiro já aparece no próximo mês, junto de um freela lançado.
+ */
+export function recurringIncomeScenario(): BalanceStatusDto {
+  return buildBalanceStatus({
+    today: '2026-12-08',
+    carryInCents: -639553,
+    carryInSource: 'previous_month',
+    startingPoint: STARTING_POINT_OCT,
+    countedFrom: '2026-11-01',
+    previousMonths: [NOVEMBER],
+    events: [
+      ...DECEMBER_SO_FAR,
+      { date: '2026-12-10', kind: 'expense', cents: 240000, label: 'Aluguel', source: 'recurring' },
+      { date: '2026-12-15', kind: 'income', cents: 1200000, label: 'Salário', source: 'recurring' },
+    ],
+    nextEvents: [
+      { date: '2027-01-10', kind: 'expense', cents: 240000, label: 'Aluguel', source: 'recurring' },
+      { date: '2027-01-15', kind: 'income', cents: 1200000, label: 'Salário', source: 'recurring' },
+      { date: '2027-01-20', kind: 'income', cents: 150000, label: 'Freela' },
     ],
   });
 }

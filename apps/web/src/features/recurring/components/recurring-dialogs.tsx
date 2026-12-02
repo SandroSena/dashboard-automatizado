@@ -55,6 +55,9 @@ function CanceledSummary({
   onClose: () => void;
 }) {
   const rows: [string, ReactNode][] = [
+    ...(r.context === 'personal'
+      ? [['Tipo', r.type === 'income' ? 'Receita' : 'Despesa'] as [string, ReactNode]]
+      : []),
     ['Valor por mês', formatMoney(r.amountCents)],
     ['Categoria', r.category.name],
     [
@@ -64,7 +67,7 @@ function CanceledSummary({
     r.context === 'household'
       ? ['Quem pagava', memberName(findMember(members, r.paidByUserId))]
       : ['Banco', r.bank ? BANK_LABEL[r.bank] : '—'],
-    ['Dia da cobrança', everyDayText(r.dayOfMonth)],
+    [r.type === 'income' ? 'Dia do recebimento' : 'Dia da cobrança', everyDayText(r.dayOfMonth)],
     ['Cancelado em', r.canceledAt ? formatDateNumeric(r.canceledAt.slice(0, 10), true) : '—'],
   ];
   return (
@@ -141,7 +144,7 @@ export function RecurringDialog({
       back={back}
       description={
         mode === 'create' ? (
-          'Uma despesa que o app lança sozinho todo mês, no dia da cobrança.'
+          'Um valor fixo que o app lança sozinho todo mês, no dia certo.'
         ) : recurring ? (
           <Header r={recurring} today={today} />
         ) : undefined

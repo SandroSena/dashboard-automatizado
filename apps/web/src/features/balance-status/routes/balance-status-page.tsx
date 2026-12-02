@@ -14,7 +14,7 @@ import { formatMonthName, monthRange } from '@/lib/format';
 import { openLaunch } from '@/stores/launch-store';
 import { BalanceChartBlock } from '../components/balance-chart-block';
 import { AdjustStartingPointLink, HowItWorks } from '../components/how-it-works';
-import { CurrentMonthCard, NextMonthCard } from '../components/month-card';
+import { CurrentMonthCard, hasRecurringIncome, NextMonthCard } from '../components/month-card';
 import { MonthsList } from '../components/months-list';
 import { capitalize, dayMonthText } from '../lib/text';
 
@@ -136,11 +136,19 @@ function StatusContent({ data, current }: { data: BalanceStatusDto; current: Cur
   const { next, countedFrom } = data;
   // Datas da API: o 1º dia contado depois do fim do mês corrente = tudo começa no próximo.
   const startsNext = countedFrom !== null && countedFrom > monthRange(current.month).to;
+  const withRecurringIncome = hasRecurringIncome(current, next);
   return (
     <div className="flex flex-col gap-12">
       <div data-testid="month-cards" className={CARDS}>
-        <CurrentMonthCard status={data} current={current} startsNext={startsNext} />
-        {next ? <NextMonthCard current={current} next={next} /> : null}
+        <CurrentMonthCard
+          status={data}
+          current={current}
+          startsNext={startsNext}
+          withRecurringIncome={withRecurringIncome}
+        />
+        {next ? (
+          <NextMonthCard current={current} next={next} withRecurringIncome={withRecurringIncome} />
+        ) : null}
       </div>
       <div className={BOTTOM}>
         {startsNext && countedFrom ? (

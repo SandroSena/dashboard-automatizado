@@ -1,7 +1,7 @@
 import { addDays, formatDateNumeric, formatDateShort } from '@/lib/format';
 
 /**
- * Textos dos gastos recorrentes (ADR 0027). Só apresentação: as datas (`nextOccurrenceOn`,
+ * Textos dos recorrentes (ADR 0027). Só apresentação: as datas (`nextOccurrenceOn`,
  * `nextOccurrences`) e a contagem de lançamentos feitos vêm da API.
  */
 

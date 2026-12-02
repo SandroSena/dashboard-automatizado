@@ -113,6 +113,13 @@
       "when": 1796093028362,
       "tag": "0015_user_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796151879175,
+      "tag": "0016_recurring_income",
+      "breakpoints": true
     }
   ]
 }

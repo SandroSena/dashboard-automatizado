@@ -147,8 +147,8 @@ export interface TransactionFormProps {
    */
   topNote?: ReactNode;
   /**
-   * Criar: "Repete todo mês com o mesmo valor? Criar como recorrente" (só despesa à vista) —
-   * recebe o que já foi preenchido.
+   * Criar: "Repete todo mês com o mesmo valor? Criar como recorrente" (despesa à vista ou receita
+   * pessoal) — recebe o que já foi preenchido.
    */
   onCreateRecurring?: (draft: RecurringDraft) => void;
 }
@@ -455,7 +455,8 @@ export function TransactionForm(props: TransactionFormProps) {
               }
               disabled={categories.isPending || categories.isError}
               options={options.map((c) => ({ value: c.id, label: c.name }))}
-              value={field.value || undefined}
+              // '' (nunca undefined) volta ao placeholder ao limpar: o Select segue controlado.
+              value={field.value}
               onValueChange={field.onChange}
               error={errors.categoryId?.message}
             />
@@ -574,7 +575,9 @@ export function TransactionForm(props: TransactionFormProps) {
         </>
       ) : null}
 
-      {!editing && onCreateRecurring && type === 'expense' && installments <= 1 ? (
+      {!editing &&
+      onCreateRecurring &&
+      (type === 'expense' ? installments <= 1 : scope === 'personal') ? (
         <p className="text-body-sm text-text-subtle">
           Repete todo mês com o mesmo valor?{' '}
           <button
@@ -585,6 +588,7 @@ export function TransactionForm(props: TransactionFormProps) {
               const day = Number(v.occurredOn.slice(8, 10));
               onCreateRecurring({
                 scope: v.scope,
+                type: v.scope === 'personal' ? v.type : 'expense',
                 description: v.description.trim(),
                 amount: v.amount,
                 categoryId: v.categoryId,

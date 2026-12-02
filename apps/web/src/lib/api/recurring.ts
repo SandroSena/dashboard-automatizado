@@ -21,7 +21,7 @@ import { contextKey, contextParams, toSearch, type FinanceContext } from '@/lib/
 import { queryRoots } from './keys';
 
 /**
- * Gastos recorrentes (ADR 0027). Datas (`nextOccurrenceOn`, `nextOccurrences`), contagem de
+ * Recorrentes (ADR 0027; despesas e, no pessoal, receitas). Datas (`nextOccurrenceOn`, `nextOccurrences`), contagem de
  * lançamentos feitos e estado vêm prontos da API — o front só formata.
  */
 export const recurringKeys = {

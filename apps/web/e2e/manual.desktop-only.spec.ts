@@ -1045,7 +1045,7 @@ test('fase 6: parcelas, meses futuros e compra inteira', async ({ browser, playw
 });
 
 /**
- * Gastos recorrentes (ADR 0027, design §23): lista pessoal (seed: Aluguel, Netflix, Internet),
+ * Recorrentes (ADR 0027, design §23): lista pessoal (seed: Aluguel, Netflix, Internet),
  * criar com a prévia das datas, o atalho do "Lançar", mudar o valor, cancelar (só abre), um
  * gerado hoje (selo, editor e "Ver lançamentos") e o casal com "Sua metade". O Spotify gerado e
  * os do casal ficam só no banco descartável; a saída do casal (último teste) os cancela.
